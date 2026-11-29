@@ -184,6 +184,35 @@ describe.each(sidourEntries.map((entry) => [resolveFilePath(entry), entry] as co
       expect(tsadikim[0]).toContain("בית ישראל, ועל זקניהם, ועל פליטת בית סופריהם");
     });
 
+    it("offers Ribono shel olam inside Shema kolenu, for the days of tachanun", () => {
+      // Every 'Amida (user feedback of November 24, 2026): muted, with its
+      // rubric, between the two halves of the cut paragraph.
+      const i = blocks.findIndex((b) =>
+        b.lines.some((line) => sansSignes(line).startsWith("רבונו של עולם, חטאתי עויתי")),
+      );
+      expect(i).toBeGreaterThan(0);
+      const lines = blocks[i].lines.map(sansSignes);
+      const ribono = lines.findIndex((line) => line.startsWith("רבונו של עולם, חטאתי עויתי"));
+      expect(lines.slice(0, ribono).some((line) => line.startsWith("שמע קולנו"))).toBe(true);
+      expect(lines[ribono + 1]).toMatch(/^ומלפניך מלכנו/);
+      expect(lines[ribono]).toContain("בזכות שמך הגדול הממונה על הפרנסה");
+      expect(lines[ribono]).not.toContain("יאהדונהי");
+      expect(JSON.stringify(loadRaw(entry))).toContain("Les jours où l'on dit Ta'hanoun");
+    });
+
+    it("carries the tikkun habrit yehi ratson vowelled, at Shacharit only", () => {
+      const habrit = blocks
+        .flatMap((b) => b.lines)
+        .filter((line) => sansSignes(line).includes("שכל טפה וטפה של זרע"));
+      if (!_path.includes("chaharit")) {
+        expect(habrit).toHaveLength(0);
+        return;
+      }
+      expect(habrit).toHaveLength(1);
+      expect(habrit[0]).toMatch(/[\u05B0-\u05BC]/);
+      expect(sansSignes(habrit[0])).toContain("שתחזירם למקומם במקום הקודש");
+    });
+
     it("n'utilise que des clés when connues du calendrier", () => {
       // Sur les blocs, sur les paragraphes, sur les fragments et sur les
       // halakhot, dans la condition (`when`) comme dans l'exception
@@ -516,8 +545,8 @@ describe.each(sidourEntries.map((entry) => [resolveFilePath(entry), entry] as co
       expect(sansSignes((runs[anenou] as { text: string }).text)).toContain("עננו אבינו");
       expect((runs[anenou] as { accent?: boolean }).accent).toBe(true);
       expect(runs[anenou - 1].kind).toBe("rubric");
-      // Shacharit cuts Shema kolenu for the prayer for livelihood: Anenu's
-      // paragraph then opens on "Oumilefanekha malkenou".
+      // Every office cuts Shema kolenu for the prayers for livelihood:
+      // Anenu's paragraph then opens on "Oumilefanekha malkenou".
       expect(sansSignes((runs[0] as { text: string }).text)).toMatch(/שמע קולנו|ומלפניך מלכנו/);
       expect(sansSignes(blocks[chacun].lines.join(" "))).toContain("שמע קולנו");
       expect(sansSignes((runs[anenou + 1] as { text: string }).text)).toContain("כי אתה שומע");
