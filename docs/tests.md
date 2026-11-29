@@ -13,7 +13,7 @@ npm run test:unit          # vitest, interactive mode
 npx vitest run             # a single pass, what `npm run verify` does
 ```
 
-The 316 files live in `src/__tests__/*.test.ts`. The configuration
+The 317 files live in `src/__tests__/*.test.ts`. The configuration
 (`vitest.config.ts`) uses the `jsdom` environment by default; tests that do
 not need the DOM (those that read the repository or run a script) start
 with `// @vitest-environment node`. The `e2e/`, `android/`, `ios/`,
@@ -83,6 +83,7 @@ documentation included; the French non-breaking-space rule
 | `analyticsNativeUrls.test.ts` | The app's addresses reach PostHog as `app://ios` / `app://android`, whatever scheme the Capacitor webview serves the bundle from (`https://localhost` on Android, `capacitor://localhost` on iOS): otherwise the iOS app drops out of the per-page analyses (`docs/tracking-plan.md`). |
 | `analyticsAudience.test.ts` | `resolveUserType` classifies the team, the demo account handed to Google and the closed-test testers apart from real users, whatever the email's case. |
 | `mcpServer.test.ts` | The MCP server's owner (`functions/src/mcp/owner.ts`) is the account `isAdmin()` names in `firestore.rules`, what an assistant reads of a message carries nothing that identifies or reaches the person: no contact, account email or name, uid, device key or push token, and the right to reply is never ticked for the owner and is refused where the reply would show nowhere (`docs/mcp.md`). |
+| `telegramFlow.test.ts` | The texts of the authors' Telegram bot (`functions/src/telegramFlow.ts`, which do not go through `src/locales`) have their non-breaking spaces and no long dash, and the script (`telegram:installer`) and the function derive the same webhook secret: otherwise Telegram would be refused with a 401 on every message. See `docs/telegram.md`. |
 | `adminAccess.test.ts` | `isAdminEmail` only accepts the admin account, and `generateStudioToken` produces a 64-character hexadecimal token that is never repeated. |
 | `zmanimDeviceTimezone.test.ts` | A location's times are the same instants whatever the MACHINE's time zone (`process.env.TZ` changed under the computation's feet): it is the test that enforces the fix applied to `@hebcal/core`, described below. |
 | `zmanimMatrice.test.ts` | The audit matrix replayed: 59 locations, 30 dates, two opinions, under three device time zones. More than one hundred fifty thousand lines, which must all return the SAME instant whatever the machine's time zone. |

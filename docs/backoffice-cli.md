@@ -233,6 +233,19 @@ both.
 | `auteur:creer "Nom"`           | Creates the author and their studio link, displayed only once: pass it on to the author.  |
 | `auteur:lien <id>`             | New studio link; the old one stops working.                                               |
 | `serie:creer <auteurId> "Nom"` | Creates a series for this author.                                                         |
+| `auteur:telegram <id>`         | Their link to the Telegram bot, taken from their active studio link (see below).          |
+
+### Telegram bot (see `docs/telegram.md`)
+
+An author can drop off a lesson by sending the audio to the Telegram bot,
+which asks the studio's questions; the lesson arrives as a draft, like a
+studio submission. Once the bot is installed, `auteur:creer` and
+`auteur:lien` also print the Telegram link.
+
+| Command              | What it does                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `telegram:installer` | Ties the bot to its Cloud Function (webhook and its secret, commands, description) and keeps its username in `config/telegram`. `TELEGRAM_BOT_TOKEN` in the environment; `--url` for another webhook. |
+| `telegram:etat`      | Linked chats, latest submissions and their status; with `TELEGRAM_BOT_TOKEN`, the webhook state at Telegram.                                                              |
 
 ### Sessions (moderation)
 

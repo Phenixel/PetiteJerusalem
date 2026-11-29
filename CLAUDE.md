@@ -191,9 +191,10 @@ Hebrew.
 
 Publishing an announcement (new feature, incident, question), closing an
 incident, publishing or adding a chiour, creating an author and their studio
-link, moderating a session, reading and answering user messages: everything
-goes through `node scripts/admin.mjs`, without the `/admin` pages. Full
-manual in `docs/backoffice-cli.md`.
+link (and their link to the Telegram bot, `auteur:telegram`), moderating a
+session, reading and answering user messages: everything goes through
+`node scripts/admin.mjs`, without the `/admin` pages. Full manual in
+`docs/backoffice-cli.md`; the authors' Telegram bot in `docs/telegram.md`.
 
 - Always run first **without** `--confirmer` (dry run), show what will be
   written, then run again with `--confirmer`.
