@@ -56,6 +56,8 @@ export { onPerpetualSessionUpdated } from "./perpetualChain";
 // MCP server: lets an assistant (a Claude connector) read the user messages,
 // with the owner's consent. Served on the site's domain, see docs/mcp.md.
 export { mcp } from "./mcp";
+// Authors' Telegram bot: drop off a lesson through a chat (docs/telegram.md).
+export { telegramWebhook, onTelegramSubmission } from "./telegram";
 
 // Le site de l'environnement : la production par défaut, celui de staging
 // sur le projet petite-jerusalem-staging (functions/.env.petite-jerusalem-staging,

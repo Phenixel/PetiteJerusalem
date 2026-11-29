@@ -1,0 +1,584 @@
+/**
+ * Authors' Telegram bot: drop off a lesson without going through the
+ * studio. Manual and setup in docs/telegram.md.
+ *
+ * Two functions:
+ *
+ * - `telegramWebhook` receives every message from Telegram (webhook
+ *   registered by `node scripts/admin.mjs telegram:installer`). An author
+ *   links to the bot through their studio link:
+ *   `https://t.me/<bot>?start=<studio token>` (the token, 64 hex characters,
+ *   just fits the 64 Telegram allows). Revoking the studio link therefore
+ *   cuts the bot off too. Then the conversation (telegramFlow.ts) leads from
+ *   the audio to the summary; on « Envoyer », a `telegramSubmissions/{id}`
+ *   document is created.
+ * - `onTelegramSubmission` does the heavy work on that document: download
+ *   the audio from Telegram, convert it to mp3 when needed (Opus voice
+ *   messages), store it under `chiourim/{slug}/audio.{ext}` and create the
+ *   chiour as a draft, exactly like the studio (studio.ts). The lesson thus
+ *   lands in the back office's « À traiter »; only the admin publishes.
+ *
+ * The bot token is a Cloud Functions secret (TELEGRAM_BOT_TOKEN). Each
+ * conversation's state lives in `telegramChats/{chatId}`, closed to clients
+ * by the Firestore rules (no rule: access denied).
+ */
+import { onRequest } from "firebase-functions/v2/https";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { defineSecret } from "firebase-functions/params";
+import { logger } from "firebase-functions/v2";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import ffmpegStatic from "ffmpeg-static";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  audioFormat,
+  audioFromMessage,
+  converse,
+  EMPTY_STATE,
+  parseFfmpegDuration,
+  TEXTS,
+  webhookSecret,
+  type AuthorContext,
+  type ChatState,
+  type Draft,
+  type Input,
+  type Reply,
+  type TelegramMessageLike,
+} from "./telegramFlow";
+import {
+  availableChiourSlug,
+  bucket,
+  createSerieForAuthor,
+  grantDownloadUrl,
+  type StudioAuthor,
+} from "./studio";
+
+const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
+/** The Bot API; TELEGRAM_API_BASE swaps it for a fake server in local trials. */
+const API_BASE = process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
+
+// ---- Telegram's Bot API -----------------------------------------------------
+
+async function bot<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
+  const response = await fetch(`${API_BASE}/bot${TELEGRAM_BOT_TOKEN.value()}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = (await response.json().catch(() => null)) as {
+    ok?: boolean;
+    result?: T;
+    description?: string;
+  } | null;
+  if (!body?.ok) {
+    throw new Error(`Telegram ${method}: ${response.status} ${body?.description ?? ""}`.trim());
+  }
+  return body.result as T;
+}
+
+function keyboard(reply: Reply) {
+  return reply.buttons?.length
+    ? {
+        reply_markup: {
+          inline_keyboard: reply.buttons.map((row) =>
+            row.map((b) => ({ text: b.text, callback_data: b.data })),
+          ),
+        },
+      }
+    : {};
+}
+
+/** Sends the replies in order; returns the id of the last message with buttons. */
+async function sendReplies(chatId: number, replies: Reply[]): Promise<number | null> {
+  let withButtons: number | null = null;
+  for (const reply of replies) {
+    const sent = await bot<{ message_id: number }>("sendMessage", {
+      chat_id: chatId,
+      text: reply.text,
+      ...keyboard(reply),
+    });
+    if (reply.buttons?.length) withButtons = sent.message_id;
+  }
+  return withButtons;
+}
+
+/** Removes a message's buttons (a past question); harmless if it fails. */
+async function clearButtons(chatId: number, messageId: number): Promise<void> {
+  await bot("editMessageReplyMarkup", {
+    chat_id: chatId,
+    message_id: messageId,
+    reply_markup: { inline_keyboard: [] },
+  }).catch(() => undefined);
+}
+
+// ---- Data -------------------------------------------------------------------
+
+interface ChatDoc {
+  token: string;
+  auteurId: string;
+  auteurName: string;
+  state?: ChatState;
+  lastUpdateId?: number;
+  /** The last message with buttons: they are removed when the chat moves on. */
+  keyboardMessageId?: number | null;
+}
+
+const chats = () => getFirestore().collection("telegramChats");
+const submissions = () => getFirestore().collection("telegramSubmissions");
+
+/** The author of an active studio token, or null (same rule as requireAuthor, studio.ts). */
+async function authorOfToken(token: string): Promise<StudioAuthor | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const snap = await getFirestore().collection("studioTokens").doc(token).get();
+  const data = snap.data();
+  if (
+    !snap.exists ||
+    data?.active !== true ||
+    typeof data.auteurId !== "string" ||
+    !data.auteurId
+  ) {
+    return null;
+  }
+  return {
+    auteurId: data.auteurId,
+    auteurName:
+      typeof data.auteurName === "string" && data.auteurName ? data.auteurName : data.auteurId,
+  };
+}
+
+/** Their series (with the next episode number) and their categories. */
+async function authorContext(auteurId: string): Promise<AuthorContext> {
+  const db = getFirestore();
+  const [series, chiourim] = await Promise.all([
+    db.collection("series").where("auteurId", "==", auteurId).get(),
+    db.collection("chiourim").where("auteurId", "==", auteurId).get(),
+  ]);
+  const lastEpisode = new Map<string, number>();
+  const categories = new Set<string>();
+  for (const doc of chiourim.docs) {
+    const c = doc.data();
+    if (typeof c.serieId === "string" && typeof c.episode === "number") {
+      lastEpisode.set(c.serieId, Math.max(lastEpisode.get(c.serieId) ?? 0, c.episode));
+    }
+    for (const cat of Array.isArray(c.categories) ? c.categories : []) {
+      if (typeof cat === "string" && cat.trim()) categories.add(cat.trim());
+    }
+  }
+  return {
+    series: series.docs.map((d) => ({
+      id: d.id,
+      name: String(d.data().name ?? d.id),
+      nextEpisode: (lastEpisode.get(d.id) ?? 0) + 1,
+    })),
+    categories: [...categories],
+  };
+}
+
+// ---- The webhook ------------------------------------------------------------
+
+interface TelegramUpdate {
+  update_id: number;
+  message?: TelegramMessageLike & {
+    message_id: number;
+    chat: { id: number; type: string };
+    from?: { id: number; username?: string; first_name?: string };
+  };
+  callback_query?: {
+    id: string;
+    data?: string;
+    message?: {
+      message_id: number;
+      text?: string;
+      chat: { id: number; type: string };
+      reply_markup?: { inline_keyboard: { text: string; callback_data?: string }[][] };
+    };
+  };
+}
+
+/** /start <token>: links this conversation to the studio link's author. */
+async function link(update: TelegramUpdate, chatId: number, payload: string): Promise<void> {
+  const author = await authorOfToken(payload);
+  if (!author) {
+    await sendReplies(chatId, [{ text: TEXTS.badLink }]);
+    return;
+  }
+  const from = update.message?.from;
+  await chats()
+    .doc(String(chatId))
+    .set({
+      token: payload,
+      auteurId: author.auteurId,
+      auteurName: author.auteurName,
+      telegramUser: {
+        id: from?.id ?? null,
+        username: from?.username ?? null,
+        firstName: from?.first_name ?? null,
+      },
+      state: EMPTY_STATE,
+      lastUpdateId: update.update_id,
+      keyboardMessageId: null,
+      linkedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  logger.info(`telegram: chat ${chatId} linked to ${author.auteurId}.`);
+  await sendReplies(chatId, [{ text: TEXTS.welcome(author.auteurName) }]);
+}
+
+/** The label of the tapped button, kept under the question. */
+function pressedLabel(update: TelegramUpdate): string | null {
+  const query = update.callback_query;
+  for (const row of query?.message?.reply_markup?.inline_keyboard ?? []) {
+    for (const button of row) if (button.callback_data === query?.data) return button.text;
+  }
+  return null;
+}
+
+async function handleUpdate(update: TelegramUpdate): Promise<void> {
+  const message = update.message;
+  const query = update.callback_query;
+  const chat = message?.chat ?? query?.message?.chat;
+  // Groups and channels are not for this bot: lessons are dropped off one to one.
+  if (!chat || chat.type !== "private") return;
+  const chatId = chat.id;
+
+  const start = /^\/start(?:@\w+)?(?:\s+(\S+))?/.exec(message?.text?.trim() ?? "");
+  if (start?.[1]) {
+    await link(update, chatId, start[1]);
+    return;
+  }
+
+  const ref = chats().doc(String(chatId));
+  const linked = (await ref.get()).data() as ChatDoc | undefined;
+  if (!linked?.token) {
+    if (query) await bot("answerCallbackQuery", { callback_query_id: query.id });
+    await sendReplies(chatId, [{ text: TEXTS.notLinked }]);
+    return;
+  }
+  const author = await authorOfToken(linked.token);
+  if (!author) {
+    if (query) await bot("answerCallbackQuery", { callback_query_id: query.id });
+    await ref.delete();
+    await sendReplies(chatId, [{ text: TEXTS.revoked }]);
+    return;
+  }
+
+  // What the author sent, translated for the conversation.
+  let input: Input;
+  if (query) {
+    input = { type: "button", data: query.data ?? "" };
+  } else if (message) {
+    const reading = audioFromMessage(message);
+    if (reading && "error" in reading) {
+      const text =
+        reading.error === "tooBig"
+          ? TEXTS.tooBig(reading.sizeMb)
+          : reading.error === "video"
+            ? TEXTS.video
+            : TEXTS.notAudio;
+      await sendReplies(chatId, [{ text }]);
+      return;
+    }
+    if (reading) input = { type: "audio", audio: reading.audio };
+    else if (typeof message.text === "string") input = { type: "text", text: message.text };
+    else {
+      await sendReplies(chatId, [{ text: TEXTS.notAudio }]);
+      return;
+    }
+  } else {
+    return;
+  }
+
+  const ctx = await authorContext(author.auteurId);
+
+  // The state moves forward in a transaction: two close messages do not
+  // step on each other, and an update Telegram sends again (it does until it
+  // gets its answer) is only counted once.
+  const result = await getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const doc = snap.data() as ChatDoc | undefined;
+    if (!doc) return null;
+    if ((doc.lastUpdateId ?? 0) >= update.update_id) return null;
+    const outcome = converse(doc.state ?? EMPTY_STATE, input, ctx);
+    tx.update(ref, {
+      state: outcome.state,
+      lastUpdateId: update.update_id,
+      auteurName: author.auteurName,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    if (outcome.submit) {
+      tx.create(submissions().doc(`${chatId}_${update.update_id}`), {
+        chatId,
+        token: linked.token,
+        auteurId: author.auteurId,
+        auteurName: author.auteurName,
+        draft: outcome.submit,
+        status: "pending",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { outcome, keyboardMessageId: doc.keyboardMessageId ?? null };
+  });
+
+  if (!result) {
+    if (query) await bot("answerCallbackQuery", { callback_query_id: query.id });
+    return;
+  }
+  const { outcome, keyboardMessageId } = result;
+  let replies = outcome.replies;
+  /** The message with buttons once everything is sent (undefined: unchanged). */
+  let nextKeyboard: number | null | undefined = undefined;
+
+  if (query) {
+    await bot("answerCallbackQuery", {
+      callback_query_id: query.id,
+      ...(outcome.stale ? { text: TEXTS.stale } : {}),
+    });
+    const pressed = query.message;
+    if (!outcome.stale && pressed) {
+      if (outcome.edit && replies[0]) {
+        // The button's message is updated in place (a category ticked).
+        const [first, ...rest] = replies;
+        await bot("editMessageText", {
+          chat_id: chatId,
+          message_id: pressed.message_id,
+          text: first.text,
+          ...keyboard(first),
+        }).catch(() => undefined);
+        replies = rest;
+        nextKeyboard = first.buttons?.length ? pressed.message_id : null;
+      } else {
+        // The question keeps the chosen answer, without its buttons.
+        const label = pressedLabel(update);
+        await bot("editMessageText", {
+          chat_id: chatId,
+          message_id: pressed.message_id,
+          text: label ? `${pressed.text ?? ""}\n\n✓ ${label}` : (pressed.text ?? ""),
+          reply_markup: { inline_keyboard: [] },
+        }).catch(() => clearButtons(chatId, pressed.message_id));
+      }
+    }
+  } else if (keyboardMessageId && replies.length) {
+    // A typed answer: the previous question's buttons are no longer useful.
+    await clearButtons(chatId, keyboardMessageId);
+  }
+
+  if (replies.length) nextKeyboard = await sendReplies(chatId, replies);
+  if (nextKeyboard !== undefined) {
+    await ref.update({ keyboardMessageId: nextKeyboard }).catch(() => undefined);
+  }
+}
+
+export const telegramWebhook = onRequest(
+  { secrets: [TELEGRAM_BOT_TOKEN], timeoutSeconds: 60 },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).end();
+      return;
+    }
+    if (req.get("X-Telegram-Bot-Api-Secret-Token") !== webhookSecret(TELEGRAM_BOT_TOKEN.value())) {
+      res.status(401).end();
+      return;
+    }
+    const update = req.body as TelegramUpdate;
+    try {
+      await handleUpdate(update);
+    } catch (error) {
+      logger.error("telegramWebhook: update handling failed", { error: String(error) });
+      const chatId = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
+      if (
+        chatId &&
+        (update.message?.chat.type ?? update.callback_query?.message?.chat.type) === "private"
+      ) {
+        await sendReplies(chatId, [{ text: TEXTS.error }]).catch(() => undefined);
+      }
+    }
+    // Always 200: an error status would make Telegram resend the same update forever.
+    res.status(200).end();
+  },
+);
+
+// ---- The drop-off -----------------------------------------------------------
+
+const CONTENT_TYPES: Record<string, string> = {
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+};
+
+/**
+ * ffmpeg: the one from the ffmpeg-static package, or FFMPEG_BIN (local tests).
+ * The package downloads its binary at install time: null if that failed.
+ */
+function ffmpegPath(): string | null {
+  return ffmpegStatic && existsSync(ffmpegStatic) ? ffmpegStatic : null;
+}
+
+/** Runs ffmpeg; returns its stderr (where it prints the duration) and its exit code. */
+function runFfmpeg(args: string[]): Promise<{ code: number; stderr: string }> {
+  const bin = ffmpegPath();
+  if (!bin) return Promise.reject(new Error("ffmpeg not found"));
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, ["-hide_banner", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      stderr = (stderr + chunk).slice(-20_000);
+    });
+    const timer = setTimeout(() => child.kill("SIGKILL"), 480_000);
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code: code ?? 1, stderr });
+    });
+  });
+}
+
+/** Downloads the audio from Telegram and makes it playable everywhere; returns file, format, duration. */
+async function prepareAudio(
+  draft: Draft,
+  dir: string,
+): Promise<{ path: string; ext: string; duration: number | null }> {
+  const file = await bot<{ file_path?: string }>("getFile", { file_id: draft.audio.fileId });
+  if (!file.file_path) throw new Error("Telegram returned no file path.");
+  const response = await fetch(
+    `${API_BASE}/file/bot${TELEGRAM_BOT_TOKEN.value()}/${file.file_path}`,
+    { signal: AbortSignal.timeout(120_000) },
+  );
+  if (!response.ok) throw new Error(`Telegram refused the download (${response.status}).`);
+  const format = audioFormat(draft.audio, file.file_path);
+  const input = join(dir, `source.${format.source}`);
+  await writeFile(input, Buffer.from(await response.arrayBuffer()));
+
+  let duration = draft.audio.duration;
+  if (format.transcode) {
+    const output = join(dir, `audio.${format.target}`);
+    try {
+      // Mono voice at 64 kb/s: enough for a lesson, light to stream over 4G.
+      const run = await runFfmpeg([
+        "-y",
+        "-i",
+        input,
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        "44100",
+        "-codec:a",
+        "libmp3lame",
+        "-b:a",
+        "64k",
+        output,
+      ]);
+      if (run.code !== 0) throw new Error(`ffmpeg failed: ${run.stderr.slice(-500)}`);
+      return {
+        path: output,
+        ext: format.target,
+        duration: duration ?? parseFfmpegDuration(run.stderr),
+      };
+    } catch (error) {
+      // Without ffmpeg, an Ogg file is still acceptable (the studio takes it
+      // too): better a lesson stored as is than a lesson lost.
+      const fallback = ["ogg", "oga", "opus"].includes(format.source) ? "ogg" : format.source;
+      if (!CONTENT_TYPES[fallback]) throw error;
+      logger.warn("telegram: conversion failed, audio kept as is", {
+        error: String(error),
+      });
+      return { path: input, ext: fallback, duration };
+    }
+  }
+  if (duration == null) {
+    // ffmpeg without an output exits with an error, but prints the duration first.
+    duration = await runFfmpeg(["-i", input])
+      .then((run) => parseFfmpegDuration(run.stderr))
+      .catch(() => null);
+  }
+  return { path: input, ext: format.target, duration };
+}
+
+/** The lesson's series: theirs, or the one to create; null if it is no longer theirs. */
+async function serieFor(draft: Draft, author: StudioAuthor): Promise<string | null> {
+  if (draft.newSerieName) return createSerieForAuthor(draft.newSerieName, author);
+  if (!draft.serieId) return null;
+  const snap = await getFirestore().collection("series").doc(draft.serieId).get();
+  return snap.exists && snap.data()?.auteurId === author.auteurId ? draft.serieId : null;
+}
+
+export const onTelegramSubmission = onDocumentCreated(
+  {
+    document: "telegramSubmissions/{submissionId}",
+    secrets: [TELEGRAM_BOT_TOKEN],
+    memory: "2GiB",
+    timeoutSeconds: 540,
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const data = snap.data() as {
+      chatId: number;
+      token: string;
+      draft: Draft;
+      status: string;
+    };
+    if (data.status !== "pending") return;
+    await snap.ref.update({ status: "processing" });
+
+    const draft = data.draft;
+    const name = draft.name ?? "";
+    const dir = await mkdtemp(join(tmpdir(), "telegram-"));
+    try {
+      const author = await authorOfToken(data.token);
+      if (!author) throw new Error("Studio link revoked in the meantime.");
+
+      const audio = await prepareAudio(draft, dir);
+      const serieId = await serieFor(draft, author);
+      const slug = await availableChiourSlug(name);
+      const audioPath = `chiourim/${slug}/audio.${audio.ext}`;
+      await bucket()
+        .file(audioPath)
+        .save(await readFile(audio.path), {
+          resumable: false,
+          metadata: { contentType: CONTENT_TYPES[audio.ext] ?? "application/octet-stream" },
+        });
+      const { mediaUrl, fileSize } = await grantDownloadUrl(audioPath);
+
+      // The same document as studioSubmitChiour (studio.ts), plus where it came from.
+      await getFirestore()
+        .collection("chiourim")
+        .doc(slug)
+        .set({
+          slug,
+          name,
+          description: draft.description,
+          auteur: author.auteurName,
+          auteurId: author.auteurId,
+          categories: draft.categories,
+          niveau: null,
+          serieId,
+          episode: serieId ? draft.episode : null,
+          audioPath,
+          mediaUrl,
+          duration: audio.duration,
+          fileSize,
+          published: false, // brouillon : publication réservée à l'admin
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedVia: "telegram",
+        });
+
+      await snap.ref.update({ status: "done", slug, doneAt: FieldValue.serverTimestamp() });
+      logger.info(`telegram: chiour ${slug} dropped off by ${author.auteurId}.`);
+      await sendReplies(data.chatId, [{ text: TEXTS.submitted(name) }]).catch(() => undefined);
+    } catch (error) {
+      logger.error(`telegram: submission ${snap.id} failed`, { error: String(error) });
+      await snap.ref.update({ status: "failed", error: String(error).slice(0, 1000) });
+      await sendReplies(data.chatId, [{ text: TEXTS.submitFailed(name) }]).catch(() => undefined);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);
