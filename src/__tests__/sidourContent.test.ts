@@ -175,6 +175,15 @@ describe.each(sidourEntries.map((entry) => [resolveFilePath(entry), entry] as co
       expect(content.sections[0].he.length).toBeGreaterThan(30);
     });
 
+    it("names the elders in Al hatsadikim, as the printed Sephardi siddur does", () => {
+      // The Edot HaMizrach export leaves "ve'al zikneihem" out (user
+      // feedback of November 24, 2026): the build puts it back.
+      const lines = blocks.flatMap((b) => b.lines).map(sansSignes);
+      const tsadikim = lines.filter((line) => line.startsWith("על הצדיקים ועל החסידים"));
+      expect(tsadikim).toHaveLength(1);
+      expect(tsadikim[0]).toContain("בית ישראל, ועל זקניהם, ועל פליטת בית סופריהם");
+    });
+
     it("n'utilise que des clés when connues du calendrier", () => {
       // Sur les blocs, sur les paragraphes, sur les fragments et sur les
       // halakhot, dans la condition (`when`) comme dans l'exception

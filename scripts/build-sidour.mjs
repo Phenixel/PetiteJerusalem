@@ -22,6 +22,7 @@ import { readFileSync, writeFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 import {
+  bareMap,
   cleanFinal,
   dropSmalls,
   fetchMerged,
@@ -226,8 +227,24 @@ function lineText(spec, segs) {
   for (const cut of spec.strip ?? []) {
     text = text.split(cut).join(" ");
   }
+  for (const add of spec.insert ?? []) {
+    text = insertBefore(text, add.before, add.he);
+  }
   if (spec.from || spec.until) text = sliceBetween(text, spec);
   return text.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Inserts `he` into `text` just before `marker`, looked up without marks
+ * (see bareMap): words the source edition leaves out of a paragraph that
+ * the printed siddur has, kept inside the paragraph rather than in a line of
+ * their own. A missing marker fails the build, like a missing `from`.
+ */
+function insertBefore(text, marker, he) {
+  const { map, bare } = bareMap(text);
+  const j = bare.indexOf(stripMarks(marker));
+  if (j < 0) throw new Error(`Repère introuvable : ${marker}`);
+  return `${text.slice(0, map[j])}${cleanFinal(he)} ${text.slice(map[j])}`;
 }
 
 /**
@@ -944,7 +961,17 @@ function amidaBlocks(src, ix, opts = {}) {
     ],
   });
 
-  blocks.push({ src, lines: [{ seg: ix.laminim }, { seg: ix.tsadikim }] });
+  // Al hatsadikim: the Edot HaMizrach export leaves out the elders, which
+  // the printed Sephardi siddur says after "beit Israel" ("ve'al
+  // zikneihem"), as the Ashkenaz and Sefard siddurim of the same export say
+  // "ve'al ziknei amekha" (user feedback of November 24, 2026).
+  blocks.push({
+    src,
+    lines: [
+      { seg: ix.laminim },
+      { seg: ix.tsadikim, insert: [{ before: "ועל פליטת", he: "וְעַל זִקְנֵיהֶם," }] },
+    ],
+  });
 
   // La bénédiction de Jérusalem. À Min'ha de Tich'a beAv, Na'hem, la
   // consolation de Sion, entre entre son corps et sa conclusion, qui change
