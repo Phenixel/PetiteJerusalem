@@ -1,5 +1,7 @@
 /**
- * The qamats qatan of כׇּל, where the source writes a plain qamats.
+ * The qamats qatan as the reader shows it: two corrections of the source.
+ *
+ * 1. The qamats qatan of כׇּל, where the source writes a plain qamats.
  *
  * Some corpora mark the qamats read "o" with its own sign, U+05C7 (the
  * Tanakh, the Tehilim, the Talmud, part of the sidour); others write the
@@ -9,12 +11,23 @@
  *
  * Only one case is marked here, the only one that has no exception: the
  * word כל with a qamats, whatever its prefixes (וְכָל, בְּכָל, מִכָּל, שֶׁכָּל,
- * דְּכָל, כָּל־...), always reads "kol". The other qamatsim read "o" (חׇכְמָה,
- * the qamats before a hataf qamats...) depend on the word and its grammar:
- * הָאֳכָלִין or לָחֳדָשִׁים keep an "a", and a rule would get them wrong.
+ * דְּכָל, כָּל־...), always reads "kol". The other qamatsim read "o" (חׇכְמָה...)
+ * depend on the word and its grammar, and a rule would get them wrong.
  *
- * The change replaces one character with another: a line keeps its length,
- * so every offset kept into it (selection, passage, bookmark) still holds.
+ * 2. The qamats before a hataf qamats, which the source marks as a qatan.
+ *
+ * The corpora that mark the qatan (Sefaria) also mark the qamats of a
+ * letter followed by a hataf qamats: בְּאׇהֳלֶךָ, צׇהֳרַיִם, נׇעֳמִי, טׇהֳרָה,
+ * מׇחֳרָת. The reading the app follows says "a" there and "o" only on the
+ * hataf qamats: be-a-o-le-kha, tsa-ho-ra-yim, Na-o-mi, ta-ho-ra. Shown in
+ * the qatan color, the "o" fell on the first letter instead of the second;
+ * users reported it on Tehilim 90, 91, 92, 95 and Vayichla'h (אׇהֳלִיבָמָה).
+ * That qatan is written back as a plain qamats. A qatan further from the
+ * hataf qamats (קׇדְקֳדוֹ, where a sheva closes the syllable) stays.
+ *
+ * Each change replaces one character with another: a line keeps its
+ * length, so every offset kept into it (selection, passage, bookmark)
+ * still holds.
  */
 
 /** Everything that belongs to a word: letters and the signs placed on them. */
@@ -38,10 +51,37 @@ const KOL = new RegExp(
 const QAMATS = String.fromCharCode(0x05b8);
 const QAMATS_QATAN = String.fromCharCode(0x05c7);
 
+/**
+ * The signs that may stand between the qatan and the next letter, or on
+ * that letter before its vowel: teamim, dagesh, meteg, rafe, shin and sin
+ * dots, upper and lower dots. Never a vowel.
+ */
+const NOT_A_VOWEL = "[\\u0591-\\u05AF\\u05BC\\u05BD\\u05BF\\u05C1\\u05C2\\u05C4\\u05C5]*";
+
+/** A qamats qatan whose very next letter carries a hataf qamats (U+05B3). */
+const QATAN_BEFORE_HATAF = new RegExp(
+  `\\u05C7(?=${NOT_A_VOWEL}[\\u05D0-\\u05EA]${NOT_A_VOWEL}\\u05B3)`,
+  "g",
+);
+
 /** The line with the qamats of כָּל written as a qamats qatan (כׇּל). */
-export function markQamatsQatan(line: string): string {
+function markKol(line: string): string {
   if (!line.includes("כ")) return line;
   return line.replace(KOL, (all, before: string, prefix: string, kaf: string, lamed: string) =>
     kaf.includes(QAMATS) ? `${before}${prefix}כ${kaf.replace(QAMATS, QAMATS_QATAN)}ל${lamed}` : all,
   );
+}
+
+/** The line with the qatan before a hataf qamats written as a plain qamats. */
+export function unmarkQatanBeforeHatafQamats(line: string): string {
+  if (!line.includes(QAMATS_QATAN)) return line;
+  return line.replace(QATAN_BEFORE_HATAF, QAMATS);
+}
+
+/**
+ * The line with its qamatsim as the reader shows them: כָּל written כׇּל, and
+ * the qatan before a hataf qamats written as a plain qamats.
+ */
+export function markQamatsQatan(line: string): string {
+  return unmarkQatanBeforeHatafQamats(markKol(line));
 }

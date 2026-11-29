@@ -4037,8 +4037,13 @@ the Halakha, the Moussar, part of the sidour) get it for the one case that
 has no exception: the word כל, whatever its prefixes (וְכׇל, בְּכׇל, מִכׇּל),
 is written כׇּל on loading (`services/qamatsQatan.ts`, held by
 `qamatsQatan.test.ts`), which also makes the phonetics say "kol". The other
-cases depend on grammar (הָאֳכָלִין keeps its "a" before a hataf qamats), and
-are left as the source writes them.
+cases depend on grammar, and are left as the source writes them, with one
+exception the other way: the texts that do mark the qatan (Sefaria) also mark
+the qamats of a letter followed by a hataf qamats (בְּאׇהֳלֶךָ, צׇהֳרַיִם,
+נׇעֳמִי). The reading the app follows says "a" there and "o" on the hataf
+qamats only (הָאֳכָלִין, "be-a-o-le-kha"), so that qatan is written back as a
+plain qamats on loading, by the same file. Left in the qatan color, the "o"
+showed on the wrong letter.
 
 ### Selectable fonts apply only to reading
 
