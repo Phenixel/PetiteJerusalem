@@ -14,13 +14,14 @@ Two problems with the fonts as published, both fixed here:
    מָֽ). Taamey Frank CLM (Culmus project) carries the Biblical Hebrew layout
    logic of SBL Hebrew and leaves room between them: it becomes the fallback.
 
-The qamats qatan is also made a color glyph (COLR v0): a single layer, a
-copy of its outline, painted with entry 0 of the palette. The page sets
-that entry to the theme color with @font-palette-values (useTheme.ts); a
-browser that cannot override it paints it in INK, the default theme ink.
+The two vowels with a qamats that are read "o", the qamats qatan and the
+hataf qamats (U+05B3), are also made color glyphs (COLR v0): a single
+layer, a copy of the outline, painted with entry 0 of the palette. The page
+sets that entry to the theme color with @font-palette-values (useTheme.ts);
+a browser that cannot override it paints them in INK, the default theme ink.
 
 Each source is downloaded, checked against its SHA-256, modified, renamed
-and written as woff2. Run it again only to change a source or STEM_EM:
+and written as woff2. Run it again only to change a source, STEM_EM or O_VOWELS:
 
     pip install fonttools brotli
     python3 scripts/hebrew-fonts.py
@@ -49,7 +50,11 @@ OUT = os.path.join(ROOT, "public", "fonts")
 # How much longer the stem of the qamats qatan gets, in em.
 STEM_EM = 0.1
 
-# The color of the qamats qatan where the page does not set it: the ink of
+# The vowels drawn in the theme color: the qamats qatan and the hataf qamats,
+# the two signs with a qamats that are read "o".
+O_VOWELS = (0x05C7, 0x05B3)
+
+# The color of those vowels where the page does not set it: the ink of
 # the default theme ("sunset", --color-primary in main.css).
 INK = (0xD4, 0x6D, 0x01)
 
@@ -116,8 +121,8 @@ HEBREW = (
 
 NOTE = (
     "Modified by Petite Jerusalem: the stem of the qamats qatan (U+05C7) is "
-    f"{STEM_EM} em longer, to tell it from the qamats, and it is a color "
-    "glyph (COLR) painted with the first palette entry."
+    f"{STEM_EM} em longer, to tell it from the qamats; it and the hataf qamats "
+    "(U+05B3) are color glyphs (COLR) painted with the first palette entry."
 )
 
 
@@ -154,36 +159,46 @@ def lengthen_qatan(font: TTFont) -> None:
     glyph.recalcBounds(glyf)
 
 
-def color_qatan(font: TTFont) -> None:
-    """Paints the qamats qatan with palette entry 0 (COLR v0).
+def color_o_vowels(font: TTFont) -> None:
+    """Paints the vowels read "o" that look like an "a" with palette entry 0.
 
-    The layer is a copy of the glyph (with its variations in a variable
+    Two signs, both COLR v0 with a single layer: the qamats qatan (U+05C7)
+    and the hataf qamats (U+05B3). The hataf qamats is always read "o"
+    (קֳדָשִׁים, חֳדָשִׁים, הָאֳכָלִין, בְּאָהֳלֶךָ), yet it carries a qamats: in
+    the theme color it shows where the "o" falls, the letter after a qamats
+    read "a" included.
+
+    Each layer is a copy of the glyph (with its variations in a variable
     font), not the glyph itself: a base glyph that is its own layer is not
     drawn the same way everywhere.
     """
-    name = font.getBestCmap()[0x05C7]
-    ink = f"{name}.ink"
+    cmap = font.getBestCmap()
+    names = [cmap[code] for code in O_VOWELS]
     # Read every table that counts glyphs before the count changes.
     for tag in ("glyf", "hmtx", "gvar", "HVAR", "post"):
         if tag in font:
             font[tag]
     order = list(font.getGlyphOrder())
     glyf = font["glyf"]
-    glyf[ink] = copy.deepcopy(glyf[name])
-    font["hmtx"][ink] = font["hmtx"][name]
-    if "gvar" in font:
-        font["gvar"].variations[ink] = copy.deepcopy(font["gvar"].variations.get(name, []))
-    if "HVAR" in font:
-        hvar = font["HVAR"].table
-        for mapping in (hvar.AdvWidthMap, hvar.LsbMap, hvar.RsbMap):
-            if mapping is not None:
-                mapping.mapping[ink] = mapping.mapping[name]
-        if hvar.AdvWidthMap is None:
-            sys.exit("HVAR without a glyph mapping, not handled")
-    order.append(ink)
+    layers = {}
+    for name in names:
+        ink = f"{name}.ink"
+        glyf[ink] = copy.deepcopy(glyf[name])
+        font["hmtx"][ink] = font["hmtx"][name]
+        if "gvar" in font:
+            font["gvar"].variations[ink] = copy.deepcopy(font["gvar"].variations.get(name, []))
+        if "HVAR" in font:
+            hvar = font["HVAR"].table
+            for mapping in (hvar.AdvWidthMap, hvar.LsbMap, hvar.RsbMap):
+                if mapping is not None:
+                    mapping.mapping[ink] = mapping.mapping[name]
+            if hvar.AdvWidthMap is None:
+                sys.exit("HVAR without a glyph mapping, not handled")
+        order.append(ink)
+        layers[name] = [(ink, 0)]
     font.setGlyphOrder(order)
     glyf.glyphOrder = order
-    font["COLR"] = buildCOLR({name: [(ink, 0)]}, version=0)
+    font["COLR"] = buildCOLR(layers, version=0)
     font["CPAL"] = buildCPAL([[tuple(c / 255 for c in INK) + (1.0,)]])
 
 
@@ -221,7 +236,7 @@ def main() -> None:
         if to_hebrew:
             subset_hebrew(font)
         lengthen_qatan(font)
-        color_qatan(font)
+        color_o_vowels(font)
         rename(font, family)
         font.flavor = "woff2"
         path = os.path.join(OUT, out)

@@ -20,7 +20,9 @@
  * letter followed by a hataf qamats: בְּאׇהֳלֶךָ, צׇהֳרַיִם, נׇעֳמִי, טׇהֳרָה,
  * מׇחֳרָת. The reading the app follows says "a" there and "o" only on the
  * hataf qamats: be-a-o-le-kha, tsa-ho-ra-yim, Na-o-mi, ta-ho-ra. Shown in
- * the qatan color, the "o" fell on the first letter instead of the second;
+ * the qatan color, the "o" fell on the first letter instead of the second
+ * (the reading fonts draw the hataf qamats in that color too, so the "o"
+ * now shows on the second letter only);
  * users reported it on Tehilim 90, 91, 92, 95 and Vayichla'h (אׇהֳלִיבָמָה).
  * That qatan is written back as a plain qamats. A qatan further from the
  * hataf qamats (קׇדְקֳדוֹ, where a sheva closes the syllable) stays.
