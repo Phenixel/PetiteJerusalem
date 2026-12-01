@@ -22,6 +22,7 @@ import { readFileSync, writeFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 import {
+  bareMap,
   cleanFinal,
   dropSmalls,
   fetchMerged,
@@ -83,14 +84,28 @@ const PARNASSA =
 
 /**
  * The yehi ratson for tikkun habrit (the drops of seed lost), said in Teka
- * beshofar. Neither the siddur export nor Sefaria carries it; text of Rabbi
- * Meir Poppers' Or Tzadikim (siman 2, Shaar haTefila 41), as quoted by Kav
- * Halacha, unvocalized like its source. It ends here before its own closing
- * ("barukh ata... mekabets nidhei amo Yisrael"), which is the blessing's
- * regular closing, said right after it.
+ * beshofar. Neither the siddur export nor Sefaria carries it. Vocalized text
+ * as a user sent it on November 24, 2026, from a printed Sephardi siddur
+ * (not checked here against a printed edition); it replaced the unvocalized
+ * text of the Or Tzadikim that 4.0.1 carried, at the owner's choice. The
+ * divine name is written as everywhere else in the sidour, without the
+ * combined name of the kavanot. It ends here before the blessing's regular
+ * closing ("barukh ata... mekabets nidhei amo Yisrael"), said right after it.
  */
 const TIKOUN_HABRIT =
-  "יהי רצון מלפניך ה' אלהי ואלהינו ואלהי אבותינו אלהי אברהם אלהי יצחק ואלהי יעקב שכל טיפה וטיפה שיצאה ממני שלא במקום מצוה הן באונס הן ברצון, בין בשוגג בין במזיד, בין ער בין ישן, בין במתכוין בין שלא במתכוין שתחזירם למקום הקדושה למען שמך הגדול והקדוש היוצא מפסוק חיל בלע ויקיאנו והטוב בעיניך עשה.";
+  "יְהִי רָצוֹן מִלְּפָנֶיךָ יְהֹוָה אֱלֹהֵינוּ וֵאלֹהֵי אֲבוֹתֵינוּ, שֶׁכָּל טִפָּה וְטִפָּה שֶׁל זֶרַע שֶׁיָּצְאָה מִמֶּנִּי לְבַטָּלָה, בֵּין בְּאוֹנֶס בֵּין בְּרָצוֹן, בֵּין בְּשׁוֹגֵג בֵּין בְּמֵזִיד, בֵּין עֵר בֵּין יָשֵׁן, בֵּין עַל יָדִי בֵּין עַל יְדֵי אֲחֵרִים, שֶׁלֹּא בִּמְקוֹם מִצְוָה, עֲשֵׂה לְמַעַן שִׁמְךָ הַגָּדוֹל וְהַנּוֹרָא הַיּוֹצֵא מִפָּסוּק חַיִל בָּלַע וַיְקִיאֶנּוּ (חַב״וּ), שֶׁתַּחֲזִירֵם לִמְקוֹמָם בִּמְקוֹם הַקּוֹדֶשׁ:";
+
+/**
+ * "Ribono shel olam, hatati aviti ufashati", the confession and prayer for
+ * livelihood that some add inside Shema kolenu on the days when tachanun is
+ * said, in every 'Amida (owner's choice, November 29, 2026). Vocalized text
+ * as a user sent it on November 24, 2026 (not checked here against a
+ * printed edition), without its heading and without the kavana note in
+ * parentheses, which is not said; the divine name as everywhere else in
+ * the sidour.
+ */
+const RIBONO_PARNASSA =
+  "רִבּוֹנוֹ שֶׁל עוֹלָם, חָטָאתִי עָוִיתִי וּפָשַׁעְתִּי לְפָנֶיךָ. יְהִי רָצוֹן מִלְּפָנֶיךָ שֶׁתִּמְחוֹל וְתִסְלַח וּתְכַפֵּר לִי עַל כָּל מַה שֶּׁחָטָאתִי וְשֶׁעָוִיתִי וְשֶׁפָּשַׁעְתִּי לְפָנֶיךָ מִיּוֹם שֶׁנִּבְרֵאתִי עַד הַיּוֹם הַזֶּה. וִיהִי רָצוֹן מִלְּפָנֶיךָ יְהֹוָה אֱלֹהֵינוּ וֵאלֹהֵי אֲבוֹתֵינוּ שֶׁתַּזְמִין פַּרְנָסָתֵינוּ וּמְזוֹנוֹתֵינוּ לִי וּלְכָל אַנְשֵׁי בֵיתִי הַיּוֹם וּבְכָל יוֹם וָיוֹם בְּרֶוַח וְלֹא בְצִמְצוּם, בְּכָבוֹד וְלֹא בְבִזּוּי, בְּנַחַת וְלֹא בְצַעַר, וְלֹא אֶצְטָרֵךְ לְמַתְּנוֹת בָּשָׂר וָדָם, וְלֹא לִידֵי הַלְוָאָתָם אֶלָּא מִיָּדְךָ הָרְחָבָה הַפְּתוּחָה וְהַמְּלֵאָה, בִּזְכוּת שִׁמְךָ הַגָּדוֹל הַמְמוּנֶּה עַל הַפַּרְנָסָה:";
 
 /**
  * Les fichiers de textes que l'application sert déjà (public/texts), lus une
@@ -226,8 +241,24 @@ function lineText(spec, segs) {
   for (const cut of spec.strip ?? []) {
     text = text.split(cut).join(" ");
   }
+  for (const add of spec.insert ?? []) {
+    text = insertBefore(text, add.before, add.he);
+  }
   if (spec.from || spec.until) text = sliceBetween(text, spec);
   return text.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Inserts `he` into `text` just before `marker`, looked up without marks
+ * (see bareMap): words the source edition leaves out of a paragraph that
+ * the printed siddur has, kept inside the paragraph rather than in a line of
+ * their own. A missing marker fails the build, like a missing `from`.
+ */
+function insertBefore(text, marker, he) {
+  const { map, bare } = bareMap(text);
+  const j = bare.indexOf(stripMarks(marker));
+  if (j < 0) throw new Error(`Repère introuvable : ${marker}`);
+  return `${text.slice(0, map[j])}${cleanFinal(he)} ${text.slice(map[j])}`;
 }
 
 /**
@@ -908,9 +939,9 @@ function amidaBlocks(src, ix, opts = {}) {
             he: TIKOUN_HABRIT,
             muted: true,
             rubric: R(
-              "Certains ajoutent ici le yehi ratson du tikoun habrit (Or tsadikim)\u00a0:",
-              "Some add here the yehi ratzon for tikkun habrit (Or Tzadikim):",
-              "יש מוסיפים כאן יהי רצון לתיקון הברית (אור צדיקים):",
+              "Certains ajoutent ici le yehi ratson du tikoun habrit\u00a0:",
+              "Some add here the yehi ratzon for tikkun habrit:",
+              "יש מוסיפים כאן יהי רצון לתיקון הברית:",
             ),
           },
           { seg: ix.teka, from: "ברוך אתה", tight: true },
@@ -944,7 +975,17 @@ function amidaBlocks(src, ix, opts = {}) {
     ],
   });
 
-  blocks.push({ src, lines: [{ seg: ix.laminim }, { seg: ix.tsadikim }] });
+  // Al hatsadikim: the Edot HaMizrach export leaves out the elders, which
+  // the printed Sephardi siddur says after "beit Israel" ("ve'al
+  // zikneihem"), as the Ashkenaz and Sefard siddurim of the same export say
+  // "ve'al ziknei amekha" (user feedback of November 24, 2026).
+  blocks.push({
+    src,
+    lines: [
+      { seg: ix.laminim },
+      { seg: ix.tsadikim, insert: [{ before: "ועל פליטת", he: "וְעַל זִקְנֵיהֶם," }] },
+    ],
+  });
 
   // La bénédiction de Jérusalem. À Min'ha de Tich'a beAv, Na'hem, la
   // consolation de Sion, entre entre son corps et sa conclusion, qui change
@@ -1005,29 +1046,43 @@ function amidaBlocks(src, ix, opts = {}) {
           ],
         }
       : { parts: [{ seg: ix.shemaKolenu }, { seg: ix.kiAta }] };
-  // The prayer for livelihood, which some insert into Shema kolenu between
-  // "tefilot vetahanounim ata" and "oumilefanekha malkenou": at Shacharit
-  // only (`opts.parnassa`). The paragraph is cut there, the prayer set back
-  // between its two halves (feedback of November 5, 2026).
-  const kolenuLines = opts.parnassa
-    ? [
-        { seg: ix.shemaKolenu, until: "ומלפניך מלכנו" },
-        {
-          he: PARNASSA,
-          muted: true,
-          rubric: R(
-            "Certains ajoutent ici la prière pour la subsistance\u00a0:",
-            "Some add here the prayer for livelihood:",
-            "יש מוסיפים כאן תפילה על הפרנסה:",
-          ),
-        },
-        {
-          ...shemaKolenu,
-          parts: [{ seg: ix.shemaKolenu, from: "ומלפניך מלכנו" }, ...shemaKolenu.parts.slice(1)],
-          tight: true,
-        },
-      ]
-    : [shemaKolenu];
+  // The prayers for livelihood, which some insert into Shema kolenu between
+  // "tefilot vetahanounim ata" and "oumilefanekha malkenou". The paragraph
+  // is cut there, the prayers set back between its two halves. "Ata hou"
+  // at Shacharit only (`opts.parnassa`, feedback of November 5, 2026);
+  // "Ribono shel olam" in every 'Amida, on the days when tachanun is said
+  // (feedback of November 24, 2026). That day is said by the rubric rather
+  // than by a `when`: Arvit has no tachanun key of its own.
+  const kolenuLines = [
+    { seg: ix.shemaKolenu, until: "ומלפניך מלכנו" },
+    ...(opts.parnassa
+      ? [
+          {
+            he: PARNASSA,
+            muted: true,
+            rubric: R(
+              "Certains ajoutent ici la prière pour la subsistance\u00a0:",
+              "Some add here the prayer for livelihood:",
+              "יש מוסיפים כאן תפילה על הפרנסה:",
+            ),
+          },
+        ]
+      : []),
+    {
+      he: RIBONO_PARNASSA,
+      muted: true,
+      rubric: R(
+        "Les jours où l'on dit Ta'hanoun, certains ajoutent ici «\u00a0Ribono chel olam\u00a0», pour le pardon et la subsistance\u00a0:",
+        "On days when Tachanun is said, some add here “Ribono shel olam”, for forgiveness and livelihood:",
+        "בימים שאומרים בהם תחנון, יש מוסיפים כאן:",
+      ),
+    },
+    {
+      ...shemaKolenu,
+      parts: [{ seg: ix.shemaKolenu, from: "ומלפניך מלכנו" }, ...shemaKolenu.parts.slice(1)],
+      tight: true,
+    },
+  ];
   blocks.push({
     src,
     halakha: ix.anenouYahid !== undefined ? [{ ...HALAKHA.anenou, when: "taanit" }] : undefined,
