@@ -4007,20 +4007,23 @@ their Latin letters. The files are built by `scripts/hebrew-fonts.py`, and
 the license is `public/fonts/hebrew-reading-fonts.LICENSE.txt`. Two
 reasons:
 
-- **The qamats qatan shows.** The qamats read "o" (U+05C7, כׇּל, חׇכְמָה) is
+- **The vowels read "o" show.** The qamats read "o" (U+05C7, כׇּל, חׇכְמָה) is
   drawn by every published font within a few hundredths of an em of the
   qamats: on a phone, nothing tells them apart. Its stem is made 0.1 em
   longer, the way printed siddurim mark it, and it is drawn in the theme
-  ink (`--color-primary`); no other glyph changes. Wrapping the sign in an
+  ink (`--color-primary`). The hataf qamats (U+05B3, קֳדָם, צָהֳרַיִם) is
+  always read "o", so it is drawn in the same ink: once readers learn that
+  the color means "o", every "o" carries it. No other glyph changes. Wrapping the sign in an
   element to color it is not an option: Safari, hence the iOS app, then
-  detaches it from its letter. The glyph is therefore a color glyph of the
+  detaches it from its letter. Both glyphs are therefore color glyphs of the
   font itself (COLR), painted with the first entry of its palette;
   `useTheme.ts` sets that entry to the theme ink with
   `@font-palette-values --pj-qatan`, written with the color itself since a
   descriptor cannot read a CSS variable, and `main.css` puts the palette
   on the root. Before that rule exists (prerendered page) or where palettes
   are not supported, the font paints it in the ink of the default theme.
-  The list of families in the palette is held by `qatanColor.test.ts`.
+  The list of families in the palette is held by `qatanColor.test.ts`, and
+  `oVowelColor.test.ts` checks that each built font paints both vowels.
 - **A te'am does not run into the vowel.** None of the three fonts draws
   the teamim, so a cantillated word falls back to another font. Noto Serif
   Hebrew, the fallback until now, set a vowel and a te'am under the same
@@ -4037,8 +4040,13 @@ the Halakha, the Moussar, part of the sidour) get it for the one case that
 has no exception: the word כל, whatever its prefixes (וְכׇל, בְּכׇל, מִכׇּל),
 is written כׇּל on loading (`services/qamatsQatan.ts`, held by
 `qamatsQatan.test.ts`), which also makes the phonetics say "kol". The other
-cases depend on grammar (הָאֳכָלִין keeps its "a" before a hataf qamats), and
-are left as the source writes them.
+cases depend on grammar, and are left as the source writes them, with one
+exception the other way: the texts that do mark the qatan (Sefaria) also mark
+the qamats of a letter followed by a hataf qamats (בְּאׇהֳלֶךָ, צׇהֳרַיִם,
+נׇעֳמִי). The reading the app follows says "a" there and "o" on the hataf
+qamats only (בְּאָהֳלֶךָ, "be-a-o-le-kha"), so that qatan is written back as a
+plain qamats on loading, by the same file, and the color falls on the hataf
+qamats. Left in the qatan color, the "o" showed on the wrong letter.
 
 ### Selectable fonts apply only to reading
 
