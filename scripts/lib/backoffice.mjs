@@ -7,6 +7,7 @@
  * exactement celle qu'écrirait AdminAnnouncementEditPage, un chiour ajouté
  * ici est celui que déposerait le studio d'un auteur. Voir docs/backoffice-cli.md.
  */
+import { createHmac } from "node:crypto";
 import { splitReleaseNotes } from "../release-notes.mjs";
 
 /** Les natures d'une information, et les mots acceptés pour chacune. */
@@ -450,6 +451,25 @@ export function searchCatalog(catalog, term) {
 /** L'adresse publique du studio d'un auteur, pour un lien secret. */
 export function studioLink(token) {
   return `https://petite-jerusalem.fr/studio/${token}`;
+}
+
+/**
+ * The link that ties an author to the Telegram bot: their studio link's
+ * token passed to /start (64 hex characters, the most Telegram forwards).
+ * See docs/telegram.md.
+ */
+export function telegramLink(botUsername, token) {
+  return `https://t.me/${botUsername}?start=${token}`;
+}
+
+/**
+ * The Telegram webhook secret, derived from the bot token. The same
+ * derivation lives in functions/src/telegramFlow.ts (webhookSecret), which
+ * checks it on each call; src/__tests__/telegramFlow.test.ts keeps both in
+ * agreement.
+ */
+export function telegramWebhookSecret(botToken) {
+  return createHmac("sha256", "petite-jerusalem/telegram-webhook").update(botToken).digest("hex");
 }
 
 /**

@@ -432,6 +432,8 @@ service cloud.firestore {
         && (!('days' in request.resource.data) || (request.resource.data.days is map && request.resource.data.days.size() <= 4000));
     }
 
-    // Toute autre collection : accès refusé par défaut (pas de règle catch-all).
+    // Any other collection: access denied by default (no catch-all rule).
+    // So are the authors' Telegram bot collections (telegramChats,
+    // telegramSubmissions, config): admin SDK only, see docs/telegram.md.
   }
 }
