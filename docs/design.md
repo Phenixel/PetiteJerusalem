@@ -545,12 +545,14 @@ sees their dashboard, as in the app, and none of this.
 
 ### The site offers the app, once
 
-On the website, a window offers the app a few seconds after arriving
-(`AppDownloadPrompt.vue`): the sidour drawn, « Petite Jérusalem dans votre
-poche », one sentence, the store buttons of the device (the App Store on an
-iPhone, Google Play on Android, both on a computer) and « Plus tard ».
+On the website opened on a phone or a tablet, a window offers the app a few
+seconds after arriving (`AppDownloadPrompt.vue`): the sidour drawn,
+« Petite Jérusalem dans votre poche », one sentence, the store button of the
+device (the App Store on an iPhone or an iPad, Google Play on Android) and
+« Plus tard ».
 
-- It waits for the consent banner to be answered, and never shows in the app.
+- It waits for the consent banner to be answered, and never shows in the app
+  nor on a computer (the footer keeps the store buttons there).
 - Once: « Plus tard » or the veil sends it away for sixty days; a store
   opened, for good.
 - Never to a crawler: the page reads the same for the search engines.

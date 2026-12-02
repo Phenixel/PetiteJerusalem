@@ -31,13 +31,26 @@ export const appPromptStore = devicePreference<AppPromptState>(
 /** Crawlers and test browsers read the page as it is, without the window. */
 const ROBOT = /bot|crawl|spider|slurp|lighthouse|headless/i;
 
-/** Whether the window may come, given what the device remembers. */
+/**
+ * Whether the visitor is on a phone or a tablet, the devices the app installs
+ * on. A computer never sees the window: the store buttons stay in the footer.
+ * iPadOS 13+ gives the user agent of a Mac; only its touch screen tells it
+ * apart (same reading as storesForUserAgent).
+ */
+export function isMobileDevice(userAgent: string, touchPoints = 0): boolean {
+  if (/android|iphone|ipad|ipod|mobile/i.test(userAgent)) return true;
+  return /macintosh/i.test(userAgent) && touchPoints > 1;
+}
+
+/** Whether the window may come, given the device and what it remembers. */
 export function appPromptDue(
   state: AppPromptState | null,
   now: number,
   userAgent: string,
+  touchPoints = 0,
 ): boolean {
   if (ROBOT.test(userAgent)) return false;
+  if (!isMobileDevice(userAgent, touchPoints)) return false;
   if (state?.done) return false;
   return state?.snoozedAt === undefined || now - state.snoozedAt >= APP_PROMPT_SNOOZE_MS;
 }
