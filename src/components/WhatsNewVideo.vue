@@ -107,6 +107,30 @@ async function play(): Promise<void> {
   }
 }
 
+/**
+ * The metadata is there, the data is not: ask for the video, or it never
+ * comes.
+ *
+ * WebKit does not honour `preload="auto"`: the element reads the metadata of
+ * the file, then goes idle and waits to be played before it fetches one
+ * second of media. Calling `play()` only from `onReady` therefore waited for
+ * data that nothing would go and get, and the wait ran out on a video that
+ * was there for the asking. Every launch that ran out on v4.0.2, the first
+ * release to report how far the load got (#419), says exactly that:
+ * `ready_state: 1` (HAVE_METADATA), `network_state: 1` (NETWORK_IDLE) and
+ * `buffered_seconds: 0`, so nothing was in flight, which is neither a request
+ * that answered nothing (`network_state` 2 or 3) nor a download too slow to
+ * finish (which keeps buffering seconds). Asking here starts the fetch.
+ *
+ * The screen still only appears once the video can play (`onReady`,
+ * `onPlaying`): a video that really does not come still shows nothing.
+ */
+function onMetadata(): void {
+  if (ready.value) return;
+  if (passage && video.value) video.value.currentTime = passage.start;
+  void play();
+}
+
 function onReady(): void {
   if (ready.value) return;
   ready.value = true;
@@ -116,6 +140,10 @@ function onReady(): void {
 }
 
 function onPlaying(): void {
+  // It is playing: the screen shows and the wait is over, whichever events
+  // the webview sent to get here.
+  ready.value = true;
+  window.clearTimeout(giveUp);
   if (started) return;
   started = true;
   analyticsService.capture("whats_new_video_started", {
@@ -308,6 +336,7 @@ onBeforeUnmount(() => {
         :poster="poster"
         playsinline
         preload="auto"
+        @loadedmetadata="onMetadata"
         @loadeddata="onReady"
         @canplay="onReady"
         @progress="onProgress"
