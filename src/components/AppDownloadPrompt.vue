@@ -1,15 +1,16 @@
 <script setup lang="ts">
 /**
- * On the website, a window that offers the app, once, a few seconds after the
- * visitor arrives (docs/design.md, « The site offers the app, once »).
+ * On the website opened on a phone or a tablet, a window that offers the app,
+ * once, a few seconds after the visitor arrives (docs/design.md, « The site
+ * offers the app, once »).
  *
- * - Never in the app, never to a crawler (the page must read the same for
+ * - Never in the app, never on a computer, never to a crawler (the page must read the same for
  *   the search engines), never on top of the consent banner: it waits for
  *   the visitor's answer to it.
  * - Once: closed with « Plus tard », it comes back after sixty days at the
  *   earliest; a store opened, never again.
- * - The stores offered follow the device (detectStores): the iPhone sees the
- *   App Store, Android Google Play, a computer both.
+ * - The stores offered follow the device (detectStores): the iPhone and the
+ *   iPad see the App Store, Android Google Play.
  *
  * It carries the sidour drawn, as the cards of the app do, rather than an
  * icon.
@@ -39,7 +40,12 @@ if (
   !isNativeApp &&
   typeof navigator !== "undefined" &&
   !navigator.webdriver &&
-  appPromptDue(appPromptStore.read(), Date.now(), navigator.userAgent)
+  appPromptDue(
+    appPromptStore.read(),
+    Date.now(),
+    navigator.userAgent,
+    navigator.maxTouchPoints ?? 0,
+  )
 ) {
   // Waits for the consent banner to be answered, and for no first-run tour.
   watch(
