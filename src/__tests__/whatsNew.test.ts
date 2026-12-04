@@ -361,3 +361,50 @@ describe("the wait for a video that is slow to come", () => {
     }
   });
 });
+
+describe("a webview that waits to be asked", () => {
+  /**
+   * WebKit does not honour `preload="auto"`: the element reads the metadata of
+   * the file, then goes idle and waits to be played before it fetches one
+   * second of media. Waiting for `loadeddata` or `canplay` to call `play()`
+   * therefore waited for data nothing would go and get: on v4.0.2, the first
+   * release to report how far the load got, every launch that ran out said
+   * `ready_state: 1`, `network_state: 1` and `buffered_seconds: 0` (17
+   * launches, 7 readers, 14 days), while the Android app, which honours
+   * `preload`, played it. So the video is asked for as soon as its metadata is
+   * there (see docs/design.md, "The site must serve it cacheable").
+   */
+  it("asks for the video as soon as its metadata is there", async () => {
+    const { useWhatsNew } = await import("../composables/useWhatsNew");
+    useWhatsNew().replayWhatsNew();
+    const shown = await mountVideo("/aide");
+    const play = vi.spyOn(shown.video, "play").mockResolvedValue();
+    shown.video.dispatchEvent(new Event("loadedmetadata"));
+    expect(play).toHaveBeenCalled();
+    shown.unmount();
+    useWhatsNew().closeWhatsNew(true);
+  });
+
+  it("stops the wait once the video plays, whatever the webview sent", async () => {
+    vi.useFakeTimers();
+    try {
+      const { analyticsService } = await import("../services/analyticsService");
+      const capture = vi.spyOn(analyticsService, "capture").mockImplementation(() => {});
+      const { useWhatsNew } = await import("../composables/useWhatsNew");
+      useWhatsNew().replayWhatsNew();
+      const shown = await mountVideo("/aide");
+      vi.spyOn(shown.video, "play").mockResolvedValue();
+      shown.video.dispatchEvent(new Event("loadedmetadata"));
+      shown.video.dispatchEvent(new Event("playing"));
+      vi.advanceTimersByTime(60000);
+      expect(capture).not.toHaveBeenCalledWith(
+        "whats_new_video_closed",
+        expect.objectContaining({ error_source: "timeout" }),
+      );
+      shown.unmount();
+      useWhatsNew().closeWhatsNew(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
