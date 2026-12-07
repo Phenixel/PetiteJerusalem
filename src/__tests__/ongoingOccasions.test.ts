@@ -56,9 +56,10 @@ describe("what is going on now", () => {
         ? [occasion.from?.toISOString(), occasion.until?.toISOString()]
         : null;
     };
-    // Monday 7 December 2026 in Paris: from sunset (16:54) to midnight (0:43).
+    // Monday 7 December 2026 in Paris: from nightfall (17:48), not sunset
+    // (16:54), to midnight (0:43).
     expect(window("2026-12-07T10:00:00Z")).toEqual([
-      "2026-12-07T15:54:00.000Z",
+      "2026-12-07T16:48:00.000Z",
       "2026-12-07T23:43:00.000Z",
     ]);
     // Still the same window during the night.

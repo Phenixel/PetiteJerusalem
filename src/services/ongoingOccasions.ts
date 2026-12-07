@@ -53,9 +53,10 @@ export type OngoingOccasion =
       beforeShabbat: Date | null;
       /**
        * When the candles may be lit this evening, as the Sidour page has it
-       * (sidourMoment.hanoukaEvening): from sunset to midnight; on a Friday,
-       * from plag hamin'ha to the Shabbat candles; on Saturday night, from
-       * the end of Shabbat. Null where the day gives no such time.
+       * (sidourMoment.hanoukaEvening): from nightfall (tseit hakokhavim) to
+       * midnight; on a Friday, from plag hamin'ha to the Shabbat candles; on
+       * Saturday night, from the end of Shabbat. Null where the day gives no
+       * such time.
        */
       from: Date | null;
       until: Date | null;
@@ -119,7 +120,8 @@ function hanoukaOf(
   const at = (key: string): Date | null => times.find((z) => z.key === key)?.date ?? null;
   const shabbatCandles =
     today.getDay() === 5 ? (restPeriodAt(place, night, "fr")?.start ?? null) : null;
-  let from = at("sunset");
+  // From nightfall (tseit hakokhavim, Shulchan Arukh 672:1), not sunset.
+  let from = at("tzeit") ?? at("sunset");
   let until = at("chatzotNight");
   if (today.getDay() === 5) {
     // A Friday: lit by day, before the Shabbat candles.
