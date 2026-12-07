@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../icons/AppIcon.vue";
 import { useConfirm } from "../../composables/useConfirm";
 import { useOverlay } from "../../composables/useOverlayStack";
+import { lockPageScroll } from "../../composables/usePageScrollLock";
 import {
   clearTable,
   closeTableSheet,
@@ -141,23 +142,23 @@ watch(
   },
 );
 
-// Le défilement de la page s'arrête derrière le panneau, et le clavier y
-// entre ; il revient à ce qui l'avait à la fermeture.
+// The page stops scrolling behind the sheet (the shared lock, see
+// usePageScrollLock: a confirmation opened over the sheet no longer leaves
+// the page locked), and the keyboard goes into it.
 const panel = ref<HTMLElement | null>(null);
-let overflowBefore: string | null = null;
+let releaseScroll: (() => void) | null = null;
 let focusedBefore: HTMLElement | null = null;
 watch(
   sheetOpen,
   async (open) => {
-    if (open && overflowBefore === null) {
-      overflowBefore = document.documentElement.style.overflow;
-      document.documentElement.style.overflow = "hidden";
+    if (open && !releaseScroll) {
+      releaseScroll = lockPageScroll();
       focusedBefore = document.activeElement as HTMLElement | null;
       await nextTick();
       panel.value?.focus();
-    } else if (!open && overflowBefore !== null) {
-      document.documentElement.style.overflow = overflowBefore;
-      overflowBefore = null;
+    } else if (!open && releaseScroll) {
+      releaseScroll();
+      releaseScroll = null;
       focusedBefore?.focus?.();
       focusedBefore = null;
     }
@@ -167,7 +168,8 @@ watch(
 onMounted(() => window.addEventListener("keydown", onKeydown));
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
-  if (overflowBefore !== null) document.documentElement.style.overflow = overflowBefore;
+  releaseScroll?.();
+  releaseScroll = null;
 });
 
 // --- Téléphone : tirer le panneau vers le bas le referme ---

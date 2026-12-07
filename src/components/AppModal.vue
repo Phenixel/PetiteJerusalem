@@ -2,6 +2,7 @@
 import { inject, nextTick, onBeforeUnmount, ref, toRef, watch } from "vue";
 import { routeLocationKey } from "vue-router";
 import { useOverlay } from "../composables/useOverlayStack";
+import { lockPageScroll } from "../composables/usePageScrollLock";
 
 /**
  * L'enveloppe commune des fenêtres modales.
@@ -97,22 +98,22 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 /**
- * Verrou du défilement, compté : deux fenêtres ouvertes l'une sur l'autre ne
- * doivent pas rendre le défilement à la fermeture de la première, et ce qui
- * était posé avant (l'introduction bloque déjà le document) est rendu tel quel.
+ * The page stays still behind the window (usePageScrollLock): the lock is
+ * shared with the sheets, the tips and the video, so two windows open one
+ * over the other, closed in any order, give the scrolling back only once the
+ * last one is gone.
  */
-let locked = false;
+let releaseScroll: (() => void) | null = null;
 watch(
   () => props.open,
   (open) => {
-    if (open && !locked) {
-      locked = true;
+    if (open && !releaseScroll) {
       previouslyFocused = document.activeElement as HTMLElement | null;
-      lockScroll();
+      releaseScroll = lockPageScroll();
       void focusInitial();
-    } else if (!open && locked) {
-      locked = false;
-      unlockScroll();
+    } else if (!open && releaseScroll) {
+      releaseScroll();
+      releaseScroll = null;
       previouslyFocused?.focus?.();
       previouslyFocused = null;
     }
@@ -120,7 +121,8 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => {
-  if (locked) unlockScroll();
+  releaseScroll?.();
+  releaseScroll = null;
 });
 
 // Une navigation pendant que la fenêtre est ouverte (retour matériel, lien,
@@ -136,24 +138,6 @@ if (route) {
 }
 
 useOverlay(toRef(props, "open"), close);
-</script>
-
-<script lang="ts">
-let scrollLocks = 0;
-let overflowBefore = "";
-
-function lockScroll(): void {
-  if (scrollLocks++ === 0) {
-    overflowBefore = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-  }
-}
-
-function unlockScroll(): void {
-  if (scrollLocks > 0 && --scrollLocks === 0) {
-    document.documentElement.style.overflow = overflowBefore;
-  }
-}
 </script>
 
 <template>

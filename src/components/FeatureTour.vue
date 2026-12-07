@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useFeatureTips, type FeatureTipId } from "../composables/useFeatureTips";
 import { isOnboardingOpen } from "../composables/useOnboarding";
 import { hasOpenOverlay, pushOverlay } from "../composables/useOverlayStack";
+import { lockPageScroll } from "../composables/usePageScrollLock";
 import { analyticsService } from "../services/analyticsService";
 
 /**
@@ -130,6 +131,8 @@ let target: HTMLElement | null = null;
 let timers: number[] = [];
 let resizeObserver: ResizeObserver | null = null;
 let removeOverlay: (() => void) | null = null;
+/** The shared page lock taken while the tip is on screen (usePageScrollLock). */
+let releaseScroll: (() => void) | null = null;
 
 /** Le projecteur suit la commande : mesurée à nouveau à chaque mouvement. */
 function measure(): void {
@@ -224,9 +227,13 @@ async function show(): Promise<void> {
   visible.value = true;
   shownAt = Date.now();
   analyticsService.capture("feature_tip_shown", { tip: props.tip, steps: props.steps.length });
-  // La page derrière ne bouge pas pendant l'astuce : le projecteur est posé
-  // sur une commande, il ne doit pas la perdre au premier défilement.
-  document.documentElement.style.overflow = "hidden";
+  // The page behind stays still during the tip: the spotlight sits on a
+  // command and must not lose it at the first scroll. The lock is shared
+  // (usePageScrollLock): the command touched through the spotlight may open
+  // a window that outlives the tip, and the page must stay locked under it,
+  // then be freed when it closes.
+  releaseScroll?.();
+  releaseScroll = lockPageScroll();
   window.addEventListener("resize", measure);
   window.addEventListener("scroll", measure, { passive: true });
   document.addEventListener("keydown", onKeydown);
@@ -251,7 +258,8 @@ function teardown(): void {
   document.removeEventListener("touchend", onDocumentTouch);
   removeOverlay?.();
   removeOverlay = null;
-  if (visible.value) document.documentElement.style.overflow = "";
+  releaseScroll?.();
+  releaseScroll = null;
 }
 
 function finish(via: TourExit): void {
