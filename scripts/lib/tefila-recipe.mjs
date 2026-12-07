@@ -133,6 +133,9 @@ function buildLine(spec, segs) {
   if (rubric) line.rubric = rubric;
   line.he = text;
   if (spec.repeat) line.repeat = spec.repeat;
+  // Written once, the other copies behind a "read it N times" button. A
+  // version that does not know it shows every copy (docs/compatibilite-textes.md).
+  if (spec.repeatFolded) line.repeatFolded = true;
   if (spec.muted) line.muted = true;
   if (spec.tight) line.tight = true;
   if (spec.lead) line.lead = true;

@@ -148,7 +148,20 @@ function toggleFold(block: TextBlock) {
  * chaque fois, il ne compte pas : le « Lev tahor » de Birkat halevana
  * s'écrit donc sept fois.
  */
-const copiesOf = (paragraph: TextParagraph): number => paragraph.repeat ?? 1;
+const copiesOf = (paragraph: TextParagraph, line: number): number =>
+  paragraph.repeatFolded && !unfoldedRepeats.value.has(line) ? 1 : (paragraph.repeat ?? 1);
+
+/**
+ * A passage marked `repeatFolded` (Yochev besseter at Hanukkah) is written
+ * once, with a "read it 7 times" button under it: a tap shows the six other
+ * copies, a second tap folds them again. The lines the reader opened.
+ */
+const unfoldedRepeats = ref(new Set<number>());
+function toggleRepeats(line: number) {
+  const next = new Set(unfoldedRepeats.value);
+  if (!next.delete(line)) next.add(line);
+  unfoldedRepeats.value = next;
+}
 
 /**
  * L'espace entre deux fragments d'un même paragraphe est porté par le texte,
@@ -686,7 +699,7 @@ const phoneticOf = computed(() => {
                   {{ t("textReading.naanouim.open") }}
                 </button>
                 <div
-                  v-for="copy in copiesOf(paragraph)"
+                  v-for="copy in copiesOf(paragraph, line)"
                   :key="copy"
                   :data-line="copy === 1 && anchored ? line : undefined"
                   class="reading-para"
@@ -729,6 +742,28 @@ const phoneticOf = computed(() => {
                     {{ phoneticOf.get(line) }}
                   </p>
                 </div>
+                <!-- Written once: the other readings behind the button. -->
+                <button
+                  v-if="paragraph.repeatFolded && paragraph.repeat"
+                  type="button"
+                  class="reading-klaf reading-repeats"
+                  :aria-expanded="unfoldedRepeats.has(line)"
+                  @click.stop="toggleRepeats(line)"
+                >
+                  <AppIcon name="rotate-cw" :size="14" />
+                  {{
+                    unfoldedRepeats.has(line)
+                      ? t("textReading.repeats.hide", { n: paragraph.repeat })
+                      : t("textReading.repeats.show", {
+                          n: paragraph.repeat,
+                          others: paragraph.repeat - 1,
+                        })
+                  }}
+                  <AppIcon
+                    :name="unfoldedRepeats.has(line) ? 'chevron-up' : 'chevron-down'"
+                    :size="14"
+                  />
+                </button>
               </div>
             </div>
           </template>

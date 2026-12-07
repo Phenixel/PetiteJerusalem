@@ -294,9 +294,10 @@ function eveningOf(place: ZmanimPlace, now: Date, times: ZmanMap): { day: Date; 
 }
 
 /**
- * L'allumage de 'Hanouka, s'il est l'heure : le soir, de la chkia (de la
- * sortie du Chabbat le samedi) à 'hatsot ; le vendredi, de plag hamin'ha à la
- * chkia, avant l'allumage du Chabbat.
+ * The 'Hanouka lighting, if it is time: in the evening, from nightfall (tseit
+ * hakokhavim, Shulchan Arukh 672:1; from the end of Shabbat on Saturday) to
+ * 'hatsot; on a Friday, from plag hamin'ha to sunset, before the Shabbat
+ * candles. Nightfall rather than sunset: the owner's choice, December 7, 2026.
  */
 function hanoukaEvening(
   place: ZmanimPlace,
@@ -306,6 +307,7 @@ function hanoukaEvening(
   const { times } = evening;
   const sunset = times.get("sunset");
   const plag = times.get("plagHaMincha");
+  const nightfall = times.get("tzeit") ?? sunset;
   const midnight = times.get("chatzotNight");
   const today = hebrewDayOf(place, evening.day);
   const t = now.getTime();
@@ -316,7 +318,7 @@ function hanoukaEvening(
     if (night === null) return null;
     return { night, beforeShabbat: restPeriodAt(place, today.next(), "fr")?.start ?? sunset };
   }
-  if (!sunset || t < sunset.getTime() || (midnight && t >= midnight.getTime())) return null;
+  if (!nightfall || t < nightfall.getTime() || (midnight && t >= midnight.getTime())) return null;
   const night = hanoukaNight(today.next());
   if (night === null) return null;
   if (today.getDay() === 6) {

@@ -117,6 +117,16 @@ say anything.
 
 Neither the date nor the year: a date of birth identifies a person.
 
+### `holiday_recipe_opened` (new)
+
+The doughnut drawn on the left of the home page greeting at 'Hanouka
+(`HolidayGreeting.vue`) tapped: it opens the doughnut recipe, a little
+surprise (December 2026). It tells whether anyone finds it.
+
+| Property | Values                              |
+| -------- | ----------------------------------- |
+| `theme`  | `hanouka` (the only one, as of now) |
+
 ## First-launch introduction
 
 The native app's introduction (`OnboardingFlow.vue`). It went from six pages
@@ -172,32 +182,32 @@ those who update, and do they watch it to the end?
 
 The video started playing.
 
-| Property  | Values                                                                                         |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| `version` | the version whose video plays: `4.0`                                                           |
-| `source`  | `launch` (the first launch after the update), `help` (its card in the help center), `link` (`?nouveautes`) |
-| `muted`   | true when the system refused the sound without a touch, and the video plays muted             |
+| Property  | Values                                                                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version` | the version whose video plays: `4.0`                                                                                                                                   |
+| `source`  | `launch` (the first launch after the update), `help` (its card in the help center), `link` (`?nouveautes`)                                                             |
+| `muted`   | true when the system refused the sound without a touch, and the video plays muted                                                                                      |
 | `passage` | **new property**: the passage it was played from, on the page of the version (`/aide/nouveautes/4.0`): the chapter's id (`calme`, `fin`, `montage`...), otherwise null |
 
 ### `whats_new_video_closed` (new)
 
 The video left the screen.
 
-| Property          | Values                                                                                              |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `version`         | as above                                                                                            |
-| `source`          | as above                                                                                            |
-| `via`             | `close` (the button at the top: « Passer » at launch, « Fermer » otherwise), `done` (« C'est parti », at the end), `more` (**new value**: « En savoir plus », at the end, which leads to the page of the version), `back` (Android back, Escape), `error` (it did not load) |
-| `watched_seconds` | the furthest point reached, in seconds                                                              |
-| `completed`       | true when the video was played to the end                                                           |
-| `passage`         | **new property**: as above                                                                          |
-| `error_source`    | **new property**: with `via: error` only, what gave up: `media` (the player's own error) or `timeout` (twenty seconds with nothing playable) |
-| `error_code`      | **new property**: with `via: error` only, the `MediaError` code of the player (1 aborted, 2 network, 3 decoding, 4 source refused), null on a timeout |
-| `error_message`   | **new property**: with `via: error` only, what the player said, cut at 200 characters, null when it said nothing |
-| `ready_state`     | **new property**: with `via: error` only, the player's `readyState` when it gave up (0 nothing, 1 metadata, 2 a frame, 3 or 4 more), null without a player |
-| `network_state`   | **new property**: with `via: error` only, its `networkState` (0 empty, 1 idle, 2 loading, 3 no source), null without a player |
-| `buffered_seconds`| **new property**: with `via: error` only, the seconds of video that had arrived: 0 says the request brought nothing, a figure says it was downloading too slowly |
-| `waited_ms`       | **new property**: with `via: error` only, how long the wait lasted, in milliseconds (20,000 for a request that brought nothing, up to 60,000 for a download that kept advancing) |
+| Property           | Values                                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`          | as above                                                                                                                                                                                                                                                                    |
+| `source`           | as above                                                                                                                                                                                                                                                                    |
+| `via`              | `close` (the button at the top: « Passer » at launch, « Fermer » otherwise), `done` (« C'est parti », at the end), `more` (**new value**: « En savoir plus », at the end, which leads to the page of the version), `back` (Android back, Escape), `error` (it did not load) |
+| `watched_seconds`  | the furthest point reached, in seconds                                                                                                                                                                                                                                      |
+| `completed`        | true when the video was played to the end                                                                                                                                                                                                                                   |
+| `passage`          | **new property**: as above                                                                                                                                                                                                                                                  |
+| `error_source`     | **new property**: with `via: error` only, what gave up: `media` (the player's own error) or `timeout` (twenty seconds with nothing playable)                                                                                                                                |
+| `error_code`       | **new property**: with `via: error` only, the `MediaError` code of the player (1 aborted, 2 network, 3 decoding, 4 source refused), null on a timeout                                                                                                                       |
+| `error_message`    | **new property**: with `via: error` only, what the player said, cut at 200 characters, null when it said nothing                                                                                                                                                            |
+| `ready_state`      | **new property**: with `via: error` only, the player's `readyState` when it gave up (0 nothing, 1 metadata, 2 a frame, 3 or 4 more), null without a player                                                                                                                  |
+| `network_state`    | **new property**: with `via: error` only, its `networkState` (0 empty, 1 idle, 2 loading, 3 no source), null without a player                                                                                                                                               |
+| `buffered_seconds` | **new property**: with `via: error` only, the seconds of video that had arrived: 0 says the request brought nothing, a figure says it was downloading too slowly                                                                                                            |
+| `waited_ms`        | **new property**: with `via: error` only, how long the wait lasted, in milliseconds (20,000 for a request that brought nothing, up to 60,000 for a download that kept advancing)                                                                                            |
 
 `watched_seconds` of a video played from a passage counts from the start
 of the video, not of the passage: the passage's start is in
@@ -221,11 +231,11 @@ one event.
 
 A tutorial video was opened on YouTube (`HelpVideoCard.vue`).
 
-| Property | Values                                                                        |
-| -------- | ----------------------------------------------------------------------------- |
-| `video`  | its YouTube id                                                                |
+| Property | Values                                                                         |
+| -------- | ------------------------------------------------------------------------------ |
+| `video`  | its YouTube id                                                                 |
 | `place`  | `center` (the help center's list), `guide` (the end of the guide it goes with) |
-| `guide`  | the guide's slug when `place` is `guide`, otherwise null                      |
+| `guide`  | the guide's slug when `place` is `guide`, otherwise null                       |
 
 ## Profile
 
@@ -689,10 +699,10 @@ tab each »); a tap scrolls to that commentator. The event is sent on each
 tap, and tells whether the tabs are found and which commentator people go
 to past the first.
 
-| Event                 | Property   | Values                                                                        | Status  |
-| --------------------- | ---------- | ----------------------------------------------------------------------------- | ------- |
-| `commentaries_jumped` | `source`   | the commentator touched: `rashi`, `tosafot`, `bartenura`, `tosafotYomTov`...  | **new** |
-| `commentaries_jumped` | `position` | its rank among the passage's commentators, from 0                             | **new** |
+| Event                 | Property   | Values                                                                       | Status  |
+| --------------------- | ---------- | ---------------------------------------------------------------------------- | ------- |
+| `commentaries_jumped` | `source`   | the commentator touched: `rashi`, `tosafot`, `bartenura`, `tosafotYomTov`... | **new** |
+| `commentaries_jumped` | `position` | its rank among the passage's commentators, from 0                            | **new** |
 
 ### Reading: `reading_scrubbed` (new)
 
@@ -733,8 +743,8 @@ webview kept without ever seeing it end. Before, that gesture stopped the
 page from scrolling until the app was killed. Sent at most once per page
 opened, so it counts the pages where it happened, not the strokes.
 
-| Property | Values                                                                                 | Status  |
-| -------- | -------------------------------------------------------------------------------------- | ------- |
+| Property | Values                                                                                | Status  |
+| -------- | ------------------------------------------------------------------------------------- | ------- |
 | `age_s`  | how long the phantom finger had been down, in seconds; null if before the page opened | **new** |
 
 ### Reading: automatic scrolling (`auto_scroll_*`, existing)
@@ -1179,12 +1189,12 @@ wall).
 
 A task checked or unchecked.
 
-| Property   | Values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `done`     | true when it is checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `kind`     | `program`, `habit`, `cycle`, `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Property   | Values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `done`     | true when it is checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `kind`     | `program`, `habit`, `cycle`, `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `source`   | from where: `home_deck_swipe` (the top card of the home page stack, swiped), `home_wallet_swipe` (a wallet card, swiped right or, to uncheck it, left), `home_sheet` (a card's sheet), `journee_row` (Ma journée, removed: no longer sent), `objective_swipe` (the day's or week's portion, swiped on a program page), `reader` (at the bottom of a reading opened from the parcours, the page pushed up past its end; also at the end of a service's text, with the « trois tefilot » habit), `sidour_swipe`, `sidour_line_swipe` and `sidour_undo` (**new values**: the Sidour page card or a row under it swiped right, and « Annuler » under it, with the habit), `parcours_wall`, `parcours_full_wall` (a day of the wall), `daily_page` (**new value**: « Marquer comme lu », "Mark as read", on the daily reading page); the home page « Lecture du jour » ("Daily reading") card, swiped, sends one per text |
-| `days_ago` | 0 today, 1 yesterday...: what gets checked after the fact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `days_ago` | 0 today, 1 yesterday...: what gets checked after the fact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 A task from the former daily reading (a daily text, a calendar reading),
 checked on the same day, also sends `daily_reading_marked_read` (existing,

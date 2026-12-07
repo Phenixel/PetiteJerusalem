@@ -415,6 +415,12 @@ const fr = {
       omerKicker: "Compte du 'Omer",
       done: "Fait",
       markDone: "C\u2019est fait\u00a0: {name}",
+      hanouka: {
+        from: "Allumage à partir de {time}",
+        until: "Allumage jusqu'à {time}",
+        untilShabbat: "Allumage jusqu'à {time}, avant le Chabbat",
+        past: "L'heure de l'allumage est passée",
+      },
     },
     holiday: {
       tichri: "Chana tova oumetouka",
@@ -425,6 +431,8 @@ const fr = {
       pessah: "Pessah cachère vésaméah",
       chavouot: "Hag Chavouot saméah",
       hanoukaLights: "{n}e soir de Hanouka\u00a0: ouvrir les bénédictions de l'allumage",
+      recipeOpen: "La recette des beignets de Hanouka",
+      recipeClose: "Fermer la recette",
     },
     heroTitle: "Étudier et partager la Torah, à plusieurs",
     heroDescription:
@@ -2036,6 +2044,10 @@ const fr = {
     },
     // Souccot : les six côtés du na'anou'a, posés sur le même cadran que la
     // boussole du Kotel, mais numérotés dans l'ordre où on les fait.
+    repeats: {
+      show: "À lire {n} fois : afficher les {others} autres",
+      hide: "À lire {n} fois : masquer les répétitions",
+    },
     naanouim: {
       open: "Les six côtés",
       title: "Les six côtés du na'anou'a",

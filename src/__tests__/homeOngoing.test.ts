@@ -61,6 +61,24 @@ describe("« En ce moment » on the home page", () => {
     expect(localStorage.getItem("pj_parcours_occasions")).toContain("halevana:5787-9");
   });
 
+  it("keeps the 'Hanouka card all night, with the candle and when to light", async () => {
+    // Monday 7 December 2026 in Paris, 11 a.m.: the fourth candle tonight, from sunset.
+    let host = await mountAt("2026-12-07T10:00:00Z");
+    expect(host.textContent).toContain("4e bougie ce soir");
+    expect(host.textContent).toContain("Allumage à partir de");
+    // No « Fait »: the card cannot be dismissed.
+    expect(host.querySelector("button")).toBeNull();
+    // 7 p.m.: the time has come, the card says until when.
+    host = await mountAt("2026-12-07T18:00:00Z");
+    expect(host.textContent).toContain("Allumage jusqu'à");
+    // Past midnight: the time is over, the card stays.
+    host = await mountAt("2026-12-07T23:50:00Z");
+    expect(host.textContent).toContain(fr.home.ongoing.hanouka.past);
+    // Friday 4 December, 4:10 p.m.: until the Shabbat candles.
+    host = await mountAt("2026-12-04T15:10:00Z");
+    expect(host.textContent).toContain("avant le Chabbat");
+  });
+
   it("shows nothing when nothing is going on", async () => {
     const host = await mountAt("2026-11-05T10:00:00Z");
     expect(host.textContent?.trim()).toBe("");
