@@ -97,8 +97,9 @@ const TIKOUN_HABRIT =
 
 /**
  * "Ribono shel olam, hatati aviti ufashati", the confession and prayer for
- * livelihood that some add inside Shema kolenu on the days when tachanun is
- * said, in every 'Amida (owner's choice, November 29, 2026). Vocalized text
+ * livelihood that some add inside Shema kolenu, in every 'Amida (owner's
+ * choice, November 29, 2026); on the days without tachanun, without the
+ * confession (the rubric says so). Vocalized text
  * as a user sent it on November 24, 2026 (not checked here against a
  * printed edition), without its heading and without the kavana note in
  * parentheses, which is not said; the divine name as everywhere else in
@@ -1050,9 +1051,11 @@ function amidaBlocks(src, ix, opts = {}) {
   // "tefilot vetahanounim ata" and "oumilefanekha malkenou". The paragraph
   // is cut there, the prayers set back between its two halves. "Ata hou"
   // at Shacharit only (`opts.parnassa`, feedback of November 5, 2026);
-  // "Ribono shel olam" in every 'Amida, on the days when tachanun is said
-  // (feedback of November 24, 2026). That day is said by the rubric rather
-  // than by a `when`: Arvit has no tachanun key of its own.
+  // "Ribono shel olam" in every 'Amida (feedback of November 24, 2026). On
+  // the days without tachanun the confession is left out, from "Ribono shel
+  // olam" straight to "vihi ratson milfanekha" (same user, November 29,
+  // 2026). Both are said by the rubric rather than by a `when`: Arvit has
+  // no tachanun key of its own.
   const kolenuLines = [
     { seg: ix.shemaKolenu, until: "ומלפניך מלכנו" },
     ...(opts.parnassa
@@ -1072,9 +1075,9 @@ function amidaBlocks(src, ix, opts = {}) {
       he: RIBONO_PARNASSA,
       muted: true,
       rubric: R(
-        "Les jours où l'on dit Ta'hanoun, certains ajoutent ici «\u00a0Ribono chel olam\u00a0», pour le pardon et la subsistance\u00a0:",
-        "On days when Tachanun is said, some add here “Ribono shel olam”, for forgiveness and livelihood:",
-        "בימים שאומרים בהם תחנון, יש מוסיפים כאן:",
+        "Certains ajoutent ici «\u00a0Ribono chel olam\u00a0», pour le pardon et la subsistance. Les jours sans Ta'hanoun, on omet la confession et l'on passe de «\u00a0Ribono chel olam\u00a0» directement à «\u00a0vihi ratson milfanékha\u00a0»\u00a0:",
+        "Some add here “Ribono shel olam”, for forgiveness and livelihood. On days without Tachanun, the confession is left out, going from “Ribono shel olam” straight to “vihi ratzon milfanecha”:",
+        "יש מוסיפים כאן. בימים שאין אומרים בהם תחנון, אין אומרים את הווידוי, ואחרי רבונו של עולם עוברים מיד לויהי רצון מלפניך:",
       ),
     },
     {

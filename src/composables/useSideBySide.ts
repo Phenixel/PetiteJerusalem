@@ -1,32 +1,69 @@
 import { readonly, ref } from "vue";
 
 /**
- * L'écran est-il assez large pour lire côte à côte ? Le texte à gauche, ses
- * commentaires à droite (CommentaryPanel.vue), et les commandes d'un passage
- * en bulle contre lui (ReadingSelectionMenu.vue). En dessous, sur un
- * téléphone, ils montent du bas de l'écran dans un bottom sheet, app et site
- * confondus.
+ * Is the screen wide enough to read side by side? The text on the left, its
+ * commentaries on the right (CommentaryPanel.vue), and the commands of a
+ * passage in a bubble next to it (ReadingSelectionMenu.vue). Otherwise, as
+ * on a phone, they rise from the bottom of the screen in a bottom sheet, app
+ * and site alike.
  *
- * Le seuil, 640 px de large, est celui où un téléphone cesse d'en être un :
- * une tablette, un ordinateur, mais aussi un pliant ouvert (de 690 à 880 px
- * environ selon les modèles) ou un téléphone tenu en paysage. Tous ont la
- * place d'une colonne de texte et d'une colonne de commentaires. Il suit
- * l'écran en direct : déplier un pliant fait passer le volet à droite.
+ * Two conditions:
  *
- * À garder d'accord avec `--study-width` et la règle de TextReadingPage.vue
- * qui range le texte à gauche du panneau (même seuil).
+ * - at least 640 px wide, where a phone stops being one: a tablet, a
+ *   computer, an open foldable (from about 690 to 880 px depending on the
+ *   model) or a phone held in landscape;
+ * - and the device held in landscape. In portrait, an open foldable or a
+ *   tablet reads like a phone: a column of 300 px of commentaries next to
+ *   a column of text just as narrow made both hard to read, where the bottom
+ *   sheet gives the text the whole width.
+ *
+ * The orientation is the screen's (`screen.orientation`), not the window's:
+ * on Android the keyboard shrinks the web view, and an open foldable in
+ * portrait would otherwise turn "landscape" while a field is being typed in.
+ * It also leaves a desktop browser window alone, however narrow and tall it
+ * is made. Where the browser does not give it (iOS before 16.4), the
+ * window's orientation stands in.
+ *
+ * It follows the screen live: unfolding, folding or turning the device moves
+ * the panel. The result is also written on the root as the `side-by-side`
+ * class, for the rule of TextReadingPage.vue that sets the text to the left
+ * of the panel (`--study-width`, main.css): CSS alone cannot read the
+ * screen's orientation.
  */
 export const SIDE_BY_SIDE_QUERY = "(min-width: 640px)";
+const PORTRAIT_QUERY = "(orientation: portrait)";
 
-const query =
-  typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia(SIDE_BY_SIDE_QUERY)
-    : null;
+const canMatch = typeof window !== "undefined" && typeof window.matchMedia === "function";
+const widthQuery = canMatch ? window.matchMedia(SIDE_BY_SIDE_QUERY) : null;
+const portraitQuery = canMatch ? window.matchMedia(PORTRAIT_QUERY) : null;
 
-const wide = ref(query?.matches ?? false);
-query?.addEventListener?.("change", (event) => {
-  wide.value = event.matches;
-});
+function screenOrientation(): ScreenOrientation | undefined {
+  return typeof screen !== "undefined" ? screen.orientation : undefined;
+}
 
-/** Vrai quand le texte et ses commentaires tiennent côte à côte. */
+function heldInPortrait(): boolean {
+  const type = screenOrientation()?.type;
+  if (type) return type.startsWith("portrait");
+  return portraitQuery?.matches ?? false;
+}
+
+function compute(): boolean {
+  return (widthQuery?.matches ?? false) && !heldInPortrait();
+}
+
+const wide = ref(compute());
+
+function update(): void {
+  wide.value = compute();
+  if (typeof document !== "undefined") {
+    document.documentElement.classList.toggle("side-by-side", wide.value);
+  }
+}
+
+update();
+widthQuery?.addEventListener?.("change", update);
+portraitQuery?.addEventListener?.("change", update);
+screenOrientation()?.addEventListener?.("change", update);
+
+/** True when the text and its commentaries fit side by side. */
 export const sideBySide = readonly(wide);

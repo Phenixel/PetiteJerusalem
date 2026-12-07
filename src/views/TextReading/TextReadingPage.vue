@@ -1565,13 +1565,16 @@ const selectedLine = computed(() => studyLine.value ?? pickedLine.value);
 const studyGroups = computed(() =>
   studyLine.value === null ? [] : commentaries.groupsAt(studyLine.value),
 );
-/** Les dibbourim du passage étudié, pour en souligner les mots dans le texte. */
+/**
+ * The leads of the passage studied, to underline their words in the text:
+ * one group per commentator, in the order of his comments (leadRanges).
+ */
 const studyLeads = computed(() =>
   studyLine.value === null
     ? null
     : {
         line: studyLine.value,
-        leads: studyGroups.value.flatMap((g) => g.comments.map((c) => c.lead).filter(Boolean)),
+        leads: studyGroups.value.map((g) => g.comments.map((c) => c.lead).filter(Boolean)),
       },
 );
 
@@ -3181,33 +3184,32 @@ watch(textId, (_, previousTextId) => {
 .section-row + .section-row {
   border-top: 1px solid var(--color-line);
 }
-/* Le panneau d'étude ouvert (CommentaryPanel.vue). Sur un téléphone, la page
-   réserve sous le texte la hauteur de son volet à mi-hauteur, pour qu'on lise
-   jusqu'au dernier passage. Dès que le texte et ses commentaires tiennent
-   côte à côte (640 px, voir useSideBySide), la colonne de lecture se range à
-   gauche de celle des commentaires (`--study-width`, main.css). */
+/* The study panel open (CommentaryPanel.vue). On a phone, the page keeps
+   below the text the height of its half-open sheet, so that one reads down
+   to the last passage. As soon as the text and its commentaries fit side by
+   side (640 px wide and held in landscape: the `side-by-side` class that
+   useSideBySide puts on the root), the reading column moves to the left of
+   the commentaries' column (`--study-width`, main.css). */
 .study-open {
   padding-bottom: calc(55vh + 2rem);
 }
-@media (min-width: 640px) {
-  /* La colonne de lecture garde sa largeur ordinaire (48 rem) tant que la
-     place à gauche du panneau la contient, et ne rétrécit qu'en dessous.
-     Elle reste centrée sur l'écran tant qu'elle n'y touche pas le panneau
-     (un grand écran ne bouge pas) ; sinon elle glisse vers la gauche, juste
-     assez pour laisser l'écart (`--study-gap`) entre le texte et lui. */
-  .study-open {
-    --study-gap: 2rem;
-    --study-room: calc(100% - var(--study-width) - var(--study-gap));
-    --study-text: min(48rem, var(--study-room));
-    width: var(--study-text);
-    max-width: none;
-    padding-bottom: 3rem;
-    margin-left: min(
-      calc((100% - var(--study-text)) / 2),
-      calc(var(--study-room) - var(--study-text))
-    );
-    margin-right: 0;
-  }
+/* The reading column keeps its usual width (48 rem) as long as the room on
+   the left of the panel holds it, and only narrows below that. It stays
+   centered on the screen as long as it does not touch the panel there (a
+   large screen does not move); otherwise it slides to the left, just enough
+   to leave the gap (`--study-gap`) between the text and the panel. */
+:global(.side-by-side .study-open) {
+  --study-gap: 2rem;
+  --study-room: calc(100% - var(--study-width) - var(--study-gap));
+  --study-text: min(48rem, var(--study-room));
+  width: var(--study-text);
+  max-width: none;
+  padding-bottom: 3rem;
+  margin-left: min(
+    calc((100% - var(--study-text)) / 2),
+    calc(var(--study-room) - var(--study-text))
+  );
+  margin-right: 0;
 }
 
 /* Le texte glisse en place quand le panneau s'ouvre ou se ferme, au lieu de
