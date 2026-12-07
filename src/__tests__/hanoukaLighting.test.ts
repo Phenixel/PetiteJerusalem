@@ -28,7 +28,7 @@ describe("the 'Hanouka lighting text", () => {
   it("ends with the psalm said seven times, after Maoz tsour", () => {
     const labels = file.blocks.map((block) => block.label);
     const last = file.blocks.at(-1)!;
-    expect(labels.indexOf("Maoz tsour")).toBe(file.blocks.length - 2);
+    expect(labels.slice(-2)).toEqual(["Maoz tsour", "Vihi noam"]);
     const psalm = last.lines.find((line) => line.repeat);
     expect(psalm).toMatchObject({ repeat: 7, repeatFolded: true });
     // The cantillation marks put aside, the psalm opens on « Yochev besseter ».

@@ -528,8 +528,10 @@ const nerotHanouka = {
     },
     // Vihi noam and Yochev besseter come last, after Maoz tsour (owner's
     // choice, December 7, 2026): the psalm is written once, its six other
-    // readings behind the "read it 7 times" button (`repeatFolded`).
+    // readings behind the "read it 7 times" button (`repeatFolded`). Named,
+    // so that the reader's section chip no longer says « Maoz tsour » there.
     {
+      label: "Vihi noam",
       halakha: {
         fr: "Chaque soir après l'allumage, on dit Vihi noam, puis le psaume Yochev besseter sept fois.",
         en: "Each night after kindling, say Vihi noam, then the psalm Yoshev beseter seven times.",
