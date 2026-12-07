@@ -724,6 +724,19 @@ from ×0.85 to ×1.6). `form` tells them apart.
 | `scale`     | the scale of that step                                               | existing, kept |
 | `form`      | `text`; `daf` (Vilna page), `scroll` (Sefer Torah) for the page size | **new**        |
 
+### Reading: `reading_pinch_phantom_touch` (new)
+
+In the app, on a text page, a two-finger gesture was set aside because one
+of the fingers is a phantom (`composables/useReadingPinch.ts`, see
+`docs/design.md`, "A phantom finger never holds the page"): a touch the
+webview kept without ever seeing it end. Before, that gesture stopped the
+page from scrolling until the app was killed. Sent at most once per page
+opened, so it counts the pages where it happened, not the strokes.
+
+| Property | Values                                                                                 | Status  |
+| -------- | -------------------------------------------------------------------------------------- | ------- |
+| `age_s`  | how long the phantom finger had been down, in seconds; null if before the page opened | **new** |
+
 ### Reading: automatic scrolling (`auto_scroll_*`, existing)
 
 `auto_scroll_started`, `auto_scroll_stopped` and `auto_scroll_speed_changed`

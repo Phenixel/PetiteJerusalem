@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import { useOnboarding } from "../../composables/useOnboarding";
 import { useConsent, type ConsentChoice } from "../../composables/useConsent";
 import { pushOverlay } from "../../composables/useOverlayStack";
+import { lockPageScroll } from "../../composables/usePageScrollLock";
 import { authService } from "../../services/authService";
 import { analyticsService } from "../../services/analyticsService";
 import AppIcon from "../icons/AppIcon.vue";
@@ -107,16 +108,18 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && skippable.value) finish("escape");
 }
 
+let releaseScroll: (() => void) | null = null;
 onMounted(() => {
   analyticsService.capture("onboarding_started", { steps: steps.length });
-  // La page derrière ne doit pas défiler sous l'introduction, qui a son
-  // propre défilement.
-  document.documentElement.style.overflow = "hidden";
+  // The page behind must not scroll under the introduction, which has its
+  // own scrolling (the shared lock, see usePageScrollLock).
+  releaseScroll = lockPageScroll();
   document.addEventListener("keydown", onKeydown);
 });
 
 onBeforeUnmount(() => {
-  document.documentElement.style.overflow = "";
+  releaseScroll?.();
+  releaseScroll = null;
   document.removeEventListener("keydown", onKeydown);
   stopAuth();
   removeOverlay();

@@ -18,6 +18,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import type { Chiour } from "../../models/models";
 import { useAudioPlayer, type AudioTrack } from "../../composables/useAudioPlayer";
+import { lockPageScroll } from "../../composables/usePageScrollLock";
 import { shortTitle } from "../../composables/useChiourPlayback";
 import { useOverlay } from "../../composables/useOverlayStack";
 import { useTexteLabels } from "../../composables/useTexteLabels";
@@ -49,16 +50,16 @@ const tone = computed(() => playerTone(track.value?.cover?.seed ?? track.value?.
 
 useOverlay(player.sheetOpen, player.closeSheet);
 
-// La page sous le lecteur ne défile pas avec lui, et le clavier y reste :
-// le focus entre sur « Réduire », ne sort pas du lecteur avec Tab, et revient
-// à la barre du bas quand on le referme.
+// The page under the player does not scroll with it (the shared lock, see
+// usePageScrollLock), and the keyboard stays in it: the focus goes to
+// "Collapse", does not leave the player with Tab, and goes back to the bottom
+// bar when it closes.
 const root = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
 const collapseButton = ref<HTMLButtonElement | null>(null);
-let overflowBefore = "";
+let releaseScroll: (() => void) | null = null;
 onMounted(() => {
-  overflowBefore = document.documentElement.style.overflow;
-  document.documentElement.style.overflow = "hidden";
+  releaseScroll = lockPageScroll();
   document.addEventListener("keydown", onKeydown);
   root.value?.addEventListener("touchstart", onTouchStart, { passive: true });
   // Non passif : pendant le geste, la page ne défile pas sous le doigt.
@@ -69,7 +70,8 @@ onMounted(() => {
   growFromBar();
 });
 onBeforeUnmount(() => {
-  document.documentElement.style.overflow = overflowBefore;
+  releaseScroll?.();
+  releaseScroll = null;
   document.removeEventListener("keydown", onKeydown);
   // La barre du bas réapparaît une fois le lecteur fermé.
   void nextTick(() =>

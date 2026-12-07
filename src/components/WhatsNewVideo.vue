@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { pushOverlay } from "../composables/useOverlayStack";
+import { lockPageScroll } from "../composables/usePageScrollLock";
 import { useToast } from "../composables/useToast";
 import { useWhatsNew, WHATS_NEW_VERSION, whatsNewVideoUrl } from "../composables/useWhatsNew";
 import { analyticsService } from "../services/analyticsService";
@@ -248,15 +249,17 @@ function onKeydown(event: KeyboardEvent): void {
  * "The site must serve it cacheable").
  */
 let removeOverlay: (() => void) | null = null;
+let releaseScroll: (() => void) | null = null;
 function holdTheApp(): void {
   if (removeOverlay) return;
-  document.documentElement.style.overflow = "hidden";
+  releaseScroll = lockPageScroll();
   document.addEventListener("keydown", onKeydown);
   removeOverlay = pushOverlay(() => close("back"));
 }
 function releaseTheApp(): void {
   if (!removeOverlay) return;
-  document.documentElement.style.overflow = "";
+  releaseScroll?.();
+  releaseScroll = null;
   document.removeEventListener("keydown", onKeydown);
   removeOverlay();
   removeOverlay = null;

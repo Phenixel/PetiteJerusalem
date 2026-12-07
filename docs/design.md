@@ -4491,6 +4491,37 @@ placed one step above (65), under the first-launch welcome (90) and the
 toasts (100). The end-to-end test of the perpetual chain
 (`e2e/firebase/perpetualChain.spec.ts`, removing a name) holds it.
 
+### One lock for the page's scrolling
+
+The page scrolls on `<html>`. What covers it (a window, a bottom sheet that
+veils the page, the audio player in full screen, a tip, the first-launch
+welcome, the what's new video) keeps it still behind with
+`overflow: hidden`, and all of them take the same lock,
+`composables/usePageScrollLock.ts`: the page is held while at least one lock
+is taken, and free as soon as the last one is released, in whatever order.
+
+Nothing writes that style any more on its own, and nothing saves the value it
+found to put it back. That is what froze the app: the tip on the date of the
+prayer times opens the calendar through its spotlight; the calendar saved the
+tip's `hidden`, the tip ended and freed the page, and closing the calendar
+put `hidden` back. No window was open, the taps still worked, and no page
+scrolled until the app was killed. `src/__tests__/pageScrollLock.test.ts`
+holds the order.
+
+### A phantom finger never holds the page
+
+On a text, in the app, two fingers set the reading size and the page does
+not scroll under them (`composables/useReadingPinch.ts`). The webview
+sometimes keeps a touch it never saw end (a native screen passing over the
+page in the middle of a gesture): it then counts two fingers while one moves.
+Taken for a pinch, each stroke of that finger stopped the scrolling and, at
+wide strokes, changed the size of the text, until the app was killed.
+
+A pinch is therefore two fingers that both came down on the page, less than
+five seconds apart. A touch that began before the page was mounted, or long
+before the other, is not a pinch: the page scrolls, the size does not move,
+and `reading_pinch_phantom_touch` says it happened (`docs/tracking-plan.md`).
+
 ## 7. The navigation banner
 
 On the **web**, the banner is transparent while you are at the top of the
