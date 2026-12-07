@@ -45,17 +45,17 @@ import BottomSheet from "./BottomSheet.vue";
  * avec lui au défilement, et s'efface quand il quitte l'écran, comme le fait
  * le menu qu'elle remplace.
  *
- * Sur un téléphone (app ou site, voir useSideBySide), les mêmes commandes
- * montent dans un bottom sheet (BottomSheet.vue) au lieu d'une bulle posée
- * sur le passage : c'est la forme qu'un téléphone donne à ce qui accompagne
- * un écran, le pouce l'atteint, il se pousse vers le bas pour se fermer, et
- * il ne cache jamais le passage qu'on vient de toucher. Le tirer vers le haut
- * ouvre les commentaires du passage, comme l'appui sur leur rangée. Sur un
- * écran large (tablette, pliant ouvert, ordinateur), la bulle reste contre le
- * passage.
+ * On a phone (app or site), and on a tablet or an open foldable held in
+ * portrait (see useSideBySide), the same commands rise in a bottom sheet
+ * (BottomSheet.vue) instead of a bubble on the passage: it is the form a
+ * phone gives to what goes with a screen, the thumb reaches it, it is
+ * pushed down to close, and it never hides the passage just touched.
+ * Pulling it up opens the passage's commentaries, like a tap on their row.
+ * On a wide screen held in landscape (tablet, open foldable, computer), the
+ * bubble stays next to the passage.
  */
 
-/** Téléphone : le volet au bas de l'écran ; écran large : la bulle. */
+/** Phone or portrait: the sheet at the bottom of the screen; wide: the bubble. */
 const asSheet = computed(() => !sideBySide.value);
 
 const { t } = useI18n();
