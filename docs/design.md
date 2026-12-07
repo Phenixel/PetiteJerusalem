@@ -320,6 +320,21 @@ see `docs/tracking-plan.md`), so the next failure is readable without a
 device: a request that answered nothing is not a download too slow to
 finish.
 
+**And the webview must be asked to play it.** That reading named the rest:
+every launch that ran out on `v4.0.2`, the first release to carry those
+properties, reported `ready_state: 1` (the metadata of the file had arrived),
+`network_state: 1` (nothing was in flight) and `buffered_seconds: 0` (not one
+second of media had come), seventeen launches by seven readers over fourteen
+days. WebKit does not honour `preload="auto"`: it reads the metadata, goes
+idle, and waits to be played before it fetches any media; Chromium, and so
+the Android app, loads ahead and plays. Waiting for `loadeddata` or `canplay`
+before calling `play()` therefore waited for data nothing would go and get,
+and the same reader would fail one launch and play the next, depending only on
+whether the file was still in the webview's cache. The video is asked for as
+soon as its metadata is there (`loadedmetadata`), and the screen still only
+appears once it really plays, so a video that does not come still shows
+nothing (`whatsNew.test.ts`, "a webview that waits to be asked").
+
 ### The help center shows how, part by part
 
 The app has grown rich enough that much of it stays obscure until someone
