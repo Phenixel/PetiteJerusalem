@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { leadRanges, markedPieces } from "../services/pageForm";
+import { leadRanges, markedPieces, type Leads } from "../services/pageForm";
 
 /**
  * Un passage dont certains mots sont mis en avant :
@@ -13,7 +13,7 @@ import { leadRanges, markedPieces } from "../services/pageForm";
  */
 const props = defineProps<{
   text: string;
-  leads?: string[] | null;
+  leads?: Leads | null;
   strong?: [number, number][] | null;
 }>();
 

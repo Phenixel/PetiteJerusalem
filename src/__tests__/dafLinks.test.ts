@@ -56,7 +56,8 @@ describe("le lien d'un passage à ses commentaires", () => {
       false,
     ]);
     expect(commentLinked(link, "tosafot", 0, linked.tosafot[0])).toBe(true);
-    expect(linkLeads(link, linked)).toEqual(["עד סוף", "משעה", "מאימתי קורין"]);
+    // One group per commentator: Rashi, then Tossafot.
+    expect(linkLeads(link, linked)).toEqual([["עד סוף", "משעה"], ["מאימתי קורין"]]);
   });
 
   it("ne surligne qu'un commentaire quand c'est lui qu'on a touché", () => {
@@ -68,7 +69,7 @@ describe("le lien d'un passage à ses commentaires", () => {
     ]);
     expect(commentLinked(link, "tosafot", 0, linked.tosafot[0])).toBe(false);
     // Dans le passage, seuls les mots que ce commentaire cite.
-    expect(linkLeads(link, linked)).toEqual(["משעה"]);
+    expect(linkLeads(link, linked)).toEqual([["משעה"]]);
     expect(linkLeads(null, linked)).toEqual([]);
   });
 

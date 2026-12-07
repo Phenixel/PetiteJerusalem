@@ -184,9 +184,11 @@ describe.each(sidourEntries.map((entry) => [resolveFilePath(entry), entry] as co
       expect(tsadikim[0]).toContain("בית ישראל, ועל זקניהם, ועל פליטת בית סופריהם");
     });
 
-    it("offers Ribono shel olam inside Shema kolenu, for the days of tachanun", () => {
+    it("offers Ribono shel olam inside Shema kolenu, without the confession on days without tachanun", () => {
       // Every 'Amida (user feedback of November 24, 2026): muted, with its
-      // rubric, between the two halves of the cut paragraph.
+      // rubric, between the two halves of the cut paragraph. On the days
+      // without tachanun the rubric leaves out the confession (same user,
+      // November 29, 2026).
       const i = blocks.findIndex((b) =>
         b.lines.some((line) => sansSignes(line).startsWith("רבונו של עולם, חטאתי עויתי")),
       );
@@ -197,7 +199,9 @@ describe.each(sidourEntries.map((entry) => [resolveFilePath(entry), entry] as co
       expect(lines[ribono + 1]).toMatch(/^ומלפניך מלכנו/);
       expect(lines[ribono]).toContain("בזכות שמך הגדול הממונה על הפרנסה");
       expect(lines[ribono]).not.toContain("יאהדונהי");
-      expect(JSON.stringify(loadRaw(entry))).toContain("Les jours où l'on dit Ta'hanoun");
+      expect(JSON.stringify(loadRaw(entry))).toContain(
+        "Les jours sans Ta'hanoun, on omet la confession",
+      );
     });
 
     it("carries the tikkun habrit yehi ratson vowelled, at Shacharit only", () => {

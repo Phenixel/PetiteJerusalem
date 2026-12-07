@@ -5,7 +5,7 @@ import type { DafBlock } from "../services/textService";
 import TranslationText from "./TranslationText.vue";
 import MarkedText from "./MarkedText.vue";
 import BookmarkRibbon from "./BookmarkRibbon.vue";
-import { talmudOpenings } from "../services/pageForm";
+import { talmudOpenings, type Leads } from "../services/pageForm";
 
 /**
  * Une guemara : le texte d'un chapitre d'un seul tenant, un repère à chaque
@@ -50,7 +50,7 @@ const props = withDefaults(
     /** Les passages marqués d'un marque-page (BookmarkRibbon). */
     bookmarkedLines?: number[];
     /** Le passage étudié et les dibbourim de ses commentaires. */
-    leads?: { line: number; leads: string[] } | null;
+    leads?: { line: number; leads: Leads } | null;
   }>(),
   {
     variant: "reader",

@@ -25,6 +25,7 @@ import {
   haazinouLine,
   leadRanges,
   scrollVerseWords,
+  type Leads,
   type ParashaMark,
 } from "../services/pageForm";
 import MarkedText from "./MarkedText.vue";
@@ -67,7 +68,7 @@ const props = defineProps<{
   /** Les versets marqués d'un marque-page (`.reading-bookmarked`). */
   bookmarkedLines?: number[];
   /** Le passage étudié et les dibbourim de ses commentaires (voir MarkedText). */
-  leads?: { line: number; leads: string[] } | null;
+  leads?: { line: number; leads: Leads } | null;
   /** Le texte ouvert : son fichier de lignes porte ce numéro (torah-layout). */
   textId?: number | string | null;
 }>();

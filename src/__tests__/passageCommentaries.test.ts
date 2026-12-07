@@ -80,6 +80,60 @@ describe("le dibbour hamat'hil dans le texte", () => {
     expect(leadRanges(texte, ["השחר."])).toEqual([[texte.indexOf("הַשַּׁחַר"), texte.length]]);
   });
 
+  it("finds a word quoted twice where the commentator is, after his previous lead", () => {
+    // Bereshit 37:18: Rashi comments « ויתנכלו », then « אתו », the second
+    // אֹתוֹ of the verse (reported by a reader on Vayeshev, 2nd aliya).
+    const texte =
+      "וַיִּרְאוּ אֹתוֹ מֵרָחֹק וּבְטֶרֶם יִקְרַב אֲלֵיהֶם וַיִּתְנַכְּלוּ אֹתוֹ לַהֲמִיתוֹ";
+    const second = texte.lastIndexOf("אֹתוֹ");
+    expect(leadRanges(texte, [["ויתנכלו.", "אתו."]])).toEqual([
+      [
+        texte.indexOf("וַיִּתְנַכְּלוּ"),
+        texte.indexOf("וַיִּתְנַכְּלוּ") + "וַיִּתְנַכְּלוּ".length,
+      ],
+      [second, second + "אֹתוֹ".length],
+    ]);
+    // A lead alone, with nothing before it, is still the first in the text.
+    expect(leadRanges(texte, ["אתו."])).toEqual([
+      [texte.indexOf("אֹתוֹ"), texte.indexOf("אֹתוֹ") + "אֹתוֹ".length],
+    ]);
+    // Another commentator starts again from the top of the verse.
+    expect(leadRanges(texte, [["ויתנכלו."], ["אתו."]])).toEqual([
+      [texte.indexOf("אֹתוֹ"), texte.indexOf("אֹתוֹ") + "אֹתוֹ".length],
+      [
+        texte.indexOf("וַיִּתְנַכְּלוּ"),
+        texte.indexOf("וַיִּתְנַכְּלוּ") + "וַיִּתְנַכְּלוּ".length,
+      ],
+    ]);
+    // A lead the commentator wrote out of order falls back on the text.
+    expect(leadRanges(texte, [["ויתנכלו.", "ויראו אתו"]])).toEqual([
+      [0, texte.indexOf(" מֵרָחֹק")],
+      [
+        texte.indexOf("וַיִּתְנַכְּלוּ"),
+        texte.indexOf("וַיִּתְנַכְּלוּ") + "וַיִּתְנַכְּלוּ".length,
+      ],
+    ]);
+  });
+
+  it("underlines the second אֹתוֹ of Bereshit 37:18 with the real Rashi", () => {
+    const rachi = parseParashaRashi(read("rashi/272.json") as never);
+    const entry = entries.find((e) => e.type === "Tanakh" && e.id === 272)!;
+    const content = parseContent(entry, read("tanakh/272.json"));
+    const lines = content.sections.flatMap((s) => s.he);
+    const line = lines.findIndex((l) => l.replace(/[\u0591-\u05C7]/g, "").includes("ויתנכלו אתו"));
+    expect(line).toBeGreaterThanOrEqual(0);
+    const verset = lines[line];
+    const leads = rachi[line].map((c) => c.lead).filter(Boolean);
+    expect(leads.map((l) => l.replace(/[^\u05D0-\u05EA ]/g, ""))).toEqual(["ויתנכלו", "אתו"]);
+    const ranges = leadRanges(verset, [leads]);
+    expect(ranges.map(([a, b]) => verset.slice(a, b).replace(/[\u0591-\u05C7]/g, ""))).toEqual([
+      "ויתנכלו",
+      "אתו",
+    ]);
+    // The אֹתוֹ underlined is the one right after וַיִּתְנַכְּלוּ.
+    expect(verset.slice(ranges[0][1], ranges[1][0]).trim()).toBe("");
+  });
+
   it("réunit les dibbourim qui se chevauchent", () => {
     const texte = "בראשית ברא אלהים";
     expect(leadRanges(texte, ["בראשית.", "בראשית ברא"])).toEqual([[0, 10]]);

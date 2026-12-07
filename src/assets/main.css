@@ -352,12 +352,12 @@ body {
   /* Hauteur réelle du bandeau de site, publiée par NavbarComponents. Reste à
      0 dans l'app native, où le bandeau n'est pas rendu. */
   --navbar-height: 0px;
-  /* La colonne des commentaires quand le texte et eux tiennent côte à côte
-     (dès 640 px de large, voir useSideBySide). Elle prend la place que la
-     colonne de lecture (48 rem) et ses marges (4 rem) laissent libre, entre
-     17 rem (de quoi lire un Tossafot sur un pliant) et 32 rem (au-delà, les
-     lignes deviendraient trop longues) : un grand écran lui donne de l'air
-     sans rien retirer au texte, un petit le partage. */
+  /* The commentaries' column when the text and they fit side by side (from
+     640 px wide, held in landscape, see useSideBySide). It takes the room
+     that the reading column (48 rem) and its margins (4 rem) leave free,
+     from 17 rem (enough to read a Tossafot on a foldable in landscape) to
+     32 rem (beyond that, the lines would grow too long): a large screen
+     gives it air without taking anything from the text, a small one shares. */
   --study-width: clamp(17rem, calc(100vw - 52rem), 32rem);
 }
 

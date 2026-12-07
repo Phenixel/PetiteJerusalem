@@ -22,13 +22,14 @@ import type { TranslationSource } from "../services/textService";
  * texte y montre les commentaires de celui-ci, sans rouvrir de bulle. On
  * étudie ainsi un daf passage après passage, d'un seul geste chaque fois.
  *
- * Sur un téléphone (app ou site), c'est un bottom sheet (BottomSheet.vue) à
- * mi-hauteur, qu'on tire par sa poignée jusqu'en haut de l'écran pour lire
- * un long Tossafot, et qu'on pousse vers le bas pour le fermer (la page
- * réserve sa hauteur sous le texte pour qu'on puisse lire jusqu'au bout).
- * Dès que l'écran a la place de deux colonnes (tablette, pliant ouvert,
- * téléphone en paysage, ordinateur : voir useSideBySide), c'est une colonne
- * à droite du texte, qui se range à sa gauche.
+ * On a phone (app or site), and on a tablet or an open foldable held in
+ * portrait, it is a bottom sheet (BottomSheet.vue) at half height, pulled by
+ * its handle to the top of the screen to read a long Tossafot and pushed
+ * down to close it (the page keeps its height below the text so that one
+ * reads to the end). When the screen has room for two columns and is held
+ * in landscape (tablet, open foldable, phone in landscape, computer: see
+ * useSideBySide), it is a column on the right of the text, which moves to
+ * its left.
  * Il se ferme aussi d'une croix, d'Échap ou du bouton retour.
  *
  * La colonne se tire par son bord gauche pour lui donner plus ou moins de

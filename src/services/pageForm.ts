@@ -256,14 +256,6 @@ function wordKey(word: string): string {
 const NOT_QUOTED = new Set(["וכו", "כו", "וגו", "גמ", "גמרא", "מתני", "מתניתין"]);
 
 /**
- * Les mots du dibbour hamat'hil de chaque commentaire, retrouvés dans le
- * passage tel qu'il s'affiche (vocalisé ou non) : leur place dans la chaîne,
- * `[début, fin)`, pour les souligner. On cherche la plus longue suite des
- * premiers mots du dibbour (deux au moins quand il en a deux) ; un dibbour
- * qui cite le passage d'avant, ou qui abrège, ne souligne que ce qu'il cite
- * vraiment, ou rien.
- */
-/**
  * Les mots d'un texte, réduits à leurs lettres (`key`), avec leur place sans
  * la ponctuation qui les borde (« השחר. », « ״וטהר״ ») : du premier signe
  * hébreu au dernier, le géresh d'une abréviation compris (« מתני׳ »).
@@ -281,23 +273,59 @@ function textWords(text: string): { key: string; start: number; end: number }[] 
   return words;
 }
 
-export function leadRanges(text: string, leads: string[]): [number, number][] {
+/**
+ * The leads to underline: a lead alone, or the leads of one commentator in
+ * the order they are written in (Rashi on a verse, the Tossafot of a passage).
+ */
+export type Leads = readonly (string | readonly string[])[];
+
+/** The longest run of `keys` from `words[from]` on: where it starts, how long. */
+function longestRun(
+  words: { key: string }[],
+  keys: string[],
+  from: number,
+): { at: number; length: number } {
+  let best = { at: -1, length: 0 };
+  for (let i = from; i < words.length && best.length < keys.length; i++) {
+    let k = 0;
+    while (k < keys.length && i + k < words.length && words[i + k].key === keys[k]) k++;
+    if (k > best.length) best = { at: i, length: k };
+  }
+  return best;
+}
+
+/**
+ * The words of each commentary's lead (dibbur hamat'hil), found in the
+ * passage as it is shown (with or without vowels): their place in the
+ * string, `[start, end)`, to underline them. The longest run of the lead's
+ * first words is looked for (at least two when it has two); a lead that
+ * quotes the passage before, or abridges, underlines only what it really
+ * quotes, or nothing.
+ *
+ * A commentator follows the text: within
+ * one group, a lead found as well after the previous one is taken there. On
+ * Bereshit 37:18 Rashi comments « ויתנכלו », then « אתו »: the אֹתוֹ after
+ * וַיִּתְנַכְּלוּ, not the first one of the verse (וַיִּרְאוּ אֹתוֹ).
+ */
+export function leadRanges(text: string, leads: Leads): [number, number][] {
   const words = textWords(text);
   const ranges: [number, number][] = [];
-  for (const lead of leads) {
-    const keys = lead
-      .split(/[\s\u05BE]+/)
-      .map(wordKey)
-      .filter((k) => k && !NOT_QUOTED.has(k));
-    if (keys.length === 0) continue;
-    let best = { at: -1, length: 0 };
-    for (let i = 0; i < words.length && best.length < keys.length; i++) {
-      let k = 0;
-      while (k < keys.length && i + k < words.length && words[i + k].key === keys[k]) k++;
-      if (k > best.length) best = { at: i, length: k };
-    }
-    if (best.length >= Math.min(2, keys.length)) {
-      ranges.push([words[best.at].start, words[best.at + best.length - 1].end]);
+  for (const group of leads) {
+    // The word where the previous lead of this commentator starts.
+    let from = 0;
+    for (const lead of typeof group === "string" ? [group] : group) {
+      const keys = lead
+        .split(/[\s\u05BE]+/)
+        .map(wordKey)
+        .filter((k) => k && !NOT_QUOTED.has(k));
+      if (keys.length === 0) continue;
+      const anywhere = longestRun(words, keys, 0);
+      const after = from > 0 ? longestRun(words, keys, from) : anywhere;
+      const best = after.length >= anywhere.length ? after : anywhere;
+      if (best.length >= Math.min(2, keys.length)) {
+        ranges.push([words[best.at].start, words[best.at + best.length - 1].end]);
+        from = best.at;
+      }
     }
   }
   // Dans l'ordre du texte, les chevauchements réunis.
