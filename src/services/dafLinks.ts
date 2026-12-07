@@ -79,16 +79,20 @@ export function commentLinked(
 }
 
 /**
- * Les dibbourim hamat'hilim à souligner dans le passage choisi : ceux de tous
- * ses commentaires, ou celui du seul commentaire choisi.
+ * The leads to underline in the chosen passage: those of all its
+ * commentaries, or the one of the single commentary chosen. One group per
+ * commentator (Rashi, then Tossafot), in the order of the comments, so that
+ * a word quoted twice in the passage is found where the commentator is.
  */
-export function linkLeads(link: DafLink | null, m: LinkedMeforshim | null): string[] {
+export function linkLeads(link: DafLink | null, m: LinkedMeforshim | null): string[][] {
   if (!link || !m) return [];
-  const leads: string[] = [];
+  const groups: string[][] = [];
   for (const zone of ["rashi", "tosafot"] as const) {
+    const leads: string[] = [];
     m[zone].forEach((comment, index) => {
       if (comment.lead && commentLinked(link, zone, index, comment)) leads.push(comment.lead);
     });
+    if (leads.length) groups.push(leads);
   }
-  return leads;
+  return groups;
 }

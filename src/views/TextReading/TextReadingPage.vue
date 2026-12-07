@@ -1565,13 +1565,16 @@ const selectedLine = computed(() => studyLine.value ?? pickedLine.value);
 const studyGroups = computed(() =>
   studyLine.value === null ? [] : commentaries.groupsAt(studyLine.value),
 );
-/** Les dibbourim du passage étudié, pour en souligner les mots dans le texte. */
+/**
+ * The leads of the passage studied, to underline their words in the text:
+ * one group per commentator, in the order of his comments (leadRanges).
+ */
 const studyLeads = computed(() =>
   studyLine.value === null
     ? null
     : {
         line: studyLine.value,
-        leads: studyGroups.value.flatMap((g) => g.comments.map((c) => c.lead).filter(Boolean)),
+        leads: studyGroups.value.map((g) => g.comments.map((c) => c.lead).filter(Boolean)),
       },
 );
 
