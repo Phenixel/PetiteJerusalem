@@ -38,7 +38,7 @@ describe("what is going on now", () => {
 
   it("gives the 'Hanouka candle of tonight, before Shabbat on a Friday", () => {
     // Monday 7 December 2026, by day (27 Kislev 5787): the fourth candle tonight.
-    expect(at("2026-12-07T10:00:00Z")).toEqual([
+    expect(at("2026-12-07T10:00:00Z")).toMatchObject([
       { kind: "hanouka", key: "hanouka:5787-4", candle: 4, lit: false, beforeShabbat: null },
     ]);
     // Friday 4 December 2026, 1 p.m.: the first candle, lit before Shabbat.
@@ -47,6 +47,39 @@ describe("what is going on now", () => {
     expect(friday.kind === "hanouka" && friday.beforeShabbat).toBeInstanceOf(Date);
     // Wednesday 9 December 2026, 8 p.m.: the sixth candle is lit.
     expect(at("2026-12-09T19:00:00Z")[0]).toMatchObject({ kind: "hanouka", candle: 6, lit: true });
+  });
+
+  it("says when the 'Hanouka candles may be lit, as the Sidour page does", () => {
+    const window = (iso: string) => {
+      const [occasion] = at(iso);
+      return occasion.kind === "hanouka"
+        ? [occasion.from?.toISOString(), occasion.until?.toISOString()]
+        : null;
+    };
+    // Monday 7 December 2026 in Paris: from sunset (16:54) to midnight (0:43).
+    expect(window("2026-12-07T10:00:00Z")).toEqual([
+      "2026-12-07T15:54:00.000Z",
+      "2026-12-07T23:43:00.000Z",
+    ]);
+    // Still the same window during the night.
+    expect(window("2026-12-07T23:30:00Z")).toEqual(window("2026-12-07T10:00:00Z"));
+    // Friday 4 December: from plag hamin'ha (16:03) to the Shabbat candles (16:37).
+    expect(window("2026-12-04T12:00:00Z")).toEqual([
+      "2026-12-04T15:03:00.000Z",
+      "2026-12-04T15:37:00.000Z",
+    ]);
+    // Saturday 5 December: once Shabbat is out (17:49), until midnight.
+    expect(window("2026-12-05T12:00:00Z")).toEqual([
+      "2026-12-05T16:49:00.000Z",
+      "2026-12-05T23:42:00.000Z",
+    ]);
+  });
+
+  it("keeps the 'Hanouka card even once marked done", () => {
+    const done = ongoingOccasions(DEFAULT_PLACE, new Date("2026-12-07T10:00:00Z"), [
+      "hanouka:5787-4",
+    ]);
+    expect(done).toMatchObject([{ kind: "hanouka", candle: 4 }]);
   });
 
   it("gives the day's count of the 'Omer, down to the last", () => {

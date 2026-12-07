@@ -216,6 +216,11 @@ export interface TextParagraph {
   /** Passage qui se dit plusieurs fois : affiché autant de fois. */
   repeat?: number;
   /**
+   * The repeated passage is written once, with a "read it N times" button
+   * under it that shows the other copies (Yochev besseter at Hanukkah).
+   */
+  repeatFolded?: boolean;
+  /**
    * Passage qu'on ne dit pas toujours (« certains disent », ajout d'une
    * occasion) : affiché en retrait, pour que le fil principal reste net.
    */
@@ -959,6 +964,7 @@ interface TefilaFileLine {
   rubric?: Rubric;
   he?: string | (string | TefilaRun)[];
   repeat?: number;
+  repeatFolded?: boolean;
   muted?: boolean;
   lead?: boolean;
   tight?: boolean;
@@ -1060,6 +1066,7 @@ function parseTefilaLine(raw: string | TefilaFileLine): TextParagraph | null {
   const paragraph: TextParagraph = { runs };
   if (raw.rubric) paragraph.rubric = raw.rubric;
   if (raw.repeat && raw.repeat > 1) paragraph.repeat = raw.repeat;
+  if (paragraph.repeat && raw.repeatFolded) paragraph.repeatFolded = true;
   if (raw.muted) paragraph.muted = true;
   if (raw.lead) paragraph.lead = true;
   if (raw.tight) paragraph.tight = true;

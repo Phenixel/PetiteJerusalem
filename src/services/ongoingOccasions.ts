@@ -51,6 +51,14 @@ export type OngoingOccasion =
       lit: boolean;
       /** A Friday: lit before the Shabbat candles, at this time. */
       beforeShabbat: Date | null;
+      /**
+       * When the candles may be lit this evening, as the Sidour page has it
+       * (sidourMoment.hanoukaEvening): from sunset to midnight; on a Friday,
+       * from plag hamin'ha to the Shabbat candles; on Saturday night, from
+       * the end of Shabbat. Null where the day gives no such time.
+       */
+      from: Date | null;
+      until: Date | null;
     }
   | {
       kind: "omer";
@@ -65,14 +73,16 @@ export const halevanaKey = (until: HDate): string =>
 
 /**
  * The night under way or, by day, the night to come: the Hebrew day it
- * opens, and whether it has begun (from sunset; until dawn).
+ * opens, whether it has begun (from sunset; until dawn), and the civil day
+ * whose evening opens it.
  */
-function nightOf(place: ZmanimPlace, now: Date): { opens: HDate; begun: boolean } {
+function nightOf(place: ZmanimPlace, now: Date): { opens: HDate; begun: boolean; evening: Date } {
   const evening = liturgicalDay(place, now);
   const sunset = computeZmanim(place, evening).find((z) => z.key === "sunset")?.date;
   return {
     opens: hebrewDayOf(place, evening).next(),
     begun: !!sunset && now.getTime() >= sunset.getTime(),
+    evening,
   };
 }
 
@@ -96,17 +106,38 @@ function moonOf(
   };
 }
 
-function hanoukaOf(place: ZmanimPlace, night: HDate, begun: boolean): OngoingOccasion | null {
+function hanoukaOf(
+  place: ZmanimPlace,
+  night: HDate,
+  begun: boolean,
+  evening: Date,
+): OngoingOccasion | null {
   const candle = hanoukaNight(night);
   if (candle === null) return null;
-  // A Friday by day: the candle is lit before Shabbat comes in.
-  const friday = !begun && night.prev().getDay() === 5;
+  const today = night.prev();
+  const times = computeZmanim(place, evening);
+  const at = (key: string): Date | null => times.find((z) => z.key === key)?.date ?? null;
+  const shabbatCandles =
+    today.getDay() === 5 ? (restPeriodAt(place, night, "fr")?.start ?? null) : null;
+  let from = at("sunset");
+  let until = at("chatzotNight");
+  if (today.getDay() === 5) {
+    // A Friday: lit by day, before the Shabbat candles.
+    from = at("plagHaMincha");
+    until = shabbatCandles ?? at("sunset");
+  } else if (today.getDay() === 6) {
+    // Saturday night: once Shabbat is out.
+    from = restPeriodAt(place, today, "fr")?.end ?? from;
+  }
   return {
     kind: "hanouka",
     key: `hanouka:${night.getFullYear()}-${candle}`,
     candle,
     lit: begun,
-    beforeShabbat: friday ? (restPeriodAt(place, night, "fr")?.start ?? null) : null,
+    // A Friday by day: the candle is lit before Shabbat comes in.
+    beforeShabbat: !begun ? shabbatCandles : null,
+    from,
+    until,
   };
 }
 
@@ -118,14 +149,22 @@ function omerOf(place: ZmanimPlace, now: Date): OngoingOccasion | null {
   return day === null ? null : { kind: "omer", key: `omer:${hd.getFullYear()}-${day}`, day };
 }
 
-/** What is going on now, in the order the home page shows it; minus what is done. */
+/**
+ * What is going on now, in the order the home page shows it; minus what is
+ * done. 'Hanouka is never marked done: its card stays all the night to say
+ * which candle it is and when to light (owner's choice, December 7, 2026).
+ */
 export function ongoingOccasions(
   place: ZmanimPlace,
   now: Date,
   done: readonly string[] = [],
 ): OngoingOccasion[] {
-  const { opens, begun } = nightOf(place, now);
-  return [hanoukaOf(place, opens, begun), moonOf(place, now, opens, begun), omerOf(place, now)]
+  const { opens, begun, evening } = nightOf(place, now);
+  return [
+    hanoukaOf(place, opens, begun, evening),
+    moonOf(place, now, opens, begun),
+    omerOf(place, now),
+  ]
     .filter((occasion): occasion is OngoingOccasion => occasion !== null)
-    .filter((occasion) => !done.includes(occasion.key));
+    .filter((occasion) => occasion.kind === "hanouka" || !done.includes(occasion.key));
 }

@@ -403,6 +403,12 @@ const he: LocaleMessages = {
       omerKicker: "ספירת העומר",
       done: "בוצע",
       markDone: "סימון כבוצע: {name}",
+      hanouka: {
+        from: "הדלקה החל מהשעה {time}",
+        until: "הדלקה עד השעה {time}",
+        untilShabbat: "הדלקה עד השעה {time}, לפני כניסת השבת",
+        past: "זמן ההדלקה עבר",
+      },
     },
     holiday: {
       tichri: "שנה טובה ומתוקה",
@@ -413,6 +419,8 @@ const he: LocaleMessages = {
       pessah: "פסח כשר ושמח",
       chavouot: "חג שבועות שמח",
       hanoukaLights: "נר {n} של חנוכה: לפתיחת ברכות ההדלקה",
+      recipeOpen: "מתכון לסופגניות של חנוכה",
+      recipeClose: "סגירת המתכון",
     },
     heroTitle: "המרכז הרוחני הדיגיטלי שלכם",
     heroDescription: "פלטפורמה מודרנית המוקדשת ללימוד, שיתוף וצמיחה רוחנית של הקהילה היהודית.",
@@ -1911,6 +1919,10 @@ const he: LocaleMessages = {
         o: "מערב",
         no: "צפון-מערב",
       },
+    },
+    repeats: {
+      show: "לומר {n} פעמים: להציג את {others} הנוספות",
+      hide: "לומר {n} פעמים: להסתיר את החזרות",
     },
     naanouim: {
       open: "שש הקצוות",

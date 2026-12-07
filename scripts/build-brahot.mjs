@@ -516,14 +516,6 @@ const nerotHanouka = {
       ],
     },
     {
-      halakha: {
-        fr: "Chaque soir après l'allumage, on dit Vihi noam, puis le psaume Yochev besseter sept fois.",
-        en: "Each night after kindling, say Vihi noam, then the psalm Yoshev beseter seven times.",
-      },
-      halakhaSeg: 10,
-      lines: [{ seg: 11 }, { seg: 12, strip: ["(תהילים צ״א:א׳-ב׳)"], repeat: 7 }],
-    },
-    {
       label: "Maoz tsour",
       lines: [
         { seg: 15, lead: true },
@@ -532,6 +524,20 @@ const nerotHanouka = {
         { seg: 18 },
         { seg: 19 },
         { seg: 20 },
+      ],
+    },
+    // Vihi noam and Yochev besseter come last, after Maoz tsour (owner's
+    // choice, December 7, 2026): the psalm is written once, its six other
+    // readings behind the "read it 7 times" button (`repeatFolded`).
+    {
+      halakha: {
+        fr: "Chaque soir après l'allumage, on dit Vihi noam, puis le psaume Yochev besseter sept fois.",
+        en: "Each night after kindling, say Vihi noam, then the psalm Yoshev beseter seven times.",
+      },
+      halakhaSeg: 10,
+      lines: [
+        { seg: 11 },
+        { seg: 12, strip: ["(תהילים צ״א:א׳-ב׳)"], repeat: 7, repeatFolded: true },
       ],
     },
   ],

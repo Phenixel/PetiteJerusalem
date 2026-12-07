@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { defineAsyncComponent } from "vue";
+import { defineAsyncComponent, ref } from "vue";
 import { useHolidayTheme } from "../../composables/useHolidayTheme";
+import { analyticsService } from "../../services/analyticsService";
 import { HOLIDAY_ORNAMENTS } from "./ornaments";
+
+const BeignetRecipe = defineAsyncComponent(() => import("./BeignetRecipe.vue"));
 
 // À 'Hanouka, l'ornement de droite est une 'hanoukkia vivante : elle porte
 // les lumières du soir et mène au texte de l'allumage. Chargée à la demande,
@@ -22,6 +25,13 @@ const HanoukkiaLive = defineAsyncComponent(() => import("./HanoukkiaLive.vue"));
  */
 const { t } = useI18n();
 const { activeHolidayTheme } = useHolidayTheme();
+
+// The doughnut on the left opens its recipe (owner's idea, December 7, 2026).
+const recipeOpen = ref(false);
+function openRecipe() {
+  recipeOpen.value = true;
+  analyticsService.capture("holiday_recipe_opened", { theme: "hanouka" });
+}
 </script>
 
 <template>
@@ -29,7 +39,18 @@ const { activeHolidayTheme } = useHolidayTheme();
     v-if="activeHolidayTheme"
     class="holiday-greeting flex items-center justify-center gap-4 text-primary md:gap-6"
   >
-    <span class="block h-11 w-11 shrink-0 md:h-14 md:w-14">
+    <!-- At 'Hanouka the doughnut opens its recipe, a little surprise. -->
+    <button
+      v-if="activeHolidayTheme.id === 'hanouka'"
+      type="button"
+      class="beignet block h-11 w-11 shrink-0 md:h-14 md:w-14"
+      :aria-label="t('home.holiday.recipeOpen')"
+      :title="t('home.holiday.recipeOpen')"
+      @click="openRecipe"
+    >
+      <component :is="HOLIDAY_ORNAMENTS[activeHolidayTheme.id][0]" />
+    </button>
+    <span v-else class="block h-11 w-11 shrink-0 md:h-14 md:w-14">
       <component :is="HOLIDAY_ORNAMENTS[activeHolidayTheme.id][0]" />
     </span>
     <span class="font-display text-xl font-bold tracking-tight md:text-3xl">
@@ -44,6 +65,12 @@ const { activeHolidayTheme } = useHolidayTheme();
     <span v-else class="block h-11 w-11 shrink-0 md:h-14 md:w-14">
       <component :is="HOLIDAY_ORNAMENTS[activeHolidayTheme.id][1]" />
     </span>
+    <!-- Teleported into <body>: the greeting keeps a single root. -->
+    <BeignetRecipe
+      v-if="activeHolidayTheme.id === 'hanouka'"
+      :open="recipeOpen"
+      @close="recipeOpen = false"
+    />
   </p>
 </template>
 

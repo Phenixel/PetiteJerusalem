@@ -409,6 +409,12 @@ const en: LocaleMessages = {
       omerKicker: "Counting the Omer",
       done: "Done",
       markDone: "Mark as done: {name}",
+      hanouka: {
+        from: "Light from {time}",
+        until: "Light until {time}",
+        untilShabbat: "Light until {time}, before Shabbat",
+        past: "The time to light has passed",
+      },
     },
     holiday: {
       tichri: "Shana tova umetuka",
@@ -419,6 +425,8 @@ const en: LocaleMessages = {
       pessah: "Chag Pesach kasher vesameach",
       chavouot: "Chag Shavuot sameach",
       hanoukaLights: "Night {n} of Chanukah: open the candle-lighting blessings",
+      recipeOpen: "The Chanukah doughnut recipe",
+      recipeClose: "Close the recipe",
     },
     heroTitle: "Your digital spiritual center",
     heroDescription:
@@ -1959,6 +1967,10 @@ const en: LocaleMessages = {
         o: "West",
         no: "North-west",
       },
+    },
+    repeats: {
+      show: "Read it {n} times: show the {others} others",
+      hide: "Read it {n} times: hide the repetitions",
     },
     naanouim: {
       open: "The six sides",

@@ -25,6 +25,10 @@ import CardArt from "./CardArt.vue";
  * round « Fait » button (a word, not an icon: the object in the corner
  * already says what the card is, see cardArt.test.ts): the device remembers it (as the Sidour page does) and it
  * leaves the home page until its next time. Nothing the rest of the time.
+ *
+ * 'Hanouka has no « Fait »: its card stays all the night, titled with the
+ * candle of the night, and says from what time the candles may be lit, then
+ * until what time.
  */
 const { t, locale } = useI18n();
 const { place } = useZmanimLocation();
@@ -42,10 +46,22 @@ interface OngoingCard {
 }
 
 const textRoute = (key: string): string => sidourText(key)?.path ?? "/sidour";
-const textTitle = (key: string): string => {
-  const text = sidourText(key);
-  return text ? (locale.value === "he" ? text.hebrew : text.latin) : "";
-};
+
+const timeOf = (date: Date): string => formatZmanTime(date, place.value.tzid, locale.value);
+
+/** When to light tonight: from what time, then until what time, then past. */
+function hanoukaWindow(occasion: Extract<OngoingOccasion, { kind: "hanouka" }>): string {
+  const { from, until } = occasion;
+  const at = now.value.getTime();
+  if (from && at < from.getTime()) return t("home.ongoing.hanouka.from", { time: timeOf(from) });
+  if (until && at < until.getTime()) {
+    // A Friday: the limit is the Shabbat candles (set until sunset).
+    return occasion.beforeShabbat
+      ? t("home.ongoing.hanouka.untilShabbat", { time: timeOf(until) })
+      : t("home.ongoing.hanouka.until", { time: timeOf(until) });
+  }
+  return until ? t("home.ongoing.hanouka.past") : "";
+}
 
 function cardOf(occasion: OngoingOccasion): OngoingCard {
   switch (occasion.kind) {
@@ -63,22 +79,15 @@ function cardOf(occasion: OngoingOccasion): OngoingCard {
       };
     }
     case "hanouka": {
+      // The candle of the night as the title, and when to light under it:
+      // from what time until it comes, then until what time (owner's
+      // request, December 7, 2026). No « Fait »: the card stays all night.
       const n = occasion.candle;
-      const time = occasion.beforeShabbat
-        ? formatZmanTime(occasion.beforeShabbat, place.value.tzid, locale.value)
-        : null;
-      const meta = time
-        ? n === 1
-          ? t("sidour.hanouka.beforeShabbatOne", { time })
-          : t("sidour.hanouka.beforeShabbat", { n, time })
-        : n === 1
-          ? t("sidour.hanouka.nightOne")
-          : t("sidour.hanouka.night", { n });
       return {
         occasion,
         kicker: t("sidour.days.hanouka"),
-        title: textTitle(MOMENT_TEXTS.hanouka),
-        meta,
+        title: n === 1 ? t("sidour.hanouka.nightOne") : t("sidour.hanouka.night", { n }),
+        meta: hanoukaWindow(occasion),
         route: textRoute(MOMENT_TEXTS.hanouka),
         art: { kind: "hanoukia", night: n, lit: occasion.lit },
       };
@@ -149,6 +158,7 @@ function markDone(occasion: OngoingOccasion): void {
           <span class="block text-xs text-text-secondary">{{ card.meta }}</span>
         </RouterLink>
         <button
+          v-if="card.occasion.kind !== 'hanouka'"
           type="button"
           class="ongoing-done"
           :aria-label="t('home.ongoing.markDone', { name: card.title })"
