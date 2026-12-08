@@ -1,13 +1,17 @@
 import { computed, ref, shallowRef, watch } from "vue";
 import { localDayKey } from "../services/dateService";
 import {
+  programProgress,
   putObjective,
   removeObjective,
+  restoreProgramProgress,
   setAliyaChecked,
   setPaused,
+  setProgramPosition,
   setTaskDone,
   setTaskSkipped,
   setUnitsRead,
+  type ProgramProgress,
 } from "../services/parcours/actions";
 import { joiningEntries } from "../services/parcours/account";
 import { ALIYOT_PER_PARASHA } from "../services/parcours/aliyot";
@@ -363,6 +367,19 @@ export function useParcours() {
     /** Les unités d'un programme lues ce jour-là. */
     setUnits(objectiveId: string, day: DayKey, units: number) {
       commit(setUnitsRead(data.value, objectiveId, day, units));
+    },
+    /**
+     * Sets a program to `target` units read, from the list of its units, and
+     * gives back what its position was made of, to undo it.
+     */
+    setProgramPosition(program: ProgramObjective, target: number): ProgramProgress {
+      const before = programProgress(data.value, program.id);
+      commit(setProgramPosition(data.value, program.id, target));
+      return before;
+    },
+    /** Puts a program's position back as it was before `setProgramPosition`. */
+    restoreProgramProgress(program: ProgramObjective, progress: ProgramProgress) {
+      commit(restoreProgramProgress(data.value, program.id, progress));
     },
     saveObjective(objective: Objective) {
       commit(putObjective(data.value, objective));

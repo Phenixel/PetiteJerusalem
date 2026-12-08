@@ -2744,6 +2744,16 @@ const en: LocaleMessages = {
       finishedTitle: "Siyum!",
       finishedText: "The text is finished. Another volume may be waiting.",
     },
+    progress: {
+      open: "Check off what you've read",
+      title: "What you've read",
+      hint: "Tap the last one you read, in the app or in your book: the ones before it are checked with it. Tap a checked box to go back to just before it.",
+      psalms: "Tehillim",
+      wholeText: "All of {name}",
+      here: "You are at {unit}",
+      allRead: "Everything is read.",
+      undo: "Undo",
+    },
     catchUp: {
       open: "Catch up",
       title: "Catch up",

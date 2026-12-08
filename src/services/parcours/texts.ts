@@ -202,7 +202,9 @@ export function portionLabel(
   return join(unitLabel(start, locale), unitLabel(end, locale, !sameText));
 }
 
-const psalmNumber = (textId: number): number => Number(texteOf(textId)?.link.split(".").pop());
+/** A psalm's number (« 23 »), from its text id. */
+export const psalmNumber = (textId: number): number =>
+  Number(texteOf(textId)?.link.split(".").pop());
 
 /** Où ouvrir une unité dans la bibliothèque : le chapitre, et la michna à laquelle descendre. */
 export function readingRoute(place: UnitPlace): { path: string; query?: Record<string, string> } {
