@@ -20,7 +20,9 @@ import ParcoursBack from "../../components/parcours/ParcoursBack.vue";
 import { useParcoursTours } from "../../composables/useParcoursTours";
 import PausedNotice from "../../components/parcours/PausedNotice.vue";
 import ProgramDaily from "../../components/parcours/ProgramDaily.vue";
+import ProgramUnitsSheet from "../../components/parcours/ProgramUnitsSheet.vue";
 import ProgramWeekly from "../../components/parcours/ProgramWeekly.vue";
+import AppIcon from "../../components/icons/AppIcon.vue";
 import { useParcours } from "../../composables/useParcours";
 import { useParcoursMeta } from "../../composables/useParcoursMeta";
 import { useParcoursViews } from "../../composables/useParcoursViews";
@@ -52,6 +54,8 @@ const finished = computed(() => {
 
 // La carte « Rattraper » de l'accueil arrive ici la feuille ouverte (?rattraper=1).
 const catchingUp = ref(route.query.rattraper === "1");
+// « Cocher ce qui est lu »: the list of the program's units.
+const editingProgress = ref(false);
 </script>
 
 <template>
@@ -91,7 +95,19 @@ const catchingUp = ref(route.query.rattraper === "1");
       />
       <ProgramDaily v-else :program="program" @catch-up="catchingUp = true" />
 
+      <!-- Every unit, to tick or untick: a portion swiped by mistake comes
+           back, what was read in one's own book is ticked in one go. -->
+      <button type="button" class="btn btn-soft progress-btn" @click="editingProgress = true">
+        <AppIcon name="check-double" :size="18" />
+        {{ t("parcours.progress.open") }}
+      </button>
+
       <CatchUpSheet :open="catchingUp" :program="program" @close="catchingUp = false" />
+      <ProgramUnitsSheet
+        :open="editingProgress"
+        :program="program"
+        @close="editingProgress = false"
+      />
     </template>
 
     <!-- Une lecture : ce qu'il y a à lire aujourd'hui, et « Lire », puis ses réglages. -->
@@ -115,6 +131,14 @@ const catchingUp = ref(route.query.rattraper === "1");
 </template>
 
 <style scoped>
+.progress-btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 22px;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
 .edit-btn {
   min-height: 38px;
   padding: 0 14px;

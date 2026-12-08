@@ -1,6 +1,6 @@
 import { aliyaMark, aliyotObjective, aliyotWeekDays, checkedAliyot } from "./aliyot";
 import { addDays, weekStart } from "./days";
-import type { DayKey, DayLog, Objective, ParcoursData } from "./model";
+import type { DayKey, DayLog, Objective, ParcoursData, ProgramObjective } from "./model";
 import type { Task } from "./schedule";
 
 /**
@@ -152,6 +152,98 @@ export function setUnitsRead(
     },
     now,
   );
+}
+
+/**
+ * What a program's position is made of: the units declared read without a
+ * day (`credit`) and the units read day by day. Enough to put it back as it
+ * was (`restoreProgramProgress`).
+ */
+export interface ProgramProgress {
+  credit: number;
+  units: Record<DayKey, number>;
+}
+
+export function programProgress(data: ParcoursData, objectiveId: string): ProgramProgress {
+  const objective = data.objectives[objectiveId];
+  const units: Record<DayKey, number> = {};
+  for (const [day, log] of Object.entries(data.days)) {
+    const read = log.units?.[objectiveId] ?? 0;
+    if (read > 0) units[day] = read;
+  }
+  return { credit: objective?.kind === "program" ? (objective.credit ?? 0) : 0, units };
+}
+
+function withCredit(
+  data: ParcoursData,
+  program: ProgramObjective,
+  credit: number,
+  now: number,
+): ParcoursData {
+  const next = { ...program };
+  // No empty field: Firestore refuses `undefined`.
+  if (credit > 0) next.credit = credit;
+  else delete next.credit;
+  return putObjective(data, next, now);
+}
+
+/**
+ * Sets a program to `target` units read, from the list of its units (the
+ * « Ce qui est lu » sheet): ticking a unit ticks those before it, unticking
+ * one unticks those after it, since a program is read in order.
+ *
+ * Forward, the units are declared read without a day (`credit`, as « Déjà
+ * fait »): read elsewhere, in one's own book, they do not light a stone.
+ * Backward, the most recent days give their units back first, then the
+ * credit: a portion swiped by mistake today is the first to be undone.
+ */
+export function setProgramPosition(
+  data: ParcoursData,
+  objectiveId: string,
+  target: number,
+  now: number = Date.now(),
+): ParcoursData {
+  const program = data.objectives[objectiveId];
+  if (program?.kind !== "program") return data;
+  const wanted = Math.max(0, Math.min(program.total, Math.round(target)));
+  const progress = programProgress(data, objectiveId);
+  const days = Object.keys(progress.units).sort();
+  const raw = progress.credit + days.reduce((sum, day) => sum + progress.units[day], 0);
+  const current = Math.min(program.total, raw);
+  if (wanted === current) return data;
+  if (wanted > current) return withCredit(data, program, progress.credit + wanted - current, now);
+
+  let excess = raw - wanted;
+  for (const day of days.reverse()) {
+    if (excess <= 0) break;
+    const taken = Math.min(excess, progress.units[day]);
+    data = setUnitsRead(data, objectiveId, day, progress.units[day] - taken, now);
+    excess -= taken;
+  }
+  if (excess > 0) data = withCredit(data, program, Math.max(0, progress.credit - excess), now);
+  return data;
+}
+
+/** Puts a program's position back as `progress` had it, touching only what differs. */
+export function restoreProgramProgress(
+  data: ParcoursData,
+  objectiveId: string,
+  progress: ProgramProgress,
+  now: number = Date.now(),
+): ParcoursData {
+  const program = data.objectives[objectiveId];
+  if (program?.kind !== "program") return data;
+  const current = programProgress(data, objectiveId);
+  const days = new Set([...Object.keys(current.units), ...Object.keys(progress.units)]);
+  for (const day of days) {
+    const wanted = progress.units[day] ?? 0;
+    if ((current.units[day] ?? 0) !== wanted)
+      data = setUnitsRead(data, objectiveId, day, wanted, now);
+  }
+  if (current.credit !== progress.credit) {
+    data = withCredit(data, data.objectives[objectiveId] as ProgramObjective, progress.credit, now);
+  }
+  return data;
 }
 
 /** « Pas aujourd'hui » (ou son contraire) : la tâche ne compte pas ce jour-là. */

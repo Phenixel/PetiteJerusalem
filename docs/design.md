@@ -2967,6 +2967,15 @@ shown before starting (« 3 michnayot par jour, 12 min environ », "3
 michnayot per day, about 12 min"); changing the date or the rhythm restarts
 from today, at the position reached.
 
+What is read can always be corrected: under the program, « Cocher ce qui
+est lu » ("Check off what you've read") opens a sheet with every unit, text
+by text, in the flat cells of the week's portion (gold once read), the text
+where one is unfolded and the others folded with their count and a round
+check for the whole text. Tapping the last unit read ticks those before it;
+tapping a ticked one goes back to just before it. « Annuler » ("Undo")
+stays at the foot of the sheet after a change: a swipe can be wrong, and a
+tick should never be one-way (owner's request, December 2026).
+
 ### The home page deck
 
 On the home page (in the app, with or without an account; on the site, for

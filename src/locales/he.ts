@@ -2682,6 +2682,16 @@ const he: LocaleMessages = {
       finishedTitle: "סיום!",
       finishedText: "הטקסט הסתיים. אולי כרך אחר מחכה לכם.",
     },
+    progress: {
+      open: "סימון מה שנלמד",
+      title: "מה שנלמד",
+      hint: "געו באחרון שלמדתם, באפליקציה או בספר: כל מה שלפניו מסומן יחד איתו. געו בתיבה מסומנת כדי לחזור לפניה.",
+      psalms: "תהלים",
+      wholeText: "{name} כולו",
+      here: "אתם ב{unit}",
+      allRead: "הכול נלמד.",
+      undo: "ביטול",
+    },
     catchUp: {
       open: "להשלים",
       title: "להשלים",

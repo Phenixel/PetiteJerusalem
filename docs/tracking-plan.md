@@ -1342,6 +1342,21 @@ A backlog caught up.
 | `remember` | true if the user chose to do it this way without being asked                                                                                                                   |
 | `source`   | `objective` (a program's « Rattraper » sheet), `home_deck_swipe`, `home_wallet_swipe` or `home_sheet` (the home page « Rattraper » card, marked done: `option` is then `done`) |
 
+### `parcours_progress_edited` (new)
+
+A program's units ticked or unticked in « Ce qui est lu » ("What you've
+read", the button « Cocher ce qui est lu » of a program's page,
+`ProgramUnitsSheet.vue`), or the last change undone. It tells whether
+people fix a portion swiped by mistake, or tick what they read in their own
+book.
+
+| Property    | Values                                                                   |
+| ----------- | ------------------------------------------------------------------------ |
+| `corpus`    | `michna`, `talmud`, `tanakh`, `tehilim`                                  |
+| `direction` | `read` (forward), `unread` (backward), `undo`                            |
+| `units`     | the units moved (0 for `undo`)                                           |
+| `scope`     | `unit` (a unit tapped), `text` (a whole text ticked or unticked), `undo` |
+
 ### `parcours_reminders_opened` (new)
 
 « Les heures de ma journée » ("The hours of my day") opened, in the app.

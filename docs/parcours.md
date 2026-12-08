@@ -82,6 +82,17 @@ a position) when you change its date or its rhythm. Catching up adds units
 to slots (`extra`), « Déjà fait » ("Already done") moves the position
 forward (`credit`).
 
+**Ticking what is read.** A program's page has « Cocher ce qui est lu »
+("Check off what you've read", `ProgramUnitsSheet.vue`): every unit, text
+by text, to tick or untick, so that a portion swiped done by mistake can be
+undone, and what was read elsewhere ticked in one go. A program is read in
+order, so a tick moves its position (`setProgramPosition` in `actions.ts`):
+forward, the units are declared read without a day (`credit`, as « Déjà
+fait »), and light no stone; backward, the most recent days give their
+units back first, then the credit, so today's swipe is the first undone.
+The last change is undone exactly (`restoreProgramProgress`). Held by
+`parcoursProgress.test.ts` and `parcoursProgressSheet.test.ts`.
+
 **The units** (michnayot, sides of a daf, chapters, psalms) come from
 `src/datas/parcoursUnits.json`, which `scripts/parcours-units.mjs` writes
 from `public/texts/`; `--check` verifies that it is up to date

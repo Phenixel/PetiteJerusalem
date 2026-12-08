@@ -2834,6 +2834,16 @@ const fr = {
       finishedTitle: "Siyoum !",
       finishedText: "Le texte est fini. Un autre volume vous attend peut-être.",
     },
+    progress: {
+      open: "Cocher ce qui est lu",
+      title: "Ce qui est lu",
+      hint: "Touchez la dernière lue, dans l'app ou dans votre livre : celles d'avant se cochent avec elle. Touchez une case cochée pour revenir juste avant.",
+      psalms: "Tehilim",
+      wholeText: "{name} en entier",
+      here: "Vous en êtes à {unit}",
+      allRead: "Tout est lu.",
+      undo: "Annuler",
+    },
     catchUp: {
       open: "Rattraper",
       title: "Rattraper",
