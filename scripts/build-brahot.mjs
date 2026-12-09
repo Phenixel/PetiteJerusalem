@@ -483,6 +483,10 @@ const acherYatsar = {
   ],
 };
 
+/** Hanerot halalou as the siddour Patah Eliyahou prints it (page 316). */
+const HANEROT_HALALOU =
+  "הַנֵּרוֹת הַלָּלוּ אָנוּ מַדְלִיקִין עַל הַנִּסִּים וְעַל הַפֻּרְקָן וְעַל הַגְּבוּרוֹת וְעַל הַתְּשׁוּעוֹת וְעַל הַנִּפְלָאוֹת וְעַל הַנֶּחָמוֹת, שֶׁעָשִׂיתָ לַאֲבוֹתֵינוּ בַּיָּמִים הָהֵם בַּזְּמַן הַזֶּה, עַל יְדֵי כֹּהֲנֶיךָ הַקְּדוֹשִׁים. וְכָל שְׁמוֹנַת יְמֵי חֲנֻכָּה הַנֵּרוֹת הַלָּלוּ קֹדֶשׁ הֵם, וְאֵין לָנוּ רְשׁוּת לְהִשְׁתַּמֵּשׁ בָּהֶם, אֶלָּא לִרְאוֹתָם בִּלְבָד, כְּדֵי לְהוֹדוֹת לִשְׁמְךָ עַל נִסֶּיךָ וְעַל יְשׁוּעוֹתֶיךָ וְעַל נִפְלְאוֹתֶיךָ:";
+
 /** L'allumage de Hanouka : segments de « Hanukkah / Menorah Lighting ». */
 const nerotHanouka = {
   file: "nerot-hanouka",
@@ -505,7 +509,10 @@ const nerotHanouka = {
     {
       lines: [
         {
-          seg: 8,
+          // Hanerot halalou is not Sefaria's segment 8 (a shorter version,
+          // without hapourkan, hagevourot and hane'hamot): the owner gave
+          // the text of the siddour Patah Eliyahou, page 316, on December 9, 2026.
+          he: HANEROT_HALALOU,
           rubric: {
             fr: "Une fois la première bougie allumée :",
             en: "Once the first light is kindled:",
