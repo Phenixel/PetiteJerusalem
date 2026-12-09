@@ -25,6 +25,20 @@ const file = JSON.parse(
 };
 
 describe("the 'Hanouka lighting text", () => {
+  it("says Hanerot halalou as the siddour Patah Eliyahou prints it (page 316)", () => {
+    const strip = (s: string) => s.replace(/[֑-ׇ]/g, "");
+    const line = file.blocks
+      .flatMap((block) => block.lines)
+      .find((l) => strip(l.he).startsWith("הנרות הללו"));
+    expect(line).toBeDefined();
+    const text = strip(line!.he);
+    expect(text).toContain("הנרות הללו אנו מדליקין");
+    for (const word of ["הפרקן", "הגבורות", "הנחמות", "בימים ההם בזמן הזה", "קדש הם"]) {
+      expect(text).toContain(word);
+    }
+    expect(text).toMatch(/על נסיך ועל ישועותיך ועל נפלאותיך:$/);
+  });
+
   it("ends with the psalm said seven times, after Maoz tsour", () => {
     const labels = file.blocks.map((block) => block.label);
     const last = file.blocks.at(-1)!;
