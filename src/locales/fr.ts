@@ -3119,6 +3119,16 @@ const fr = {
       },
       simanim: "{n} simanim",
     },
+    tehilimDivision: {
+      label: "Classer les psaumes par",
+      book: "Livre",
+      month: "Jour du mois",
+      week: "Jour de la semaine",
+      monthDay: "Jour {day}",
+      verses: "{label}, versets {from} à {to}",
+      withThe29th: "{label}, lus le 29 quand le mois n'a que 29 jours",
+      today: "Aujourd'hui",
+    },
     textsCount: "{count} texte | {count} textes",
     range: "{from} à {to}",
     // La recherche de la bibliothèque renvoie aux textes de la liturgie, qui

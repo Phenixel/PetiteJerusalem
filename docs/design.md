@@ -3929,6 +3929,25 @@ simanim), and a book's list opens separately,
 book. One more book gets its card (`HALAKHA_WORKS` in
 `content/etudeTexts.ts`).
 
+### The Tehilim by book, by day of the month or by day of the week
+
+The Tehilim page of the library lists the psalms under their five books, or
+by the days that read them: a segmented control above the list (« Classer
+les psaumes par » : « Livre », « Jour du mois », « Jour de la semaine »;
+the reading menu's segments, a tinted track and the chosen one on a surface
+pill in the theme color) cuts it into the thirty days of the Hebrew month
+(« Jour 12 », « Tehilim 66 à 68 »; in Hebrew « י״ב בחודש », never « יום
+י״ב », which reads as a day of the week) or the seven days of the week
+(« Jeudi », « Tehilim 90 à 106 »). Readers asked for it: the app knew what
+each day reads, the library only showed the books. The day it is (the
+Hebrew day, turning at the chkia like the Tehilim of the day) carries an
+« Aujourd'hui » chip beside its title. Psalm 119 is under the 25th and the
+26th, each with its verses (1 to 96, 97 to 176), and the 30th says it is
+read on the 29th in a month of 29 days. Each day's title folds its list,
+like a book's, and everything starts unfolded. The choice stays on the
+device (`pj_tehilim_division`); a search lists what it finds by book.
+Written in `TehilimDivisionList.vue`, loaded on demand (it pulls hebcal).
+
 ### No icon label above a card title
 
 A card opens on its title. The small line of icon and colored word placed
