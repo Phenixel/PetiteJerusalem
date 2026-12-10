@@ -3293,15 +3293,22 @@ the page of the « Lecture du jour » volume and of the card of the same name,
 and it holds everything read every day: the daily texts and the Tehilim of
 the day of the month or of the week (`services/parcours/dailyBook.ts`).
 
-- **One list**, in catalog order. The psalms of the Tehilim of the day come
-  among the psalms taken one by one (Tehilim 18 to 22 of the month, then
-  Tehilim 23 taken alone, then 73 to 89 of the week), not as a card that
-  leads elsewhere: the reader does not have to know that some psalms come
-  from a cycle. A psalm both taken and given by a cycle that day is read
-  once, and marking it marks it for both. What is said before and after
-  (the Yehi ratson of the Tehilim) is placed once for everything you read
-  from the same corpus. The paracha and the Daf Yomi are not there: they
-  are studied, not read again every day, and keep their volume and page.
+- **In sections: the day's psalms, then one's own texts.** Each Tehilim
+  cycle followed has its section, under its name and its day (« Tehilim du
+  jour », « 3 Heshvan 5787 · Tehilim 18 à 22 »; « Tehilim de la semaine »,
+  « Mercredi · Tehilim 73 à 89 »), then « Mes textes » (« Mes psaumes » when
+  one chose only psalms, with their count) holds the texts taken one by one,
+  its psalms first, then the rest in catalog order. Readers asked for it:
+  in a single list in the order of the book (Tehilim 18 to 22, then 23 taken
+  alone, then 73 to 89), nothing said which psalms the day gave and which
+  they had chosen. The headings show only when there are two sections to
+  tell apart. A psalm both taken and given by a cycle that day is read once,
+  in the cycle's section, and its kicker says so (« Sefer 5 · aussi dans mes
+  textes »); marking it marks it for both. Every psalm stays together (the
+  cycles' then one's own), so what is said before and after (the Yehi ratson
+  of the Tehilim) is placed once, before the first psalm and after the last.
+  The paracha and the Daf Yomi are not there: they are studied, not read
+  again every day, and keep their volume and page.
 - **The list is composed on the page**: « Modifier ma liste » ("Edit my
   list") shows what the book holds, each removed with one touch (the cross
   and its name, « Retirer Tehilim 23 », "Remove Tehilim 23"); the Tehilim of
@@ -3921,6 +3928,25 @@ simanim), and a book's list opens separately,
 (Ora'h Hayim, Yoré Déa...). A search covers the whole section, or the open
 book. One more book gets its card (`HALAKHA_WORKS` in
 `content/etudeTexts.ts`).
+
+### The Tehilim by book, by day of the month or by day of the week
+
+The Tehilim page of the library lists the psalms under their five books, or
+by the days that read them: a segmented control above the list (« Classer
+les psaumes par » : « Livre », « Jour du mois », « Jour de la semaine »;
+the reading menu's segments, a tinted track and the chosen one on a surface
+pill in the theme color) cuts it into the thirty days of the Hebrew month
+(« Jour 12 », « Tehilim 66 à 68 »; in Hebrew « י״ב בחודש », never « יום
+י״ב », which reads as a day of the week) or the seven days of the week
+(« Jeudi », « Tehilim 90 à 106 »). Readers asked for it: the app knew what
+each day reads, the library only showed the books. The day it is (the
+Hebrew day, turning at the chkia like the Tehilim of the day) carries an
+« Aujourd'hui » chip beside its title. Psalm 119 is under the 25th and the
+26th, each with its verses (1 to 96, 97 to 176), and the 30th says it is
+read on the 29th in a month of 29 days. Each day's title folds its list,
+like a book's, and everything starts unfolded. The choice stays on the
+device (`pj_tehilim_division`); a search lists what it finds by book.
+Written in `TehilimDivisionList.vue`, loaded on demand (it pulls hebcal).
 
 ### No icon label above a card title
 

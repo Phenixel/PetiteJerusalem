@@ -43,6 +43,7 @@ import { useConfirm } from "../composables/useConfirm";
 import { useSearchMode } from "../composables/useSearchMode";
 import { requestScrollToTop } from "../composables/useScrollToTop";
 import { useFoldedBooks } from "../composables/useFoldedBooks";
+import { devicePreference } from "../services/devicePreference";
 import { useCatalogSearch } from "../composables/useCatalogSearch";
 import { useSearchTracking } from "../composables/useSearchTracking";
 import { markReadingEntry } from "../services/readingEntry";
@@ -69,6 +70,10 @@ const StudyToday = defineAsyncComponent(() => import("../components/StudyToday.v
 // Ce qu'on dit avant de lire des Tehilim et après : les textes et leur rendu
 // liturgique pèsent, et ne servent qu'à ce livre.
 const BookEncadrement = defineAsyncComponent(() => import("../components/BookEncadrement.vue"));
+// The Tehilim by day of the month or of the week: it pulls hebcal too.
+const TehilimDivisionList = defineAsyncComponent(
+  () => import("../components/TehilimDivisionList.vue"),
+);
 
 const { t, locale } = useI18n();
 const toast = useToast();
@@ -382,6 +387,37 @@ const showTehilimDay = computed(() => browsingBook("tehilim"));
 
 // Today's Daf Yomi heads the Talmud.
 const showDafYomi = computed(() => browsingBook("talmud"));
+
+// --- The Tehilim by book, by day of the month or by day of the week. ---
+// The psalms were listed only by their five books, though each day of the
+// month and of the week has its own: the list can be cut by those days too.
+// The choice stays on the device, the way one reads the book.
+type TehilimDivisionChoice = "book" | "month" | "week";
+const TEHILIM_DIVISIONS: TehilimDivisionChoice[] = ["book", "month", "week"];
+const TEHILIM_DIVISION_LABELS: Record<TehilimDivisionChoice, string> = {
+  book: "study.tehilimDivision.book",
+  month: "study.tehilimDivision.month",
+  week: "study.tehilimDivision.week",
+};
+const tehilimDivisionStore = devicePreference<TehilimDivisionChoice>(
+  "pj_tehilim_division",
+  (raw) => TEHILIM_DIVISIONS.find((choice) => choice === raw) ?? null,
+  (value) => value,
+);
+const tehilimDivision = ref<TehilimDivisionChoice>(tehilimDivisionStore.read() ?? "book");
+
+function setTehilimDivision(choice: TehilimDivisionChoice): void {
+  if (choice === tehilimDivision.value) return;
+  tehilimDivision.value = choice;
+  tehilimDivisionStore.write(choice);
+  analyticsService.capture("library_tehilim_division_changed", { division: choice });
+}
+
+// The choice shows while the whole book is browsed; a search lists what it found, by book.
+const showTehilimDivisions = computed(() => browsingBook("tehilim"));
+const tehilimByDay = computed<"month" | "week" | null>(() =>
+  showTehilimDivisions.value && tehilimDivision.value !== "book" ? tehilimDivision.value : null,
+);
 
 // Le Yehi ratson des Tehilim se dit à l'ouverture du livre, une fois pour les
 // psaumes qu'on va y lire : sa place est ici, pas sur chacun des cent
@@ -759,6 +795,32 @@ onMounted(() => {
     <!-- Tehilim : ce qu'on dit avant d'en lire, et ce qu'on dit après. -->
     <BookEncadrement v-if="showBookEncadrement" corpus="tehilim" class="max-w-5xl mx-auto mb-10" />
 
+    <!-- Tehilim: the list by book, by day of the month or by day of the week. -->
+    <div v-if="showTehilimDivisions" class="max-w-5xl mx-auto mb-8">
+      <p id="tehilim-division-label" class="mb-2 text-sm font-semibold text-text-secondary">
+        {{ t("study.tehilimDivision.label") }}
+      </p>
+      <div
+        class="inline-flex max-w-full p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
+        role="group"
+        aria-labelledby="tehilim-division-label"
+      >
+        <button
+          v-for="choice in TEHILIM_DIVISIONS"
+          :key="choice"
+          type="button"
+          class="px-3 py-1.5 rounded-segment text-sm font-semibold transition-colors"
+          :class="
+            tehilimDivision === choice ? 'bg-surface text-primary shadow-sm' : 'text-text-secondary'
+          "
+          :aria-pressed="tehilimDivision === choice"
+          @click="setTehilimDivision(choice)"
+        >
+          {{ t(TEHILIM_DIVISION_LABELS[choice]) }}
+        </button>
+      </div>
+    </div>
+
     <!-- ===== Halakha : ses livres, dans les cartes de la liste des textes ===== -->
     <div
       v-if="showHalakhaWorks"
@@ -830,7 +892,13 @@ onMounted(() => {
 
     <!-- ===== Liste détaillée : page corpus, ou recherche depuis l'accueil ===== -->
     <template v-else>
-      <div v-if="hasResults" class="max-w-5xl mx-auto space-y-12 animate-[fadeIn_0.5s_ease]">
+      <TehilimDivisionList
+        v-if="tehilimByDay"
+        class="max-w-5xl mx-auto animate-[fadeIn_0.5s_ease]"
+        :division="tehilimByDay"
+        :bookmark-counts="bookmarkCounts"
+      />
+      <div v-else-if="hasResults" class="max-w-5xl mx-auto space-y-12 animate-[fadeIn_0.5s_ease]">
         <div v-for="typeGroup in studyResultGroups" :key="typeGroup.key" class="space-y-10">
           <!-- Type heading: shown only when searching across the whole library. -->
           <h2 v-if="!currentCorpus" class="text-2xl font-bold text-text-primary">

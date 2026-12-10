@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import fr from "../locales/fr";
 import TehilimDayBanner from "../components/TehilimDayBanner.vue";
 import TehilimDayPage from "../views/Library/TehilimDayPage.vue";
+import { tehilimDivisionDays } from "../services/dailyCycles";
 
 /**
  * Les Tehilim du jour : un encart dans les Tehilim de la bibliothèque qui mène
@@ -125,5 +126,25 @@ describe("TehilimDayPage", () => {
 
     const back = page.host.querySelector("a.back-link")!;
     expect(back.getAttribute("href")).toBe("/bibliotheque/tehilim");
+  });
+});
+
+describe("the book of Tehilim cut by day, for the library", () => {
+  it("lists the seven days of the week, Sunday first, over the whole book", () => {
+    const days = tehilimDivisionDays("week");
+    expect(days.map((day) => day.day)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(days[0].psalms[0]).toBe(1);
+    expect(days[6].psalms.at(-1)).toBe(150);
+    expect(days.flatMap((day) => day.psalms)).toHaveLength(150);
+  });
+
+  it("lists the thirty days of the month, psalm 119 on the 25th and the 26th", () => {
+    const days = tehilimDivisionDays("month");
+    expect(days).toHaveLength(30);
+    expect(days[0].psalms).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(days[24].psalms).toEqual([119]);
+    expect(days[25].psalms).toEqual([119]);
+    expect(days[29].psalms).toEqual([145, 146, 147, 148, 149, 150]);
+    expect(days.every((day) => day.entries.length === day.psalms.length)).toBe(true);
   });
 });
