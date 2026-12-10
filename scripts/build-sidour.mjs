@@ -510,6 +510,22 @@ function buildBlock(spec, sections) {
 const R = (fr, en, he) => ({ fr, en, he });
 
 /**
+ * The verses the congregation repeats after the chazan as the ark is opened
+ * on Hanukkah, as the siddour Patah Eliyahou prints them (the owner's photo,
+ * December 10, 2026). The source siddour has none: on Hanukkah it only says
+ * that Brikh shmeh is not said.
+ */
+const NER_LERAGLI =
+  "נֵר לְרַגְלִי דְבָרֶךָ וְאוֹר לִנְתִיבָתִי: נֵר יְהֹוָה נִשְׁמַת אָדָם חוֹפֵשׂ כָּל חַדְרֵי בָטֶן: כִּי נֵר מִצְוָה וְתוֹרָה אוֹר וְדֶרֶךְ חַיִּים תּוֹכְחוֹת מוּסָר: כִּי אַתָּה תָּאִיר נֵרִי יְהֹוָה אֱלֹהַי יַגִּיהַּ חָשְׁכִּי: קוּמִי אוֹרִי כִּי בָא אוֹרֵךְ וּכְבוֹד יְהֹוָה עָלַיִךְ זָרָח: וְהָלְכוּ גוֹיִם לְאוֹרֵךְ וּמְלָכִים לְנֹגַהּ זַרְחֵךְ: וְאוֹרַח צַדִּיקִים כְּאוֹר נֹגַהּ הוֹלֵךְ וָאוֹר עַד נְכוֹן הַיּוֹם: אוֹר זָרוּעַ לַצַּדִּיק וּלְיִשְׁרֵי לֵב שִׂמְחָה:";
+
+/** The stage direction of those verses. */
+const RUBRIC_NER_LERAGLI = R(
+  "En ouvrant le hékhal, l'assemblée répète ces versets après le 'hazan :",
+  "As the ark is opened, the congregation repeats these verses after the chazan:",
+  "בפתיחת ההיכל, הקהל חוזרים אחר החזן על הפסוקים האלה:",
+);
+
+/**
  * Ce que disent les femmes, là où le texte se décline. La source le donne
  * déjà, dans ses <small> : le mot au féminin, à la suite du masculin. On le
  * reprend tel quel plutôt que de redonner la phrase entière.
@@ -3173,6 +3189,7 @@ function chaharitRecipe() {
             rubric: R("L'ordre du jour :", "The order of the day:", "דיני שחרית לחנוכה:"),
             muted: true,
           },
+          { he: NER_LERAGLI, rubric: RUBRIC_NER_LERAGLI },
         ],
       },
       {
@@ -3272,6 +3289,16 @@ function chaharitRecipe() {
           {
             seg: 35,
             rubric: R("On dit d'abord :", "First, say:", "תחילה אומרים:"),
+          },
+          // On Rosh Hodesh Tevet too, as the ark is opened, before Brikh shmeh.
+          {
+            he: NER_LERAGLI,
+            when: "hanouka",
+            rubric: R(
+              "À 'Hanouka, en ouvrant le hékhal, l'assemblée répète ces versets après le 'hazan :",
+              "On Hanukkah, as the ark is opened, the congregation repeats these verses after the chazan:",
+              "בחנוכה, בפתיחת ההיכל, הקהל חוזרים אחר החזן על הפסוקים האלה:",
+            ),
           },
           {
             seg: 37,

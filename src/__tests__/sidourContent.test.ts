@@ -819,11 +819,13 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
     const lecture = blocks.find(
       (b) => b.label === "Lecture de la Torah" && b.when === "rosh-chodesh",
     )!;
-    // Après « Yehi » et « Brikh chmeh », le passage, dans l'ordre des lignes.
+    // After "Yehi" and "Brikh chmeh", the reading, in the order of the
+    // lines. Filtered first: on Rosh Hodesh Tevet, the verses of Hanukkah
+    // come between the two.
     const montees = lecture
       .paragraphs!.map((p, i) => ({ p, texte: sansSignes(lecture.lines[i]) }))
-      .slice(2)
-      .filter(({ p }) => saidOn(p.when, occ, p.unless));
+      .filter(({ p }) => saidOn(p.when, occ, p.unless))
+      .slice(2);
     expect(montees.map(({ p }) => p.rubric?.fr ?? "")).toEqual([
       "On lit quatre montées dans la paracha des moussafim (Bamidbar 28). Cohen\u00a0:",
       "",
