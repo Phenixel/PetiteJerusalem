@@ -11,6 +11,8 @@ import {
   isAligned,
   isFlat,
   nextNotch,
+  screenHeading,
+  screenTilt,
 } from "../services/compassReading";
 
 /**
@@ -280,6 +282,43 @@ describe("boussole du Kotel : à plat", () => {
   });
 });
 
+describe("boussole du Kotel : l'écran tourné", () => {
+  /** `screen.orientation.angle`, as an open foldable or a phone in landscape gives it. */
+  function ecranTourne(angle: number): void {
+    vi.stubGlobal("screen", { orientation: { angle, type: "portrait-primary" } });
+  }
+
+  it("reads the heading of the top of the screen, not of the device", async () => {
+    vi.stubGlobal("DeviceOrientationEvent", class {});
+    ecranTourne(270);
+    const { openKotelCompass } = await monte();
+    openKotelCompass("title");
+    await attend();
+
+    // The device's top faces 195° (alpha 165); the screen, turned a quarter,
+    // faces 105°, as the Samsung compass of the report said.
+    oriente({ absolute: true, alpha: 165 });
+    await attend();
+    const rose = document.querySelector<HTMLElement>(".kotel-rose")!;
+    expect(rose.style.transform).toBe("rotate(-105deg)");
+  });
+
+  it("tilts the dial by the screen's top, not the device's", async () => {
+    vi.stubGlobal("DeviceOrientationEvent", class {});
+    ecranTourne(90);
+    const { openKotelCompass } = await monte();
+    openKotelCompass("title");
+    await attend();
+
+    // The device's top raised by 40°: with the screen turned a quarter, that
+    // is its left edge, raised as the right one goes down.
+    oriente({ absolute: true, alpha: 0, beta: 40, gamma: -10 });
+    await attend();
+    const cadran = document.querySelector<HTMLElement>(".kotel-tilt")!;
+    expect(cadran.style.transform).toBe("rotateX(10deg) rotateY(-40deg)");
+  });
+});
+
 describe("boussole du Kotel : face au Kotel", () => {
   /** Le cap du Kotel depuis Paris, le lieu par défaut. */
   async function capDeParis(): Promise<number> {
@@ -407,6 +446,24 @@ describe("lecture de la boussole", () => {
     expect(accuracySpread("medium", null)).toBe(20);
     // Borné : un secteur de 180° ne dirait plus rien.
     expect(accuracySpread("low", 90)).toBe(60);
+  });
+
+  it("brings the heading to the screen as it is held", () => {
+    expect(screenHeading(195, 0)).toBe(195);
+    expect(screenHeading(195, 270)).toBe(105);
+    expect(screenHeading(270, 90)).toBe(0);
+    expect(screenHeading(10, 180)).toBe(190);
+    // Older iOS: window.orientation gives -90 for 270.
+    expect(screenHeading(195, -90)).toBe(105);
+  });
+
+  it("brings the tilt to the screen as it is held", () => {
+    const tilt = { beta: 30, gamma: -10 };
+    expect(screenTilt(tilt, 0)).toEqual(tilt);
+    expect(screenTilt(tilt, 90)).toEqual({ beta: 10, gamma: 30 });
+    expect(screenTilt(tilt, 180)).toEqual({ beta: -30, gamma: 10 });
+    expect(screenTilt(tilt, 270)).toEqual({ beta: -10, gamma: -30 });
+    expect(screenTilt(tilt, -90)).toEqual(screenTilt(tilt, 270));
   });
 
   it("penche le cadran à l'opposé du téléphone, sans le retourner", () => {

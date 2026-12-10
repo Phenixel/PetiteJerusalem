@@ -1,19 +1,22 @@
 import { onUnmounted, ref, type Ref } from "vue";
 import {
   accuracyFromDegrees,
+  screenHeading,
+  screenTilt,
   type CompassAccuracy,
   type DeviceTilt,
 } from "../services/compassReading";
 import { watchNativeCompassAccuracy } from "../services/nativeCompassAccuracy";
 
 /**
- * Le cap de l'appareil, en degrés : ce vers quoi pointe le haut du téléphone.
+ * The device's heading, in degrees: what the top of the screen points to, as
+ * the screen is held (screenHeading, compassReading.ts: on an open foldable,
+ * that is not the top of the device).
  *
- * C'est le nord de la boussole, magnétique sur la plupart des appareils, là où
- * le cap vers le Kotel se compte depuis le nord géographique. L'écart (la
- * déclinaison) est de l'ordre du degré en Europe de l'Ouest et en Israël, mais
- * d'une dizaine en Amérique du Nord : le cadran vivant approche, la valeur en
- * degrés, elle, reste exacte.
+ * It is the compass's north, magnetic on most devices, whereas the bearing
+ * to the Kotel is counted from true north. The gap (the declination) is about
+ * a degree in Western Europe and Israel, but around ten in North America: the
+ * live dial comes close, the value in degrees stays exact.
  *
  * Il sert à faire vivre la flèche du Kotel. Sans lui, la flèche reste juste :
  * elle vaut alors pour un cadran nord en haut, et c'est au lecteur de savoir
@@ -64,7 +67,24 @@ function orientationApi(): OrientationPermission | undefined {
   return (globalThis as { DeviceOrientationEvent?: OrientationPermission }).DeviceOrientationEvent;
 }
 
-/** Le cap porté par un événement, ou null s'il n'en porte pas d'absolu. */
+/**
+ * How far the screen is turned from the device's natural orientation
+ * (`screen.orientation.angle`), read at every event: unfolding, folding or
+ * turning the device changes it while the dial is open. Older iOS only has
+ * `window.orientation`, where -90 stands for 270.
+ */
+function screenAngle(): number {
+  const angle = typeof screen !== "undefined" ? screen.orientation?.angle : undefined;
+  if (typeof angle === "number" && Number.isFinite(angle)) return angle;
+  const legacy = (globalThis as { orientation?: unknown }).orientation;
+  return typeof legacy === "number" && Number.isFinite(legacy) ? legacy : 0;
+}
+
+/**
+ * The heading of the device carried by an event, or null if it carries no
+ * absolute one. Both sources are in the frame of the device's natural
+ * orientation; `onOrientation` brings it to the screen's.
+ */
 function headingOf(event: CompassEvent): number | null {
   // Safari calcule le cap lui-même, et c'est le seul qu'il donne.
   if (typeof event.webkitCompassHeading === "number" && !Number.isNaN(event.webkitCompassHeading)) {
@@ -105,12 +125,15 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
   let silence: ReturnType<typeof setTimeout> | null = null;
   let unwatchAccuracy: (() => void) | null = null;
 
-  function readTilt(event: CompassEvent): void {
+  function readTilt(event: CompassEvent, angle: number): void {
     if (typeof event.beta !== "number" || typeof event.gamma !== "number") return;
-    // Au degré, comme le cap : la main tremble, le cadran n'a pas à trembler
-    // avec elle.
-    const beta = Math.round(event.beta);
-    const gamma = Math.round(event.gamma);
+    // To the degree, like the heading: the hand trembles, the dial need not
+    // tremble with it. In the screen's frame, so that "top raised" is the top
+    // the reader sees.
+    const { beta, gamma } = screenTilt(
+      { beta: Math.round(event.beta), gamma: Math.round(event.gamma) },
+      angle,
+    );
     if (tilt.value?.beta === beta && tilt.value?.gamma === gamma) return;
     tilt.value = { beta, gamma };
   }
@@ -124,11 +147,15 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
 
   function onOrientation(event: Event): void {
     const compassEvent = event as CompassEvent;
-    // L'inclinaison vient aussi des événements sans nord : elle ne dépend
-    // que de la pesanteur.
-    readTilt(compassEvent);
-    const value = headingOf(compassEvent);
-    if (value === null) return;
+    const angle = screenAngle();
+    // The tilt also comes from events without a north: it depends only on
+    // gravity.
+    readTilt(compassEvent, angle);
+    const deviceHeading = headingOf(compassEvent);
+    if (deviceHeading === null) return;
+    // What the top of the screen points to, not the top of the device: on an
+    // open foldable or a phone in landscape they are a quarter turn apart.
+    const value = screenHeading(deviceHeading, angle);
     readAccuracy(compassEvent);
     if (silence) {
       clearTimeout(silence);
