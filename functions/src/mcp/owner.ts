@@ -62,3 +62,22 @@ export function ownerVerdict(claims: OwnerIdClaims, nowSeconds: number): OwnerVe
   }
   return { uid: claims.uid };
 }
+
+/**
+ * Whether a token refresh goes on when looking the account up failed, from
+ * the Admin SDK's error code. The lookup (`auth.getUser`) is the server's
+ * only call to the Auth API, and the function's runtime service account
+ * may hold no Firebase Authentication role (scripts/setup-staging-iam.sh
+ * grants none): the call is then refused, and refusing the refresh for that
+ * reason cuts the connector one hour after every sign-in, when the first
+ * access token expires.
+ *
+ * So only an answer about the account refuses: no such account (or a
+ * malformed uid). A disabled account, or one whose email changed, still
+ * comes back from a lookup that works and is refused by `isOwner`. A lookup
+ * that cannot be made keeps the access the owner granted at the consent
+ * step, and is logged.
+ */
+export function refreshSurvivesLookupError(code: string): boolean {
+  return code !== "auth/user-not-found" && code !== "auth/invalid-uid";
+}
