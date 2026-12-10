@@ -10,15 +10,20 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNow } from "../../../composables/useNow";
 import { useZmanimLocation } from "../../../composables/useZmanimLocation";
-import { formatHebrewDate, hebrewDateFor } from "../../../services/zmanimService";
+import { formatHebrewDate, hebrewDateFor, rochHodechOn } from "../../../services/zmanimService";
 
 const { locale } = useI18n();
 const { place } = useZmanimLocation();
 const now = useNow();
 
-const date = computed(() =>
-  formatHebrewDate(hebrewDateFor(place.value, now.value, now.value), locale.value),
-);
+// In this layout the times card opens on the place, so Roch Hodech follows
+// the date here, as it does on the card elsewhere (ZmanimCard).
+const date = computed(() => {
+  const hd = hebrewDateFor(place.value, now.value, now.value);
+  const day = formatHebrewDate(hd, locale.value);
+  const rochHodech = rochHodechOn(place.value, hd, locale.value);
+  return rochHodech ? `${day} · ${rochHodech}` : day;
+});
 </script>
 
 <template>

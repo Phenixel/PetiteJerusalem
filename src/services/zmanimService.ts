@@ -904,6 +904,24 @@ export function dayHighlights(place: ZmanimPlace, hd: HDate, locale: string): st
 }
 
 /**
+ * The Roch Hodech of a Hebrew day, by its name (« Roch 'Hodech Tévet »), or
+ * null. The home page adds it to the Hebrew date of the times card, as the
+ * zmanim page names it under its date (owner's request, December 10, 2026).
+ */
+export function rochHodechOn(place: ZmanimPlace, hd: HDate, locale: string): string | null {
+  const ev = holidaysOn(hd, isIsraelPlace(place)).find(
+    (event) => (event.getFlags() & flags.ROSH_CHODESH) !== 0,
+  );
+  if (!ev) return null;
+  if (locale !== "fr") return ev.render(hebcalLocale(locale));
+  // French through the month table, as the dates: hebcal writes « Roch
+  // H̲odech » with a diacritic the rest of the site does not use. The 30th
+  // opens the next month.
+  const month = hd.getDate() === 30 ? hd.next() : hd;
+  return `Roch 'Hodech ${hebrewMonthName(month.getMonth(), month.getFullYear(), "fr")}`;
+}
+
+/**
  * Les Yom Tov d'un jour hébraïque, sans leur numéro de jour : « Pessah », pas
  * « Pessah II ».
  *
