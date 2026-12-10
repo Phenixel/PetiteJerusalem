@@ -25,6 +25,9 @@ import { useBottomChromeHeight } from "../composables/useBottomChrome";
 import type { PinnedBook } from "../content/pinnedBooks";
 import { haptic } from "../services/haptics";
 import HolidayGreeting from "../components/holiday/HolidayGreeting.vue";
+import { activeHolidayTheme } from "../composables/useHolidayTheme";
+import { useNow } from "../composables/useNow";
+import { dayGreetingFor } from "../services/dayGreeting";
 
 // Chargée à la demande : la carte tire le moteur de calcul des horaires
 // (@hebcal/core), qui pèse plus lourd que tout le bundle initial réuni. Elle
@@ -269,8 +272,19 @@ watch(
 const firstName = computed(
   () => (user.value?.name ?? "").split(" ")[0] || user.value?.name || t("common.anonymousUser"),
 );
+// The shared clock of the home cards: the greeting follows the hour and the
+// day without a reload (an app left open overnight).
+const now = useNow();
+/**
+ * « Bonjour » or « Bonsoir », or the wish of the day on Roch Hodech and on
+ * the days of a fête (services/dayGreeting, owner's request, December 10,
+ * 2026). The wish is not said twice: when HolidayGreeting already writes the
+ * same one above the dashboard, the greeting stays the plain one.
+ */
 const greeting = computed(() => {
-  const hour = new Date().getHours();
+  const wish = dayGreetingFor(now.value);
+  if (wish && wish !== activeHolidayTheme.value?.id) return t(`home.holiday.${wish}`);
+  const hour = now.value.getHours();
   return hour >= 18 || hour < 5 ? t("home.dashboard.helloEvening") : t("home.dashboard.hello");
 });
 

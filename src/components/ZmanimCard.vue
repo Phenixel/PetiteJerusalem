@@ -22,6 +22,7 @@ import {
   hebrewDateFor,
   nextZman,
   restPeriodsNear,
+  rochHodechOn,
   sameCivilDay,
 } from "../services/zmanimService";
 import { useLocalePath } from "../composables/useLocalePath";
@@ -106,9 +107,15 @@ const placeLabel = useZmanimPlaceLabel(place);
  * Sensible à la chkia (hebrewDateFor), comme l'horaire mis en avant juste en
  * dessous : les deux parlent du même jour hébraïque, y compris le soir.
  */
-const hebrewDate = computed(() =>
-  formatHebrewDate(hebrewDateFor(place.value, now.value, now.value), locale.value),
-);
+const hebrewDate = computed(() => {
+  const hd = hebrewDateFor(place.value, now.value, now.value);
+  const date = formatHebrewDate(hd, locale.value);
+  // Roch Hodech follows the date (« 30 Kislev 5787 · Roch 'Hodech Tévet »):
+  // owner's choice, December 10, 2026, after a user asked to see it on the
+  // home page.
+  const rochHodech = rochHodechOn(place.value, hd, locale.value);
+  return rochHodech ? `${date} · ${rochHodech}` : date;
+});
 </script>
 
 <!-- Composition : le texte serré à gauche (la date hébraïque qui situe, le nom
