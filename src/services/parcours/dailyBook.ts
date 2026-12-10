@@ -15,8 +15,10 @@ import type { Task } from "./schedule";
  * divided up (the Tehilim of the day of the month, of the day of the week).
  * Their psalms change every day, so the cycles stay objectives of their own
  * (the installed versions, the widgets and the evening reminder read the
- * month's one as `daily-tehilim`), but they are read here among the texts:
- * one list, in the order of the book, each psalm marked on its own.
+ * month's one as `daily-tehilim`), but they are read here with the texts,
+ * each psalm marked on its own, in sections: the psalms of each cycle first,
+ * under its name, then the texts one chose. Mixed in the order of the book,
+ * nothing said which psalms the day gave and which one had taken.
  *
  * A psalm both taken as a text and given by a cycle that day is read once:
  * marking it marks it for both. The last psalm of a cycle marked marks the
@@ -42,6 +44,27 @@ export interface DailyReading {
   textTask: Task | null;
   /** The Tehilim cycles that give it today. */
   cycleTasks: Task[];
+  /**
+   * The section it is read in: the first cycle that gives it (the month's
+   * before the week's), or `texts` for a text taken on its own.
+   */
+  section: DailySectionId;
+}
+
+/** A section of the daily book: a Tehilim cycle, or the texts one chose. */
+export type DailySectionId = TehilimCycleId | "texts";
+
+/** The sections in the order of the page: the month's psalms, the week's, then one's texts. */
+const SECTION_RANK: Record<DailySectionId, number> = {
+  "tehilim-month": 0,
+  "tehilim-week": 1,
+  texts: 2,
+};
+
+/** The readings of one section, one after the other. */
+export interface DailySection<R extends DailyReading = DailyReading> {
+  id: DailySectionId;
+  readings: R[];
 }
 
 /** The order of the catalog: Tehilim 1, 4, 8, then Michna, Talmud, Tanakh. */
@@ -65,10 +88,16 @@ export function dailyEntries(objective: DailyObjective, day: DayKey): TextStudyJ
   return entry ? [entry] : [];
 }
 
+/** Psalms before the other texts: they stay next to the psalms of the cycles. */
+const psalmFirst = (entry: TextStudyJsonEntry): number =>
+  String(entry.type) === "Tehilim" ? 0 : 1;
+
 /**
- * The day's readings, from the day's tasks: each text once, in the order of
- * the catalog (which keeps a corpus together, for the Yehi ratson said once
- * before and after it).
+ * The day's readings, from the day's tasks: each text once, by section (the
+ * psalms of each Tehilim cycle, then the texts one chose), each section in
+ * the order of the catalog. The psalms come first and the psalms one chose
+ * open their section, which keeps every psalm together, for the Yehi ratson
+ * said once before and after them.
  */
 export function dailyReadings(
   tasks: readonly Task[],
@@ -81,15 +110,42 @@ export function dailyReadings(
     if (!inDailyBook(objective)) continue;
     for (const entry of dailyEntries(objective, day)) {
       const id = String(entry.id);
-      const reading = byEntry.get(id) ?? { key: "", entry, textTask: null, cycleTasks: [] };
+      const reading: DailyReading = byEntry.get(id) ?? {
+        key: "",
+        entry,
+        textTask: null,
+        cycleTasks: [],
+        section: "texts",
+      };
       if (objective.kind === "text") reading.textTask = task;
-      else reading.cycleTasks.push(task);
+      else {
+        reading.cycleTasks.push(task);
+        if (SECTION_RANK[objective.cycle] < SECTION_RANK[reading.section]) {
+          reading.section = objective.cycle;
+        }
+      }
       byEntry.set(id, reading);
     }
   }
   return [...byEntry.values()]
     .map((reading) => ({ ...reading, key: reading.textTask?.id ?? `psalm:${reading.entry.id}` }))
-    .sort((a, b) => rankOf(Number(a.entry.id)) - rankOf(Number(b.entry.id)));
+    .sort(
+      (a, b) =>
+        SECTION_RANK[a.section] - SECTION_RANK[b.section] ||
+        psalmFirst(a.entry) - psalmFirst(b.entry) ||
+        rankOf(Number(a.entry.id)) - rankOf(Number(b.entry.id)),
+    );
+}
+
+/** The day's readings cut into their sections, in the order given (see dailyReadings). */
+export function dailySections<R extends DailyReading>(readings: readonly R[]): DailySection<R>[] {
+  const sections: DailySection<R>[] = [];
+  for (const reading of readings) {
+    const last = sections[sections.length - 1];
+    if (last?.id === reading.section) last.readings.push(reading);
+    else sections.push({ id: reading.section, readings: [reading] });
+  }
+  return sections;
 }
 
 /**

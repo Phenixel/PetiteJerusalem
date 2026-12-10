@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h } from "vue";
 import { createI18n } from "vue-i18n";
 import fr from "../locales/fr";
-import { cycleEntries, markPsalm, psalmsRead } from "../services/parcours/dailyBook";
+import { cycleEntries, dailySections, markPsalm, psalmsRead } from "../services/parcours/dailyBook";
 
 /**
  * The daily book (services/parcours/dailyBook.ts, useDailyBook): the daily
- * texts and the Tehilim of the day in one list, each psalm marked on its own,
+ * texts and the Tehilim of the day in one book, each cycle in its section, each psalm marked on its own,
  * a psalm given twice read once, the last psalm of a cycle marking its task,
  * and the cycle's card opening the daily book.
  */
@@ -98,19 +98,48 @@ describe("the psalms of a cycle marked one by one", () => {
 });
 
 describe("the daily book", () => {
-  it("lists the cycle's psalms among the daily texts, in the order of the book", async () => {
+  it("lists each cycle's psalms apart from the texts one chose", async () => {
     const week = idsOf("tehilim-week");
     const month = idsOf("tehilim-month");
-    // Psalm 23 taken as a text sits between the month's 18 to 22 and the week's 73 to 89.
+    // Psalm 23 taken as a text comes after the month's 18 to 22 and the
+    // week's 73 to 89, in its own section: the page says which psalms the
+    // day gave and which one chose.
     const psalm23 = 125;
     const { book } = await mountBook({ month: true, texts: [psalm23] });
     const listed = book.readings.value.map((reading) => Number(reading.entry.id));
-    expect(listed).toEqual([...month, psalm23, ...week]);
+    expect(listed).toEqual([...month, ...week, psalm23]);
+    const sections = dailySections(book.readings.value);
+    expect(sections.map((section) => section.id)).toEqual([
+      "tehilim-month",
+      "tehilim-week",
+      "texts",
+    ]);
+    expect(sections.map((section) => section.readings.length)).toEqual([
+      month.length,
+      week.length,
+      1,
+    ]);
     expect(book.objectives.value.map((objective) => objective.kind)).toEqual([
       "text",
       "cycle",
       "cycle",
     ]);
+  });
+
+  it("opens one's texts with one's psalms, next to the cycles' psalms", async () => {
+    // Avot (78) comes before psalm 23 (125) in the catalog: among one's
+    // texts, the psalm comes first, so that the Yehi ratson is said once
+    // before every psalm and once after.
+    const avot = 78;
+    const psalm23 = 125;
+    const { book } = await mountBook({ texts: [avot, psalm23] });
+    const texts = dailySections(book.readings.value).find((section) => section.id === "texts");
+    expect(texts?.readings.map((reading) => Number(reading.entry.id))).toEqual([psalm23, avot]);
+    const { encadrementBounds } = await import("../services/encadrementService");
+    const bounds = encadrementBounds(book.readings.value.map((reading) => reading.entry));
+    const placed = [...bounds.values()];
+    expect(placed.filter((place) => place.before)).toHaveLength(1);
+    expect(placed.filter((place) => place.after)).toHaveLength(1);
   });
 
   it("marks each psalm on its own, the last one marking the cycle's task", async () => {
@@ -141,6 +170,11 @@ describe("the daily book", () => {
     const [reading] = twice;
     expect(reading.textTask).not.toBeNull();
     expect(reading.cycleTasks).toHaveLength(1);
+    // Read with the cycle that gives it, not among one's texts.
+    expect(reading.section).toBe("tehilim-week");
+    expect(dailySections(book.readings.value).map((section) => section.id)).toEqual([
+      "tehilim-week",
+    ]);
 
     book.setRead(reading, true, "test");
     expect(book.taskDone(reading.textTask!)).toBe(true);

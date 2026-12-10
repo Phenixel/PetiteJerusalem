@@ -3293,15 +3293,22 @@ the page of the « Lecture du jour » volume and of the card of the same name,
 and it holds everything read every day: the daily texts and the Tehilim of
 the day of the month or of the week (`services/parcours/dailyBook.ts`).
 
-- **One list**, in catalog order. The psalms of the Tehilim of the day come
-  among the psalms taken one by one (Tehilim 18 to 22 of the month, then
-  Tehilim 23 taken alone, then 73 to 89 of the week), not as a card that
-  leads elsewhere: the reader does not have to know that some psalms come
-  from a cycle. A psalm both taken and given by a cycle that day is read
-  once, and marking it marks it for both. What is said before and after
-  (the Yehi ratson of the Tehilim) is placed once for everything you read
-  from the same corpus. The paracha and the Daf Yomi are not there: they
-  are studied, not read again every day, and keep their volume and page.
+- **In sections: the day's psalms, then one's own texts.** Each Tehilim
+  cycle followed has its section, under its name and its day (« Tehilim du
+  jour », « 3 Heshvan 5787 · Tehilim 18 à 22 »; « Tehilim de la semaine »,
+  « Mercredi · Tehilim 73 à 89 »), then « Mes textes » (« Mes psaumes » when
+  one chose only psalms, with their count) holds the texts taken one by one,
+  its psalms first, then the rest in catalog order. Readers asked for it:
+  in a single list in the order of the book (Tehilim 18 to 22, then 23 taken
+  alone, then 73 to 89), nothing said which psalms the day gave and which
+  they had chosen. The headings show only when there are two sections to
+  tell apart. A psalm both taken and given by a cycle that day is read once,
+  in the cycle's section, and its kicker says so (« Sefer 5 · aussi dans mes
+  textes »); marking it marks it for both. Every psalm stays together (the
+  cycles' then one's own), so what is said before and after (the Yehi ratson
+  of the Tehilim) is placed once, before the first psalm and after the last.
+  The paracha and the Daf Yomi are not there: they are studied, not read
+  again every day, and keep their volume and page.
 - **The list is composed on the page**: « Modifier ma liste » ("Edit my
   list") shows what the book holds, each removed with one touch (the cross
   and its name, « Retirer Tehilim 23 », "Remove Tehilim 23"); the Tehilim of

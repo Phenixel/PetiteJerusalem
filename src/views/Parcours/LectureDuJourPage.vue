@@ -6,9 +6,11 @@
  * holds the daily texts (a psalm, a page one loves) and the Tehilim of the
  * day of the month or of the week (services/parcours/dailyBook.ts):
  *
- *  - one list, in the order of the catalog: the psalms of the Tehilim of the
- *    day come among the psalms taken one by one, and a psalm given twice is
- *    read once;
+ *  - one list in sections: the psalms of each Tehilim cycle under its name
+ *    and its day, then the texts one chose (« Mes textes »), each in the
+ *    order of the catalog. Readers could not tell, in a single list, which
+ *    psalms the day gave and which they had taken. A psalm given twice is
+ *    read once, with the cycle, and says it is also one of one's texts;
  *  - what is said before and after (the Yehi ratson of the Tehilim), once for
  *    everything read from the same corpus (encadrementBounds);
  *  - each text is marked read, and folds away; its chapters too, one by one,
@@ -39,7 +41,12 @@ import { encadrementBounds } from "../../services/encadrementService";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
 import { trackDayViewed } from "../../services/parcours/tracking";
 import { createCycle, createText } from "../../services/parcours/create";
-import type { DailyObjective } from "../../services/parcours/dailyBook";
+import {
+  dailySections,
+  type DailyObjective,
+  type DailySectionId,
+} from "../../services/parcours/dailyBook";
+import { corpusOf } from "../../content/etudeTexts";
 import type { DayKey, TehilimCycleId } from "../../services/parcours/model";
 import { analyticsService } from "../../services/analyticsService";
 import { haptic } from "../../services/haptics";
@@ -84,6 +91,35 @@ const daily = computed<Reading[]>(() =>
     title: appendHebrewNumeral(reading.entry.name),
   })),
 );
+/** The day's readings in their sections: each Tehilim cycle, then one's texts. */
+const bookSections = computed(() => dailySections(daily.value));
+/** A heading above each section, once there are two to tell apart. */
+const showSectionHeads = computed(() => bookSections.value.length > 1);
+/** « Mes psaumes » when one chose only psalms, otherwise « Mes textes ». */
+const textsArePsalms = computed(() =>
+  daily.value
+    .filter((reading) => reading.textTask !== null)
+    .every((reading) => corpusOf(reading.entry) === "tehilim"),
+);
+
+/** The name of a section, and what it reads today. */
+function sectionHead(id: DailySectionId, readings: Reading[]): { title: string; sub: string } {
+  if (id === "texts") {
+    return {
+      title: textsArePsalms.value
+        ? t("parcours.daily.sectionPsalms")
+        : t("parcours.daily.sectionTexts"),
+      sub: textsArePsalms.value
+        ? t("parcours.units.psalm", { n: readings.length }, readings.length)
+        : t("parcours.daily.texts", { n: readings.length }, readings.length),
+    };
+  }
+  return {
+    title: t(`parcours.cycles.${id}.title`),
+    sub: `${views.tehilimCycleDay(id, today.value)} · ${views.cycleReading(id, today.value)}`,
+  };
+}
+
 /** The texts' translation: its setting in the reading menu. */
 const translation = useEntriesTranslation(() => daily.value.map((reading) => reading.entry));
 
@@ -322,85 +358,117 @@ seoService.setMeta({
         </template>
       </div>
 
-      <div class="mt-10 space-y-12">
-        <template v-for="reading in daily" :key="reading.key">
-          <!-- Ce qui se dit avant : une fois, au premier texte du corpus. -->
-          <ReadingEncadrement
-            v-if="textBounds.get(String(reading.entry.id))?.before"
-            :blocks="textBounds.get(String(reading.entry.id))!.before!"
-            :title="t('encadrement.before')"
-          />
+      <!-- The sections: each Tehilim cycle under its name and its day, then
+           the texts one chose. -->
+      <div class="mt-10 space-y-16">
+        <section
+          v-for="section in bookSections"
+          :key="section.id"
+          class="space-y-12"
+          :aria-labelledby="showSectionHeads ? `daily-section-${section.id}` : undefined"
+        >
+          <header v-if="showSectionHeads">
+            <h2 :id="`daily-section-${section.id}`" class="font-display text-2xl font-bold">
+              {{ sectionHead(section.id, section.readings).title }}
+            </h2>
+            <p class="mt-1 text-sm text-text-secondary">
+              {{ sectionHead(section.id, section.readings).sub }}
+            </p>
+          </header>
+          <template v-for="reading in section.readings" :key="reading.key">
+            <!-- Ce qui se dit avant : une fois, au premier texte du corpus. -->
+            <ReadingEncadrement
+              v-if="textBounds.get(String(reading.entry.id))?.before"
+              :blocks="textBounds.get(String(reading.entry.id))!.before!"
+              :title="t('encadrement.before')"
+            />
 
-          <article
-            :ref="(el) => setArticle(reading.key, el)"
-            :class="{ 'opacity-60': reading.done }"
-          >
-            <header class="mb-4">
-              <button
-                type="button"
-                class="group flex w-full items-start gap-3 text-start"
-                :aria-expanded="!collapsed.has(reading.key)"
-                @click="toggleCollapse(reading.key)"
-              >
-                <AppIcon
-                  name="chevron-down"
-                  :size="13"
-                  class="mt-1.5 text-text-secondary/60 transition-transform duration-200"
-                  :class="{ '-rotate-90': collapsed.has(reading.key) }"
-                />
-                <span class="min-w-0">
-                  <span class="block text-xs font-semibold text-primary">{{ reading.kicker }}</span>
-                  <span class="flex items-center gap-2 text-lg font-bold group-hover:text-primary">
-                    {{ reading.title }}
-                    <AppIcon
-                      v-if="reading.done"
-                      name="circle-check"
-                      :size="15"
-                      class="text-primary"
-                    />
-                    <!-- Lecture par chapitres entamée : où l'on en est. -->
-                    <span
-                      v-else-if="
-                        (reading.entry.totalSections ?? 1) > 1 && sectionsRead(reading) > 0
-                      "
-                      class="sections-chip"
-                    >
-                      {{ sectionsRead(reading) }}/{{ reading.entry.totalSections }}
-                    </span>
-                  </span>
-                </span>
-              </button>
-            </header>
-
-            <CollapseTransition>
-              <div v-show="!collapsed.has(reading.key)">
-                <DailyReadingItem
-                  :entry="reading.entry"
-                  :read-sections="sectionsToday[reading.key] ?? []"
-                  @toggle-section="(i) => toggleSection(reading, i)"
-                  @sections-loaded="(indexes) => sectionIndexes.set(reading.key, indexes)"
-                />
+            <article
+              :ref="(el) => setArticle(reading.key, el)"
+              :class="{ 'opacity-60': reading.done }"
+            >
+              <header class="mb-4">
                 <button
                   type="button"
-                  class="mark-btn mt-4"
-                  :class="{ 'is-done': reading.done }"
-                  @click="toggleDone(reading)"
+                  class="group flex w-full items-start gap-3 text-start"
+                  :aria-expanded="!collapsed.has(reading.key)"
+                  @click="toggleCollapse(reading.key)"
                 >
-                  <AppIcon v-if="reading.done" name="circle-check" :size="15" />
-                  <span v-else class="mark-ring" />
-                  {{ reading.done ? t("parcours.daily.readToday") : t("parcours.daily.markRead") }}
+                  <AppIcon
+                    name="chevron-down"
+                    :size="13"
+                    class="mt-1.5 text-text-secondary/60 transition-transform duration-200"
+                    :class="{ '-rotate-90': collapsed.has(reading.key) }"
+                  />
+                  <span class="min-w-0">
+                    <span class="block text-xs font-semibold text-primary">
+                      {{ reading.kicker }}
+                      <!-- A psalm the day gives and one also chose: read once, here. -->
+                      <template v-if="reading.textTask && reading.cycleTasks.length">
+                        ·
+                        {{
+                          textsArePsalms
+                            ? t("parcours.daily.alsoPsalms")
+                            : t("parcours.daily.alsoTexts")
+                        }}
+                      </template>
+                    </span>
+                    <span
+                      class="flex items-center gap-2 text-lg font-bold group-hover:text-primary"
+                    >
+                      {{ reading.title }}
+                      <AppIcon
+                        v-if="reading.done"
+                        name="circle-check"
+                        :size="15"
+                        class="text-primary"
+                      />
+                      <!-- Lecture par chapitres entamée : où l'on en est. -->
+                      <span
+                        v-else-if="
+                          (reading.entry.totalSections ?? 1) > 1 && sectionsRead(reading) > 0
+                        "
+                        class="sections-chip"
+                      >
+                        {{ sectionsRead(reading) }}/{{ reading.entry.totalSections }}
+                      </span>
+                    </span>
+                  </span>
                 </button>
-              </div>
-            </CollapseTransition>
-          </article>
+              </header>
 
-          <!-- Ce qui se dit après : une fois, au dernier texte du corpus. -->
-          <ReadingEncadrement
-            v-if="textBounds.get(String(reading.entry.id))?.after"
-            :blocks="textBounds.get(String(reading.entry.id))!.after!"
-            :title="t('encadrement.after')"
-          />
-        </template>
+              <CollapseTransition>
+                <div v-show="!collapsed.has(reading.key)">
+                  <DailyReadingItem
+                    :entry="reading.entry"
+                    :read-sections="sectionsToday[reading.key] ?? []"
+                    @toggle-section="(i) => toggleSection(reading, i)"
+                    @sections-loaded="(indexes) => sectionIndexes.set(reading.key, indexes)"
+                  />
+                  <button
+                    type="button"
+                    class="mark-btn mt-4"
+                    :class="{ 'is-done': reading.done }"
+                    @click="toggleDone(reading)"
+                  >
+                    <AppIcon v-if="reading.done" name="circle-check" :size="15" />
+                    <span v-else class="mark-ring" />
+                    {{
+                      reading.done ? t("parcours.daily.readToday") : t("parcours.daily.markRead")
+                    }}
+                  </button>
+                </div>
+              </CollapseTransition>
+            </article>
+
+            <!-- Ce qui se dit après : une fois, au dernier texte du corpus. -->
+            <ReadingEncadrement
+              v-if="textBounds.get(String(reading.entry.id))?.after"
+              :blocks="textBounds.get(String(reading.entry.id))!.after!"
+              :title="t('encadrement.after')"
+            />
+          </template>
+        </section>
       </div>
 
       <template v-if="isNativeApp">
