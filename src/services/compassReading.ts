@@ -179,3 +179,47 @@ export function fillLevel(offset: number, aligned: boolean): number {
   if (away >= NEAR_DEGREES) return 0;
   return NEAR_FILL * (1 - away / NEAR_DEGREES);
 }
+
+/**
+ * From the device's frame to the screen's.
+ *
+ * The orientation event reads the heading and the tilt in the frame of the
+ * device's "natural" orientation, not of the screen as it is held. On a phone
+ * held upright the two are the same; they part when the screen turns: a phone
+ * in landscape, a tablet, and above all an open foldable, whose natural
+ * orientation can be landscape (unfolded and held upright, it then reports
+ * a `screen.orientation.angle` of 90 or 270). The heading was
+ * then a quarter turn off: the Samsung compass said 105° when the dial drew
+ * the south ahead.
+ *
+ * `angle` is how far the drawing is turned clockwise from that frame, the
+ * device itself being turned as far the other way: at 90, the top of the
+ * screen is the device's right edge. Which value of the browser gives it is
+ * not the same everywhere (useCompassHeading.ts, `screenAngle`).
+ */
+function quarterTurns(angle: number): number {
+  return ((Math.round(angle / 90) % 4) + 4) % 4;
+}
+
+/** The heading of the top of the screen, from that of the top of the device. */
+export function screenHeading(deviceHeading: number, angle: number): number {
+  return (((deviceHeading + quarterTurns(angle) * 90) % 360) + 360) % 360;
+}
+
+/** The tilt of the screen as held, from that of the device. */
+export function screenTilt(tilt: DeviceTilt, angle: number): DeviceTilt {
+  const { beta, gamma } = tilt;
+  // `+ 0`: a negative zero is still zero, and would compare badly.
+  switch (quarterTurns(angle)) {
+    case 1:
+      // Top of the screen: the device's right edge; its right: the bottom.
+      return { beta: -gamma + 0, gamma: beta };
+    case 2:
+      return { beta: -beta + 0, gamma: -gamma + 0 };
+    case 3:
+      // Top of the screen: the device's left edge; its right: the top.
+      return { beta: gamma, gamma: -beta + 0 };
+    default:
+      return { beta, gamma };
+  }
+}
