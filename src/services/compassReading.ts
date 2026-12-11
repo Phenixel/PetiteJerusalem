@@ -192,9 +192,10 @@ export function fillLevel(offset: number, aligned: boolean): number {
  * then a quarter turn off: the Samsung compass said 105° when the dial drew
  * the south ahead.
  *
- * `angle` is `screen.orientation.angle`: how far the drawing is turned
- * clockwise from the natural orientation, the device itself being turned as
- * far the other way. At 90, the top of the screen is the device's right edge.
+ * `angle` is how far the drawing is turned clockwise from that frame, the
+ * device itself being turned as far the other way: at 90, the top of the
+ * screen is the device's right edge. Which value of the browser gives it is
+ * not the same everywhere (useCompassHeading.ts, `screenAngle`).
  */
 function quarterTurns(angle: number): number {
   return ((Math.round(angle / 90) % 4) + 4) % 4;

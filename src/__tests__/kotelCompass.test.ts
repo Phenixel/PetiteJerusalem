@@ -303,6 +303,31 @@ describe("boussole du Kotel : l'écran tourné", () => {
     expect(rose.style.transform).toBe("rotate(-105deg)");
   });
 
+  it("follows window.orientation where the screen's angle counts from another frame", async () => {
+    vi.stubGlobal("DeviceOrientationEvent", class {});
+    // An iPad held upright: Safari counts the screen's angle from landscape
+    // (90), while the heading and window.orientation count from the top of
+    // the device (0).
+    ecranTourne(90);
+    vi.stubGlobal("orientation", 0);
+    const { openKotelCompass } = await monte();
+    openKotelCompass("title");
+    await attend();
+
+    oriente({ webkitCompassHeading: 105, webkitCompassAccuracy: 10 });
+    await attend();
+    const rose = document.querySelector<HTMLElement>(".kotel-rose")!;
+    expect(rose.style.transform).toBe("rotate(-105deg)");
+
+    // The same iPad in landscape: the screen's angle says 0, the heading
+    // still counts from the device's top, a quarter turn away.
+    ecranTourne(0);
+    vi.stubGlobal("orientation", 90);
+    oriente({ webkitCompassHeading: 15, webkitCompassAccuracy: 10 });
+    await attend();
+    expect(rose.style.transform).toBe("rotate(-105deg)");
+  });
+
   it("tilts the dial by the screen's top, not the device's", async () => {
     vi.stubGlobal("DeviceOrientationEvent", class {});
     ecranTourne(90);

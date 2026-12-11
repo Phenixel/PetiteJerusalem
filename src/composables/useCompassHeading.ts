@@ -68,16 +68,25 @@ function orientationApi(): OrientationPermission | undefined {
 }
 
 /**
- * How far the screen is turned from the device's natural orientation
- * (`screen.orientation.angle`), read at every event: unfolding, folding or
- * turning the device changes it while the dial is open. Older iOS only has
- * `window.orientation`, where -90 stands for 270.
+ * How far the screen is turned from the frame the heading is given in, read
+ * at every event: unfolding, folding or turning the device changes it while
+ * the dial is open.
+ *
+ * `window.orientation` comes first, deprecated as it is, because it is the
+ * one that counts from the same frame as the heading on every engine that
+ * has it. On Chrome and the Android web view it is `screen.orientation.angle`
+ * under another name (-90 for 270). On an iPad the two part: Safari counts
+ * `screen.orientation.angle` from landscape, the iPad's "natural" orientation
+ * (90 when held upright), while `webkitCompassHeading` stays relative to the
+ * top of the device held upright, as `window.orientation` does. Adding the
+ * screen's angle there would put the dial a quarter turn off in every
+ * position. Firefox has no `window.orientation`: its angle is the one to add.
  */
 function screenAngle(): number {
-  const angle = typeof screen !== "undefined" ? screen.orientation?.angle : undefined;
-  if (typeof angle === "number" && Number.isFinite(angle)) return angle;
   const legacy = (globalThis as { orientation?: unknown }).orientation;
-  return typeof legacy === "number" && Number.isFinite(legacy) ? legacy : 0;
+  if (typeof legacy === "number" && Number.isFinite(legacy)) return legacy;
+  const angle = typeof screen !== "undefined" ? screen.orientation?.angle : undefined;
+  return typeof angle === "number" && Number.isFinite(angle) ? angle : 0;
 }
 
 /**
