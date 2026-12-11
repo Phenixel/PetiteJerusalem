@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Compass diagnostic</title>
+    <!--
+      Temporary diagnostic page for PR #444 (the Kotel compass on an open
+      foldable). It shows the raw values the browser gives, to find out in
+      which frame the heading comes. Not linked from anywhere; to be removed
+      before the PR is merged.
+    -->
+    <style>
+      body {
+        font: 15px/1.4 system-ui, sans-serif;
+        margin: 12px;
+        color: #222;
+        background: #f6f4ef;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 4px 0 10px;
+      }
+      button {
+        font: inherit;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid #999;
+        background: #fff;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 8px 0 14px;
+      }
+      th {
+        text-align: left;
+        background: #e6e1d6;
+        padding: 4px 6px;
+      }
+      td {
+        padding: 3px 6px;
+        border-bottom: 1px solid #ddd;
+        font-family: ui-monospace, monospace;
+        font-size: 14px;
+        word-break: break-all;
+      }
+      td:first-child {
+        font-family: system-ui, sans-serif;
+        color: #555;
+        width: 46%;
+      }
+      .big td {
+        font-size: 18px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Compass diagnostic</h1>
+    <p>
+      Téléphone posé à plat, déplié. Note le cap de la boussole Samsung, puis
+      fais une capture de toute cette page. Recommence téléphone plié.
+    </p>
+    <button id="start" type="button">Start</button>
+    <table id="out"></table>
+    <script>
+      const values = {};
+      const out = document.getElementById("out");
+      const fmt = (v) =>
+        typeof v === "number" ? (Math.round(v * 10) / 10).toString() : String(v);
+      const norm = (v) => ((v % 360) + 360) % 360;
+
+      function screenInfo() {
+        const o = screen.orientation;
+        return {
+          "screen.orientation.type": o ? o.type : "n/a",
+          "screen.orientation.angle": o ? o.angle : "n/a",
+          "window.orientation": typeof window.orientation === "number" ? window.orientation : "n/a",
+          "screen w x h": screen.width + " x " + screen.height,
+          "window inner w x h": innerWidth + " x " + innerHeight,
+          devicePixelRatio: devicePixelRatio,
+          "viewport segments (h/v)":
+            (matchMedia("(horizontal-viewport-segments: 2)").matches ? "h2 " : "") +
+            (matchMedia("(vertical-viewport-segments: 2)").matches ? "v2" : "") || "1",
+          userAgent: navigator.userAgent,
+        };
+      }
+
+      function render() {
+        const angle = screen.orientation ? screen.orientation.angle : 0;
+        const absAlpha = values["absolute event: alpha"];
+        const rows = [];
+        const section = (title) => rows.push("<tr><th colspan=2>" + title + "</th></tr>");
+        const row = (k, v, big) =>
+          rows.push(
+            "<tr" + (big ? " class=big" : "") + "><td>" + k + "</td><td>" + fmt(v) + "</td></tr>",
+          );
+
+        section("Caps calculés");
+        if (typeof absAlpha === "number") {
+          row("Ancienne formule (360 - alpha)", norm(360 - absAlpha), true);
+          row("Formule de la PR (+ angle écran)", norm(360 - absAlpha + angle), true);
+        } else {
+          row("Cap depuis alpha absolu", "pas d'événement absolu");
+        }
+        if (typeof values["sensor device: heading"] === "number") {
+          row("Capteur, repère appareil", values["sensor device: heading"], true);
+        }
+        if (typeof values["sensor screen: heading"] === "number") {
+          row("Capteur, repère écran", values["sensor screen: heading"], true);
+        }
+
+        section("Écran");
+        for (const [k, v] of Object.entries(screenInfo())) row(k, v);
+
+        section("Valeurs brutes");
+        for (const k of Object.keys(values).sort()) row(k, values[k]);
+        out.innerHTML = rows.join("");
+      }
+
+      function onEvent(prefix) {
+        return (e) => {
+          values[prefix + ": absolute"] = e.absolute;
+          values[prefix + ": alpha"] = e.alpha;
+          values[prefix + ": beta"] = e.beta;
+          values[prefix + ": gamma"] = e.gamma;
+          if (typeof e.webkitCompassHeading === "number") {
+            values[prefix + ": webkitCompassHeading"] = e.webkitCompassHeading;
+          }
+          values[prefix + ": count"] = (values[prefix + ": count"] || 0) + 1;
+        };
+      }
+
+      /** Heading of the frame's y axis, from an East-North-Up quaternion. */
+      function headingOf(q) {
+        const [x, y, z, w] = q;
+        const r01 = 2 * (x * y - z * w);
+        const r11 = 1 - 2 * (x * x + z * z);
+        return norm((Math.atan2(r01, r11) * 180) / Math.PI);
+      }
+
+      function startSensor(frame) {
+        const key = "sensor " + frame;
+        if (!("AbsoluteOrientationSensor" in window)) {
+          values[key + ": status"] = "unsupported";
+          return;
+        }
+        try {
+          const sensor = new AbsoluteOrientationSensor({ frequency: 10, referenceFrame: frame });
+          sensor.addEventListener("reading", () => {
+            values[key + ": heading"] = headingOf(sensor.quaternion);
+            values[key + ": status"] = "ok";
+          });
+          sensor.addEventListener("error", (e) => {
+            values[key + ": status"] = "error " + (e.error && e.error.name);
+          });
+          sensor.start();
+        } catch (err) {
+          values[key + ": status"] = "throw " + err.name;
+        }
+      }
+
+      async function start() {
+        const api = window.DeviceOrientationEvent;
+        if (api && typeof api.requestPermission === "function") {
+          try {
+            values["permission"] = await api.requestPermission();
+          } catch (err) {
+            values["permission"] = "error " + err.name;
+          }
+        }
+        addEventListener("deviceorientationabsolute", onEvent("absolute event"));
+        addEventListener("deviceorientation", onEvent("relative event"));
+        startSensor("device");
+        startSensor("screen");
+        document.getElementById("start").textContent = "Running";
+      }
+
+      document.getElementById("start").addEventListener("click", start);
+      setInterval(render, 250);
+      render();
+    </script>
+  </body>
+</html>
