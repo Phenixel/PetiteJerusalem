@@ -15,7 +15,7 @@ import { formatMinutes, totalDuration } from "../../components/chiourim/duration
 import { useChiourPlayback } from "../../composables/useChiourPlayback";
 import { seoService } from "../../services/seoService";
 import { analyticsService } from "../../services/analyticsService";
-import { liveValue } from "../../composables/liveInput";
+import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import { SITE_URL } from "../../config/site";
 
 /**
@@ -155,7 +155,7 @@ watch(() => route.params.auteur, loadAuteur);
     </button>
 
     <!-- Chargement -->
-    <div v-if="isLoading" class="animate-pulse" aria-hidden="true">
+    <div v-if="isLoading" class="skeleton" aria-hidden="true">
       <div class="flex flex-col items-center gap-6 md:flex-row md:items-end">
         <div class="h-44 w-44 rounded-full bg-black/10 md:h-56 md:w-56 dark:bg-white/10"></div>
         <div class="flex-1 space-y-3">
@@ -203,28 +203,12 @@ watch(() => route.params.auteur, loadAuteur);
       </header>
 
       <div class="mt-6 flex items-center gap-3">
-        <div class="relative min-w-0 flex-1 sm:max-w-xs">
-          <AppIcon
-            name="search"
-            :size="16"
-            class="absolute start-4 top-1/2 -translate-y-1/2 text-text-secondary/70 pointer-events-none"
-          />
-          <input
-            :value="searchTerm"
-            @input="searchTerm = liveValue($event)"
-            type="text"
-            :placeholder="t('auteurPage.searchPlaceholder')"
-            class="field !ps-11 !pe-10"
-          />
-          <button
-            v-if="searchTerm"
-            @click="searchTerm = ''"
-            class="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary/70 hover:text-text-primary transition-colors"
-            :aria-label="t('chiourim.clearSearch')"
-          >
-            <AppIcon name="x" :size="14" />
-          </button>
-        </div>
+        <CatalogSearchField
+          v-model:term="searchTerm"
+          bare
+          class="min-w-0 flex-1 sm:max-w-xs"
+          :placeholder="t('auteurPage.searchPlaceholder')"
+        />
         <BigPlayButton
           v-if="playOrder.some((c) => c.mediaUrl)"
           class="ms-auto"

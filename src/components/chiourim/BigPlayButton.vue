@@ -5,7 +5,7 @@
  * et met en pause quand c'est ce qu'on écoute qui joue. Son nom reste dit aux
  * lecteurs d'écran (« Reprendre l'épisode 4 »).
  */
-import AppIcon from "../icons/AppIcon.vue";
+import SwapIcon from "../icons/SwapIcon.vue";
 
 defineProps<{ playing: boolean; label: string }>();
 defineEmits<{ click: [] }>();
@@ -19,6 +19,6 @@ defineEmits<{ click: [] }>();
     :title="label"
     @click="$emit('click')"
   >
-    <AppIcon :name="playing ? 'pause-solid' : 'play-solid'" :size="24" />
+    <SwapIcon :name="playing ? 'pause-solid' : 'play-solid'" :size="24" />
   </button>
 </template>

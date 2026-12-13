@@ -57,7 +57,8 @@ async function ouvre() {
   app.use(i18n);
   app.mount(host);
   await nextTick();
-  return host;
+  // The window lives in <body> (AppModal teleports it), not in the host.
+  return document.querySelector<HTMLElement>('[role="dialog"]')!;
 }
 
 /** Ouvre le formulaire, nomme la date, et passe à la saisie civile. */

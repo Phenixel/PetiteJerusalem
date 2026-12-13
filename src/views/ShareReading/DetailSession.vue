@@ -40,7 +40,8 @@ import { isPerpetual as isPerpetualSession, waitForNextRound } from "../../servi
 import { EnumTypeTextStudy } from "../../models/typeTextStudy";
 import { isOffline } from "../../services/userPreferencesService";
 import { useToast } from "../../composables/useToast";
-import { liveValue } from "../../composables/liveInput";
+import CatalogSearchField from "../../components/CatalogSearchField.vue";
+import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import { analyticsService } from "../../services/analyticsService";
 import { haptic } from "../../services/haptics";
 import { moderationService } from "../../services/moderationService";
@@ -1067,15 +1068,21 @@ watch(session, (s) => applySessionSeo(s));
 
 <template>
   <main class="max-w-7xl mx-auto px-6 py-8 flex-1 w-full">
-    <!-- Premier chargement : rien à montrer encore -->
-    <div
-      v-if="isLoading && !session"
-      class="flex flex-col items-center justify-center text-text-secondary"
-    >
-      <div
-        class="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4"
-      ></div>
-      <p class="font-medium animate-pulse">{{ t("detailSession.loadingSession") }}</p>
+    <!-- First load: gray shapes stand where the title, the progress and the
+         list of texts will be. -->
+    <div v-if="isLoading && !session" aria-busy="true">
+      <p class="sr-only" role="status">{{ t("detailSession.loadingSession") }}</p>
+      <div class="skeleton" aria-hidden="true">
+        <div class="mx-auto mb-10 flex max-w-xl flex-col items-center">
+          <div class="h-9 w-3/4 rounded-lg bg-black/10 dark:bg-white/10"></div>
+          <div class="mt-4 h-4 w-1/2 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="mt-6 h-3 w-full rounded-full bg-black/10 dark:bg-white/10"></div>
+        </div>
+        <div class="mx-auto mb-8 h-11 max-w-xl rounded-btn bg-black/10 dark:bg-white/10"></div>
+        <div class="space-y-4">
+          <div v-for="n in 4" :key="n" class="h-20 rounded-card bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
     </div>
 
     <!-- État d'erreur -->
@@ -1126,15 +1133,15 @@ watch(session, (s) => applySessionSeo(s));
          superpose au contenu au lieu de le démonter : la liste garde ses
          textes dépliés. -->
     <div v-else-if="session" class="relative animate-[fadeIn_0.5s_ease]">
+      <!-- A veil rather than a ring: the content stays where it is, pales
+           after a moment and breathes until the new one arrives (the
+           `.skeleton` rule), and it cannot be touched meanwhile. -->
       <div
         v-if="isLoading"
-        class="absolute inset-0 z-10 flex flex-col items-center justify-start pt-24 bg-background/60 backdrop-blur-[1px] text-text-secondary"
-      >
-        <div
-          class="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4"
-        ></div>
-        <p class="font-medium animate-pulse">{{ t("detailSession.loadingSession") }}</p>
-      </div>
+        class="skeleton absolute inset-0 z-10 bg-page/60"
+        role="status"
+        :aria-label="t('detailSession.loadingSession')"
+      ></div>
 
       <!-- Bandeau réservé au créateur d'une session masquée : il doit savoir
            pourquoi elle ne reçoit plus de visites. -->
@@ -1243,28 +1250,14 @@ watch(session, (s) => applySessionSeo(s));
         <!-- Barre de recherche + filtre : collants ensemble en haut, pour rester
            à portée pendant le défilement de la liste des textes. -->
         <div class="sticky-under-chrome mb-8">
-          <div class="relative max-w-xl mx-auto">
-            <AppIcon
-              name="search"
-              :size="16"
-              class="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary/70 pointer-events-none"
-            />
-            <input
-              type="text"
-              :value="searchTerm"
-              @input="searchTerm = liveValue($event)"
-              :placeholder="t('detailSession.searchPlaceholder')"
-              class="field !pl-11 !pr-10 shadow-card"
-            />
-            <button
-              v-if="searchTerm"
-              @click="clearSearch"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary/70 hover:text-text-primary transition-colors"
-              :title="t('detailSession.clearSearch')"
-            >
-              <AppIcon name="x" :size="14" />
-            </button>
-          </div>
+          <CatalogSearchField
+            v-model:term="searchTerm"
+            bare
+            raised
+            class="max-w-xl mx-auto"
+            :placeholder="t('detailSession.searchPlaceholder')"
+            @clear="clearSearch"
+          />
           <div v-if="searchTerm" class="text-center mt-2 text-sm text-text-secondary">
             {{ t("detailSession.searchForValue", { term: searchTerm }) }}
           </div>
@@ -1273,17 +1266,9 @@ watch(session, (s) => applySessionSeo(s));
              pastille : la liste défile juste en dessous. -->
           <div class="flex justify-center mt-3">
             <label
-              class="inline-flex items-center gap-2.5 cursor-pointer bg-surface rounded-full pl-3.5 pr-4 py-2 shadow-card"
+              class="inline-flex items-center gap-2.5 cursor-pointer bg-surface rounded-full ps-3.5 pe-4 py-2 shadow-card"
             >
-              <span class="relative inline-flex items-center">
-                <input type="checkbox" v-model="showOnlyAvailable" class="sr-only peer" />
-                <span
-                  class="w-9 h-5 bg-black/15 rounded-full peer peer-checked:bg-primary transition-colors dark:bg-white/20"
-                ></span>
-                <span
-                  class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"
-                ></span>
-              </span>
+              <ToggleSwitch v-model="showOnlyAvailable" />
               <span class="text-sm font-medium text-text-secondary">
                 {{ t("detailSession.availableOnly") }}
               </span>

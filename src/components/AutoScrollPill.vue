@@ -161,7 +161,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 
       <button
         type="button"
-        class="flex items-center gap-2 whitespace-nowrap rounded-full bg-surface py-2 ps-3 pe-3.5 text-sm font-semibold text-text-primary shadow-pop transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        class="flex items-center gap-2 whitespace-nowrap rounded-full bg-surface py-2 ps-3 pe-3.5 text-sm font-semibold text-text-primary shadow-pop transition-colors hover:text-primary"
         :aria-label="open ? undefined : t('textReading.autoScroll.openMenu')"
         :aria-expanded="open"
         @click="press"

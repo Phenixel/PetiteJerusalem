@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { ref, toRef, watch } from "vue";
+import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Session } from "../models/models";
 import type { SessionEditData } from "../composables/useSessionEditing";
-import { useOverlay } from "../composables/useOverlayStack";
 import { useToast } from "../composables/useToast";
 import { deadlineDayOf } from "../services/dateService";
 import { isNichmat } from "../services/nichmatChain";
-import AppIcon from "./icons/AppIcon.vue";
+import AppModal from "./AppModal.vue";
+import BusyIcon from "./icons/BusyIcon.vue";
 import AppDateField from "./AppDateField.vue";
+import ToggleSwitch from "./ToggleSwitch.vue";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -17,10 +18,10 @@ interface Props {
   show: boolean;
   session: Session | null;
   /**
-   * La sauvegarde elle-même, fournie par l'écran hôte : la modale l'attend
-   * et ne se ferme que sur un succès. Avant, elle émettait un événement et se
-   * fermait aussitôt : l'écriture échouait dans le vide, la saisie était
-   * perdue avec elle, et l'état « Sauvegarde... » n'apparaissait jamais.
+   * The save itself, given by the host screen: the window waits for it and
+   * only closes on a success. Before, it emitted an event and closed at
+   * once: the write failed into the void, what was typed was lost with it,
+   * and the "Sauvegarde..." state never showed.
    */
   save: (data: SessionEditData) => Promise<boolean>;
 }
@@ -41,13 +42,12 @@ const editForm = ref<SessionEditData>({
 
 const isLoading = ref(false);
 
+// The cross, the veil, Escape and Android's back button all come through
+// here (AppModal): none of them closes the window while it is saving.
 const closeModal = () => {
   if (isLoading.value) return;
   emit("update:show", false);
 };
-
-// Le bouton retour d'Android ferme la modale avant de quitter la page.
-useOverlay(toRef(props, "show"), closeModal);
 
 const saveSession = async () => {
   if (isLoading.value) return;
@@ -98,90 +98,77 @@ watch([() => props.session, () => props.show], resetForm, { immediate: true });
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay animate-[fadeIn_0.3s_ease]" @click="closeModal">
-    <div class="modal-panel !max-w-lg animate-[scaleIn_0.3s_ease]" @click.stop>
-      <div class="flex justify-between items-center mb-5">
-        <h3 class="text-lg font-bold text-text-primary">
-          {{ t("editModal.title") }}
-        </h3>
-        <button
-          @click="closeModal"
-          class="icon-btn"
-          :aria-label="t('common.close')"
-          :disabled="isLoading"
+  <AppModal
+    :open="show"
+    :title="t('editModal.title')"
+    :close-disabled="isLoading"
+    panel-class="modal-panel !max-w-lg animate-[scaleIn_0.3s_ease]"
+    @close="closeModal"
+  >
+    <form @submit.prevent="saveSession" class="space-y-4">
+      <div>
+        <label class="block text-sm font-semibold text-text-primary mb-2"
+          >{{ t("editModal.sessionName") }} *</label
         >
-          <AppIcon name="x" :size="18" />
-        </button>
+        <input
+          v-model="editForm.name"
+          class="field"
+          type="text"
+          required
+          maxlength="300"
+          :placeholder="t('editModal.sessionNamePlaceholder')"
+        />
       </div>
 
-      <form @submit.prevent="saveSession" class="space-y-4">
-        <div>
-          <label class="block text-sm font-semibold text-text-primary mb-2"
-            >{{ t("editModal.sessionName") }} *</label
-          >
-          <input
-            v-model="editForm.name"
-            class="field"
-            type="text"
-            required
-            maxlength="300"
-            :placeholder="t('editModal.sessionNamePlaceholder')"
-          />
-        </div>
+      <div>
+        <label class="block text-sm font-semibold text-text-primary mb-2">{{
+          t("common.description")
+        }}</label>
+        <textarea
+          v-model="editForm.description"
+          class="field resize-y"
+          maxlength="5000"
+          :placeholder="t('editModal.descriptionPlaceholder')"
+          rows="3"
+        ></textarea>
+      </div>
 
-        <div>
-          <label class="block text-sm font-semibold text-text-primary mb-2">{{
-            t("common.description")
-          }}</label>
-          <textarea
-            v-model="editForm.description"
-            class="field resize-y"
-            maxlength="5000"
-            :placeholder="t('editModal.descriptionPlaceholder')"
-            rows="3"
-          ></textarea>
-        </div>
+      <!-- Nichmat 40 ends with its forty days: its deadline is not edited. -->
+      <div v-if="!isNichmat(session)">
+        <label class="block text-sm font-semibold text-text-primary mb-2"
+          >{{ t("common.dateLimit") }} *</label
+        >
+        <!-- A day, not a time: the last day counts whole, whatever the hour
+             stored (see endOfLocalDay). The datetime-local field let one pick
+             an hour that had no effect. -->
+        <AppDateField v-model="editForm.dateLimit" :label="t('common.dateLimit')" />
+      </div>
 
-        <!-- Nichmat 40 ends with its forty days: its deadline is not edited. -->
-        <div v-if="!isNichmat(session)">
-          <label class="block text-sm font-semibold text-text-primary mb-2"
-            >{{ t("common.dateLimit") }} *</label
-          >
-          <!-- Un jour, pas un horaire : la journée limite compte entière,
-               quelle que soit l'heure enregistrée (voir endOfLocalDay). Le
-               champ datetime-local laissait choisir une heure qui n'avait
-               aucun effet. -->
-          <AppDateField v-model="editForm.dateLimit" :label="t('common.dateLimit')" />
-        </div>
-
-        <div>
-          <label class="inline-flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              v-model="editForm.guestEmailRequired"
-              class="w-5 h-5 mt-0.5 rounded accent-primary cursor-pointer shrink-0"
-            />
-            <span>
-              <span class="block text-sm font-semibold text-text-primary">
-                {{ t("newSession.requireGuestEmail") }}
-              </span>
-              <span class="block text-xs text-text-secondary mt-0.5">
-                {{ t("newSession.requireGuestEmailHint") }}
-              </span>
+      <div>
+        <!-- A yes or no of the session: the switch of the settings, not a
+               browser checkbox. -->
+        <label class="flex cursor-pointer items-start justify-between gap-3">
+          <span>
+            <span class="block text-sm font-semibold text-text-primary">
+              {{ t("newSession.requireGuestEmail") }}
             </span>
-          </label>
-        </div>
+            <span class="block text-xs text-text-secondary mt-0.5">
+              {{ t("newSession.requireGuestEmailHint") }}
+            </span>
+          </span>
+          <ToggleSwitch v-model="editForm.guestEmailRequired" class="mt-0.5" />
+        </label>
+      </div>
 
-        <div class="flex gap-3 justify-end pt-2">
-          <button type="button" @click="closeModal" class="btn btn-soft" :disabled="isLoading">
-            {{ t("common.cancel") }}
-          </button>
-          <button type="submit" class="btn btn-primary" :disabled="isLoading">
-            <AppIcon v-if="isLoading" name="spinner" :size="15" class="animate-spin" />
-            {{ isLoading ? t("common.saving") : t("common.save") }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+      <div class="flex gap-3 justify-end pt-2">
+        <button type="button" @click="closeModal" class="btn btn-soft" :disabled="isLoading">
+          {{ t("common.cancel") }}
+        </button>
+        <button type="submit" class="btn btn-primary" :disabled="isLoading">
+          <BusyIcon :busy="isLoading" />
+          {{ isLoading ? t("common.saving") : t("common.save") }}
+        </button>
+      </div>
+    </form>
+  </AppModal>
 </template>

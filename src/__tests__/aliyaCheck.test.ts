@@ -5,15 +5,14 @@ import { createApp, h, nextTick, ref, type App } from "vue";
 import { createI18n } from "vue-i18n";
 import fr from "../locales/fr";
 import AliyaCheck from "../components/AliyaCheck.vue";
-import { ALIYA_CHECK_HEIGHT, aliyaChecksShareScreen } from "../services/parcours/aliyot";
 
 /**
  * The check of an aliyah of chnei mikra (docs/design.md, « Chnei mikra is
  * checked off aliyah by aliyah »): swiped right once read, back to the left
  * to undo it, a tap for whoever does not swipe; on one line, the aliyah's
- * name and « Lue » once read; only the end check on an aliyah short enough
- * for both to share the screen; and none at all when the day's single aliyah
- * already ends with the pull of Mon parcours.
+ * name and « Lue » once read; one check per aliyah, where it ends; and none
+ * at all when the day's single aliyah already ends with the pull of Mon
+ * parcours.
  */
 
 let app: App | null = null;
@@ -138,18 +137,10 @@ describe("the chnei mikra page and its aliyah checks", () => {
   const page = readFileSync(resolve(__dirname, "../views/Library/ChneiMikraPage.vue"), "utf8");
   const item = readFileSync(resolve(__dirname, "../views/Library/DailyReadingItem.vue"), "utf8");
 
-  it("puts the check above and below each aliyah", () => {
-    expect(item.match(/<AliyaCheck\b/g)?.length).toBe(2);
-  });
-
-  it("drops the check above an aliyah whose two checks would share the screen", () => {
-    expect(item).toContain('v-if="block.label && aliyaChecks && !isShortAliya(section, block)"');
-    // On an 812 px phone, the checks and their gaps take 120 px.
-    const both = 2 * ALIYA_CHECK_HEIGHT + 32;
-    expect(aliyaChecksShareScreen(812 - both, 812)).toBe(true);
-    expect(aliyaChecksShareScreen(812 - both + 1, 812)).toBe(false);
-    // A text not laid out yet keeps its check above it.
-    expect(aliyaChecksShareScreen(0, 812)).toBe(false);
+  it("puts one check per aliyah, where it ends, and a plain title above", () => {
+    expect(item.match(/<AliyaCheck\b/g)?.length).toBe(1);
+    // The check comes after the aliyah's text, not in place of its title.
+    expect(item.indexOf("<AliyaCheck")).toBeGreaterThan(item.indexOf("daily-he"));
   });
 
   it("hides them when a single aliyah ends with the pull of the day's portion", () => {

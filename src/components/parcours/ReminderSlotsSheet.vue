@@ -14,6 +14,7 @@
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import SegmentedControl from "../SegmentedControl.vue";
 import AppIcon from "../icons/AppIcon.vue";
 import type { IconName } from "../icons/registry";
 import ToggleSwitch from "../ToggleSwitch.vue";
@@ -326,24 +327,17 @@ async function save(): Promise<void> {
         </p>
       </div>
 
-      <div class="segmented mt-4" role="group" :aria-label="t('parcours.reminders.modeLabel')">
-        <button
-          type="button"
-          :class="{ 'is-on': draft.kind === 'fixed' }"
-          :aria-pressed="draft.kind === 'fixed'"
-          @click="setKind('fixed')"
-        >
-          {{ t("parcours.reminders.modeFixed") }}
-        </button>
-        <button
-          type="button"
-          :class="{ 'is-on': draft.kind === 'zman' }"
-          :aria-pressed="draft.kind === 'zman'"
-          @click="setKind('zman')"
-        >
-          {{ t("parcours.reminders.modeZman") }}
-        </button>
-      </div>
+      <SegmentedControl
+        class="mt-4"
+        block
+        :options="[
+          { id: 'fixed', label: t('parcours.reminders.modeFixed') },
+          { id: 'zman', label: t('parcours.reminders.modeZman') },
+        ]"
+        :model-value="draft.kind"
+        :label="t('parcours.reminders.modeLabel')"
+        @update:model-value="(kind: string) => setKind(kind as SlotTime['kind'])"
+      />
 
       <TimeDial
         v-if="draft.kind === 'fixed'"
@@ -369,24 +363,19 @@ async function save(): Promise<void> {
         </div>
 
         <p class="mb-2 mt-5 text-[13px] font-bold">{{ t("parcours.reminders.offset") }}</p>
-        <div class="segmented mb-2.5" role="group" :aria-label="t('parcours.reminders.offset')">
-          <button
-            type="button"
-            :class="{ 'is-on': direction === 'before' }"
-            :aria-pressed="direction === 'before'"
-            @click="setOffset(offsetMinutes, 'before')"
-          >
-            {{ t("parcours.reminders.beforeShort") }}
-          </button>
-          <button
-            type="button"
-            :class="{ 'is-on': direction === 'after' }"
-            :aria-pressed="direction === 'after'"
-            @click="setOffset(offsetMinutes, 'after')"
-          >
-            {{ t("parcours.reminders.afterShort") }}
-          </button>
-        </div>
+        <SegmentedControl
+          class="mb-2.5"
+          block
+          :options="[
+            { id: 'before', label: t('parcours.reminders.beforeShort') },
+            { id: 'after', label: t('parcours.reminders.afterShort') },
+          ]"
+          :model-value="direction"
+          :label="t('parcours.reminders.offset')"
+          @update:model-value="
+            (towards: string) => setOffset(offsetMinutes, towards as 'before' | 'after')
+          "
+        />
         <div class="flex flex-wrap gap-2">
           <button
             v-for="minutes in OFFSET_CHOICES"
@@ -421,26 +410,6 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
-/* Fixed hour or calendar, before or after: two segments, the one taken in solid color. */
-.segmented {
-  display: flex;
-  padding: 3px;
-  border-radius: var(--radius-btn);
-  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
-}
-.segmented button {
-  flex: 1;
-  height: 38px;
-  /* The shell's radius minus its 3 px padding. */
-  border-radius: calc(var(--radius-btn) - 3px);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-}
-.segmented button.is-on {
-  background: var(--color-brand);
-  color: var(--color-on-brand);
-}
 .pill {
   display: inline-flex;
   align-items: baseline;

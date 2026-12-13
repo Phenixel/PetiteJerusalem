@@ -11,7 +11,6 @@
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useOverlay } from "../../composables/useOverlayStack";
 import {
   clampMinutes,
   MAX_MINUTES_BEFORE,
@@ -20,6 +19,7 @@ import {
   MINUTES_STEP,
 } from "../../composables/useZmanReminders";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import AppModal from "../../components/AppModal.vue";
 
 const props = defineProps<{
   show: boolean;
@@ -69,12 +69,6 @@ function close(): void {
   emit("update:show", false);
 }
 
-// Le bouton retour d'Android ferme la fenêtre avant de quitter la page.
-useOverlay(
-  computed(() => props.show),
-  close,
-);
-
 function confirm(): void {
   emit("save", minutes.value);
   close();
@@ -87,103 +81,98 @@ function remove(): void {
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay animate-[fadeIn_0.3s_ease]" @click="close">
-    <div class="modal-panel !max-w-sm animate-[scaleIn_0.3s_ease]" @click.stop>
-      <div class="mb-1 flex items-center justify-between">
-        <h3 class="flex items-center gap-2 text-lg font-bold text-text-primary">
-          {{ t("zmanim.reminder.title") }}
-        </h3>
-        <button type="button" class="icon-btn" :aria-label="t('common.close')" @click="close">
-          <AppIcon name="x" :size="18" />
+  <AppModal
+    :open="show"
+    :title="t('zmanim.reminder.title')"
+    header-class="mb-1"
+    panel-class="modal-panel !max-w-sm animate-[scaleIn_0.3s_ease]"
+    @close="close"
+  >
+    <!-- The time being set, with its hour of the day: the reminder goes on
+         a moment of the day, not on a name in a list. -->
+    <p class="text-sm text-text-secondary">
+      <span class="font-semibold text-text-primary">{{ name }}</span>
+      <span class="tabular-nums"> · {{ time }}</span>
+    </p>
+
+    <p class="mt-4 text-sm text-text-secondary">{{ t("zmanim.reminder.chooseDelay") }}</p>
+
+    <!-- The delay taken, and the two buttons that make it up five by five
+         when no shortcut fits. -->
+    <div class="mt-2 flex items-center justify-center gap-3">
+      <button
+        type="button"
+        class="icon-btn"
+        :disabled="minutes <= MIN_MINUTES_BEFORE"
+        :aria-label="t('zmanim.reminder.less')"
+        @click="step(-MINUTES_STEP)"
+      >
+        <AppIcon name="chevron-left" :size="18" class="rtl:rotate-180" />
+      </button>
+      <span
+        class="min-w-36 rounded-control bg-primary/10 px-3 py-1.5 text-center text-xl font-bold tabular-nums text-primary"
+        aria-live="polite"
+      >
+        {{ valueLabel }}
+      </span>
+      <button
+        type="button"
+        class="icon-btn"
+        :disabled="minutes >= MAX_MINUTES_BEFORE"
+        :aria-label="t('zmanim.reminder.more')"
+        @click="step(MINUTES_STEP)"
+      >
+        <AppIcon name="chevron-right" :size="18" class="rtl:rotate-180" />
+      </button>
+    </div>
+
+    <div class="mt-3 flex flex-wrap justify-center gap-2">
+      <button
+        v-for="choice in MINUTE_CHOICES"
+        :key="choice"
+        type="button"
+        :class="[
+          'rounded-pill px-3 py-1 text-sm font-medium transition-colors',
+          minutes === choice
+            ? 'bg-brand text-on-brand'
+            : 'bg-black/5 text-text-secondary hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15',
+        ]"
+        @click="minutes = choice"
+      >
+        {{
+          choice === 0
+            ? t("zmanim.reminder.atTime")
+            : t("zmanim.reminder.minutes", { minutes: choice })
+        }}
+      </button>
+    </div>
+
+    <p class="mt-4 text-sm text-text-secondary leading-relaxed">
+      {{ t("zmanim.reminder.dailyNote", { place: placeLabel }) }}
+    </p>
+
+    <!-- Remove on a line of its own: the three commands side by side do
+         not fit on a phone screen, and « Confirmer » ended up alone under
+         the two others. -->
+    <div class="flex flex-col gap-3 pt-6">
+      <button
+        v-if="existing"
+        type="button"
+        class="btn btn-soft self-start text-primary"
+        @click="remove"
+      >
+        <AppIcon name="trash" :size="14" />
+        {{ t("zmanim.reminder.remove") }}
+      </button>
+      <div class="flex justify-end gap-3">
+        <button type="button" class="btn btn-soft" @click="close">
+          {{ t("common.cancel") }}
         </button>
-      </div>
-
-      <!-- L'horaire réglé, avec son heure du jour : le rappel se pose sur un
-           moment de la journée, pas sur un nom dans une liste. -->
-      <p class="text-sm text-text-secondary">
-        <span class="font-semibold text-text-primary">{{ name }}</span>
-        <span class="tabular-nums"> · {{ time }}</span>
-      </p>
-
-      <p class="mt-4 text-sm text-text-secondary">{{ t("zmanim.reminder.chooseDelay") }}</p>
-
-      <!-- Le délai retenu, et les deux boutons qui le composent de cinq en
-           cinq quand aucun raccourci ne convient. -->
-      <div class="mt-2 flex items-center justify-center gap-3">
-        <button
-          type="button"
-          class="icon-btn"
-          :disabled="minutes <= MIN_MINUTES_BEFORE"
-          :aria-label="t('zmanim.reminder.less')"
-          @click="step(-MINUTES_STEP)"
-        >
-          <AppIcon name="chevron-left" :size="18" class="rtl:rotate-180" />
+        <button type="button" class="btn btn-primary" @click="confirm">
+          <AppIcon name="check" :size="14" />
+          {{ t("common.confirm") }}
         </button>
-        <span
-          class="min-w-36 rounded-control bg-primary/10 px-3 py-1.5 text-center text-xl font-bold tabular-nums text-primary"
-          aria-live="polite"
-        >
-          {{ valueLabel }}
-        </span>
-        <button
-          type="button"
-          class="icon-btn"
-          :disabled="minutes >= MAX_MINUTES_BEFORE"
-          :aria-label="t('zmanim.reminder.more')"
-          @click="step(MINUTES_STEP)"
-        >
-          <AppIcon name="chevron-right" :size="18" class="rtl:rotate-180" />
-        </button>
-      </div>
-
-      <div class="mt-3 flex flex-wrap justify-center gap-2">
-        <button
-          v-for="choice in MINUTE_CHOICES"
-          :key="choice"
-          type="button"
-          :class="[
-            'rounded-pill px-3 py-1 text-sm font-medium transition-colors',
-            minutes === choice
-              ? 'bg-brand text-on-brand'
-              : 'bg-black/5 text-text-secondary hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15',
-          ]"
-          @click="minutes = choice"
-        >
-          {{
-            choice === 0
-              ? t("zmanim.reminder.atTime")
-              : t("zmanim.reminder.minutes", { minutes: choice })
-          }}
-        </button>
-      </div>
-
-      <p class="mt-4 text-sm text-text-secondary leading-relaxed">
-        {{ t("zmanim.reminder.dailyNote", { place: placeLabel }) }}
-      </p>
-
-      <!-- Retirer sur sa propre ligne : les trois commandes côte à côte ne
-           tiennent pas sur un écran de téléphone, et « Confirmer » finissait
-           par tomber seul sous les deux autres. -->
-      <div class="flex flex-col gap-3 pt-6">
-        <button
-          v-if="existing"
-          type="button"
-          class="btn btn-soft self-start text-primary"
-          @click="remove"
-        >
-          <AppIcon name="trash" :size="14" />
-          {{ t("zmanim.reminder.remove") }}
-        </button>
-        <div class="flex justify-end gap-3">
-          <button type="button" class="btn btn-soft" @click="close">
-            {{ t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-primary" @click="confirm">
-            <AppIcon name="check" :size="14" />
-            {{ t("common.confirm") }}
-          </button>
-        </div>
       </div>
     </div>
-  </div>
+  </AppModal>
 </template>

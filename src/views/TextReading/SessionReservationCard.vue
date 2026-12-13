@@ -2,13 +2,17 @@
 import { useI18n } from "vue-i18n";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import GuestForm from "../../components/GuestForm.vue";
+import ReadSlider from "../../components/ReadSlider.vue";
 
 /**
- * L'encadré d'une lecture partagée : la session, pour qui la section est
- * réservée, et les gestes qui vont avec (réserver, marquer comme lu,
- * annuler). Purement présentationnel : l'état et les actions restent à la
- * page de lecture, qui l'affiche deux fois, en tête et au bas du texte,
- * pour qu'on marque sa lecture là où on la finit.
+ * The frame of a shared reading: the session, whom the section is reserved
+ * for, and the gestures that go with it (reserve, mark as read, cancel).
+ * Purely presentational: the state and the actions stay with the reading
+ * page, which shows it twice, above the text and under it.
+ *
+ * The reading is marked in one place only, where it ends, with the cursor
+ * every reading is marked with (ReadSlider, `markHere`): the frame above the
+ * text says where the reservation stands, the one under it carries the mark.
  */
 
 const { t } = useI18n();
@@ -28,6 +32,8 @@ defineProps<{
   guestIntroText: string;
   guestEmailRequired: boolean;
   reservationForm: { name: string; email: string };
+  /** The frame under the text: it carries the cursor that marks the reading. */
+  markHere?: boolean;
   /** Distingue les `id` des champs quand l'encadré apparaît deux fois. */
   guestFormIdPrefix?: string;
   /** Lecture arrivée par tirage : on peut en repiocher un autre. */
@@ -55,59 +61,56 @@ defineEmits<{
       <span class="truncate">{{ sessionName }}</span>
     </router-link>
 
-    <!-- Reserved by me -->
-    <div v-if="isMine" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <span
-        class="chip !text-sm w-fit"
-        :class="
-          isCompleted
-            ? 'bg-green-600/10 text-green-700 dark:text-green-300'
-            : 'bg-amber-500/10 text-amber-700 dark:text-amber-200'
-        "
-      >
-        <AppIcon :name="isCompleted ? 'circle-check' : 'user-clock'" :size="14" />
-        {{ isCompleted ? t("textReading.readByYou") : t("textReading.reservedByYou") }}
-      </span>
-      <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
-        <button
-          @click="$emit('toggleRead')"
-          :disabled="isReserving"
-          class="btn !px-3 !py-1.5 text-sm"
+    <!-- Reserved by me. One branch with the two cases below: the cursor is
+         inside it, a sibling `v-if` would take their `v-else-if` away. -->
+    <template v-if="isMine">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span
+          class="chip !text-sm w-fit"
           :class="
             isCompleted
-              ? 'btn-soft'
-              : 'bg-green-600/10 text-green-700 hover:bg-green-600/20 dark:text-green-300'
+              ? 'bg-green-600/10 text-green-700 dark:text-green-300'
+              : 'bg-amber-500/10 text-amber-700 dark:text-amber-200'
           "
         >
-          <!-- Une coche pour « marquer lu », une flèche de retour pour défaire :
-               la même icône dans les deux sens prêtait à confusion. -->
-          <AppIcon :name="isCompleted ? 'rotate' : 'check'" :size="13" />
-          {{ isCompleted ? t("textReading.unmarkRead") : t("textReading.markRead") }}
-        </button>
-        <button
-          v-if="canDrawAnother"
-          @click="$emit('drawAnother')"
-          :disabled="isReserving || isDrawing"
-          :aria-busy="isDrawing"
-          class="btn btn-soft !px-3 !py-1.5 text-sm"
-        >
-          <AppIcon
-            :name="isDrawing ? 'spinner' : 'shuffle'"
-            :size="13"
-            :class="{ 'animate-spin': isDrawing }"
-          />
-          {{ t("textReading.drawAnother") }}
-        </button>
-        <button
-          @click="$emit('cancel')"
-          :disabled="isReserving"
-          class="icon-btn hover:!text-red-600 disabled:opacity-50"
-          :title="t('textReading.cancel')"
-        >
-          <AppIcon name="x" :size="16" />
-        </button>
+          <AppIcon :name="isCompleted ? 'circle-check' : 'user-clock'" :size="14" />
+          {{ isCompleted ? t("textReading.readByYou") : t("textReading.reservedByYou") }}
+        </span>
+        <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
+          <button
+            v-if="canDrawAnother"
+            @click="$emit('drawAnother')"
+            :disabled="isReserving || isDrawing"
+            :aria-busy="isDrawing"
+            class="btn btn-soft !px-3 !py-1.5 text-sm"
+          >
+            <AppIcon
+              :name="isDrawing ? 'spinner' : 'shuffle'"
+              :size="13"
+              :class="{ 'animate-spin': isDrawing }"
+            />
+            {{ t("textReading.drawAnother") }}
+          </button>
+          <button
+            @click="$emit('cancel')"
+            :disabled="isReserving"
+            class="icon-btn hover:!text-red-600 disabled:opacity-50"
+            :title="t('textReading.cancel')"
+          >
+            <AppIcon name="x" :size="16" />
+          </button>
+        </div>
       </div>
-    </div>
+      <ReadSlider
+        v-if="markHere"
+        class="mt-4"
+        :done="isCompleted"
+        :name="isCompleted ? t('textReading.readDone') : t('textReading.markRead')"
+        :label="t('textReading.markRead')"
+        :disabled="isReserving"
+        @toggle="$emit('toggleRead')"
+      />
+    </template>
 
     <!-- Reserved by someone else -->
     <div v-else-if="isReserved" class="flex items-center gap-2">

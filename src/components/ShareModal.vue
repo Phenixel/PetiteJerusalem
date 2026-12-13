@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { nextTick, ref, toRef, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "../composables/useToast";
-import { useOverlay } from "../composables/useOverlayStack";
 import { analyticsService } from "../services/analyticsService";
 import AppIcon from "./icons/AppIcon.vue";
+import AppModal from "./AppModal.vue";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -55,9 +55,6 @@ const qrContainerRef = ref<HTMLElement | null>(null);
 const closeModal = () => {
   emit("update:show", false);
 };
-
-// Le bouton retour d'Android ferme la modale avant de quitter la page.
-useOverlay(toRef(props, "show"), closeModal);
 
 const generateQRCode = async () => {
   const qrContainer = qrContainerRef.value;
@@ -172,67 +169,56 @@ watch(
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay animate-[fadeIn_0.3s_ease]" @click="closeModal">
-    <div class="modal-panel animate-[scaleIn_0.3s_ease]" @click.stop>
-      <div class="flex justify-between items-center mb-5">
-        <h3 class="text-lg font-bold text-text-primary">
-          {{ t(titleKey ?? "shareModal.title") }}
-        </h3>
-        <button @click="closeModal" class="icon-btn" :aria-label="t('common.close')">
-          <AppIcon name="x" :size="18" />
-        </button>
-      </div>
+  <AppModal :open="show" :title="t(titleKey ?? 'shareModal.title')" @close="closeModal">
+    <p v-if="intro" class="mb-5 text-sm text-text-secondary leading-relaxed">
+      {{ intro }}
+    </p>
 
-      <p v-if="intro" class="mb-5 text-sm text-text-secondary leading-relaxed">
-        {{ intro }}
-      </p>
+    <div class="grid grid-cols-2 gap-4 mb-8">
+      <button
+        @click="shareToWhatsApp"
+        class="flex flex-col items-center justify-center p-4 rounded-btn bg-green-600/10 text-green-700 hover:bg-green-600/15 transition-colors gap-2 dark:text-green-300"
+      >
+        <AppIcon name="whatsapp" :size="28" />
+        <span class="font-medium">WhatsApp</span>
+      </button>
 
-      <div class="grid grid-cols-2 gap-4 mb-8">
-        <button
-          @click="shareToWhatsApp"
-          class="flex flex-col items-center justify-center p-4 rounded-btn bg-green-600/10 text-green-700 hover:bg-green-600/15 transition-colors gap-2 dark:text-green-300"
-        >
-          <AppIcon name="whatsapp" :size="28" />
-          <span class="font-medium">WhatsApp</span>
-        </button>
+      <button
+        @click="shareToSMS"
+        class="flex flex-col items-center justify-center p-4 rounded-btn bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 transition-colors gap-2 dark:text-blue-300"
+      >
+        <AppIcon name="message" :size="28" />
+        <span class="font-medium">SMS</span>
+      </button>
 
-        <button
-          @click="shareToSMS"
-          class="flex flex-col items-center justify-center p-4 rounded-btn bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 transition-colors gap-2 dark:text-blue-300"
-        >
-          <AppIcon name="message" :size="28" />
-          <span class="font-medium">SMS</span>
-        </button>
+      <button
+        @click="shareToFacebook"
+        class="flex flex-col items-center justify-center p-4 rounded-btn bg-indigo-600/10 text-indigo-700 hover:bg-indigo-600/15 transition-colors gap-2 dark:text-indigo-300"
+      >
+        <AppIcon name="facebook" :size="28" />
+        <span class="font-medium">Facebook</span>
+      </button>
 
-        <button
-          @click="shareToFacebook"
-          class="flex flex-col items-center justify-center p-4 rounded-btn bg-indigo-600/10 text-indigo-700 hover:bg-indigo-600/15 transition-colors gap-2 dark:text-indigo-300"
-        >
-          <AppIcon name="facebook" :size="28" />
-          <span class="font-medium">Facebook</span>
-        </button>
-
-        <button
-          @click="copyToClipboard"
-          class="flex flex-col items-center justify-center p-4 rounded-btn bg-black/5 text-text-primary hover:bg-black/10 transition-colors gap-2 dark:bg-white/10 dark:hover:bg-white/15"
-        >
-          <AppIcon name="copy" :size="28" />
-          <span class="font-medium">{{ t("shareModal.copyLink") }}</span>
-        </button>
-      </div>
-
-      <div class="text-center">
-        <h4 class="text-sm font-semibold text-text-secondary mb-4">
-          {{ t("shareModal.scanQR") }}
-        </h4>
-        <div
-          ref="qrContainerRef"
-          class="flex justify-center mb-2 p-2 bg-white rounded-lg inline-block"
-        ></div>
-        <p class="text-sm text-text-secondary">
-          {{ t("shareModal.scanQRDesc") }}
-        </p>
-      </div>
+      <button
+        @click="copyToClipboard"
+        class="flex flex-col items-center justify-center p-4 rounded-btn bg-black/5 text-text-primary hover:bg-black/10 transition-colors gap-2 dark:bg-white/10 dark:hover:bg-white/15"
+      >
+        <AppIcon name="copy" :size="28" />
+        <span class="font-medium">{{ t("shareModal.copyLink") }}</span>
+      </button>
     </div>
-  </div>
+
+    <div class="text-center">
+      <h4 class="text-sm font-semibold text-text-secondary mb-4">
+        {{ t("shareModal.scanQR") }}
+      </h4>
+      <div
+        ref="qrContainerRef"
+        class="flex justify-center mb-2 p-2 bg-white rounded-lg inline-block"
+      ></div>
+      <p class="text-sm text-text-secondary">
+        {{ t("shareModal.scanQRDesc") }}
+      </p>
+    </div>
+  </AppModal>
 </template>

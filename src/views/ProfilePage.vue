@@ -121,17 +121,25 @@ onUnmounted(() => {
 
 <template>
   <main class="min-h-screen pb-20">
-    <!-- Le temps du verdict de session : le cadre de la page est déjà là,
-         l'attente n'occupe que la zone de contenu, sans saut de page. -->
-    <div
-      v-if="isLoading"
-      class="max-w-[1200px] mx-auto px-6 py-16 flex flex-col items-center justify-center text-text-secondary"
-      aria-busy="true"
-    >
-      <div
-        class="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4"
-      ></div>
-      <p class="font-medium">{{ t("profile.loadingProfile") }}</p>
+    <!-- While the session's verdict comes: the page's frame is already
+         there, and gray shapes stand where the header, the menu and the
+         section will be (no ring, no page jump). They wait a moment before
+         showing: a verdict that comes at once shows nothing. -->
+    <div v-if="isLoading" class="max-w-[1200px] mx-auto px-6 py-10" aria-busy="true">
+      <p class="sr-only" role="status">{{ t("profile.loadingProfile") }}</p>
+      <div class="skeleton" aria-hidden="true">
+        <div class="mb-10 flex items-center gap-4">
+          <div class="h-16 w-16 shrink-0 rounded-full bg-black/10 dark:bg-white/10"></div>
+          <div class="min-w-0 flex-1 space-y-2.5">
+            <div class="h-7 w-48 max-w-full rounded-lg bg-black/10 dark:bg-white/10"></div>
+            <div class="h-4 w-64 max-w-full rounded bg-black/10 dark:bg-white/10"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-[280px_1fr]">
+          <div class="h-56 rounded-card bg-black/10 dark:bg-white/10"></div>
+          <div class="h-80 rounded-card bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Sans compte, l'abonnement ci-dessus renvoie à l'accueil. -->

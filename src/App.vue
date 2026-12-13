@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 import Navbar from "./components/NavbarComponents.vue";
 import StoneWallBackground from "./components/StoneWallBackground.vue";
 import SiteFooter from "./components/SiteFooter.vue";
@@ -39,8 +39,9 @@ import {
   settleLeftoverPrayer,
 } from "./composables/usePrayerQuiet";
 import { prefersReducedMotion } from "./composables/useMotion";
+import RouteScope from "./components/RouteScope";
+import { isOverlayPath, pageSheetTouched, pageSheetUnder } from "./router/pageSheet";
 
-const route = useRoute();
 const router = useRouter();
 const { loadTheme, loadGuestTheme } = useTheme();
 const { loadFonts, loadGuestFonts } = useFonts();
@@ -79,6 +80,7 @@ if (isNativeApp) {
   void router.isReady().then(() => setTimeout(() => (schedulerMounted.value = true), 1500));
 }
 const OfflineNotice = defineAsyncComponent(() => import("./components/OfflineNotice.vue"));
+const PageSheet = defineAsyncComponent(() => import("./components/PageSheet.vue"));
 
 // Native Android app: when a tefila opens, the app goes down and the quiet
 // modes of the phone open above it (usePrayerQuiet, PrayerQuietPanel). The
@@ -143,26 +145,39 @@ watch(isFeedbackOpen, (open) => {
   if (open) feedbackMounted.value = true;
 });
 
-// App native : les horaires (et leur calendrier) se posent au-dessus de la
-// page en cours, comme un modal plein écran ; le bouton rond de la barre
-// basse les ouvre et les referme (BottomTabBar). La transition tient la page
-// quittée en place sous le cercle d'ouverture (useRevealOrigin), et replie la
-// page des horaires en cercle vers le bouton à la fermeture. Les styles
-// vivent plus bas ; le routeur retarde de son côté la remise à zéro du
-// défilement (voir router/index.ts).
-const isOverlayPath = (path: string) => /^\/(horaires|calendrier)/.test(path);
+// Native app, from home: the times (and their calendar) are laid over the
+// page, like a full-screen modal; the round button of the tab bar opens and
+// closes them (BottomTabBar). The transition holds the page being left in
+// place under the opening circle (useRevealOrigin), and folds the times'
+// page into a circle toward the button when it closes. The styles are
+// further down; the router delays the scroll reset on its side (see
+// router/index.ts).
+//
+// From any other page, they come as a window over that page (PageSheet):
+// the page is not left, so no transition is played on it, and the main view
+// keeps drawing it (`pageRoute`) while the address is the times'.
 const pageTransition = ref("");
 router.afterEach((to, from) => {
-  pageTransition.value = !isNativeApp
-    ? ""
-    : isOverlayPath(to.path) && !isOverlayPath(from.path)
-      ? "zmanim-open"
-      : isOverlayPath(from.path) && !isOverlayPath(to.path)
-        ? "zmanim-close"
-        : "";
+  pageTransition.value =
+    !isNativeApp || pageSheetTouched()
+      ? ""
+      : isOverlayPath(to.path) && !isOverlayPath(from.path)
+        ? "zmanim-open"
+        : isOverlayPath(from.path) && !isOverlayPath(to.path)
+          ? "zmanim-close"
+          : "";
 });
 
-const isHome = computed(() => route.name === "home");
+const pageRoute = computed(() => pageSheetUnder.value ?? router.currentRoute.value);
+
+// The window's chunk is fetched the first time it opens, then stays mounted
+// so that its closing is animated.
+const pageSheetMounted = ref(false);
+watch(pageSheetUnder, (under) => {
+  if (under) pageSheetMounted.value = true;
+});
+
+const isHome = computed(() => pageRoute.value.name === "home");
 
 // The footer waits for the first route. Before it, the route has no name:
 // the app is not known to be on the home page, and the footer was drawn
@@ -182,13 +197,13 @@ const isMiniPlayerVisible = useMiniPlayerVisible();
 // Pages de lecture (meta.plainBackground) : le mur de pierre disparaît pour
 // laisser le texte seul sur le fond uni. v-show plutôt que v-if : le mur n'est
 // pas re-généré (re-rasterisé, en mode canvas) à chaque aller-retour.
-const showStoneWall = computed(() => !route.meta.plainBackground);
+const showStoneWall = computed(() => !pageRoute.value.meta.plainBackground);
 
 // Hors ligne : les pages qui dépendent du réseau (sessions, chiourim, profil…)
 // affichent un message clair au lieu d'échouer en silence. Les pages marquées
 // meta.offlineOk (bibliothèque, lecture, contenus embarqués) restent servies.
 const online = useOnline();
-const showOfflineNotice = computed(() => !online.value && !route.meta.offlineOk);
+const showOfflineNotice = computed(() => !online.value && !pageRoute.value.meta.offlineOk);
 
 // La barre système prend la couleur et le style du fond de l'app (no-op sur le web).
 useNativeStatusBar();
@@ -272,15 +287,20 @@ authService.onAuthChanged((user) => {
       <AppUpdateBanner v-if="isNativeApp" />
       <ParcoursReminderScheduler v-if="schedulerMounted" />
       <OfflineNotice v-if="showOfflineNotice" />
-      <!-- App native seulement : la Transition porte la surcouche des horaires.
-         Le web garde le RouterView nu (des vues multi-racines s'accommodent
-         mal d'une Transition, et la surcouche ne concerne que l'app). -->
-      <RouterView v-else-if="isNativeApp" v-slot="{ Component }">
-        <Transition :name="pageTransition">
-          <component :is="Component" />
-        </Transition>
-      </RouterView>
+      <!-- Native app only: the Transition carries the overlay of the times.
+         The web keeps the bare RouterView (views with several roots do not
+         sit well in a Transition, and the overlay is the app's alone). The
+         view draws `pageRoute`: the page kept under the window of the times
+         while it is open (PageSheet), the address bar's route otherwise. -->
+      <RouteScope v-else-if="isNativeApp" :route="pageRoute">
+        <RouterView v-slot="{ Component }" :route="pageRoute">
+          <Transition :name="pageTransition">
+            <component :is="Component" />
+          </Transition>
+        </RouterView>
+      </RouteScope>
       <RouterView v-else />
+      <PageSheet v-if="isNativeApp && pageSheetMounted" />
       <!-- App native : pas de footer de site ; l'essentiel (à propos, mentions
          légales…) vit en bas du profil de l'app. -->
       <SiteFooter v-if="firstRouteReady && !isHome && !isNativeApp" />

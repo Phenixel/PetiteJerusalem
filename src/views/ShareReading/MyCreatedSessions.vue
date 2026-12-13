@@ -13,6 +13,7 @@ import type { Session } from "../../models/models";
 import type { User } from "../../services/authService";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import FoldChevron from "../../components/icons/FoldChevron.vue";
 import ProgressBar from "../../components/ProgressBar.vue";
 
 const router = useRouter();
@@ -151,12 +152,7 @@ const goToNewSession = () => {
           @click="showFinished = !showFinished"
           :aria-expanded="showFinished"
         >
-          <AppIcon
-            name="chevron-right"
-            :size="11"
-            class="transition-transform duration-200 rtl:rotate-180"
-            :class="showFinished ? '!rotate-90' : ''"
-          />
+          <FoldChevron :open="showFinished" :size="11" />
           {{
             showFinished
               ? t("shareReading.hideFinished")

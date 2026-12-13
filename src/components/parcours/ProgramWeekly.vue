@@ -13,10 +13,11 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useParcours } from "../../composables/useParcours";
 import { useParcoursViews } from "../../composables/useParcoursViews";
-import { useSwipe } from "../../composables/useSwipe";
+import { MARK_SWIPE_THRESHOLD, useSwipe } from "../../composables/useSwipe";
 import { useWallLabels } from "../../composables/useWallLabels";
 import { analyticsService } from "../../services/analyticsService";
 import { haptic } from "../../services/haptics";
+import { useSwipedPortion } from "../../composables/useSwipedPortion";
 import { localDayFrom } from "../../services/dateService";
 import { addDays, daysBetween, weekOf } from "../../services/parcours/days";
 import type { ProgramObjective } from "../../services/parcours/model";
@@ -31,6 +32,7 @@ const props = defineProps<{ program: ProgramObjective }>();
 const emit = defineEmits<{ (e: "catch-up"): void }>();
 
 const { t, locale } = useI18n();
+const markPortionDone = useSwipedPortion();
 const router = useRouter();
 const store = useParcours();
 const views = useParcoursViews();
@@ -110,14 +112,12 @@ const hero = computed(() => {
 });
 
 function markDone(): void {
-  if (!task.value || done.value) return;
-  haptic("done");
-  store.setDone(task.value, today.value, true, "objective_swipe");
+  if (task.value && !done.value) markPortionDone(task.value, props.program);
 }
 
 const card = useSwipe({
   x: true,
-  threshold: 110,
+  threshold: MARK_SWIPE_THRESHOLD,
   onSwipe(direction) {
     if (direction === "right") markDone();
   },

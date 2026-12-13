@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
           :aria-label="t('common.close')"
           @click="emit('close')"
         >
-          <AppIcon name="x" :size="16" />
+          <AppIcon name="x" :size="18" />
         </button>
       </header>
       <!-- Several commentators: one tab each, to go from one to the other. -->
@@ -314,9 +314,18 @@ onBeforeUnmount(() => {
     </template>
 
     <div ref="body" class="commentary-body">
-      <p v-if="state === 'loading' || state === 'idle'" class="commentary-note">
-        {{ t("textReading.commentaries.loading") }}
-      </p>
+      <!-- Loading: gray shapes where a commentator's name and its first
+           lines will be (`.skeleton` waits before it shows), the sentence
+           kept for screen readers. -->
+      <div v-if="state === 'loading' || state === 'idle'" aria-busy="true">
+        <p class="sr-only" role="status">{{ t("textReading.commentaries.loading") }}</p>
+        <div class="skeleton space-y-3" aria-hidden="true">
+          <div class="h-5 w-24 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-full rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-11/12 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-2/3 rounded bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
       <p v-else-if="state === 'error'" class="commentary-note">
         {{ t("textReading.commentaries.error") }}
       </p>

@@ -229,6 +229,59 @@ body {
   --shadow-card: 0 1px 2px rgb(58 50 30 / 0.05), 0 2px 8px rgb(58 50 30 / 0.05);
   --shadow-card-hover: 0 2px 4px rgb(58 50 30 / 0.06), 0 8px 24px rgb(58 50 30 / 0.09);
   --shadow-pop: 0 4px 12px rgb(30 26 18 / 0.08), 0 16px 40px rgb(30 26 18 / 0.14);
+
+  /* Motion. Three speeds, by the size of what moves: fast for what stays
+     under the finger (a press, a tooltip), mid for a menu or a panel, slow
+     for a sheet or a window. What leaves goes faster than what arrives, and
+     without the long tail: the exit durations and --ease-exit. --ease-sheet
+     is the curve of the bottom sheets (SHEET_EASING in sheetMotion.ts, held
+     equal by src/__tests__/motionFoundations.test.ts). See docs/design.md,
+     "Three speeds, and a shorter way out". */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* The bounce of small things: what lands goes a little past its place and
+     comes back (the pill of a segmented control). */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* The cards' spring: what travels far (a card of the home stack, the
+     wallet opening) goes about 8 % past its place and settles, over
+     --motion-spring. This curve is the fallback, for a browser without
+     `linear()`; the real spring is set just after this block. */
+  --ease-spring: cubic-bezier(0.3, 1.45, 0.55, 1);
+  --motion-spring: 560ms;
+  --motion-fast: 120ms;
+  --motion-mid: 200ms;
+  --motion-slow: 360ms;
+  --motion-exit-fast: 80ms;
+  --motion-exit-mid: 140ms;
+  --motion-exit-slow: 240ms;
+}
+
+/* The cards' spring, as a real damped spring (damping 0.62): one overshoot
+   of 8 %, a faint return, rest. Browsers that do not know `linear()` (iOS
+   before 17.2) keep the curve of the token above. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.011 1.8%,
+      0.048 3.8%,
+      0.122 6.2%,
+      0.256 9.8%,
+      0.608 18%,
+      0.756 22%,
+      0.869 25.8%,
+      0.956 29.5%,
+      1.02 33.5%,
+      1.061 37.8%,
+      1.082 42.8%,
+      1.078 49.5%,
+      1.009 71.8%,
+      0.993 86.5%,
+      0.995 99.8%,
+      1
+    );
+  }
 }
 
 /* Dark mode: flip the semantic tokens so most components adapt without
@@ -299,6 +352,36 @@ body {
     text-align: match-parent;
     text-align: -webkit-match-parent;
     overflow-wrap: break-word;
+  }
+}
+
+/* One focus ring for the keyboard: 2 px of the theme's ink, 2 px away from
+   what it circles. It used to be drawn component by component (twenty-one
+   files) and left to the browser everywhere else, so Tab showed a different
+   ring from one control to the next. `:where()` keeps it at zero
+   specificity: a control that needs the ring inside its box (a row of a
+   list, a tab pressed against an edge) only restates `outline-offset`.
+   Text fields are left out: they say they have the focus with their border.
+   Held by src/__tests__/motionFoundations.test.ts. */
+@layer base {
+  :where(
+    a,
+    button,
+    summary,
+    select,
+    [role="button"],
+    [role="checkbox"],
+    [role="switch"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    [tabindex]:not([tabindex="-1"]),
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"]
+  ):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 
@@ -448,24 +531,26 @@ button,
      (title color, illustration…), the box itself stays put. */
   .card-hover {
     transition:
-      box-shadow 0.25s ease,
-      background-color 0.25s ease;
+      box-shadow var(--motion-mid) ease,
+      background-color var(--motion-mid) ease;
   }
   .card-hover:hover {
     box-shadow: var(--shadow-card-hover);
   }
 
-  /* Une surface qu'on touche s'enfonce à peine sous le doigt : le geste a été
-     reçu. Le mouvement répond au geste, rien ne bouge de lui-même (voir
-     docs/design.md, « Le mouvement répond à un geste »). */
+  /* A surface you touch sinks barely under the finger: the gesture was
+     received. Motion answers the gesture, nothing moves by itself (see
+     docs/design.md, "Motion answers a gesture"). It sinks fast and comes
+     back more slowly: the press is the finger's, the release is ours. */
   .press-feedback {
     transition:
-      transform 0.15s ease,
-      box-shadow 0.25s ease,
-      background-color 0.25s ease;
+      transform var(--motion-mid) var(--ease-enter),
+      box-shadow var(--motion-mid) ease,
+      background-color var(--motion-mid) ease;
   }
   .press-feedback:active {
     transform: scale(0.985);
+    transition-duration: var(--motion-exit-fast);
   }
   :root.perf-lite .press-feedback:active {
     transform: none;
@@ -487,17 +572,22 @@ button,
     padding: 0.625rem 1.25rem;
     font-size: 0.9375rem;
     transition:
-      background-color 0.2s ease,
-      color 0.2s ease,
-      box-shadow 0.2s ease;
+      transform var(--motion-mid) var(--ease-enter),
+      background-color var(--motion-mid) ease,
+      color var(--motion-mid) ease,
+      box-shadow var(--motion-mid) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* A button sinks under the finger, a little more than a card does: it is
+     smaller, and the same 1.5 % would not show (see docs/design.md, "Motion
+     answers a gesture"). */
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: var(--motion-exit-fast);
   }
   .btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-  }
-  .btn:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
   }
 
   /* Small button: a command that serves a title (the place of the times)
@@ -550,8 +640,24 @@ button,
     border-radius: var(--radius-control);
     color: var(--color-text-secondary);
     transition:
-      background-color 0.2s ease,
-      color 0.2s ease;
+      transform var(--motion-mid) var(--ease-enter),
+      background-color var(--motion-mid) ease,
+      color var(--motion-mid) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.94);
+    transition-duration: var(--motion-exit-fast);
+  }
+  :root.perf-lite .btn:active:not(:disabled),
+  :root.perf-lite .icon-btn:active:not(:disabled) {
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn:active:not(:disabled),
+    .icon-btn:active:not(:disabled) {
+      transform: none;
+    }
   }
   .icon-btn:hover {
     background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
@@ -579,7 +685,7 @@ button,
     padding: 0.7rem 1rem;
     color: var(--color-text-primary);
     box-shadow: inset 0 0 0 1px var(--color-line);
-    transition: box-shadow 0.2s ease;
+    transition: box-shadow var(--motion-mid) ease;
   }
   .field::placeholder {
     color: color-mix(in srgb, var(--color-text-secondary) 70%, transparent);
@@ -600,7 +706,7 @@ button,
     gap: 0.875rem;
     padding: 0.75rem 1rem;
     text-align: start;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--motion-fast) ease;
     -webkit-tap-highlight-color: transparent;
   }
   .settings-row:active {
@@ -745,6 +851,40 @@ button,
     margin-block: auto;
   }
 
+  /* One way to close a window, drawn once by AppModal: the heading on a
+     line with the cross at its end, or the cross alone in the top corner of
+     a window that has its own heading. The same button and the same 18 px
+     cross everywhere; logical properties put it on the left in Hebrew. */
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .modal-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+  }
+  .modal-cross {
+    flex-shrink: 0;
+    margin-inline-end: -0.375rem;
+  }
+  .modal-panel-cross {
+    position: relative;
+  }
+  .modal-cross-corner {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline-end: 0.75rem;
+    margin-inline-end: 0;
+  }
+
   /* The bottom sheet (parcours/BottomSheet.vue): set at the foot of the
      screen, rounded at the top only, with its handle. On a large screen, it
      keeps the width of a phone, centered.
@@ -770,6 +910,8 @@ button,
     transition: background-color 0.4s cubic-bezier(0.32, 0.72, 0, 1);
   }
   .sheet-panel {
+    /* The cross sits in its top corner (`.sheet-cross`). */
+    position: relative;
     width: 100%;
     max-width: 32rem;
     margin-top: auto;
@@ -778,6 +920,13 @@ button,
     background-color: var(--color-surface);
     box-shadow: var(--shadow-pop);
     transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  /* Every sheet shows a way out: the cross of the windows, level with the
+     handle, at the end of the line. */
+  .sheet-cross {
+    position: absolute;
+    top: 0.375rem;
+    inset-inline-end: 0.5rem;
   }
   /* A sheet taller than the screen opens at half height: the veil scrolls,
      and the sheet swiped up unfolds (BottomSheet, `tall`). Aligned at the
@@ -816,6 +965,74 @@ button,
     .sheet-panel {
       transition: none;
     }
+  }
+}
+
+/* A loading placeholder that knows how to wait. For the first 160 ms it
+   shows nothing: a page that loads fast never flashes gray shapes. Then it
+   fades in over 250 ms and breathes until the content takes its place. It
+   replaces `animate-pulse` on what stands for content still to come. With
+   reduced motion or on a small machine, the shapes are simply there. */
+.skeleton {
+  animation:
+    skeleton-in 250ms var(--ease-enter) 160ms backwards,
+    skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 410ms infinite;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+:root.perf-lite .skeleton {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* A line that is struck while you watch: the stroke runs across the words
+   from where the reading starts, instead of appearing at once. It is drawn
+   by a pseudo-element (a `text-decoration` cannot be drawn progressively),
+   so it holds on one line of text only: the row truncates. Already struck
+   when the list opens, the line is simply there; a transition only plays on
+   a change. The line fades back faster than it came (docs/design.md, "Three
+   speeds, and a shorter way out"). */
+.strike-drawn {
+  position: relative;
+}
+.strike-drawn::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 54%;
+  width: 0;
+  height: 1px;
+  background-color: currentColor;
+  opacity: 0;
+  transition:
+    width var(--motion-exit-mid) var(--ease-exit),
+    opacity var(--motion-exit-mid) ease;
+}
+.strike-drawn.is-struck::after {
+  width: 100%;
+  opacity: 0.55;
+  transition:
+    width var(--motion-slow) var(--ease-enter) 120ms,
+    opacity var(--motion-fast) ease 120ms;
+}
+:root.perf-lite .strike-drawn::after {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strike-drawn::after {
+    transition: none;
   }
 }
 
@@ -1120,4 +1337,21 @@ button,
 .reading-page .reading-nav a {
   color: var(--color-primary);
   font-weight: 600;
+}
+
+/* A book opens from its cover, and folds back into it (router/bookOpening).
+   The two pages are pictures the browser holds for the time of the move:
+   its own cross-fade is cut, the script draws the journey (the page that
+   comes grows out of the cover; the page that leaves folds into it, above
+   the shelf). The class is only there for the time of the move. */
+html.book-opening::view-transition-old(root),
+html.book-opening::view-transition-new(root),
+html.book-closing::view-transition-old(root),
+html.book-closing::view-transition-new(root),
+html.book-opening::view-transition-old(book-open) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.book-closing::view-transition-old(root) {
+  z-index: 1;
 }

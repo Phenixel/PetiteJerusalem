@@ -21,6 +21,13 @@ import { onScopeDispose, ref, type Ref } from "vue";
 
 export type SwipeDirection = "left" | "right" | "up" | "down";
 
+/**
+ * How far (px) a card, a line or a cursor is pulled before letting go marks
+ * it: the same distance wherever a swipe says "done" (the home stack, the
+ * Sidour, a program's portion, a row, the cursor at the end of a text).
+ */
+export const MARK_SWIPE_THRESHOLD = 110;
+
 export interface SwipeOptions {
   /** Les axes que le geste peut prendre ; `y: "down"`, seulement tirer vers le bas. */
   x?: boolean;

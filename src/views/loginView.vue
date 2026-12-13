@@ -20,6 +20,7 @@ import { guestService } from "../services/guestService";
 import { seoService } from "../services/seoService";
 import { analyticsService } from "../services/analyticsService";
 import AppIcon from "../components/icons/AppIcon.vue";
+import BusyIcon from "../components/icons/BusyIcon.vue";
 import { useLocalePath } from "../composables/useLocalePath";
 import { SITE_URL } from "../config/site";
 
@@ -402,7 +403,7 @@ onMounted(async () => {
             {{ t("login.lastUsed") }}
           </span>
           <button
-            class="w-full py-3 px-6 bg-black hover:bg-gray-900 rounded-btn font-semibold text-white shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-3 disabled:opacity-60"
+            class="w-full py-3 px-6 bg-black hover:bg-gray-900 rounded-btn font-semibold text-white shadow-sm hover:shadow-md transition-[background-color,box-shadow] flex items-center justify-center gap-3 disabled:opacity-60"
             :disabled="socialPending !== null || loading"
             @click="loginWithApple"
           >
@@ -427,7 +428,7 @@ onMounted(async () => {
         class="relative grid grid-cols-2 gap-0 bg-black/5 p-1 rounded-btn mb-8 dark:bg-white/10"
       >
         <div
-          class="absolute top-1 bottom-1 w-[calc(50%-4px)] bg-surface rounded-control shadow-sm transition-all duration-300 ease-out"
+          class="absolute top-1 bottom-1 w-[calc(50%-4px)] bg-surface rounded-control shadow-sm transition-transform duration-300 ease-out"
           :class="mode === 'login' ? 'left-1' : 'left-1 translate-x-full'"
         ></div>
         <button
@@ -574,8 +575,7 @@ onMounted(async () => {
         </p>
 
         <button class="btn btn-primary w-full" type="submit" :disabled="loading">
-          <AppIcon v-if="loading" name="spinner" :size="15" class="animate-spin" />
-          <AppIcon v-else-if="mode === 'reset'" name="envelope" :size="15" />
+          <BusyIcon :busy="loading" :idle="mode === 'reset' ? 'envelope' : undefined" />
           {{ buttonText }}
         </button>
         <button
@@ -609,7 +609,10 @@ onMounted(async () => {
 <style scoped>
 .slide-up-enter-active,
 .slide-up-leave-active {
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Only what moves, by name: `all` makes the browser watch every property. */
+  transition-property: max-height, opacity, transform, margin-bottom;
+  transition-duration: 0.4s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   max-height: 120px;
   opacity: 1;
 }

@@ -11,7 +11,7 @@
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import CardArt, { type CardArtSpec } from "../CardArt.vue";
-import { dragStyle, useSwipe } from "../../composables/useSwipe";
+import { dragStyle, MARK_SWIPE_THRESHOLD, useSwipe } from "../../composables/useSwipe";
 import DoneCue from "./DoneCue.vue";
 
 const props = defineProps<{
@@ -27,11 +27,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ (e: "done"): void; (e: "open"): void }>();
 
-const SWIPE_THRESHOLD = 110;
-
 const swipe = useSwipe({
   x: true,
-  threshold: SWIPE_THRESHOLD,
+  threshold: MARK_SWIPE_THRESHOLD,
   onSwipe: (direction) => {
     if (direction === "right" && props.swipeable) emit("done");
   },
@@ -40,7 +38,7 @@ const style = computed(() => (props.swipeable ? dragStyle(swipe, { right: true }
 const cue = computed(() => {
   if (!props.swipeable || !swipe.dragging.value || swipe.axis.value !== "x") return null;
   if (swipe.dx.value <= 0) return null;
-  const strength = Math.min(1, swipe.dx.value / SWIPE_THRESHOLD);
+  const strength = Math.min(1, swipe.dx.value / MARK_SWIPE_THRESHOLD);
   return { strength, armed: strength >= 1 };
 });
 </script>

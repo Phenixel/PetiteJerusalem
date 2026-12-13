@@ -30,13 +30,23 @@
  * celles déjà faites sortant de sous la pile. Le clic droit, la touche du
  * menu contextuel, ouvrent la fiche comme l'appui long : chaque geste y a
  * son bouton, pour qui ne glisse pas.
+ *
+ * How it moves (docs/design.md, "The stack moves like cards"): a card is
+ * placed by `transform` alone and travels on a spring (`--ease-spring`), so
+ * it goes a little past its place and settles. The wallet opens card after
+ * card from the top and closes from the bottom, faster and without the
+ * bounce. A card let go before the threshold springs back; « plus tard »
+ * tosses the top card to the left and tucks it back under the pile; a card
+ * marked in the wallet answers with a small squeeze.
  */
 import { computed, onBeforeUnmount, reactive, ref, watch, type StyleValue } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import type { DeckCard } from "../../../composables/useTodayDeck";
+import { prefersLessMotion } from "../../../composables/useMotion";
 import { noteSwipe } from "../../../composables/useSwipeHint";
 import { haptic } from "../../../services/haptics";
+import CollapseTransition from "../../CollapseTransition.vue";
 import DayBar from "./DayBar.vue";
 import DeckArt from "./DeckArt.vue";
 
@@ -84,6 +94,19 @@ const LONG_PRESS_MS = 550;
 /** La coche se pose sur la carte faite, puis la carte s'envole. */
 const STAMP_MS = 260;
 const FLY_MS = 300;
+/** « Plus tard » : the card is tossed aside, then tucked back under the pile. */
+const TOSS_MS = 240;
+/** The time it takes to be back under the pile, where it may fade. */
+const TUCK_MS = 380;
+/** The wallet opens card after card, from the top, and closes from the bottom. */
+const UNFOLD_STEP_MS = 32;
+const FOLD_STEP_MS = 16;
+/** Past this many cards the next ones leave together: the cascade stays short. */
+const CASCADE_MAX = 6;
+/** The time the cascade classes stay: the longest delay plus the spring (`--motion-spring`). */
+const CASCADE_MS = CASCADE_MAX * UNFOLD_STEP_MS + 560;
+/** The squeeze of a card just marked in the wallet. */
+const POP_MS = 420;
 /** Le halo de la carte montée en tête. */
 const ARRIVE_MS = 1400;
 /** Une carte faite que le parcours n'a pas encore retirée ne revient pas avant. */
@@ -112,6 +135,18 @@ const leaving = ref<{
 const arrived = ref<string | null>(null);
 /** Pour les lecteurs d'écran : ce que le geste a fait, et la carte qui suit. */
 const announce = ref("");
+/**
+ * The wallet opening or closing: for that time each card waits its turn
+ * (staggerOf). Not on a small machine or with reduced motion.
+ */
+const cascade = ref<"unfold" | "fold" | null>(null);
+/** The card just marked in the wallet: it answers with a squeeze, once. */
+const popped = ref<string | null>(null);
+/**
+ * The card set for later, on its way back under the pile: it stays in sight
+ * until it is there, even where the pile shows no card (past the third).
+ */
+const tucked = ref<string | null>(null);
 
 let x0 = 0;
 let y0 = 0;
@@ -233,16 +268,11 @@ function listItem(card: DeckCard, j: number): Item {
     card,
     mode: "list",
     inert: false,
-    classes: [tone, "dk-pick"],
+    classes: [tone, "dk-pick", popped.value === card.key ? "dk-pop" : ""],
     style: {
-      top: `${j * STEP}px`,
       zIndex: j + 1,
-      ...(dragging
-        ? {
-            transform: `translateX(${card.waiting ? resist(drag.dx) : drag.dx}px)`,
-            transition: "none",
-          }
-        : {}),
+      transform: `translate(${dragging ? (card.waiting ? resist(drag.dx) : drag.dx) : 0}px, ${j * STEP}px)`,
+      ...(dragging ? { transition: "none" } : {}),
     },
     kicker: releaseLabel(card) ?? kicker,
     label: t(card.done ? "parcours.hub.cardLabelDone" : "parcours.hub.cardLabel", {
@@ -304,7 +334,11 @@ function leavingItem(card: DeckCard): Item {
     card,
     mode: "leaving",
     inert: true,
-    classes: [isPlain(card) ? "dk-plain" : "", "dk-top", away.phase === "fly" ? "dk-fly" : ""],
+    classes: [
+      isPlain(card) ? "dk-plain" : "",
+      "dk-top",
+      away.phase !== "fly" ? "" : away.side === "right" ? "dk-fly" : "dk-toss",
+    ],
     style:
       away.phase === "stamp"
         ? {
@@ -312,11 +346,14 @@ function leavingItem(card: DeckCard): Item {
             transform: `translateX(${away.dx}px) rotate(${away.dx / 30}deg)`,
             transition: "none",
           }
-        : {
-            zIndex: 40,
-            transform: `translateX(${sign * 460}px) rotate(${sign * 14}deg)`,
-            opacity: 0,
-          },
+        : away.side === "right"
+          ? {
+              zIndex: 40,
+              transform: `translateX(${sign * 460}px) rotate(${sign * 14}deg)`,
+              opacity: 0,
+            }
+          : // Tossed aside, still in sight: it comes back under the pile.
+            { zIndex: 40, transform: "translateX(-78%) rotate(-9deg)" },
     kicker: away.side === "right" ? t("parcours.hub.done") : card.kicker,
     label: undefined,
     art: card.art ? "big" : null,
@@ -328,15 +365,16 @@ function leavingItem(card: DeckCard): Item {
 function ghostItem(card: DeckCard, i: number): Item {
   const y = i === 1 ? 12 + pull.value * 0.55 : 24 + pull.value * 1.05;
   const scale = i === 1 ? 0.95 : 0.9;
+  const shown = i <= 2 || tucked.value === card.key;
   return {
     card,
     mode: "ghost",
     inert: true,
-    classes: [i === 1 ? "dk-under1" : i === 2 ? "dk-under2" : "dk-plain", "dk-ghost"],
+    classes: [i === 1 ? "dk-under1" : shown ? "dk-under2" : "dk-plain", "dk-ghost"],
     style: {
       zIndex: i === 1 ? 20 : i === 2 ? 10 : 0,
       transform: `translateY(${y}px) scale(${scale})`,
-      ...(i > 2 ? { opacity: 0 } : {}),
+      ...(shown ? {} : { opacity: 0 }),
       ...(pull.value ? { transition: "none" } : {}),
     },
     kicker: "",
@@ -373,15 +411,33 @@ function slotOf(card: DeckCard): number {
   return rank;
 }
 
+function itemOf(card: DeckCard, j: number): Item {
+  if (props.open) return listItem(card, j);
+  if (leaving.value?.key === card.key) return leavingItem(card);
+  const slot = slotOf(card);
+  if (slot === 0) return topItem(card);
+  if (slot > 0) return ghostItem(card, slot);
+  return stowedItem(card);
+}
+
+/**
+ * How long a card waits before moving while the wallet opens (from the top
+ * down) or closes (from the bottom up).
+ */
+function staggerOf(j: number): number {
+  if (cascade.value === "unfold") return Math.min(j, CASCADE_MAX) * UNFOLD_STEP_MS;
+  if (cascade.value === "fold") {
+    return Math.min(props.day.length - 1 - j, CASCADE_MAX) * FOLD_STEP_MS;
+  }
+  return 0;
+}
+
 /** Les cartes du jour, chacune son élément, dans l'ordre de la journée. */
 const items = computed<Item[]>(() =>
   props.day.map((card, j) => {
-    if (props.open) return listItem(card, j);
-    if (leaving.value?.key === card.key) return leavingItem(card);
-    const slot = slotOf(card);
-    if (slot === 0) return topItem(card);
-    if (slot > 0) return ghostItem(card, slot);
-    return stowedItem(card);
+    const item = itemOf(card, j);
+    const wait = drag.key === null ? staggerOf(j) : 0;
+    return wait ? { ...item, style: [item.style, { transitionDelay: `${wait}ms` }] } : item;
   }),
 );
 
@@ -391,6 +447,39 @@ const deckHeight = computed(() => {
   const collapsed = n >= 3 ? 148 : n === 2 ? 136 : CARD_HEIGHT;
   return collapsed + pull.value * 1.1;
 });
+
+/** The foot of the wallet follows its last card, which leaves last when it opens. */
+const deckStyle = computed(() => ({
+  height: `${deckHeight.value}px`,
+  ...(cascade.value === "unfold"
+    ? { transitionDelay: `${staggerOf(props.day.length - 1)}ms` }
+    : {}),
+}));
+
+let cascadeTimer: ReturnType<typeof setTimeout> | undefined;
+// `sync`: the classes and the delays must be in the very render that moves
+// the cards, or the first frame would start without them.
+watch(
+  () => props.open,
+  (open) => {
+    clearTimeout(cascadeTimer);
+    if (prefersLessMotion()) {
+      cascade.value = null;
+      return;
+    }
+    cascade.value = open ? "unfold" : "fold";
+    cascadeTimer = setTimeout(() => (cascade.value = null), CASCADE_MS);
+  },
+  { flush: "sync" },
+);
+
+/** A card marked in the wallet stays where it is: it answers with a squeeze. */
+function pop(card: DeckCard): void {
+  popped.value = card.key;
+  after(() => {
+    if (popped.value === card.key) popped.value = null;
+  }, POP_MS);
+}
 
 /**
  * Le seuil d'un geste : lâchée maintenant, la carte agirait (faite, plus
@@ -506,6 +595,10 @@ function fly(card: DeckCard, side: "right" | "left", dx: number): void {
   const land = () => {
     if (side === "left") {
       leaving.value = null;
+      tucked.value = card.key;
+      after(() => {
+        if (tucked.value === card.key) tucked.value = null;
+      }, TUCK_MS);
       emit("later", card, "swipe");
       return;
     }
@@ -516,7 +609,7 @@ function fly(card: DeckCard, side: "right" | "left", dx: number): void {
   };
   const takeOff = () => {
     if (leaving.value?.key === card.key) leaving.value = { ...leaving.value, phase: "fly" };
-    after(land, calm ? 0 : FLY_MS);
+    after(land, calm ? 0 : side === "left" ? TOSS_MS : FLY_MS);
   };
   after(takeOff, leaving.value.phase === "stamp" ? STAMP_MS : 0);
   after(
@@ -546,9 +639,11 @@ function onUp(item: Item): void {
   if (axis === "x" && dx > LIST_THRESHOLD) {
     if (card.done) return;
     haptic("done");
+    pop(card);
     emit("done", card, "home_wallet_swipe");
   } else if (axis === "x" && dx < -LIST_THRESHOLD) {
     haptic("undo");
+    pop(card);
     if (card.done || card.skipped) emit("undo", card, "home_wallet_swipe");
     else emit("later", card, "wallet_swipe");
   } else if (axis === "y" && dy < -FOLD) {
@@ -600,6 +695,7 @@ const hrefOf = (card: DeckCard): string | undefined =>
 
 onBeforeUnmount(() => {
   clearTimeout(pressTimer);
+  clearTimeout(cascadeTimer);
   for (const id of timers) clearTimeout(id);
   timers.clear();
 });
@@ -607,28 +703,42 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <div v-if="open" class="mt-[22px] flex items-center justify-between gap-2">
-      <span class="text-[15px] font-bold">
-        {{ t("parcours.hub.today", { done: count.done, total: count.total }) }}
-      </span>
-      <span class="flex gap-2.5">
-        <button type="button" class="deck-more" @click="emit('fold', 'button')">
-          {{ t("parcours.hub.fold") }}
-          <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M6 15l6-6 6 6"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-      </span>
-    </div>
+    <!-- The wallet's heading makes its room instead of pushing the cards
+         down at once (and gives it back the same way). -->
+    <CollapseTransition>
+      <div v-if="open" class="pt-[22px]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[15px] font-bold">
+            {{ t("parcours.hub.today", { done: count.done, total: count.total }) }}
+          </span>
+          <span class="flex gap-2.5">
+            <button type="button" class="deck-more" @click="emit('fold', 'button')">
+              {{ t("parcours.hub.fold") }}
+              <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 15l6-6 6 6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </span>
+        </div>
+      </div>
+    </CollapseTransition>
 
-    <div class="deck" :class="{ 'deck-pulling': pull > 0 }" :style="{ height: `${deckHeight}px` }">
+    <div
+      class="deck"
+      :class="{
+        'deck-pulling': pull > 0,
+        'deck-unfolding': cascade === 'unfold',
+        'deck-folding': cascade === 'fold',
+      }"
+      :style="deckStyle"
+    >
       <a
         v-for="item in items"
         :key="item.card.key"
@@ -718,13 +828,15 @@ onBeforeUnmount(() => {
 
     <p class="sr-only" aria-live="polite">{{ announce }}</p>
 
-    <DayBar
-      v-if="!open && count.total > 0"
-      :day="day"
-      :current="top?.key ?? null"
-      :count="count"
-      @open="emit('unfold', 'day_bar')"
-    />
+    <CollapseTransition>
+      <DayBar
+        v-if="!open && count.total > 0"
+        :day="day"
+        :current="top?.key ?? null"
+        :count="count"
+        @open="emit('unfold', 'day_bar')"
+      />
+    </CollapseTransition>
   </div>
 </template>
 
@@ -732,7 +844,11 @@ onBeforeUnmount(() => {
 .deck {
   position: relative;
   margin-top: 34px;
-  transition: height 0.3s ease;
+  transition: height var(--motion-slow) var(--ease-enter);
+}
+/* Opening, the foot of the wallet follows the last card, on the same spring. */
+.deck-unfolding {
+  transition: height var(--motion-spring) var(--ease-spring);
 }
 .deck-pulling {
   transition: none;
@@ -769,15 +885,23 @@ onBeforeUnmount(() => {
   -webkit-touch-callout: none;
   /* La page défile sous le doigt ; la pile ne retient que ses gestes (onTouchMove). */
   touch-action: pan-y;
+  /* A card is placed by `transform` alone, and travels on a spring: it goes
+     a little past its place and settles (a card let go, the pile moving up,
+     the wallet opening). */
   transition:
-    top 0.3s ease,
-    transform 0.26s ease,
-    opacity 0.26s ease,
-    background-color 0.2s ease;
+    transform var(--motion-spring) var(--ease-spring),
+    opacity var(--motion-mid) ease,
+    background-color var(--motion-mid) ease,
+    box-shadow var(--motion-mid) ease;
 }
-.dk:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+/* Closing is a way out: shorter, and without the bounce, which would make
+   the cards stick out above the pile they go back under. */
+.deck-folding .dk {
+  transition:
+    transform var(--motion-exit-slow) var(--ease-enter),
+    opacity var(--motion-exit-mid) ease,
+    background-color var(--motion-mid) ease,
+    box-shadow var(--motion-mid) ease;
 }
 .dk-plain {
   background: var(--color-surface);
@@ -830,7 +954,7 @@ onBeforeUnmount(() => {
 }
 /* Ce qu'une carte porte paraît quand elle monte en tête, et s'efface sous la pile. */
 .dk > * {
-  transition: opacity 0.24s ease;
+  transition: opacity var(--motion-mid) ease;
 }
 .dk.dk-ghost > * {
   opacity: 0;
@@ -838,11 +962,36 @@ onBeforeUnmount(() => {
 .dk-stowed {
   pointer-events: none;
 }
-/* Faite ou remise : la carte s'envole, de plus en plus vite. */
+/* Done: the card flies away, faster and faster. */
 .dk-fly {
   transition:
-    transform 0.3s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.3s var(--ease-exit),
     opacity 0.3s ease-in;
+}
+/* For later: tossed to the left, it slows down in sight, then comes back
+   under the pile on the cards' spring (it is a card of the pile again). */
+.dk-toss {
+  transition: transform 0.24s var(--ease-enter);
+}
+/* Marked in the wallet, the card stays in its place and answers: squeezed,
+   then back a little past its size. `scale` leaves `transform` to the
+   card's place. */
+.dk-pop {
+  animation: dk-pop 0.42s var(--ease-enter);
+}
+@keyframes dk-pop {
+  0% {
+    scale: 1;
+  }
+  30% {
+    scale: 0.955;
+  }
+  70% {
+    scale: 1.012;
+  }
+  100% {
+    scale: 1;
+  }
 }
 /* Ce que le geste fera : une pastille accrochée au bord de la carte glissée,
    à mi-hauteur, dans la place qu'elle découvre. Claire tant que le geste se
@@ -922,9 +1071,8 @@ onBeforeUnmount(() => {
  */
 .dk-arrived {
   transition:
-    top 0.3s ease,
-    opacity 0.26s ease,
-    background-color 0.3s ease;
+    opacity var(--motion-mid) ease,
+    background-color var(--motion-slow) ease;
   animation: dk-rise 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
 @keyframes dk-rise {
@@ -1041,15 +1189,28 @@ onBeforeUnmount(() => {
   font-weight: 500;
   opacity: 0.9;
 }
+/* A small machine keeps the moves, plain: no spring, no cascade (the delays
+   are not set either, see `cascade`). */
+:root.perf-lite .deck {
+  transition: height 0.3s ease;
+}
+:root.perf-lite .dk {
+  transition:
+    transform 0.26s ease,
+    opacity 0.26s ease,
+    background-color 0.2s ease;
+}
 @media (prefers-reduced-motion: reduce) {
   .deck,
   .dk,
   .dk > *,
   .dk-fly,
+  .dk-toss,
   .dk-arrived {
     transition: none;
   }
   .dk-stamp,
+  .dk-pop,
   .dk-arrived,
   .dk-arrived::after {
     animation: none;

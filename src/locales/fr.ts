@@ -8,6 +8,7 @@ const fr = {
     previousMonth: "Mois précédent",
     nextMonth: "Mois suivant",
     home: "Accueil",
+    clearSearch: "Effacer la recherche",
     profile: "Profil",
     login: "Se connecter",
     logout: "Déconnexion",
@@ -21,6 +22,9 @@ const fr = {
     retry: "Réessayer",
     back: "Retour",
     cancel: "Annuler",
+    undo: "Annuler",
+    removedNamed: "Retiré\u00a0: {name}.",
+    doneNamed: "{name}\u00a0: c'est fait",
     confirm: "Confirmer",
     close: "Fermer",
     save: "Sauvegarder",
@@ -1225,7 +1229,6 @@ const fr = {
     guestSubtitle: "C'est possible : renseignez simplement votre nom, puis choisissez vos textes.",
     guestSubtitleWithEmail: "Renseignez votre nom et votre email, puis choisissez vos textes.",
     searchPlaceholder: "Rechercher un texte, un livre ou un chapitre...",
-    clearSearch: "Effacer la recherche",
     searchForValue: "Recherche : « {term} »",
     notFound: "Session introuvable.",
     loadError: "La session n'a pas pu être chargée.",
@@ -1618,7 +1621,6 @@ const fr = {
     noChiourim: "Aucun chiour disponible",
     noChiourimDesc: "Les chiourim seront bientôt ajoutés. Revenez vite !",
     listen: "Écouter",
-    clearSearch: "Effacer la recherche",
     seeAll: "Tout voir",
     railBack: "Défiler vers le début",
     railForward: "Défiler vers la suite",
@@ -1835,7 +1837,7 @@ const fr = {
     cancel: "Annuler la réservation",
     cancelConfirm: "Annuler cette réservation ?",
     markRead: "Marquer comme lu",
-    unmarkRead: "Remettre en non lu",
+    readDone: "Lu",
     read: "Lu",
     reservedByYou: "Vous avez réservé ce passage.",
     readByYou: "Vous avez lu ce passage.",
@@ -1863,6 +1865,7 @@ const fr = {
     bookmarks: "Marque-pages",
     bookmarkAdd: "Ajouter un marque-page",
     bookmarkRemove: "Retirer le marque-page",
+    bookmarkRemoved: "Marque-page retiré.",
     // La bulle de commandes d'un passage choisi (ReadingSelectionMenu) : elle
     // remplace le menu du système, coupé sur les textes.
     selection: {
@@ -1903,6 +1906,20 @@ const fr = {
       title: "Réglages",
       autoScroll: "Défilement automatique",
       autoScrollHint: "Un double appui sur le texte le fait descendre tout seul.",
+      // The quick settings: a long press on the round button of the reading
+      // menu, a slide to one of them, and it applies (ReadingQuickSettings).
+      quick: {
+        dark: "Fond sombre",
+        light: "Fond clair",
+        scrollStart: "Défilement automatique",
+        scrollStop: "Arrêter le défilement",
+        bigger: "Texte plus grand",
+        smaller: "Texte plus petit",
+        translationShow: "Afficher la traduction",
+        translationHide: "Masquer la traduction",
+        phonetic: "Phonétique",
+        hebrew: "Hébreu",
+      },
       sansTahanoun: "Sans tahanoun aujourd'hui",
       sansTahanounHint:
         "Brit mila, bar-mitsva, mariage, maison de deuil\u00a0: ce qui ne se dit pas ce jour-là est retiré du texte jusqu'à demain.",

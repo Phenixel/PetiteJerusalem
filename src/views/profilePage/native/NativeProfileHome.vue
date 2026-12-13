@@ -183,17 +183,23 @@ onUnmounted(() => {
 
 <template>
   <main class="mx-auto w-full max-w-xl px-4 pt-8 pb-10">
-    <!-- Le temps du verdict de session : l'attente n'occupe que la zone de
-         contenu, sans saut de page. -->
-    <div
-      v-if="isLoading"
-      class="flex flex-col items-center justify-center py-16 text-text-secondary"
-      aria-busy="true"
-    >
-      <div
-        class="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-primary/30 border-t-primary"
-      ></div>
-      <p class="font-medium">{{ t("profile.loadingProfile") }}</p>
+    <!-- While the session's verdict comes: gray shapes stand where the
+         round, the name and the first rows will be (no ring, no page jump).
+         They wait a moment before showing: a verdict that comes at once
+         shows nothing. -->
+    <div v-if="isLoading" aria-busy="true">
+      <p class="sr-only" role="status">{{ t("profile.loadingProfile") }}</p>
+      <div class="skeleton" aria-hidden="true">
+        <div class="mb-8 flex flex-col items-center">
+          <div class="h-20 w-20 rounded-full bg-black/10 dark:bg-white/10"></div>
+          <div class="mt-4 h-7 w-40 rounded-lg bg-black/10 dark:bg-white/10"></div>
+          <div class="mt-2.5 h-4 w-52 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="mt-4 h-9 w-36 rounded-btn bg-black/10 dark:bg-white/10"></div>
+        </div>
+        <div class="space-y-3">
+          <div v-for="n in 4" :key="n" class="h-16 rounded-card bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
     </div>
 
     <template v-else>

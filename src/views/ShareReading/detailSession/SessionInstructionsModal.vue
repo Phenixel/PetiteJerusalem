@@ -15,7 +15,6 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppModal from "../../../components/AppModal.vue";
-import AppIcon from "../../../components/icons/AppIcon.vue";
 import MockSessionSearch from "../../../components/mock/MockSessionSearch.vue";
 import MockSessionReserve from "../../../components/mock/MockSessionReserve.vue";
 import MockSessionCancel from "../../../components/mock/MockSessionCancel.vue";
@@ -77,24 +76,11 @@ function go(next: number): void {
 <template>
   <AppModal
     :open="open"
-    :label="t('detailSession.instructions.title')"
+    :title="t('detailSession.instructions.title')"
+    header-class="mb-4"
     panel-class="modal-panel !max-w-md animate-[scaleIn_0.3s_ease]"
     @close="emit('close')"
   >
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h3 class="flex items-center gap-2 text-lg font-bold text-text-primary">
-        {{ t("detailSession.instructions.title") }}
-      </h3>
-      <button
-        type="button"
-        class="icon-btn -me-1.5"
-        :aria-label="t('common.close')"
-        @click="emit('close')"
-      >
-        <AppIcon name="x" :size="18" />
-      </button>
-    </div>
-
     <!-- La capture est remontée à chaque étape (`key`) : les animations
          repartent du début, on ne tombe pas au milieu d'un geste. -->
     <component :is="steps[index].mock" :key="index" />
@@ -109,7 +95,7 @@ function go(next: number): void {
         <span
           v-for="(step, i) in steps"
           :key="step.title"
-          class="h-1.5 rounded-full transition-all duration-300"
+          class="h-1.5 rounded-full transition-[width,background-color] duration-300"
           :class="
             i === index
               ? 'w-5 bg-primary'

@@ -260,7 +260,7 @@ async function remove(): Promise<void> {
           />
           <p v-if="anchor" class="mt-1.5 text-base font-bold">{{ momentName }}</p>
         </template>
-        <button type="button" class="btn btn-primary sheet-done" @click="sheet = null">
+        <button type="button" class="btn btn-soft sheet-done" @click="sheet = null">
           {{ t("common.close") }}
         </button>
       </BottomSheet>

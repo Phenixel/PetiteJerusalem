@@ -264,12 +264,13 @@ function confirm(): void {
   <AppModal
     :open="open"
     :label="label ?? t('common.chooseDate')"
+    cross
     panel-class="modal-panel !max-w-sm !p-0 flex flex-col max-h-full overflow-hidden animate-[scaleIn_0.3s_ease]"
     @close="emit('close')"
   >
     <!-- Ce qu'on a retenu, en tête : la date se lit en entier avant d'être
          validée, on ne valide pas un chiffre entouré dans une grille. -->
-    <div class="shrink-0 border-b border-line px-5 pb-4 pt-5">
+    <div class="shrink-0 border-b border-line pb-4 ps-5 pe-14 pt-5">
       <p class="text-sm text-text-secondary">{{ label ?? t("common.chooseDate") }}</p>
       <p class="mt-1 text-xl font-semibold text-text-primary first-letter:uppercase">
         {{ draftLabel }}

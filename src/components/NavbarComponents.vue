@@ -168,15 +168,15 @@ function goToLogin() {
       :aria-label="$t('navbar.mainMenu')"
     >
       <span
-        class="w-full h-[2.5px] bg-current rounded-pill transition-all duration-300 origin-center"
+        class="w-full h-[2.5px] bg-current rounded-pill transition-[transform,opacity] duration-300 origin-center"
         :class="{ 'rotate-45 translate-x-[5px] translate-y-[5px]': isMobileMenuOpen }"
       ></span>
       <span
-        class="w-full h-[2.5px] bg-current rounded-pill transition-all duration-300 origin-center"
+        class="w-full h-[2.5px] bg-current rounded-pill transition-[transform,opacity] duration-300 origin-center"
         :class="{ 'opacity-0': isMobileMenuOpen }"
       ></span>
       <span
-        class="w-full h-[2.5px] bg-current rounded-pill transition-all duration-300 origin-center"
+        class="w-full h-[2.5px] bg-current rounded-pill transition-[transform,opacity] duration-300 origin-center"
         :class="{ '-rotate-45 translate-x-[5px] -translate-y-[5px]': isMobileMenuOpen }"
       ></span>
     </button>

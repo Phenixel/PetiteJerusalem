@@ -67,7 +67,7 @@ onMounted(async () => {
     </div>
 
     <div v-if="status === 'loading'" class="space-y-4">
-      <div v-for="n in 3" :key="n" class="card h-32 animate-pulse"></div>
+      <div v-for="n in 3" :key="n" class="card h-32 skeleton"></div>
     </div>
 
     <p v-else-if="status === 'error'" class="card p-8 text-center text-text-secondary">

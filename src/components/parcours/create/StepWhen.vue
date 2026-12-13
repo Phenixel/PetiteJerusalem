@@ -11,6 +11,7 @@
 import { HDate } from "@hebcal/core";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import SegmentedControl from "../../SegmentedControl.vue";
 import { bindingOf } from "../../../config/bindings";
 import { useParcours } from "../../../composables/useParcours";
 import { useParcoursViews } from "../../../composables/useParcoursViews";
@@ -272,18 +273,18 @@ const cardLine = computed(() => {
     </div>
 
     <p class="create-lab">{{ t("parcours.form.rhythm") }}</p>
-    <div class="segmented" role="group" :aria-label="t('parcours.form.rhythm')">
-      <button
-        v-for="option in RHYTHM_CHOICES"
-        :key="option"
-        type="button"
-        :class="{ 'is-on': rhythm === option }"
-        :aria-pressed="rhythm === option"
-        @click="rhythm = option"
-      >
-        {{ t(`parcours.create.rhythms.${option}`) }}
-      </button>
-    </div>
+    <SegmentedControl
+      block
+      :options="
+        RHYTHM_CHOICES.map((option) => ({
+          id: option,
+          label: t(`parcours.create.rhythms.${option}`),
+        }))
+      "
+      :model-value="rhythm"
+      :label="t('parcours.form.rhythm')"
+      @update:model-value="(option: string) => (rhythm = option as Rhythm)"
+    />
     <p class="mt-2 text-[13px] leading-normal text-text-secondary">
       {{ t(`parcours.create.rhythmNotes.${rhythm}`) }}
     </p>
@@ -404,26 +405,6 @@ const cardLine = computed(() => {
 }
 .stepper:disabled {
   opacity: 0.4;
-}
-/* Le rythme : trois segments, celui qu'on prend en couleur pleine. */
-.segmented {
-  display: flex;
-  padding: 3px;
-  border-radius: var(--radius-btn);
-  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
-}
-.segmented button {
-  flex: 1;
-  height: 38px;
-  /* The shell's radius minus its 3 px padding. */
-  border-radius: calc(var(--radius-btn) - 3px);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-}
-.segmented button.is-on {
-  background: var(--color-brand);
-  color: var(--color-on-brand);
 }
 .pace-card {
   position: relative;

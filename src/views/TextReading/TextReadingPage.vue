@@ -115,6 +115,7 @@ import TalmudDafText from "../../components/TalmudDafText.vue";
 import TalmudDafPages from "../../components/TalmudDafPages.vue";
 import TorahScroll from "../../components/TorahScroll.vue";
 import { PAGE_FORM_LABELS, pageFormAriaLabel, usePageForm } from "../../composables/usePageForm";
+import SegmentedControl, { type SegmentOption } from "../../components/SegmentedControl.vue";
 import { scrollPointed, setScrollPointed } from "../../composables/useScrollPointing";
 import {
   usePassageCommentaries,
@@ -170,6 +171,7 @@ import {
   type TableText,
 } from "../../composables/useReadingTable";
 import { waitUntilPositionReachable } from "../../router/scrollRestoration";
+import { staysUnderPageSheet } from "../../router/pageSheet";
 import {
   clearPassage,
   selectedPassageKey,
@@ -633,6 +635,23 @@ type ReadingMode = "hebrew" | "page" | "phonetic";
 const readingMode = computed<ReadingMode>(() =>
   showPhonetic.value ? "phonetic" : showPageForm.value ? "page" : "hebrew",
 );
+const readingModeOptions = computed<SegmentOption[]>(() => [
+  { id: "hebrew", label: t("textReading.hebrew"), ariaLabel: t("textReading.hebrew") },
+  ...(pageFormKind.value
+    ? [
+        {
+          id: "page",
+          label: t(PAGE_FORM_LABELS[pageFormKind.value].label),
+          ariaLabel: pageFormAriaLabel(pageFormKind.value, t),
+          title: t(PAGE_FORM_LABELS[pageFormKind.value].hint),
+        },
+      ]
+    : []),
+  ...(canTransliterate.value
+    ? [{ id: "phonetic", label: t("textReading.phonetic"), ariaLabel: t("textReading.phonetic") }]
+    : []),
+]);
+
 function setReadingMode(mode: ReadingMode): void {
   if (mode === readingMode.value) return;
   if (mode === "phonetic") {
@@ -1084,6 +1103,7 @@ const {
   isBookmarked,
   toggleBookmark,
   remove: removeBookmarkItem,
+  restore: restoreBookmarkItem,
   scrollTo,
 } = useVerseBookmarks<number>({
   textId: () => textId.value,
@@ -1455,6 +1475,8 @@ let readerGone = false;
 onBeforeUnmount(() => {
   readerGone = true;
   unregisterTableReader?.();
+  // Left for good while the times' window was over it: see the route guard.
+  if (underPageSheet) void releaseUnreadRandomDraw();
 });
 
 // En quittant un texte posé sur la table (un autre texte, un autre chapitre,
@@ -1532,6 +1554,18 @@ const bookmarkedLines = computed(() =>
         .filter((b) => (b.section ?? 0) === (positionSection.value ?? 0))
         .map((b) => b.line),
 );
+
+/**
+ * A bookmark goes at a touch from the list, without asking: the message that
+ * says so carries « Annuler », which puts it back on its verse.
+ */
+function removeBookmarkWithUndo(bookmark: Bookmark) {
+  removeBookmarkItem(bookmark);
+  toast.undoable(t("textReading.bookmarkRemoved"), () => {
+    restoreBookmarkItem(bookmark);
+    analyticsService.capture("removal_undone", { what: "bookmark" });
+  });
+}
 
 function toggleBookmarkAt(line: number) {
   if (!textEntry.value) return;
@@ -2353,7 +2387,14 @@ const RELEASE_BEFORE_CHAIN_MS = 1500;
 // par le lecteur, avec son interrupteur « Lu », qui répondait « Réservation
 // introuvable » (section_mark_read_failed, septembre 2026). Ailleurs, la
 // libération ne retarde rien.
-onBeforeRouteLeave((to) => {
+//
+// The times opened as a window over this page (router/pageSheet.ts) do not
+// leave it: the draw is kept, and released when the page really goes (the
+// route guard does not run a second time then).
+let underPageSheet = false;
+onBeforeRouteLeave((to, from) => {
+  underPageSheet = staysUnderPageSheet(to, from);
+  if (underPageSheet) return;
   const releasing = releaseUnreadRandomDraw();
   if (to.name !== "detail-session") return;
   return Promise.race([
@@ -2563,7 +2604,7 @@ watch(textId, (_, previousTextId) => {
       <p class="text-text-secondary">{{ t("textReading.notFound") }}</p>
     </div>
 
-    <div v-else-if="loading" class="animate-pulse">
+    <div v-else-if="loading" class="skeleton">
       <div class="h-4 w-24 bg-primary/10 rounded-full mb-3"></div>
       <div class="h-9 bg-black/10 rounded-lg w-2/3 mb-8 dark:bg-white/10"></div>
       <div class="space-y-4">
@@ -2762,68 +2803,34 @@ watch(textId, (_, previousTextId) => {
 
           <!-- Hébreu, forme de la page (guemara, Torah), phonétique : trois
                façons de montrer le même texte, une seule à la fois. -->
-          <div
+          <SegmentedControl
             v-if="canTransliterate || pageFormKind"
-            class="inline-flex p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-            role="group"
+            size="sm"
+            :options="readingModeOptions"
+            :model-value="readingMode"
+            :label="`${t('textReading.hebrew')} / ${t('textReading.phonetic')}`"
+            @update:model-value="(mode: string) => setReadingMode(mode as ReadingMode)"
           >
-            <button
-              @click="setReadingMode('hebrew')"
-              class="px-2.5 sm:px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-              :class="
-                readingMode === 'hebrew'
-                  ? 'bg-surface text-primary shadow-sm'
-                  : 'text-text-secondary'
-              "
-              :aria-pressed="readingMode === 'hebrew'"
-              :aria-label="t('textReading.hebrew')"
-              :title="t('textReading.hebrew')"
-            >
-              <span v-if="readingMode !== 'hebrew'" class="sm:hidden" aria-hidden="true">א</span>
-              <span :class="readingMode === 'hebrew' ? '' : 'hidden sm:inline'">{{
-                t("textReading.hebrew")
-              }}</span>
-            </button>
-            <button
-              v-if="pageFormKind"
-              @click="setReadingMode('page')"
-              class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-              :class="
-                readingMode === 'page' ? 'bg-surface text-primary shadow-sm' : 'text-text-secondary'
-              "
-              :aria-pressed="readingMode === 'page'"
-              :aria-label="pageFormAriaLabel(pageFormKind, t)"
-              :title="t(PAGE_FORM_LABELS[pageFormKind].hint)"
-            >
-              <AppIcon :name="PAGE_FORM_LABELS[pageFormKind].icon" :size="14" />
-              <span :class="readingMode === 'page' ? '' : 'hidden sm:inline'">{{
-                t(PAGE_FORM_LABELS[pageFormKind].label)
-              }}</span>
-              <span
-                v-if="PAGE_FORM_LABELS[pageFormKind].beta"
-                class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
-                >{{ t(PAGE_FORM_LABELS[pageFormKind].beta!) }}</span
-              >
-            </button>
-            <button
-              v-if="canTransliterate"
-              @click="setReadingMode('phonetic')"
-              class="px-2.5 sm:px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-              :class="
-                readingMode === 'phonetic'
-                  ? 'bg-surface text-primary shadow-sm'
-                  : 'text-text-secondary'
-              "
-              :aria-pressed="readingMode === 'phonetic'"
-              :aria-label="t('textReading.phonetic')"
-              :title="t('textReading.phonetic')"
-            >
-              <span v-if="readingMode !== 'phonetic'" class="sm:hidden" aria-hidden="true">Aa</span>
-              <span :class="readingMode === 'phonetic' ? '' : 'hidden sm:inline'">{{
-                t("textReading.phonetic")
-              }}</span>
-            </button>
-          </div>
+            <!-- On a phone, only the mode taken says its name in full. -->
+            <template #option="{ option, on }">
+              <span class="inline-flex items-center gap-1.5">
+                <AppIcon
+                  v-if="option.id === 'page' && pageFormKind"
+                  :name="PAGE_FORM_LABELS[pageFormKind].icon"
+                  :size="14"
+                />
+                <span v-else-if="!on" class="sm:hidden" aria-hidden="true">{{
+                  option.id === "hebrew" ? "א" : "Aa"
+                }}</span>
+                <span :class="on ? '' : 'hidden sm:inline'">{{ option.label }}</span>
+                <span
+                  v-if="option.id === 'page' && pageFormKind && PAGE_FORM_LABELS[pageFormKind].beta"
+                  class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
+                  >{{ t(PAGE_FORM_LABELS[pageFormKind].beta!) }}</span
+                >
+              </span>
+            </template>
+          </SegmentedControl>
         </div>
 
         <p v-if="translationFallback" class="mb-5 text-sm text-text-secondary">
@@ -2854,7 +2861,7 @@ watch(textId, (_, previousTextId) => {
               <span class="truncate">{{ bookmarkPlace(b) }}</span>
             </button>
             <button
-              @click="removeBookmarkItem(b)"
+              @click="removeBookmarkWithUndo(b)"
               class="icon-btn hover:!text-red-600"
               :title="t('textReading.bookmarkRemove')"
             >
@@ -3050,6 +3057,7 @@ watch(textId, (_, previousTextId) => {
           v-if="showReservationBar"
           class="mt-12"
           v-bind="reservationCardProps"
+          mark-here
           guest-form-id-prefix="guest-bottom"
           v-model:reservation-form="reservationForm"
         />

@@ -25,8 +25,8 @@ import { DAILY_PAGE } from "../../composables/useParcoursViews";
 import { psalmsLabel } from "../../composables/useTehilimDay";
 import { tehilimOfCycle } from "../../services/dailyCycles";
 import { localDayFrom } from "../../services/dateService";
-import { haptic } from "../../services/haptics";
 import AppIcon from "../icons/AppIcon.vue";
+import ReadSlider from "../ReadSlider.vue";
 
 /** The psalms the page shows, by catalog id. */
 const props = defineProps<{ psalms: number[] }>();
@@ -72,8 +72,8 @@ const done = computed(() => readings.value.length > 0 && readings.value.every((r
 
 function toggle(): void {
   const read = !done.value;
+  // The cursor answers under the finger itself, both ways (ReadSlider).
   for (const reading of readings.value) book.setRead(reading, read, "tehilim_day_page");
-  if (read) haptic("done");
 }
 </script>
 
@@ -88,22 +88,17 @@ function toggle(): void {
     </RouterLink>
   </div>
   <div v-else-if="task" class="text-center">
-    <button
-      type="button"
-      class="mark-btn"
-      :class="{ 'is-done': done }"
-      :aria-pressed="done"
-      @click="toggle"
-    >
-      <AppIcon v-if="done" name="circle-check" :size="17" />
-      <span v-else class="mark-ring" />
-      {{ done ? t("parcours.daily.readToday") : t("parcours.daily.markRead") }}
-    </button>
+    <ReadSlider
+      :done="done"
+      :name="done ? t('parcours.daily.readToday') : t('parcours.daily.markRead')"
+      :label="t('parcours.daily.markRead')"
+      @toggle="toggle"
+    />
   </div>
 </template>
 
 <style scoped>
-/* The same mark as on the daily book, a little larger: the end of the page. */
+/* The way to the daily book, when the page reads another day's psalms. */
 .mark-btn {
   display: inline-flex;
   min-height: 48px;
@@ -118,15 +113,5 @@ function toggle(): void {
 }
 .mark-btn:hover {
   color: var(--color-primary);
-}
-.mark-btn.is-done {
-  box-shadow: none;
-  color: var(--color-primary);
-}
-.mark-ring {
-  width: 16px;
-  height: 16px;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-pill);
 }
 </style>

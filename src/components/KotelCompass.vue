@@ -488,19 +488,11 @@ watch(
 </script>
 
 <template>
-  <AppModal :open="kotelCompassOpen" :label="t('textReading.kotel.title')" @close="close">
+  <!-- No title: the button that opened the window named it already, and the
+       dial is what is looked at. Only the close command remains, the cross
+       the base draws in the corner. -->
+  <AppModal :open="kotelCompassOpen" :label="t('textReading.kotel.title')" cross @close="close">
     <div v-if="kotelCompassOpen" class="relative">
-      <!-- No title: the button that opened the window named it already, and
-           the dial is what is looked at. Only the close command remains. -->
-      <button
-        type="button"
-        class="icon-btn absolute -top-2 -end-2 z-10"
-        :aria-label="t('common.close')"
-        @click="close"
-      >
-        <AppIcon name="x" :size="18" />
-      </button>
-
       <!-- Le calibrage prend la place du cadran : c'est lui qu'on regarde,
            et l'on y revient d'un geste, ou de lui-même quand il a pris. -->
       <div v-if="calibrating" class="pt-4">

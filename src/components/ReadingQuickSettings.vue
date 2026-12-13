@@ -1,0 +1,373 @@
+<script setup lang="ts">
+/**
+ * The quick settings of a reading page, under the finger.
+ *
+ * A long press on the round button of the reading menu fans a few settings
+ * out around it. Without lifting the finger, one slides to a setting and
+ * lets go: it applies. Let go anywhere else, nothing changes. A short press
+ * still opens the menu as before.
+ *
+ * It is a shortcut, not the only way: every setting it offers is also in the
+ * menu's settings, which is where the keyboard and screen readers go.
+ *
+ * The parent gives the button to listen on (`anchor`) and the settings to
+ * offer; this component owns the gesture and tells which one was chosen.
+ */
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import AppIcon from "./icons/AppIcon.vue";
+import type { IconName } from "./icons/registry";
+import { haptic } from "../services/haptics";
+
+export interface QuickSetting {
+  id: string;
+  /** What letting go here does, said in a few words. */
+  label: string;
+  /** An icon, or a short glyph ("Aa") when no icon says it better. */
+  icon?: IconName;
+  glyph?: string;
+  /** Already on: the item is drawn filled. */
+  on?: boolean;
+  /** Nothing to do here right now (the largest size is reached). */
+  disabled?: boolean;
+}
+
+const props = defineProps<{
+  anchor: HTMLElement | null;
+  settings: QuickSetting[];
+  /** The button is doing something else right now (the menu is open). */
+  disabled?: boolean;
+}>();
+const emit = defineEmits<{ (e: "pick", id: string): void }>();
+
+/** How long the finger stays before the fan opens. */
+const HOLD_MS = 380;
+/** A finger that moves more than this before then is scrolling, not holding. */
+const SLOP = 10;
+/** How far from the button's center the settings sit. */
+const RADIUS = 92;
+/** How close to a setting the finger must be to choose it. */
+const REACH = 36;
+
+const open = ref(false);
+/** The setting under the finger, or -1. */
+const active = ref(-1);
+/** The setting just let go on: it pops while the others fold back. */
+const picked = ref(-1);
+/** The button's center, and the side the fan opens on (-1: toward the left). */
+const origin = ref({ x: 0, y: 0, side: -1 });
+
+/** A quarter circle from the side of the button to straight above it. */
+const places = computed(() => {
+  const count = props.settings.length;
+  return props.settings.map((_, index) => {
+    const angle = count > 1 ? (index / (count - 1)) * (Math.PI / 2) : Math.PI / 4;
+    return {
+      x: Math.round(Math.cos(angle) * RADIUS) * origin.value.side,
+      y: -Math.round(Math.sin(angle) * RADIUS),
+    };
+  });
+});
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+let start: { x: number; y: number; id: number } | null = null;
+/** The click that ends a long press is not a press on the button. */
+let swallowClick = false;
+
+function show(): void {
+  const el = props.anchor;
+  if (!el || !start) return;
+  const rect = el.getBoundingClientRect();
+  // The icon's circle is at the end of the button (it may have grown around
+  // a title): the fan opens around the finger's side of it.
+  const x = Math.min(Math.max(start.x, rect.left + 22), rect.right - 22);
+  const y = rect.top + rect.height / 2;
+  origin.value = { x, y, side: x > window.innerWidth / 2 ? -1 : 1 };
+  active.value = -1;
+  picked.value = -1;
+  open.value = true;
+  swallowClick = true;
+  haptic("press");
+}
+
+function hide(): void {
+  clearTimeout(timer);
+  start = null;
+  open.value = false;
+  active.value = -1;
+}
+
+function nearest(x: number, y: number): number {
+  let best = -1;
+  let bestDistance = REACH;
+  places.value.forEach((place, index) => {
+    if (props.settings[index]?.disabled) return;
+    const distance = Math.hypot(x - origin.value.x - place.x, y - origin.value.y - place.y);
+    if (distance < bestDistance) {
+      best = index;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (props.disabled || !props.settings.length) return;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  swallowClick = false;
+  start = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  clearTimeout(timer);
+  timer = setTimeout(show, HOLD_MS);
+  // The moves keep coming here once the finger has left the button.
+  props.anchor?.setPointerCapture?.(event.pointerId);
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!start || event.pointerId !== start.id) return;
+  if (!open.value) {
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > SLOP) hide();
+    return;
+  }
+  const index = nearest(event.clientX, event.clientY);
+  if (index !== active.value) {
+    active.value = index;
+    if (index !== -1) haptic("tick");
+  }
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (!start || event.pointerId !== start.id) return;
+  const chosen = open.value ? active.value : -1;
+  const setting = props.settings[chosen];
+  if (setting) {
+    picked.value = chosen;
+    haptic("done");
+    emit("pick", setting.id);
+  }
+  hide();
+}
+
+function onPointerCancel(): void {
+  hide();
+}
+
+function onClickCapture(event: MouseEvent): void {
+  if (!swallowClick) return;
+  swallowClick = false;
+  const el = props.anchor;
+  if (!el || !(event.target instanceof Node) || !el.contains(event.target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/** The system's own long press (callout, context menu) stays out of the way. */
+function onContextMenu(event: Event): void {
+  event.preventDefault();
+}
+
+watch(
+  () => props.anchor,
+  (el, _, onCleanup) => {
+    if (!el) return;
+    // On the parent, in the capture phase: it runs before the button's own
+    // click handler on every engine.
+    const host = el.parentElement ?? el;
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointercancel", onPointerCancel);
+    el.addEventListener("contextmenu", onContextMenu);
+    host.addEventListener("click", onClickCapture, true);
+    el.classList.add("quick-settings-anchor");
+    onCleanup(() => {
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerCancel);
+      el.removeEventListener("contextmenu", onContextMenu);
+      host.removeEventListener("click", onClickCapture, true);
+      el.classList.remove("quick-settings-anchor");
+      hide();
+    });
+  },
+  { immediate: true },
+);
+onBeforeUnmount(hide);
+
+const label = computed(() => props.settings[active.value]?.label ?? "");
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="quick-settings" :duration="{ enter: 420, leave: 260 }">
+      <div
+        v-if="open"
+        class="quick-settings"
+        aria-hidden="true"
+        :style="{ '--qx': `${origin.x}px`, '--qy': `${origin.y}px` }"
+      >
+        <div class="quick-veil"></div>
+        <div class="quick-label" :class="{ 'is-shown': label }">
+          <span>{{ label }}</span>
+        </div>
+        <span
+          v-for="(setting, index) in settings"
+          :key="setting.id"
+          class="quick-item"
+          :class="{
+            'is-active': index === active,
+            'is-on': setting.on,
+            'is-disabled': setting.disabled,
+            'is-picked': index === picked,
+          }"
+          :style="{
+            '--x': `${places[index].x}px`,
+            '--y': `${places[index].y}px`,
+            '--d': `${index * 35}ms`,
+          }"
+        >
+          <span class="quick-disc">
+            <AppIcon v-if="setting.icon" :name="setting.icon" :size="20" />
+            <span v-else class="quick-glyph">{{ setting.glyph }}</span>
+          </span>
+        </span>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style>
+/* On the button itself: a held finger neither scrolls the page nor calls
+   the system's own long press. */
+.quick-settings-anchor {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+/* Lite mode: the settings are simply there, no bounce. */
+:root.perf-lite .quick-settings .quick-item,
+:root.perf-lite .quick-settings .quick-disc {
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+}
+</style>
+
+<style scoped>
+.quick-settings {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+.quick-veil {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(30 26 18 / 0.28);
+  transition: opacity var(--motion-mid) ease;
+}
+
+/* Each setting leaves the button's center and lands at its place with a
+   bounce, one after the other. */
+.quick-item {
+  position: absolute;
+  left: var(--qx);
+  top: var(--qy);
+  width: 3rem;
+  height: 3rem;
+  margin: -1.5rem 0 0 -1.5rem;
+  transform: translate(var(--x), var(--y));
+  transition:
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d),
+    opacity var(--motion-fast) ease var(--d);
+}
+.quick-disc {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text-primary);
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+.quick-glyph {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.is-on .quick-disc {
+  color: var(--color-primary);
+}
+.is-disabled .quick-disc {
+  opacity: 0.45;
+}
+/* Under the finger: it grows and takes the brand's fill. */
+.is-active .quick-disc {
+  transform: scale(1.22);
+  background-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.quick-settings-enter-from .quick-item,
+.quick-settings-leave-to .quick-item {
+  transform: translate(0, 0) scale(0.3);
+  opacity: 0;
+}
+/* Folding back is quicker, without the bounce, and the last out goes first. */
+.quick-settings-leave-active .quick-item {
+  transition:
+    transform var(--motion-exit-slow) var(--ease-exit),
+    opacity var(--motion-exit-slow) var(--ease-exit);
+}
+/* The one let go on stays where it is and bursts. */
+.quick-settings-leave-to .quick-item.is-picked {
+  transform: translate(var(--x), var(--y)) scale(1.5);
+}
+.quick-settings-enter-from .quick-veil,
+.quick-settings-leave-to .quick-veil {
+  opacity: 0;
+}
+
+/* The name of the setting under the finger, above the fan. */
+.quick-label {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--qy) - 11.5rem);
+  display: flex;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(0.375rem);
+  transition:
+    opacity var(--motion-fast) ease,
+    transform var(--motion-mid) var(--ease-enter);
+}
+.quick-label.is-shown {
+  opacity: 1;
+  transform: none;
+}
+.quick-label span {
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.quick-settings-leave-active .quick-label {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-item,
+  .quick-disc,
+  .quick-label,
+  .quick-veil {
+    transition: none !important;
+  }
+}
+</style>

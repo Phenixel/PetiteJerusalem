@@ -5,6 +5,7 @@ import { authService } from "../../services/authService";
 import { authErrorCode, isAuthCancellation } from "../../services/authErrors";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import BusyIcon from "../../components/icons/BusyIcon.vue";
 import { analyticsService } from "../../services/analyticsService";
 
 withDefaults(
@@ -272,7 +273,7 @@ const deleteAccount = async () => {
             :disabled="isChangingPassword || !isPasswordValid"
             class="btn btn-primary w-full mt-4"
           >
-            <AppIcon v-if="isChangingPassword" name="spinner" :size="15" class="animate-spin" />
+            <BusyIcon :busy="isChangingPassword" />
             {{
               isChangingPassword ? t("security.changingPassword") : t("security.changePasswordBtn")
             }}
@@ -354,9 +355,11 @@ const deleteAccount = async () => {
               :disabled="isDeletingAccount || (needsPasswordReauth && !deletePassword)"
               class="btn btn-danger flex-1"
             >
-              <AppIcon v-if="isDeletingAccount" name="spinner" :size="15" class="animate-spin" />
-              <AppIcon v-else-if="needsGoogleReauth" name="google" :size="14" />
-              <AppIcon v-else-if="needsAppleReauth" name="apple" :size="14" />
+              <BusyIcon
+                :busy="isDeletingAccount"
+                :idle="needsGoogleReauth ? 'google' : needsAppleReauth ? 'apple' : undefined"
+                :idle-size="14"
+              />
               {{
                 isDeletingAccount
                   ? t("common.deleting")

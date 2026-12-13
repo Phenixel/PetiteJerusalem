@@ -18,6 +18,7 @@ import { useI18n } from "vue-i18n";
 import { HDate } from "@hebcal/core";
 import AppModal from "../../components/AppModal.vue";
 import AppSelect from "../../components/AppSelect.vue";
+import SegmentedControl from "../../components/SegmentedControl.vue";
 import AppDateField from "../../components/AppDateField.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
@@ -69,9 +70,6 @@ const TOOLS: { tool: Tool; labelKey: string }[] = [
 ];
 
 const tool = ref<Tool>("hebrew");
-
-const segmentClass = (active: boolean) =>
-  active ? "bg-surface text-primary shadow-sm" : "text-text-secondary hover:text-text-primary";
 
 /** « jeudi 3 décembre 2026 » */
 const longCivil = (date: Date): string =>
@@ -240,46 +238,23 @@ watch(
 <template>
   <AppModal
     :open="open"
-    labelledby="date-converter-title"
+    header-class=""
     panel-class="modal-panel !max-w-sm flex flex-col gap-4 animate-[scaleIn_0.3s_ease]"
     @close="emit('close')"
   >
-    <div class="flex items-center justify-between gap-2">
-      <h3
-        id="date-converter-title"
-        class="flex min-w-0 items-center gap-2 text-lg font-bold text-text-primary"
-      >
-        <span class="truncate">{{ t("converter.title") }}</span>
-      </h3>
-      <button
-        type="button"
-        class="icon-btn shrink-0"
-        :aria-label="t('common.close')"
-        @click="emit('close')"
-      >
-        <AppIcon name="x" :size="18" />
-      </button>
-    </div>
+    <template #title>
+      <span class="truncate">{{ t("converter.title") }}</span>
+    </template>
 
     <!-- Ce qu'on connaît déjà : une date hébraïque, une date civile, ou la
          date de naissance d'un enfant. -->
-    <div
-      class="grid grid-cols-3 p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-      role="group"
-      :aria-label="t('converter.title')"
-    >
-      <button
-        v-for="option in TOOLS"
-        :key="option.tool"
-        type="button"
-        class="rounded-segment px-1 py-2 text-sm font-semibold transition-colors"
-        :class="segmentClass(tool === option.tool)"
-        :aria-pressed="tool === option.tool"
-        @click="tool = option.tool"
-      >
-        {{ t(option.labelKey) }}
-      </button>
-    </div>
+    <SegmentedControl
+      block
+      :label="t('converter.title')"
+      :options="TOOLS.map((option) => ({ id: option.tool, label: t(option.labelKey) }))"
+      :model-value="tool"
+      @update:model-value="(id: string) => (tool = id as Tool)"
+    />
 
     <!-- ===== Date hébraïque vers date civile ===== -->
     <template v-if="tool === 'hebrew'">
@@ -388,23 +363,13 @@ watch(
 
     <!-- ===== Bar-mitsvah ===== -->
     <template v-else>
-      <div
-        class="grid grid-cols-2 p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-        role="group"
-        :aria-label="t('converter.tabs.mitzvah')"
-      >
-        <button
-          v-for="option in KINDS"
-          :key="option.kind"
-          type="button"
-          class="rounded-segment px-2 py-2 text-sm font-semibold transition-colors"
-          :class="segmentClass(mitzvahKind === option.kind)"
-          :aria-pressed="mitzvahKind === option.kind"
-          @click="mitzvahKind = option.kind"
-        >
-          {{ t(option.labelKey) }}
-        </button>
-      </div>
+      <SegmentedControl
+        block
+        :label="t('converter.tabs.mitzvah')"
+        :options="KINDS.map((option) => ({ id: option.kind, label: t(option.labelKey) }))"
+        :model-value="mitzvahKind"
+        @update:model-value="(id: string) => (mitzvahKind = id as MitzvahKind)"
+      />
 
       <div>
         <label class="text-sm font-medium text-text-primary" for="converter-birth">

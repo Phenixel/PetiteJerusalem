@@ -7,6 +7,8 @@ import type { IconName } from "./icons/registry";
 import { analyticsService } from "../services/analyticsService";
 import { authService } from "../services/authService";
 import { setRevealOrigin } from "../composables/useRevealOrigin";
+import { closePageSheet, pageSheetUnder } from "../router/pageSheet";
+import SwapIcon from "./icons/SwapIcon.vue";
 import { refreshSupportUnread, useSupportUnread } from "../composables/useSupportUnread";
 import { useHolidayTheme } from "../composables/useHolidayTheme";
 import HolidayFabShape from "./holiday/HolidayFabShape.vue";
@@ -160,12 +162,21 @@ function onTabClick(tab: Tab) {
   window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
 }
 
-// La page des horaires se comporte en surcouche (voir App.vue) : le bouton
-// rond l'ouvre en cercle depuis lui-même, et la referme si elle est déjà là.
+// The times behave as an overlay (see App.vue): the round button opens them
+// in a circle from itself, and closes them when they are already there. From
+// a page other than home they are a window over that page (PageSheet): the
+// button then shows a cross, and closing goes back to the page underneath,
+// whichever tab of the window was visited.
 const onZmanim = computed(() => isSectionPath(route.path, "horaires"));
+const zmanimWindowOpen = computed(() => pageSheetUnder.value !== null);
 
 function toggleZmanim(event: MouseEvent) {
   popIcon(zmanimPath.value);
+  if (zmanimWindowOpen.value) {
+    analyticsService.capture("zmanim_closed", { source: "bottom_bar" });
+    closePageSheet(router);
+    return;
+  }
   if (onZmanim.value) {
     analyticsService.capture("zmanim_closed", { source: "bottom_bar" });
     // Refermer, c'est revenir sur la page que la surcouche recouvrait.
@@ -236,10 +247,13 @@ function toggleZmanim(event: MouseEvent) {
       <button
         type="button"
         class="zmanim-fab"
-        :class="{ 'zmanim-fab-active': onZmanim, 'zmanim-fab-shaped': activeHolidayTheme }"
-        :aria-label="t('zmanim.title')"
-        :title="t('zmanim.title')"
-        :aria-pressed="onZmanim"
+        :class="{
+          'zmanim-fab-active': onZmanim || zmanimWindowOpen,
+          'zmanim-fab-shaped': activeHolidayTheme,
+        }"
+        :aria-label="zmanimWindowOpen ? t('common.close') : t('zmanim.title')"
+        :title="zmanimWindowOpen ? t('common.close') : t('zmanim.title')"
+        :aria-pressed="onZmanim || zmanimWindowOpen"
         @click="toggleZmanim"
       >
         <HolidayFabShape v-if="activeHolidayTheme" :theme="activeHolidayTheme.id" />
@@ -248,7 +262,7 @@ function toggleZmanim(event: MouseEvent) {
           :class="poppedTab === zmanimPath ? 'tab-icon-pop' : ''"
           @animationend="poppedTab = null"
         >
-          <AppIcon name="clock" :size="24" />
+          <SwapIcon :name="zmanimWindowOpen ? 'x' : 'clock'" :size="24" />
         </span>
       </button>
     </div>

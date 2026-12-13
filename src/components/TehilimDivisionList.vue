@@ -23,6 +23,7 @@ import { analyticsService } from "../services/analyticsService";
 import { psalmsLabel, useTehilimDay } from "../composables/useTehilimDay";
 import { useFoldedBooks } from "../composables/useFoldedBooks";
 import AppIcon from "./icons/AppIcon.vue";
+import FoldChevron from "./icons/FoldChevron.vue";
 import CollapseTransition from "./CollapseTransition.vue";
 
 const props = defineProps<{
@@ -113,10 +114,10 @@ function toggle(key: string): void {
           </span>
           <span class="block text-sm text-text-secondary">{{ group.hint }}</span>
         </span>
-        <AppIcon
-          :name="isBookOpen('tehilim', group.key) ? 'chevron-up' : 'chevron-down'"
+        <FoldChevron
+          :open="isBookOpen('tehilim', group.key)"
           :size="18"
-          class="shrink-0 text-text-secondary"
+          class="text-text-secondary"
         />
       </button>
       <CollapseTransition>

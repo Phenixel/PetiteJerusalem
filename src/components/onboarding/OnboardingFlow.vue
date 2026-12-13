@@ -160,7 +160,7 @@ watch(
           <span
             v-for="(step, i) in steps"
             :key="step"
-            class="h-1.5 rounded-full transition-all duration-300"
+            class="h-1.5 rounded-full transition-[width,background-color] duration-300"
             :class="
               i === index
                 ? 'w-6 bg-primary'

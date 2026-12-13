@@ -540,11 +540,11 @@ test.describe("chaîne perpétuelle", () => {
     await page.getByRole("button", { name: "Tirer un Téhilim" }).click();
     await expect(page).toHaveURL(new RegExp(`/lire/${tehilimId(150)}\\?`), { timeout: 20_000 });
 
-    // La carte de réservation est en tête et au pied du texte : la première suffit.
-    const markRead = page.getByRole("button", { name: "Marquer comme lu" }).first();
+    // The reading is marked with the cursor at the end of the text.
+    const markRead = page.getByRole("checkbox", { name: "Marquer comme lu" }).first();
     await expect(markRead).toBeVisible({ timeout: 20_000 });
     await markRead.click();
-    await expect(page.getByRole("button", { name: "Remettre en non lu" }).first()).toBeVisible();
+    await expect(markRead).toBeChecked();
 
     await page.getByRole("button", { name: "Un autre Téhilim" }).first().click();
     // La copie locale dit tout pris ; la chaîne relue dit le tour fini.

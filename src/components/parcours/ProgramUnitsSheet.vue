@@ -27,6 +27,8 @@ import {
   unitLabel,
 } from "../../services/parcours/texts";
 import AppIcon from "../icons/AppIcon.vue";
+import CollapseTransition from "../CollapseTransition.vue";
+import FoldChevron from "../icons/FoldChevron.vue";
 import BottomSheet from "./BottomSheet.vue";
 
 const props = defineProps<{ open: boolean; program: ProgramObjective }>();
@@ -168,11 +170,7 @@ const here = computed(() => {
             :aria-expanded="unfolded.has(group.key)"
             @click="toggleGroup(group)"
           >
-            <AppIcon
-              :name="unfolded.has(group.key) ? 'chevron-up' : 'chevron-down'"
-              :size="16"
-              class="flex-none text-text-secondary"
-            />
+            <FoldChevron :open="unfolded.has(group.key)" class="flex-none text-text-secondary" />
             <span class="flex-1 font-bold">{{ group.name }}</span>
             <span class="text-sm tabular-nums text-text-secondary">
               {{ t("parcours.program.position", { done: readIn(group), total: group.size }) }}
@@ -192,24 +190,26 @@ const here = computed(() => {
             <AppIcon name="check" :size="16" />
           </button>
         </div>
-        <div
-          v-if="unfolded.has(group.key)"
-          class="mt-1 flex flex-wrap gap-[3px] pb-2"
-          role="group"
-          :aria-label="group.name"
-        >
-          <button
-            v-for="(label, i) in group.labels()"
-            :key="i"
-            type="button"
-            class="unit-cell"
-            :class="{ 'is-on': group.start + i < position }"
-            :aria-pressed="group.start + i < position"
-            @click="tapUnit(group, i)"
+        <CollapseTransition>
+          <div
+            v-if="unfolded.has(group.key)"
+            class="mt-1 flex flex-wrap gap-[3px] pb-2"
+            role="group"
+            :aria-label="group.name"
           >
-            {{ label }}
-          </button>
-        </div>
+            <button
+              v-for="(label, i) in group.labels()"
+              :key="i"
+              type="button"
+              class="unit-cell"
+              :class="{ 'is-on': group.start + i < position }"
+              :aria-pressed="group.start + i < position"
+              @click="tapUnit(group, i)"
+            >
+              {{ label }}
+            </button>
+          </div>
+        </CollapseTransition>
       </li>
     </ul>
 
