@@ -5164,6 +5164,48 @@ strength, each masked at the bottom, add up. On a small machine
 (`perf-lite`), they are cut and only a veil in the background color remains,
 which is enough.
 
+### The side rail
+
+On a foldable iPhone (iPhone Duo), in most poses, the system no longer keeps
+a status bar across the top: the camera, the clock and the status icons
+stand in a column along one side of the screen, and that column is taken
+from the app over its whole height. The app does what native apps do there:
+**its tabs leave the bottom of the screen and stand in that column**, under
+the system's items. The page keeps a phone's width when the phone is
+closed, and gains the height the bottom bar took.
+
+| Pose | Screen (points) | What the system keeps | The tabs |
+| --- | --- | --- | --- |
+| Closed | 466 × 678 | a column on the right, 84 | in the column |
+| Closed, held on its side | 678 × 466 | a column, 84, on the left or the right | in the column, icons only |
+| Open | 951 × 669 | a column on the right, 84 | in the column |
+| Open, turned | 669 × 951 | a bar across the top, 82 | at the bottom, as on any phone |
+
+- **Same tabs, same order**, read from top to bottom, the round button of
+  the times in their middle as it is at the bottom. The bar's bump has no
+  place there: the round button stands in the row.
+- **Gathered under the system's items**, centered in what is left of the
+  column. On a low screen (under 520 px high) the names go, the icons keep a
+  44 px target and gather in the middle of the column: the camera sits at
+  its top or at its bottom depending on which way the phone was turned, and
+  the middle is clear of both.
+- **Nothing sits on a bottom bar that is not there**: sheets, the mini
+  player, the progress line, the toasts rest on the gesture area. One
+  measure says it, `--tab-bar-height` (the bar's height in the app, zero on
+  the site and with the rail): what sits on the bar adds it, never a number.
+- **Nothing pinned to a side goes under the column**: bars and sheets stop
+  at `--edge-left` and `--edge-right` (the utility `edge-x`), veils and full
+  screen pages go on to the glass and keep their content inside
+  (`edge-pad`). The two measures are zero everywhere else: a plain inset (a
+  notch in landscape) moves nothing, as before.
+
+The width of the column is the system's inset, read as it is. What an inset
+is for, the page cannot know (a landscape notch and an Android cutout give
+one too): the native side says which side holds a bar, and nowhere else is
+there a rail (`useSideRail.ts`, `native/ios/App/PjLayoutPlugin.swift`). The
+half open phone reads as the open one: the page is not told where the hinge
+is, so nothing is laid out around it.
+
 ## 8. The logo and the share banners
 
 The logo and the banners are the designer's, delivered as PNG; we place them,

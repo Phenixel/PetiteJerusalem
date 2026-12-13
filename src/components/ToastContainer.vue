@@ -12,7 +12,7 @@ const bottomOffset = useBottomChromeHeight("1.5rem");
 
 <template>
   <div
-    class="fixed inset-x-0 z-[100] px-4 pointer-events-none"
+    class="fixed edge-x z-[100] px-4 pointer-events-none"
     :style="{ bottom: bottomOffset }"
     aria-live="polite"
   >

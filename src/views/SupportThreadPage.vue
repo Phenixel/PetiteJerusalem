@@ -208,7 +208,7 @@ async function sendReply() {
       class="flex flex-col overflow-hidden"
       :class="
         isNativeApp
-          ? 'fixed inset-x-0 top-0 z-[60] bg-page'
+          ? 'fixed edge-x top-0 z-[60] bg-page'
           : 'card h-[min(80dvh,760px)] min-h-[480px]'
       "
       :style="screenStyle"

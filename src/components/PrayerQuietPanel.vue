@@ -298,8 +298,8 @@ watch(
 .prayer-quiet {
   position: fixed;
   top: 0;
-  left: 0;
-  right: 0;
+  left: var(--edge-left);
+  right: var(--edge-right);
   z-index: 44;
   padding: calc(var(--safe-top) + 0.5rem) 0.75rem 0.625rem;
   background: var(--color-surface);

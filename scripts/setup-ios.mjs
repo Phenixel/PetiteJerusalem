@@ -572,6 +572,7 @@ const nativeIosDir = join(root, "native/ios");
 const APP_PLUGIN_SOURCES = [
   "PjWidgetsPlugin.swift",
   "PjWatchPlugin.swift",
+  "PjLayoutPlugin.swift",
   "PjViewController.swift",
 ];
 /**

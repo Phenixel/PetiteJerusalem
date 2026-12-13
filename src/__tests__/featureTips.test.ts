@@ -190,6 +190,20 @@ describe("astuces des pages", () => {
     expect(bulle()?.style.top).toBe("50%");
   });
 
+  it("follows the window when it changes size under a tip with nothing to light", async () => {
+    // A phone turned, a foldable one opened: the veil kept the old size and
+    // left a part of the screen uncovered.
+    await monte([{ key: "pinch", title: "Pincez", text: "Deux doigts." }]);
+    const veil = () => document.querySelector<SVGElement>("svg.veil");
+    expect(veil()?.getAttribute("width")).toBe("390");
+    window.innerWidth = 844;
+    window.innerHeight = 390;
+    window.dispatchEvent(new Event("resize"));
+    await nextTick();
+    expect(veil()?.getAttribute("width")).toBe("844");
+    expect(veil()?.getAttribute("height")).toBe("390");
+  });
+
   it("revient à la prochaine ouverture quand on le lui demande, pas avant", async () => {
     const menu = commande();
     const onFinish = vi.fn();

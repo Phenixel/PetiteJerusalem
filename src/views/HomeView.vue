@@ -766,7 +766,8 @@ onUnmounted(() => {
 /* Pinned at the bottom of the screen in edit mode (teleported to <body>). */
 .edit-done-bar {
   position: fixed;
-  inset-inline: 0;
+  left: var(--edge-left);
+  right: var(--edge-right);
   z-index: 40;
   display: flex;
   justify-content: center;

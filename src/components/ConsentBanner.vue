@@ -26,8 +26,8 @@ const { choice, setChoice } = useConsent();
   <Transition name="consent-slide">
     <div
       v-if="choice === null && !isOnboardingOpen"
-      class="fixed inset-x-0 z-50 p-4"
-      :class="isNativeApp ? 'bottom-[calc(3.5rem+var(--safe-bottom))]' : 'bottom-0'"
+      class="fixed edge-x z-50 p-4"
+      :class="isNativeApp ? 'bottom-[calc(var(--tab-bar-height)+var(--safe-bottom))]' : 'bottom-0'"
       role="dialog"
       aria-live="polite"
       :aria-label="t('consent.title')"

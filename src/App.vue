@@ -24,6 +24,7 @@ import { readingPassage } from "./composables/useReadingSelection";
 import { recordUsageDay, restoreFeedbackNudge } from "./services/feedbackNudge";
 import { useModalKeyboard } from "./composables/useModalKeyboard";
 import { useNativeStatusBar } from "./composables/useNativeStatusBar";
+import { startSideRail } from "./composables/useSideRail";
 import { useLocale } from "./composables/useLocale";
 import { RouterView } from "vue-router";
 import { authService } from "./services/authService";
@@ -213,6 +214,10 @@ const showOfflineNotice = computed(() => !online.value && !pageRoute.value.meta.
 // La barre système prend la couleur et le style du fond de l'app (no-op sur le web).
 useNativeStatusBar(fullPage);
 
+// A foldable iPhone keeps a column along one side: the tabs stand in it
+// (nothing happens anywhere else).
+startSideRail();
+
 // Le clavier logiciel couvre le bas de la fenêtre : les fenêtres modales se
 // posent sur ce qui reste visible, et le champ où l'on écrit y est ramené.
 useModalKeyboard();
@@ -221,14 +226,15 @@ useModalKeyboard();
 // LanguageSelector (navbar/footer) n'est pas monté, personne d'autre ne le fait.
 useLocale();
 
-// Réserve la place des zones système (safe-areas, app native en edge-to-edge)
-// et des barres fixes du bas : bottom bar native, mini-lecteur audio.
+// Keeps the room of the system areas (safe areas: the native app draws edge to
+// edge), of the side rail where the tabs stand on a foldable (useSideRail),
+// and of the bars pinned to the bottom: the tab bar, the audio mini player.
 const chromePadClass = computed(() => {
   if (isNativeApp) {
     const bottom = isMiniPlayerVisible.value
-      ? "pb-[calc(8.5rem+var(--safe-bottom))]"
-      : "pb-[calc(3.5rem+var(--safe-bottom))]";
-    return `pt-[var(--safe-top)] ${bottom}`;
+      ? "pb-[calc(var(--tab-bar-height)+5rem+var(--safe-bottom))]"
+      : "pb-[calc(var(--tab-bar-height)+var(--safe-bottom))]";
+    return `pt-[var(--safe-top)] pl-[var(--edge-left)] pr-[var(--edge-right)] ${bottom}`;
   }
   // Sur téléphone, la barre du lecteur s'ajoute à la zone du geste d'accueil.
   return isMiniPlayerVisible.value ? "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-24" : "";
@@ -349,9 +355,9 @@ authService.onAuthChanged((user) => {
 .zmanim-close-leave-active {
   position: fixed;
   top: var(--safe-top);
-  right: 0;
+  right: var(--edge-right);
   bottom: 0;
-  left: 0;
+  left: var(--edge-left);
   z-index: 40;
   overflow: hidden;
   background-color: var(--color-bg-beige);
