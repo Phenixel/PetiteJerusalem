@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp, h, nextTick } from "vue";
+import { createApp, h, nextTick, type App } from "vue";
 import { createI18n } from "vue-i18n";
 import type { Session } from "../models/models";
 import { EnumTypeTextStudy } from "../models/typeTextStudy";
@@ -66,17 +66,22 @@ describe("signaler et bloquer, chaîne perpétuelle ou session ordinaire", () =>
 
 describe("la fenêtre de signalement", () => {
   let host: HTMLElement | null = null;
-  afterEach(() => host?.remove());
+  let app: App | null = null;
+  afterEach(() => {
+    // The window lives in <body> (AppModal teleports it): unmounting is what
+    // takes it away, removing the host would leave it for the next test.
+    app?.unmount();
+    host?.remove();
+  });
 
   async function open(target: Session) {
     const i18n = createI18n({ legacy: false, locale: "fr", messages: { fr } });
     host = document.createElement("div");
     document.body.appendChild(host);
-    createApp({ render: () => h(ReportSessionModal, { show: true, session: target }) })
-      .use(i18n)
-      .mount(host);
+    app = createApp({ render: () => h(ReportSessionModal, { show: true, session: target }) });
+    app.use(i18n).mount(host);
     await nextTick();
-    return host;
+    return document.querySelector<HTMLElement>('[role="dialog"]')!;
   }
 
   it("ne propose pas de bloquer le créateur de la chaîne, et demande le nom visé", async () => {

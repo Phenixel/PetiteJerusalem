@@ -101,7 +101,7 @@ const goToLogin = (mode: "signup" | "google" | "login") => {
 </script>
 
 <template>
-  <AppModal :open="show" :label="title" @close="dismiss">
+  <AppModal :open="show" :label="title" cross @close="dismiss">
     <!-- Header : confirmation ou invitation à se connecter -->
     <div class="text-center">
       <div

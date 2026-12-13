@@ -109,6 +109,21 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
     trackToggle(false);
   }
 
+  /** Puts back a bookmark that `remove` has just taken away (« Annuler »). */
+  function restore(bookmark: Bookmark) {
+    if (bookmarkIds.value.has(bookmark.id)) return;
+    readingProgressService.toggleBookmark({
+      textId: bookmark.textId,
+      section: bookmark.section,
+      line: bookmark.line,
+      path: bookmark.path,
+      label: bookmark.label,
+      scope,
+    });
+    refresh();
+    trackToggle(true);
+  }
+
   // La surbrillance s'éteint d'elle-même ; pas après le démontage.
   let cancelHighlight: (() => void) | null = null;
   onScopeDispose(() => cancelHighlight?.());
@@ -141,6 +156,7 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
     select,
     toggleBookmark,
     remove,
+    restore,
     scrollTo,
   };
 }

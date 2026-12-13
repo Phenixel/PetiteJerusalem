@@ -4,7 +4,9 @@ import { useI18n } from "vue-i18n";
 import { APP_SITE_URL } from "../config/environment";
 import { useRoute } from "vue-router";
 import AppIcon from "./icons/AppIcon.vue";
-import { PAGE_FORM_LABELS, pageFormAriaLabel } from "../composables/usePageForm";
+import SwapIcon from "./icons/SwapIcon.vue";
+import { PAGE_FORM_LABELS, readingModeOptions } from "../composables/usePageForm";
+import SegmentedControl from "./SegmentedControl.vue";
 import {
   scrollPeek,
   scrollPointed,
@@ -12,10 +14,13 @@ import {
   setScrollPointed,
 } from "../composables/useScrollPointing";
 import ReadingSizeControl from "./ReadingSizeControl.vue";
+import ReadingQuickSettings, { type QuickSetting } from "./ReadingQuickSettings.vue";
 import ShareModal from "./ShareModal.vue";
 import ToggleSwitch from "./ToggleSwitch.vue";
 import FeatureTour, { type TourExit, type TourStep } from "./FeatureTour.vue";
-import { useReadingSize } from "../composables/useReadingSize";
+import { useReadingSize, useReadingSizeControl } from "../composables/useReadingSize";
+import { useColorScheme } from "../composables/useColorScheme";
+import { authService } from "../services/authService";
 import { detectStores, type StoreKey } from "../composables/useAppDownload";
 import { useMiniPlayerVisible } from "../composables/audioPlayerState";
 import { TABLE_BAR_REM } from "../composables/useBottomChrome";
@@ -43,6 +48,7 @@ import {
   isAutoScrolling,
   restoreAutoScrollFromDevice,
   setAutoScrollEnabled,
+  toggleAutoScrollFromQuickSettings,
 } from "../composables/useAutoScroll";
 import {
   halakhotHidden,
@@ -471,6 +477,106 @@ const downloadButton = ref<HTMLElement | null>(null);
 const settingsButton = ref<HTMLElement | null>(null);
 const settingsOnlyButton = ref<HTMLElement | null>(null);
 
+/**
+ * The quick settings: a long press on the round button at rest fans out the
+ * few settings one changes in the middle of a reading, chosen by sliding the
+ * finger to one and letting go (ReadingQuickSettings). Four at most: the
+ * background, the scrolling, a larger text, and what the text itself offers
+ * (its translation, else its phonetic, else a smaller text).
+ */
+const quickAnchor = computed(() =>
+  settingsOnly.value ? settingsOnlyButton.value : menuButton.value,
+);
+const { isDark, setColorScheme } = useColorScheme();
+const sizeControl = useReadingSizeControl();
+
+/** A quick setting, and what letting go on it does. */
+type QuickAction = QuickSetting & { run: () => void | Promise<void> };
+
+async function switchColorScheme(): Promise<void> {
+  const user = await authService.getCurrentUser().catch(() => null);
+  await setColorScheme(user?.id ?? null, isDark.value ? "light" : "dark");
+}
+
+const quickSettings = computed<QuickAction[]>(() => {
+  const list: QuickAction[] = [
+    {
+      id: "scheme",
+      icon: isDark.value ? "sun" : "moon",
+      label: isDark.value
+        ? t("textReading.settings.quick.light")
+        : t("textReading.settings.quick.dark"),
+      run: switchColorScheme,
+    },
+    {
+      id: "scroll",
+      icon: isAutoScrolling.value ? "pause" : "play",
+      on: isAutoScrolling.value,
+      label: isAutoScrolling.value
+        ? t("textReading.settings.quick.scrollStop")
+        : t("textReading.settings.quick.scrollStart"),
+      run: toggleAutoScrollFromQuickSettings,
+    },
+    {
+      id: "bigger",
+      glyph: "A+",
+      label: t("textReading.settings.quick.bigger"),
+      disabled: !sizeControl.canIncrease.value,
+      run: sizeControl.increase,
+    },
+  ];
+  if (props.translationLangs.length) {
+    list.push({
+      id: "translation",
+      icon: "languages",
+      on: translationShown.value,
+      label: translationShown.value
+        ? t("textReading.settings.quick.translationHide")
+        : t("textReading.settings.quick.translationShow"),
+      run: () => setTranslationShown(!translationShown.value, props.translationLang),
+    });
+  } else if (props.phonetic !== null) {
+    list.push({
+      id: "phonetic",
+      glyph: props.phonetic ? "א" : "Ab",
+      label: props.phonetic
+        ? t("textReading.settings.quick.hebrew")
+        : t("textReading.settings.quick.phonetic"),
+      run: () => emit("update:phonetic", !props.phonetic),
+    });
+  } else {
+    list.push({
+      id: "smaller",
+      glyph: "A−",
+      label: t("textReading.settings.quick.smaller"),
+      disabled: !sizeControl.canDecrease.value,
+      run: sizeControl.decrease,
+    });
+  }
+  return list;
+});
+
+async function onQuickSetting(id: string): Promise<void> {
+  analyticsService.capture("reading_quick_setting", { setting: id });
+  await quickSettings.value.find((setting) => setting.id === id)?.run();
+}
+
+// Hebrew, the form of the page, phonetic, abbreviated here for lack of room.
+const modeOptions = computed(() =>
+  readingModeOptions(t, {
+    pageForm: props.pageForm,
+    phonetic: props.phonetic !== null,
+    short: true,
+  }),
+);
+const modeValue = computed(() =>
+  props.pageFormActive ? "page" : props.phonetic ? "phonetic" : "hebrew",
+);
+function setMode(id: string): void {
+  if (id === "page") emit("update:pageFormActive", true);
+  else emit("update:phonetic", id === "phonetic");
+}
+
 const menuTip = computed<TourStep[]>(() => {
   // A single button: one step, which says all that it holds.
   if (settingsOnly.value) {
@@ -579,60 +685,30 @@ onUnmounted(() => {
                   <ReadingSizeControl />
                   <!-- Hébreu / forme de la page / phonétique, en abrégé : la place
                        manque pour les mots. -->
-                  <div
+                  <SegmentedControl
                     v-if="phonetic !== null || pageForm"
-                    class="inline-flex p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-                    role="group"
-                    :aria-label="`${t('textReading.hebrew')} / ${t('textReading.phonetic')}`"
+                    size="sm"
+                    :options="modeOptions"
+                    :model-value="modeValue"
+                    :label="`${t('textReading.hebrew')} / ${t('textReading.phonetic')}`"
+                    @update:model-value="setMode"
                   >
-                    <button
-                      @click="emit('update:phonetic', false)"
-                      class="px-2.5 py-1 rounded-segment text-sm font-medium transition-colors"
-                      :class="
-                        !phonetic && !pageFormActive
-                          ? 'bg-surface text-primary shadow-sm'
-                          : 'text-text-secondary'
-                      "
-                      :aria-pressed="!phonetic && !pageFormActive"
-                      :aria-label="t('textReading.hebrew')"
-                      :title="t('textReading.hebrew')"
-                    >
-                      א
-                    </button>
-                    <button
-                      v-if="pageForm"
-                      @click="emit('update:pageFormActive', true)"
-                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-segment text-sm font-medium transition-colors"
-                      :class="
-                        pageFormActive ? 'bg-surface text-primary shadow-sm' : 'text-text-secondary'
-                      "
-                      :aria-pressed="pageFormActive"
-                      :aria-label="pageFormAriaLabel(pageForm, t)"
-                      :title="pageFormAriaLabel(pageForm, t)"
-                    >
-                      <AppIcon :name="PAGE_FORM_LABELS[pageForm].icon" :size="14" />
-                      <span
-                        v-if="PAGE_FORM_LABELS[pageForm].beta"
-                        class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
-                        >{{ t(PAGE_FORM_LABELS[pageForm].beta!) }}</span
-                      >
-                    </button>
-                    <button
-                      v-if="phonetic !== null"
-                      @click="emit('update:phonetic', true)"
-                      class="px-2.5 py-1 rounded-segment text-sm font-medium transition-colors"
-                      :class="
-                        phonetic ? 'bg-surface text-primary shadow-sm' : 'text-text-secondary'
-                      "
-                      :aria-pressed="phonetic"
-                      :aria-label="t('textReading.phonetic')"
-                      :title="t('textReading.phonetic')"
-                    >
-                      Aa
-                    </button>
-                  </div>
+                    <template #option="{ option }">
+                      <template v-if="option.id === 'page' && pageForm">
+                        <span class="inline-flex items-center gap-1">
+                          <AppIcon :name="PAGE_FORM_LABELS[pageForm].icon" :size="14" />
+                          <span
+                            v-if="PAGE_FORM_LABELS[pageForm].beta"
+                            class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
+                            >{{ t(PAGE_FORM_LABELS[pageForm].beta!) }}</span
+                          >
+                        </span>
+                      </template>
+                      <template v-else>{{ option.label }}</template>
+                    </template>
+                  </SegmentedControl>
                 </div>
-                <!-- App native : le texte se télécharge sans quitter la lecture. -->
+                <!-- Native app: the text is downloaded without leaving the reading. -->
                 <button
                   v-if="downloadState !== 'none'"
                   ref="downloadButton"
@@ -646,18 +722,17 @@ onUnmounted(() => {
                     downloadState === 'downloaded' ? t('downloads.delete') : t('downloads.download')
                   "
                 >
-                  <AppIcon
-                    v-if="downloadState === 'downloading'"
-                    name="spinner"
+                  <SwapIcon
+                    :name="
+                      downloadState === 'downloading'
+                        ? 'spinner'
+                        : downloadState === 'downloaded'
+                          ? 'circle-check'
+                          : 'download'
+                    "
                     :size="16"
-                    class="animate-spin text-primary"
+                    :class="{ 'text-primary': downloadState === 'downloading' }"
                   />
-                  <AppIcon
-                    v-else-if="downloadState === 'downloaded'"
-                    name="circle-check"
-                    :size="16"
-                  />
-                  <AppIcon v-else name="download" :size="16" />
                 </button>
               </div>
               <nav class="overflow-y-auto px-2 pb-2 min-h-0">
@@ -788,28 +863,20 @@ onUnmounted(() => {
                       @update:model-value="setTranslationShown($event, translationLang)"
                     />
                   </label>
-                  <div
+                  <SegmentedControl
                     v-if="translationShown && translationLangs.length > 1"
-                    class="mb-2 inline-flex p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-                    role="group"
-                    :aria-label="t('textReading.translation.toggle')"
-                  >
-                    <button
-                      v-for="lang in translationLangs"
-                      :key="lang"
-                      type="button"
-                      @click="setTranslationLang(lang)"
-                      class="px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-                      :class="
-                        lang === translationLang
-                          ? 'bg-surface text-primary shadow-sm'
-                          : 'text-text-secondary'
-                      "
-                      :aria-pressed="lang === translationLang"
-                    >
-                      {{ t(`textReading.translation.langs.${lang}`) }}
-                    </button>
-                  </div>
+                    class="mb-2"
+                    size="sm"
+                    :options="
+                      translationLangs.map((lang) => ({
+                        id: lang,
+                        label: t(`textReading.translation.langs.${lang}`),
+                      }))
+                    "
+                    :model-value="translationLang ?? ''"
+                    :label="t('textReading.translation.toggle')"
+                    @update:model-value="setTranslationLang"
+                  />
                 </li>
                 <li v-if="halakhot">
                   <label class="setting-row">
@@ -962,6 +1029,14 @@ onUnmounted(() => {
     </div>
   </transition>
 
+  <!-- The quick settings, on a long press of the round button at rest. -->
+  <ReadingQuickSettings
+    :anchor="quickAnchor"
+    :settings="quickSettings"
+    :disabled="open"
+    @pick="onQuickSetting"
+  />
+
   <!-- L'astuce du menu, une fois (voir menuTip). -->
   <FeatureTour
     v-if="tipsOffered"
@@ -1072,7 +1147,7 @@ onUnmounted(() => {
     width 0.25s cubic-bezier(0.3, 1.1, 0.55, 1),
     padding 0.25s cubic-bezier(0.3, 1.1, 0.55, 1),
     opacity 0.15s ease-out 0.08s,
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s;
+    transform 0.25s var(--ease-bounce) 0.08s;
 }
 
 .fab-second-leave-active {

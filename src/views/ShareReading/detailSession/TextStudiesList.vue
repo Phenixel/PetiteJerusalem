@@ -12,7 +12,13 @@ import {
   useReservationIndex,
   type TextDisplayStatus,
 } from "../../../composables/useReservationIndex";
+import { haptic } from "../../../services/haptics";
 import AppIcon from "../../../components/icons/AppIcon.vue";
+import FoldChevron from "../../../components/icons/FoldChevron.vue";
+import CheckMark from "../../../components/CheckMark.vue";
+import CheckRing from "../../../components/CheckRing.vue";
+import CollapseTransition from "../../../components/CollapseTransition.vue";
+import SwipeRow from "../../../components/SwipeRow.vue";
 
 const props = defineProps<{
   groupedTextStudies: Record<string, TextStudy[]>;
@@ -198,6 +204,15 @@ const groupedCards = computed(() => {
   return groups;
 });
 
+/**
+ * The mark of a one-chapter card carries its word beside the ring, so it is
+ * not a CheckRing: it answers the hand here, as the ring does.
+ */
+const toggleSingle = (card: TextCard) => {
+  haptic(card.single?.completed ? "undo" : "done");
+  emit("toggle-completion", card.text.id, 1);
+};
+
 const handleCardClick = (card: TextCard) => {
   if (card.single) {
     // Texte à un seul chapitre : la carte bascule la réservation.
@@ -309,7 +324,7 @@ const handleCardClick = (card: TextCard) => {
                   class="icon-btn"
                   :class="{ 'bg-black/5 text-text-primary dark:bg-white/10': card.expanded }"
                 >
-                  <AppIcon :name="card.expanded ? 'chevron-up' : 'chevron-down'" :size="15" />
+                  <FoldChevron :open="card.expanded" :size="15" />
                 </button>
               </div>
             </div>
@@ -345,27 +360,20 @@ const handleCardClick = (card: TextCard) => {
                 }}
               </span>
 
-              <!-- Switch pour marquer comme lu (seulement si c'est notre réservation) -->
-              <div v-if="card.single.canCancel" class="flex items-center gap-2">
-                <label class="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    class="sr-only peer"
-                    :aria-label="t('detailSession.textList.completed')"
-                    :checked="card.single.completed"
-                    @change="emit('toggle-completion', card.text.id, 1)"
-                  />
-                  <span
-                    class="block w-9 h-5 bg-black/15 rounded-full peer peer-checked:bg-green-500 transition-colors dark:bg-white/20 dark:peer-checked:bg-green-600 peer-focus-visible:outline-2 peer-focus-visible:outline-primary"
-                  ></span>
-                  <span
-                    class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"
-                  ></span>
-                </label>
-                <span class="text-xs font-medium text-text-secondary">{{
-                  t("detailSession.textList.completed")
-                }}</span>
-              </div>
+              <!-- Read or not, only for our own reservation: the ring every
+                   list marks with (CheckMark), not a switch. -->
+              <button
+                v-if="card.single.canCancel"
+                type="button"
+                role="checkbox"
+                class="inline-flex min-h-11 items-center gap-2 self-start text-xs font-medium text-text-secondary"
+                :aria-checked="card.single.completed"
+                :aria-label="t('detailSession.textList.completed')"
+                @click.stop="toggleSingle(card)"
+              >
+                <CheckMark :checked="card.single.completed" :size="20" />
+                {{ t("detailSession.textList.completed") }}
+              </button>
             </div>
             <!-- Pour les textes à plusieurs chapitres -->
             <div v-else-if="!card.single">
@@ -395,11 +403,11 @@ const handleCardClick = (card: TextCard) => {
               >
                 {{ t("detailSession.textList.partiallyReserved") }}
               </span>
-              <!-- « Disponible » reste sans couleur : le vert dit « lu » partout
-                   ailleurs (interrupteur, bouton du lecteur), et deux sens pour
-                   une même teinte rendaient la liste illisible. Rien = libre,
-                   une couleur = quelqu'un s'en occupe. Même puce qu'au niveau
-                   chapitre, plus bas. -->
+              <!-- "Available" stays without a color: green says "read"
+                   everywhere else (the ring, the reader's button), and two
+                   meanings for one tint made the list unreadable. Nothing =
+                   free, a color = someone has it. The same chip as at the
+                   chapter level, further down. -->
               <span v-else class="chip bg-black/5 text-text-secondary dark:bg-white/10">
                 {{ t("detailSession.textList.available") }}
               </span>
@@ -409,130 +417,129 @@ const handleCardClick = (card: TextCard) => {
             </span>
           </div>
 
-          <!-- Sections du texte (dépliables), seulement si plus d'un chapitre -->
-          <div v-if="card.expanded" class="animate-[fadeIn_0.3s_ease]">
-            <div class="px-5 pb-1 flex items-center justify-between gap-3">
-              <h5 class="text-xs font-semibold text-text-secondary">
-                {{
-                  t("detailSession.textList.availableSections", { count: card.text.totalSections })
-                }}
-              </h5>
-              <button
-                v-if="card.availableCount > 1"
-                @click.stop="emit('toggle-select-all', card.text.id)"
-                class="text-xs font-semibold text-primary hover:underline"
-              >
-                {{
-                  card.allAvailableSelected
-                    ? t("detailSession.textList.deselectAll")
-                    : t("detailSession.textList.selectAll")
-                }}
-              </button>
-            </div>
+          <!-- The chapters of the text (unfolded), only when there are several -->
+          <CollapseTransition>
+            <div v-if="card.expanded">
+              <div class="px-5 pb-1 flex items-center justify-between gap-3">
+                <h5 class="text-xs font-semibold text-text-secondary">
+                  {{
+                    t("detailSession.textList.availableSections", {
+                      count: card.text.totalSections,
+                    })
+                  }}
+                </h5>
+                <button
+                  v-if="card.availableCount > 1"
+                  @click.stop="emit('toggle-select-all', card.text.id)"
+                  class="text-xs font-semibold text-primary hover:underline"
+                >
+                  {{
+                    card.allAvailableSelected
+                      ? t("detailSession.textList.deselectAll")
+                      : t("detailSession.textList.selectAll")
+                  }}
+                </button>
+              </div>
 
-            <!-- Pas de hauteur maximale : un scroll par carte, à l'intérieur du
-                 scroll de la page, faisait perdre les chapitres du bas. -->
-            <div class="p-2">
-              <div
-                v-for="row in card.rows"
-                :key="row.chapter"
-                class="flex items-center justify-between py-2.5 px-3 rounded-sm transition-colors cursor-pointer select-none"
-                :class="{
-                  'bg-green-600/5 hover:bg-green-600/10 dark:bg-green-500/10 dark:hover:bg-green-500/15':
-                    row.completed,
-                  'bg-amber-500/10 hover:bg-amber-500/15 dark:bg-amber-500/5 dark:hover:bg-amber-500/10':
-                    row.reserved && !row.completed,
-                  'hover:bg-black/[0.03] dark:hover:bg-white/5': !row.reserved,
-                  'opacity-60 cursor-not-allowed': row.locked,
-                }"
-                @click="!row.locked && emit('item-click', card.text.id, row.chapter)"
-              >
-                <!-- Checkbox + Chapitre -->
-                <div class="flex items-center gap-3 flex-shrink-0">
-                  <input
-                    type="checkbox"
-                    class="w-4 h-4 rounded accent-primary pointer-events-none"
-                    :checked="row.reserved || row.selected"
-                    :disabled="row.locked"
-                  />
-                  <span class="font-medium text-sm text-text-primary"
-                    >{{ t("common.chapter") }} {{ formatNumberWithHebrew(row.chapter) }}</span
-                  >
-                </div>
-
-                <!-- Statut à droite -->
-                <div class="flex items-center gap-3">
-                  <!-- Si réservé -->
-                  <template v-if="row.reserved">
-                    <!-- Switch « Lu », seulement pour nos réservations -->
-                    <label
-                      v-if="row.canCancel"
-                      class="flex items-center gap-2 cursor-pointer group"
-                      @click.stop
-                    >
-                      <span
-                        class="text-xs text-text-secondary group-hover:text-text-primary transition-colors"
-                        >{{ t("detailSession.textList.readToggle") }}</span
-                      >
-                      <div class="relative">
-                        <input
-                          type="checkbox"
-                          class="sr-only peer"
-                          :aria-label="t('detailSession.textList.readToggle')"
-                          :checked="row.completed"
-                          @change="emit('toggle-completion', card.text.id, row.chapter)"
-                        />
-                        <div
-                          class="w-8 h-4.5 bg-black/15 rounded-full peer peer-checked:bg-green-500 transition-colors dark:bg-white/20 dark:peer-checked:bg-green-600 peer-focus-visible:outline-2 peer-focus-visible:outline-primary"
-                        ></div>
-                        <div
-                          class="absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-3.5"
-                        ></div>
-                      </div>
-                    </label>
-
-                    <!-- Badge de statut compact -->
-                    <span
-                      class="chip"
-                      :class="
-                        row.completed
-                          ? 'bg-green-600/10 text-green-700 dark:text-green-300'
-                          : 'bg-amber-500/10 text-amber-700 dark:text-amber-200'
-                      "
-                    >
-                      <AppIcon :name="row.completed ? 'check' : 'user'" :size="11" />
-                      {{ row.reservedBy || t("detailSession.textList.reserved") }}
-                    </span>
-                  </template>
-
-                  <!-- Si sélectionné (en attente de confirmation) -->
-                  <span v-else-if="row.selected" class="chip bg-primary/10 text-primary">
-                    <AppIcon name="plus" :size="11" />
-                    {{ t("detailSession.textList.selected") }}
-                  </span>
-
-                  <!-- Si disponible -->
-                  <span v-else class="chip bg-black/5 text-text-secondary dark:bg-white/10">
-                    {{ t("detailSession.textList.available") }}
-                  </span>
-
-                  <!-- Lien lecture interne -->
-                  <router-link
-                    :to="{
-                      name: 'text-reading-section',
-                      params: { textId: card.text.id, section: row.chapter },
-                      query: { session: session.slug || session.id },
+              <!-- No maximum height: a scroll per card, inside the page's own
+                   scroll, made the bottom chapters impossible to reach. -->
+              <div class="p-2">
+                <!-- One of our reservations is swiped right once read, back to
+                     undo; the other rows do not move. -->
+                <SwipeRow
+                  v-for="row in card.rows"
+                  :key="row.chapter"
+                  own-ring
+                  :done="row.completed"
+                  :disabled="!(row.reserved && row.canCancel)"
+                  :label="t('detailSession.textList.readToggle')"
+                  @toggle="emit('toggle-completion', card.text.id, row.chapter)"
+                >
+                  <div
+                    class="flex items-center justify-between py-2.5 px-3 rounded-sm transition-colors cursor-pointer select-none"
+                    :class="{
+                      'bg-green-600/5 hover:bg-green-600/10 dark:bg-green-500/10 dark:hover:bg-green-500/15':
+                        row.completed,
+                      'bg-amber-500/10 hover:bg-amber-500/15 dark:bg-amber-500/5 dark:hover:bg-amber-500/10':
+                        row.reserved && !row.completed,
+                      'hover:bg-black/[0.03] dark:hover:bg-white/5': !row.reserved,
+                      'opacity-60 cursor-not-allowed': row.locked,
                     }"
-                    class="w-8 h-8 flex items-center justify-center rounded-control text-text-secondary hover:text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex-shrink-0"
-                    :title="t('detailSession.textList.readThisChapter')"
-                    @click.stop="emit('read-clicked', card.text.id, row.chapter)"
+                    @click="!row.locked && emit('item-click', card.text.id, row.chapter)"
                   >
-                    <AppIcon name="book-reader" :size="16" />
-                  </router-link>
-                </div>
+                    <!-- Checkbox + Chapitre -->
+                    <div class="flex items-center gap-3 flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        class="w-4 h-4 rounded accent-primary pointer-events-none"
+                        :checked="row.reserved || row.selected"
+                        :disabled="row.locked"
+                      />
+                      <span class="font-medium text-sm text-text-primary"
+                        >{{ t("common.chapter") }} {{ formatNumberWithHebrew(row.chapter) }}</span
+                      >
+                    </div>
+
+                    <!-- Status, at the end of the row -->
+                    <div class="flex items-center gap-3">
+                      <!-- Reserved -->
+                      <template v-if="row.reserved">
+                        <!-- Read or not, only for our reservations: the row is
+                           swiped (SwipeRow), or its ring touched. -->
+                        <CheckRing
+                          v-if="row.canCancel"
+                          :checked="row.completed"
+                          :label="t('detailSession.textList.readToggle')"
+                          :title="t('detailSession.textList.readToggle')"
+                          :target="36"
+                          :size="20"
+                          @toggle="emit('toggle-completion', card.text.id, row.chapter)"
+                        />
+
+                        <!-- Badge de statut compact -->
+                        <span
+                          class="chip"
+                          :class="
+                            row.completed
+                              ? 'bg-green-600/10 text-green-700 dark:text-green-300'
+                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-200'
+                          "
+                        >
+                          <AppIcon :name="row.completed ? 'check' : 'user'" :size="11" />
+                          {{ row.reservedBy || t("detailSession.textList.reserved") }}
+                        </span>
+                      </template>
+
+                      <!-- Selected (waiting to be confirmed) -->
+                      <span v-else-if="row.selected" class="chip bg-primary/10 text-primary">
+                        <AppIcon name="plus" :size="11" />
+                        {{ t("detailSession.textList.selected") }}
+                      </span>
+
+                      <!-- Si disponible -->
+                      <span v-else class="chip bg-black/5 text-text-secondary dark:bg-white/10">
+                        {{ t("detailSession.textList.available") }}
+                      </span>
+
+                      <!-- Lien lecture interne -->
+                      <router-link
+                        :to="{
+                          name: 'text-reading-section',
+                          params: { textId: card.text.id, section: row.chapter },
+                          query: { session: session.slug || session.id },
+                        }"
+                        class="w-8 h-8 flex items-center justify-center rounded-control text-text-secondary hover:text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex-shrink-0"
+                        :title="t('detailSession.textList.readThisChapter')"
+                        @click.stop="emit('read-clicked', card.text.id, row.chapter)"
+                      >
+                        <AppIcon name="book-reader" :size="16" />
+                      </router-link>
+                    </div>
+                  </div>
+                </SwipeRow>
               </div>
             </div>
-          </div>
+          </CollapseTransition>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
+import SwapIcon from "./icons/SwapIcon.vue";
 import ChiourCover from "./chiourim/ChiourCover.vue";
 import PlayerSeek from "./chiourim/PlayerSeek.vue";
 import PlayerSpeed from "./chiourim/PlayerSpeed.vue";
@@ -185,7 +186,10 @@ watch(
                 :title="playLabel"
                 @click="player.toggle()"
               >
-                <AppIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="16" />
+                <SwapIcon
+                  :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'"
+                  :size="16"
+                />
               </button>
               <button
                 class="bar-icon"
@@ -234,7 +238,7 @@ watch(
               :title="playLabel"
               @click="player.toggle()"
             >
-              <AppIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="22" />
+              <SwapIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="22" />
             </button>
             <button
               v-if="player.isPlaying.value && player.hasNext.value"

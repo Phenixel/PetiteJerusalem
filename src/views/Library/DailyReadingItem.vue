@@ -10,6 +10,7 @@ import {
   placeLabel,
   translationLangs,
   translationLangsOfPath,
+  verseNumber,
 } from "../../services/textService";
 import type {
   RashiComment,
@@ -48,9 +49,10 @@ import CollapseTransition from "../../components/CollapseTransition.vue";
 import TalmudDafText from "../../components/TalmudDafText.vue";
 import { takeLegacyChecks } from "../../composables/useChneiMikraChecks";
 import BookmarkRibbon from "../../components/BookmarkRibbon.vue";
-import AppIcon from "../../components/icons/AppIcon.vue";
 import AliyaCheck from "../../components/AliyaCheck.vue";
-import { aliyaAnchor, aliyaChecksShareScreen } from "../../services/parcours/aliyot";
+import CheckMark from "../../components/CheckMark.vue";
+import ReadSlider from "../../components/ReadSlider.vue";
+import { aliyaAnchor } from "../../services/parcours/aliyot";
 
 const props = defineProps<{
   entry: TextStudyJsonEntry;
@@ -70,8 +72,8 @@ const props = defineProps<{
   blocks?: { from: number; to: number };
   /**
    * Chnei mikra (ChneiMikraPage): the week of the paracha. Each aliyah then
-   * carries its check above and below its text (AliyaCheck, swiped right
-   * once read; useChneiMikraChecks); the page holds the checks
+   * carries its check where it ends (AliyaCheck, swiped right once read;
+   * useChneiMikraChecks); the page holds the checks
    * (`checkedAliyot`) and receives `toggle-aliya`.
    */
   aliyaWeek?: string;
@@ -113,9 +115,14 @@ const notDownloaded = ref(false);
 // shallowRef: a whole parsed text, always replaced as a whole (see TextReadingPage).
 const content = shallowRef<TextContent | null>(null);
 
-// Reference texts (more than one section) get verse numbers; texts read as a
-// whole (Tehilim, a full parasha) don't need them.
+// Reference texts (more than one section) get verse numbers, and so do texts
+// cut into titled blocks (the aliyot of a parasha). Tehilim never do, as in
+// the library reader, not even psalm 119 with its titled stanzas.
+const isTehilim = computed(() => String(props.entry.type) === "Tehilim");
 const showVerseNumbers = computed(() => (props.entry.totalSections ?? 1) > 1);
+function numbersShown(block: TextBlock): boolean {
+  return !isTehilim.value && (showVerseNumbers.value || Boolean(block.label));
+}
 const isMultiSection = computed(() => (content.value?.sections.length ?? 0) > 1);
 
 const readSet = computed(() => new Set(props.readSections ?? []));
@@ -250,7 +257,7 @@ function goToBookmark(b: Bookmark) {
   });
 }
 
-// --- Chnei mikra: each aliyah is checked off above and below its text (see aliyaWeek) ---
+// --- Chnei mikra: each aliyah is checked off where it ends (see aliyaWeek) ---
 /** The aliyot carry their check (AliyaCheck), unless the reading's end marks it all. */
 const aliyaChecks = computed(() => Boolean(props.aliyaWeek) && !props.hideAliyaChecks);
 /** The rank of an aliyah in the text (counted from 0), as the week counts it. */
@@ -259,56 +266,6 @@ function aliyaIndex(section: TextSection, block: TextBlock): number {
 }
 function isAliyaChecked(section: TextSection, block: TextBlock): boolean {
   return props.checkedAliyot?.includes(aliyaIndex(section, block)) ?? false;
-}
-/**
- * An aliyah short enough for its two checks to be on the screen together
- * keeps only the one at its end, and its plain title above its text: the
- * same check twice in one glance was one too many (docs/design.md). Measured
- * on the text alone, which this choice does not change, so the page never
- * flips between the two; again when the text resizes (text size, verses
- * written twice, Rashi) and when the window does.
- */
-const shortAliyot = ref<ReadonlySet<string>>(new Set());
-const aliyaTexts = new Map<string, HTMLElement>();
-let aliyaResize: ResizeObserver | null = null;
-let measureFrame = 0;
-const aliyaKey = (section: TextSection, block: TextBlock): string =>
-  `${section.index}:${block.offset}`;
-function isShortAliya(section: TextSection, block: TextBlock): boolean {
-  return shortAliyot.value.has(aliyaKey(section, block));
-}
-function measureAliyot(): void {
-  measureFrame = 0;
-  const next = new Set<string>();
-  for (const [key, el] of aliyaTexts) {
-    if (aliyaChecksShareScreen(el.offsetHeight, window.innerHeight)) next.add(key);
-  }
-  const before = shortAliyot.value;
-  if (next.size !== before.size || [...next].some((key) => !before.has(key))) {
-    shortAliyot.value = next;
-  }
-}
-function scheduleAliyaMeasure(): void {
-  if (!measureFrame) measureFrame = requestAnimationFrame(measureAliyot);
-}
-/** The ref of an aliyah's text: followed while it is on the page. */
-function aliyaTextRef(section: TextSection, block: TextBlock) {
-  const key = aliyaKey(section, block);
-  return (el: unknown) => {
-    const known = aliyaTexts.get(key);
-    if (known === el) return;
-    if (known) aliyaResize?.unobserve(known);
-    if (el instanceof HTMLElement) {
-      aliyaTexts.set(key, el);
-      if (!aliyaResize && typeof ResizeObserver !== "undefined") {
-        aliyaResize = new ResizeObserver(scheduleAliyaMeasure);
-      }
-      aliyaResize?.observe(el);
-    } else {
-      aliyaTexts.delete(key);
-    }
-    scheduleAliyaMeasure();
-  };
 }
 function setAliya(section: TextSection, block: TextBlock, done: boolean): void {
   if (!props.aliyaWeek || done === isAliyaChecked(section, block)) return;
@@ -459,15 +416,27 @@ function rashiComments(line: number): RashiComment[] {
   return rashiLines.value?.[line] ?? [];
 }
 
-// Marquer un chapitre lu le replie : on garde son titre en vue pour que la
-// lecture continue au chapitre suivant, sans saut de scroll.
-function onToggleSection(section: TextSection, evt: MouseEvent) {
+// Marking a chapter as read folds it: its title is kept in view so that the
+// reading goes on with the next chapter, without a scroll jump.
+//
+// The mark is the cursor at the end of the chapter (ReadSlider), as every
+// reading is marked where it ends; once read and folded, the chapter keeps
+// a small « Lu » beside its title, which is touched to open it again. The
+// marks are only drawn for a page that keeps them (`readSections` given):
+// elsewhere they acted on nothing.
+const sectionMarks = computed(() => isMultiSection.value && props.readSections !== undefined);
+const sectionEls = new Map<number, HTMLElement>();
+function setSectionEl(index: number, el: unknown): void {
+  if (el instanceof HTMLElement) sectionEls.set(index, el);
+  else sectionEls.delete(index);
+}
+function onToggleSection(section: TextSection) {
   const willRead = !readSet.value.has(section.index);
   // Une consultation temporaire (marque-page) ne survit pas au changement d'état.
   peekedSections.value = new Set([...peekedSections.value].filter((i) => i !== section.index));
   emit("toggle-section", section.index);
   if (willRead) {
-    anchorToElement((evt.currentTarget as HTMLElement).closest("section"));
+    anchorToElement(sectionEls.get(section.index) ?? null);
   }
 }
 
@@ -519,7 +488,6 @@ let observer: IntersectionObserver | null = null;
 
 onMounted(() => {
   refreshBookmarks();
-  window.addEventListener("resize", scheduleAliyaMeasure);
   if (typeof IntersectionObserver === "undefined" || !root.value) {
     void load();
     return;
@@ -539,9 +507,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   observer?.disconnect();
-  window.removeEventListener("resize", scheduleAliyaMeasure);
-  aliyaResize?.disconnect();
-  cancelAnimationFrame(measureFrame);
   // Un passage de CE texte ne survit pas à son retrait de la page (un chapitre
   // marqué lu se replie) ; celui d'un texte voisin, si.
   if (selectedPassageKey.value?.startsWith(`daily:${props.entry.id}#`)) clearPassage();
@@ -549,8 +514,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="root" :style="{ '--reading-scale': readingSize.scale.value }">
-    <div v-if="loading" class="animate-pulse space-y-3 py-2">
+  <div ref="root" class="reading-scaled" :style="{ '--reading-scale': readingSize.scale.value }">
+    <div v-if="loading" class="skeleton space-y-3 py-2">
       <div class="h-5 bg-black/10 rounded w-full dark:bg-white/10"></div>
       <div class="h-5 bg-black/10 rounded w-5/6 dark:bg-white/10"></div>
       <div class="h-5 bg-black/10 rounded w-2/3 dark:bg-white/10"></div>
@@ -597,8 +562,13 @@ onUnmounted(() => {
         {{ t("chneiMikra.rashiUnavailable") }}
       </p>
 
-      <section v-for="section in content.sections" :key="section.index">
-        <!-- Chaptered texts: per-chapter header with its own "mark read". -->
+      <section
+        v-for="section in content.sections"
+        :key="section.index"
+        :ref="(el) => setSectionEl(section.index, el)"
+      >
+        <!-- Chaptered texts: per-chapter header; read, it says so and is
+             touched to open the chapter again. -->
         <div v-if="isMultiSection" class="mb-3 flex items-center justify-between gap-3">
           <p
             class="text-sm font-semibold"
@@ -611,21 +581,16 @@ onUnmounted(() => {
             {{ sectionLabel(section) }}
           </p>
           <button
-            @click="onToggleSection(section, $event)"
-            :class="[
-              'inline-flex items-center gap-1.5 text-xs font-medium transition-colors shrink-0',
-              readSet.has(section.index)
-                ? 'text-green-600 dark:text-green-400'
-                : 'text-text-secondary hover:text-primary',
-            ]"
+            v-if="sectionMarks && readSet.has(section.index)"
+            type="button"
+            role="checkbox"
+            aria-checked="true"
+            :aria-label="t('dailyReading.sectionMarkRead')"
+            class="inline-flex min-h-8 shrink-0 items-center gap-1.5 text-xs font-medium text-primary"
+            @click="onToggleSection(section)"
           >
-            <AppIcon v-if="readSet.has(section.index)" name="circle-check" :size="14" />
-            <span v-else class="w-3 h-3 rounded-full border-2 border-current shrink-0"></span>
-            {{
-              readSet.has(section.index)
-                ? t("dailyReading.sectionRead")
-                : t("dailyReading.sectionMarkRead")
-            }}
+            <CheckMark checked :size="16" />
+            {{ t("dailyReading.sectionRead") }}
           </button>
         </div>
 
@@ -647,19 +612,8 @@ onUnmounted(() => {
                  the background, with a marker at each chapter / montée block -->
             <template v-else>
               <template v-for="block in blocksOf(section)" :key="block.offset">
-                <!-- Chnei mikra: the aliyah's check takes the place of its title,
-                     to check it off without scrolling to its end; not on an
-                     aliyah so short that its end check is already in sight. -->
-                <AliyaCheck
-                  v-if="block.label && aliyaChecks && !isShortAliya(section, block)"
-                  class="mt-8 mb-4 first:mt-4"
-                  :done="isAliyaChecked(section, block)"
-                  :name="headingLabel(block.heading, block.label)"
-                  :data-block-anchor="aliyaAnchor((aliyaBase ?? 0) + aliyaIndex(section, block))"
-                  @toggle="(done: boolean) => setAliya(section, block, done)"
-                />
                 <p
-                  v-else-if="block.label"
+                  v-if="block.label"
                   :data-block-anchor="
                     aliyaWeek
                       ? aliyaAnchor((aliyaBase ?? 0) + aliyaIndex(section, block))
@@ -669,11 +623,7 @@ onUnmounted(() => {
                 >
                   {{ headingLabel(block.heading, block.label) }}
                 </p>
-                <p
-                  :ref="block.label && aliyaChecks ? aliyaTextRef(section, block) : undefined"
-                  dir="rtl"
-                  class="font-hebrew text-text-primary daily-he"
-                >
+                <p dir="rtl" class="font-hebrew text-text-primary daily-he">
                   <template v-for="(line, index) in block.lines" :key="block.offset + index">
                     <BookmarkRibbon v-if="isVerseBookmarked(section.index, block.offset + index)" />
                     <span
@@ -690,10 +640,10 @@ onUnmounted(() => {
                       }"
                     >
                       <span
-                        v-if="showVerseNumbers || block.label"
+                        v-if="numbersShown(block)"
                         class="text-xs align-super text-primary/60 select-none"
                       >
-                        {{ index + 1 }}&#8201;</span
+                        {{ verseNumber(section, block.offset + index, block.offset) }}&#8201;</span
                       >{{ line }}</span
                     >
                     <!-- Chnayim mikra : le verset se lit deux fois, on l'écrit deux fois -->
@@ -745,7 +695,8 @@ onUnmounted(() => {
                     />
                   </template>
                 </p>
-                <!-- Chnei mikra: and where it ends, for whoever has just read it. -->
+                <!-- Chnei mikra: the aliyah is checked off where it ends, as every
+                     other reading is marked at its end. -->
                 <AliyaCheck
                   v-if="block.label && aliyaChecks"
                   class="mt-4"
@@ -755,6 +706,16 @@ onUnmounted(() => {
                 />
               </template>
             </template>
+            <!-- The chapter is marked where it ends, with the cursor. -->
+            <ReadSlider
+              v-if="sectionMarks"
+              class="mt-6"
+              :done="readSet.has(section.index)"
+              :name="sectionLabel(section)"
+              :done-text="t('dailyReading.sectionRead')"
+              :label="`${sectionLabel(section)}, ${t('dailyReading.sectionMarkRead')}`"
+              @toggle="onToggleSection(section)"
+            />
           </div>
         </CollapseTransition>
       </section>

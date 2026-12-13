@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { PrayerName, PrayerNameGender, PrayerNameKind } from "../models/models";
 import AppModal from "./AppModal.vue";
 import AppSelect from "./AppSelect.vue";
+import SegmentedControl from "./SegmentedControl.vue";
 import AppIcon from "./icons/AppIcon.vue";
 import type { IconName } from "./icons/registry";
 import { prayerNameService } from "../services/prayerNameService";
@@ -88,10 +89,11 @@ const GENDERS: { gender: PrayerNameGender; labelKey: string }[] = [
   { gender: "male", labelKey: "perpetual.form.male" },
   { gender: "female", labelKey: "perpetual.form.female" },
 ];
-const KINDS: { kind: PrayerNameKind; icon: IconName; labelKey: string }[] = [
-  { kind: "refoua", icon: "heart", labelKey: "perpetual.names.refoua" },
-  { kind: "leilouy", icon: "candle", labelKey: "perpetual.names.leilouy" },
+const KINDS: { kind: PrayerNameKind; labelKey: string }[] = [
+  { kind: "refoua", labelKey: "perpetual.names.refoua" },
+  { kind: "leilouy", labelKey: "perpetual.names.leilouy" },
 ];
+const KIND_ICONS: Record<PrayerNameKind, IconName> = { refoua: "heart", leilouy: "candle" };
 
 const input = computed<PrayerNameInput>(() => ({
   gender: gender.value,
@@ -301,32 +303,17 @@ async function remove(): Promise<void> {
     isSaving.value = false;
   }
 }
-
-const segmentClass = (active: boolean) =>
-  active ? "bg-surface text-primary shadow-sm" : "text-text-secondary hover:text-text-primary";
 </script>
 
 <template>
   <AppModal
     :open="open"
-    labelledby="prayer-name-title"
+    :title="isEdit ? t('perpetual.form.editTitle') : t('perpetual.form.addTitle')"
+    :close-label="t('perpetual.form.close')"
+    header-class=""
     panel-class="modal-panel flex flex-col gap-5 animate-[scaleIn_0.3s_ease]"
     @close="emit('close')"
   >
-    <div class="flex items-center justify-between gap-3">
-      <h3 id="prayer-name-title" class="text-lg font-bold text-text-primary">
-        {{ isEdit ? t("perpetual.form.editTitle") : t("perpetual.form.addTitle") }}
-      </h3>
-      <button
-        type="button"
-        class="icon-btn -me-1.5"
-        :aria-label="t('perpetual.form.close')"
-        @click="emit('close')"
-      >
-        <AppIcon name="x" :size="18" />
-      </button>
-    </div>
-
     <p v-if="!isEdit" class="-mt-3 text-sm leading-relaxed text-text-secondary">
       {{ t("perpetual.form.intro") }}
     </p>
@@ -354,23 +341,13 @@ const segmentClass = (active: boolean) =>
         <span id="prayer-name-for" class="text-sm font-semibold text-text-secondary">
           {{ t("perpetual.form.for") }}
         </span>
-        <div
-          class="grid grid-cols-2 p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-          role="group"
-          aria-labelledby="prayer-name-for"
-        >
-          <button
-            v-for="option in GENDERS"
-            :key="option.gender"
-            type="button"
-            class="rounded-segment px-2 py-2.5 text-sm font-semibold transition-colors"
-            :class="segmentClass(gender === option.gender)"
-            :aria-pressed="gender === option.gender"
-            @click="gender = option.gender"
-          >
-            {{ t(option.labelKey) }}
-          </button>
-        </div>
+        <SegmentedControl
+          block
+          labelledby="prayer-name-for"
+          :options="GENDERS.map((option) => ({ id: option.gender, label: t(option.labelKey) }))"
+          :model-value="gender"
+          @update:model-value="(id: string) => (gender = id as PrayerNameGender)"
+        />
       </div>
 
       <div class="flex flex-col gap-1.5">
@@ -421,24 +398,20 @@ const segmentClass = (active: boolean) =>
         <span id="prayer-name-kind" class="text-sm font-semibold text-text-secondary">
           {{ t("perpetual.form.prayer") }}
         </span>
-        <div
-          class="grid grid-cols-2 p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-          role="group"
-          aria-labelledby="prayer-name-kind"
+        <SegmentedControl
+          block
+          labelledby="prayer-name-kind"
+          :options="KINDS.map((option) => ({ id: option.kind, label: t(option.labelKey) }))"
+          :model-value="kind"
+          @update:model-value="(id: string) => (kind = id as PrayerNameKind)"
         >
-          <button
-            v-for="option in KINDS"
-            :key="option.kind"
-            type="button"
-            class="rounded-segment px-1.5 py-2.5 inline-flex items-center justify-center gap-1.5 text-sm font-semibold transition-colors"
-            :class="segmentClass(kind === option.kind)"
-            :aria-pressed="kind === option.kind"
-            @click="kind = option.kind"
-          >
-            <AppIcon :name="option.icon" :size="15" />
-            {{ t(option.labelKey) }}
-          </button>
-        </div>
+          <template #option="{ option }">
+            <span class="inline-flex items-center justify-center gap-1.5">
+              <AppIcon :name="KIND_ICONS[option.id as PrayerNameKind]" :size="15" />
+              {{ option.label }}
+            </span>
+          </template>
+        </SegmentedControl>
       </div>
 
       <!-- Leilouy nichmat : la date du décès, si on la connaît, fait revenir le

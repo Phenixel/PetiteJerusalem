@@ -49,11 +49,16 @@ import {
 import { corpusOf } from "../../content/etudeTexts";
 import type { DayKey, TehilimCycleId } from "../../services/parcours/model";
 import { analyticsService } from "../../services/analyticsService";
+import { useToast } from "../../composables/useToast";
 import { haptic } from "../../services/haptics";
 import { SearchService } from "../../services/searchService";
 import { pageTitle, seoService } from "../../services/seoService";
 import { SITE_URL } from "../../config/site";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import FoldChevron from "../../components/icons/FoldChevron.vue";
+import ReadSlider from "../../components/ReadSlider.vue";
+import RollingNumber from "../../components/RollingNumber.vue";
+import SwapIcon from "../../components/icons/SwapIcon.vue";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import ProgressBar from "../../components/ProgressBar.vue";
 import ReadingEncadrement from "../../components/ReadingEncadrement.vue";
@@ -68,6 +73,7 @@ import StepText from "../../components/parcours/create/StepText.vue";
 import DailyReadingItem from "../Library/DailyReadingItem.vue";
 
 const { t } = useI18n();
+const toast = useToast();
 const store = useParcours();
 const views = useParcoursViews();
 const book = useDailyBook();
@@ -158,11 +164,21 @@ watch(
   { immediate: true },
 );
 
+/**
+ * Removed at a touch, without asking: the message that says so carries
+ * « Annuler » for a few seconds, which puts the text back as it was.
+ */
 function removeObjective(objective: DailyObjective): void {
+  const stored = store.data.value.objectives[objective.id];
   store.removeObjective(objective.id);
   analyticsService.capture("parcours_objective_removed", {
     kind: objective.kind,
     source: "daily_page",
+  });
+  if (!stored) return;
+  toast.undoable(t("common.removedNamed", { name: views.objectiveTitle(objective) }), () => {
+    store.saveObjective(stored);
+    analyticsService.capture("removal_undone", { what: "daily_objective" });
   });
 }
 
@@ -291,7 +307,7 @@ seoService.setMeta({
         :aria-expanded="editing"
         @click="editing = !editing"
       >
-        <AppIcon :name="editing ? 'check' : 'pencil'" :size="14" />
+        <SwapIcon :name="editing ? 'check' : 'pencil'" :size="14" />
         {{ editing ? t("parcours.daily.editDone") : t("parcours.daily.edit") }}
       </button>
       <ReadingSizeControl v-if="hasReading" class="ms-auto" />
@@ -352,7 +368,9 @@ seoService.setMeta({
             <span class="text-sm font-medium">
               {{ t("parcours.daily.progress", { done: doneCount, total: daily.length }) }}
             </span>
-            <span class="text-sm font-semibold text-primary">{{ percent }} %</span>
+            <span class="text-sm font-semibold text-primary"
+              ><RollingNumber :value="percent" /> %</span
+            >
           </div>
           <ProgressBar :value="percent" :label="name.title" />
         </template>
@@ -394,11 +412,10 @@ seoService.setMeta({
                   :aria-expanded="!collapsed.has(reading.key)"
                   @click="toggleCollapse(reading.key)"
                 >
-                  <AppIcon
-                    name="chevron-down"
+                  <FoldChevron
+                    :open="!collapsed.has(reading.key)"
                     :size="13"
-                    class="mt-1.5 text-text-secondary/60 transition-transform duration-200"
-                    :class="{ '-rotate-90': collapsed.has(reading.key) }"
+                    class="mt-1.5 text-text-secondary/60"
                   />
                   <span class="min-w-0">
                     <span class="block text-xs font-semibold text-primary">
@@ -445,18 +462,15 @@ seoService.setMeta({
                     @toggle-section="(i) => toggleSection(reading, i)"
                     @sections-loaded="(indexes) => sectionIndexes.set(reading.key, indexes)"
                   />
-                  <button
-                    type="button"
-                    class="mark-btn mt-4"
-                    :class="{ 'is-done': reading.done }"
-                    @click="toggleDone(reading)"
-                  >
-                    <AppIcon v-if="reading.done" name="circle-check" :size="15" />
-                    <span v-else class="mark-ring" />
-                    {{
-                      reading.done ? t("parcours.daily.readToday") : t("parcours.daily.markRead")
-                    }}
-                  </button>
+                  <ReadSlider
+                    class="mt-6"
+                    :done="reading.done"
+                    :name="
+                      reading.done ? t('parcours.daily.readToday') : t('parcours.daily.markRead')
+                    "
+                    :label="t('parcours.daily.markRead')"
+                    @toggle="toggleDone(reading)"
+                  />
                 </div>
               </CollapseTransition>
             </article>
@@ -517,25 +531,6 @@ seoService.setMeta({
 .remove-btn:hover {
   background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
   color: var(--color-text-primary);
-}
-.mark-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-.mark-btn:hover,
-.mark-btn.is-done {
-  color: var(--color-primary);
-}
-.mark-ring {
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-pill);
 }
 .sections-chip {
   padding: 2px 8px;

@@ -210,6 +210,17 @@ export function refreshOnTable(text: TableText | null): void {
   if (!same) placeOnTable(text);
 }
 
+/**
+ * Puts back, at the place it had, a text that `removeFromTable` has just
+ * taken off (« Annuler »). Without effect if it has come back since, or if
+ * the table has filled up meanwhile.
+ */
+export function restoreOnTable(text: TableText, index: number): void {
+  if (indexOf(text.key) !== -1 || texts.value.length >= MAX_TABLE_TEXTS) return;
+  texts.value.splice(Math.min(Math.max(index, 0), texts.value.length), 0, text);
+  save(texts.value);
+}
+
 export function removeFromTable(key: string): void {
   const index = indexOf(key);
   if (index !== -1) texts.value.splice(index, 1);

@@ -184,14 +184,11 @@ onUnmounted(() => {
       <!-- Pages de compte : la garde de route a déjà vérifié la connexion,
            l'attente ne dure que le temps de relire l'utilisateur. -->
       <template v-else-if="needsAccount">
-        <div
-          v-if="isLoading || !currentUser"
-          class="flex justify-center py-12 text-text-secondary"
-          aria-busy="true"
-        >
-          <div
-            class="h-8 w-8 animate-spin rounded-full border-4 border-primary/30 border-t-primary"
-          ></div>
+        <div v-if="isLoading || !currentUser" class="skeleton space-y-4" aria-busy="true">
+          <div v-for="n in 3" :key="n" class="space-y-2">
+            <div class="h-4 w-28 rounded bg-black/10 dark:bg-white/10"></div>
+            <div class="h-11 rounded-btn bg-black/10 dark:bg-white/10"></div>
+          </div>
         </div>
         <UserInfoForm
           v-else-if="section === 'account'"

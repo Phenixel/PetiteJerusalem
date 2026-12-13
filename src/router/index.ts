@@ -3,18 +3,12 @@ import routes from "./routes";
 import { authService } from "../services/authService";
 import { isAdminEmail } from "../config/admin";
 import { isNativeApp } from "../composables/useNativeApp";
-import { DEFAULT_SEO_LOCALE, isSectionPath, localeOfPath } from "../content/seoLocales";
+import { DEFAULT_SEO_LOCALE, localeOfPath } from "../content/seoLocales";
 import { applyLocale, type SupportedLocale } from "../i18n";
 import { waitUntilPositionReachable } from "./scrollRestoration";
 import { hasTableRestore } from "../composables/useReadingTable";
-
-/**
- * App native : pages posées en surcouche au-dessus de la page en cours
- * (App.vue). Les horaires et le calendrier ont une adresse par langue : la
- * reconnaissance passe par la table des sections, pas par le chemin français.
- */
-const isOverlayPath = (path: string) =>
-  isSectionPath(path, "horaires") || isSectionPath(path, "calendrier");
+import { isOverlayPath, pageSheetKeptPage, trackPageSheet } from "./pageSheet";
+import { trackBookOpening } from "./bookOpening";
 
 // Numéro de la dernière navigation : les deux branches différées du
 // scrollBehavior ne posent leur défilement que si aucune navigation n'est
@@ -29,6 +23,11 @@ const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     const navigation = ++lastNavigation;
     const stale = () => navigation !== lastNavigation;
+
+    // Native app: the times opened as a window over the page, switched to
+    // their calendar inside it, or closed back onto that page. The page of
+    // the main view has not changed: its scrolling stays where it is.
+    if (pageSheetKeptPage()) return false;
 
     // App native : les horaires s'ouvrent au-dessus de la page en cours
     // (transition d'App.vue) ; la remise à zéro du défilement attend la fin
@@ -64,6 +63,11 @@ const router = createRouter({
     return { top: 0 };
   },
 });
+
+// Registered first: the hooks of App.vue read what it has just decided.
+trackPageSheet(router);
+// A book of the shelf opens from its cover and folds back into it.
+trackBookOpening(router);
 
 // Une URL préfixée (/en/…, /he/…) impose sa langue : c'est elle qui a été
 // indexée, et un visiteur venu d'un moteur doit voir la page dans la langue

@@ -489,6 +489,21 @@ describe("forme de la page", () => {
     expect(page.getAttribute("aria-pressed")).toBe("true");
     expect(hebreu.getAttribute("aria-pressed")).toBe("false");
     expect(phonetique.getAttribute("aria-pressed")).toBe("false");
+    // The mode already taken does nothing when touched again (SegmentedControl).
+    page.click();
+    expect(choisie).not.toHaveBeenCalled();
+  });
+
+  it("passe à la forme de la page quand on la touche", async () => {
+    const choisie = vi.fn();
+    const { host } = await ouvre({
+      phonetic: false,
+      pageForm: "scroll",
+      pageFormActive: false,
+      "onUpdate:pageFormActive": choisie,
+    });
+    const [hebreu, page] = modes(host);
+    expect(hebreu.getAttribute("aria-pressed")).toBe("true");
     page.click();
     expect(choisie).toHaveBeenCalledWith(true);
   });

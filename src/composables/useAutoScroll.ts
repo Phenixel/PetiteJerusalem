@@ -460,7 +460,7 @@ function step(now: number): void {
   }
 }
 
-/** Lance le défilement (le double appui sur le texte, seule porte d'entrée). */
+/** Starts the scrolling (the double tap on the text, or the quick settings). */
 function startAutoScroll(): void {
   if (!enabled.value || running.value || typeof window === "undefined") return;
   // Rien à faire défiler (page courte, ou déjà tout en bas).
@@ -586,6 +586,17 @@ export function setAutoScrollSpeed(id: AutoScrollSpeedId): void {
 function toggleAutoScroll(): void {
   if (running.value) stopAutoScroll("user");
   else startAutoScroll();
+}
+
+/**
+ * The quick settings of a reading page (ReadingQuickSettings): the scrolling
+ * starts from there too, and stops if it was running. Asking for it turns
+ * the double tap on, for whoever had turned it off: they have just said they
+ * want the text to scroll.
+ */
+export function toggleAutoScrollFromQuickSettings(): void {
+  if (!running.value) setAutoScrollEnabled(true);
+  toggleAutoScroll();
 }
 
 /**

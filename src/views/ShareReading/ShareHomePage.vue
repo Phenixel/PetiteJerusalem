@@ -31,7 +31,7 @@ import { searchItems } from "../../services/fuzzySearch";
 import { isNativeApp } from "../../composables/useNativeApp";
 import PageTabs from "../../components/PageTabs.vue";
 import { STUDY_TABS } from "../../config/pageTabs";
-import { liveValue } from "../../composables/liveInput";
+import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import { useSessionEditing, type SessionEditData } from "../../composables/useSessionEditing";
 import { SITE_URL } from "../../config/site";
 import { APP_SITE_URL } from "../../config/environment";
@@ -461,28 +461,12 @@ const handleCreateClick = () => {
 
       <!-- Recherche et filtres -->
       <div v-if="sessions.length > 0" class="flex flex-col md:flex-row gap-3 mb-10 md:items-center">
-        <div class="relative flex-1 max-w-md">
-          <AppIcon
-            name="search"
-            :size="16"
-            class="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary/70 pointer-events-none"
-          />
-          <input
-            :value="searchTerm"
-            @input="searchTerm = liveValue($event)"
-            type="text"
-            :placeholder="t('shareReading.searchPlaceholder')"
-            class="field !pl-11"
-          />
-          <button
-            v-if="searchTerm"
-            @click="searchTerm = ''"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary/70 hover:text-text-primary transition-colors"
-            :aria-label="t('shareReading.clearFilters')"
-          >
-            <AppIcon name="x" :size="14" />
-          </button>
-        </div>
+        <CatalogSearchField
+          v-model:term="searchTerm"
+          bare
+          class="flex-1 max-w-md"
+          :placeholder="t('shareReading.searchPlaceholder')"
+        />
         <div class="flex flex-wrap gap-2">
           <button
             class="chip transition-colors"
@@ -511,18 +495,26 @@ const handleCreateClick = () => {
         </div>
       </div>
 
-      <!-- État de chargement -->
-      <div v-if="isLoading" class="absolute inset-0 flex flex-col items-center justify-center z-10">
-        <div
-          class="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4"
-        ></div>
-        <p class="text-text-secondary font-medium">
-          {{ t("shareReading.loadingSessions") }}
-        </p>
+      <!-- First load: gray shapes stand where the session cards will be.
+           The ring and its text used to sit over the "no session yet"
+           message, which showed under them for the time of the load. A
+           reload (the retry button) keeps the list it has. -->
+      <div v-if="isLoading && sessions.length === 0" aria-busy="true">
+        <p class="sr-only" role="status">{{ t("shareReading.loadingSessions") }}</p>
+        <div class="skeleton" aria-hidden="true">
+          <div class="mb-6 h-8 w-56 max-w-full rounded-lg bg-black/10 dark:bg-white/10"></div>
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div
+              v-for="n in 3"
+              :key="n"
+              class="h-44 rounded-card bg-black/10 dark:bg-white/10"
+            ></div>
+          </div>
+        </div>
       </div>
 
-      <!-- État d'erreur -->
-      <div v-if="error" class="flex flex-col items-center justify-center py-16 text-center">
+      <!-- Error state -->
+      <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
         <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
         <p class="text-text-primary font-medium mb-6">{{ error }}</p>
         <button @click="loadSessions" class="btn btn-soft">

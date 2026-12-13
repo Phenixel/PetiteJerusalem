@@ -8,7 +8,7 @@
  *
  * Each psalm is marked read right where it is read, and the list on the side
  * (at the top on a phone) checks them off without scrolling: what is checked
- * is the reservation itself, as with the switch of the chain's list. Nothing
+ * is the reservation itself, as with the ring of the chain's list. Nothing
  * goes to Mon parcours. See services/sessionBatchReading.ts.
  *
  * A psalm picked on the perpetual chain holds its slot for an hour: while
@@ -32,7 +32,6 @@ import { encadrementBounds } from "../../services/encadrementService";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
 import { SearchService } from "../../services/searchService";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import { pageTitle, seoService } from "../../services/seoService";
 import { SITE_URL } from "../../config/site";
 import { useToast } from "../../composables/useToast";
@@ -42,6 +41,10 @@ import { useKeepAwake } from "../../composables/useKeepAwake";
 import { useEntriesTranslation } from "../../composables/useEntriesTranslation";
 import { anchorToElement } from "../../composables/scrollAnchor";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import CheckRing from "../../components/CheckRing.vue";
+import FoldChevron from "../../components/icons/FoldChevron.vue";
+import ReadSlider from "../../components/ReadSlider.vue";
+import RollingNumber from "../../components/RollingNumber.vue";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import ProgressBar from "../../components/ProgressBar.vue";
 import ReadingEncadrement from "../../components/ReadingEncadrement.vue";
@@ -127,7 +130,6 @@ async function toggleDone(reading: BatchReading, source: "text" | "list"): Promi
   const previous = reservation.isCompleted;
   const done = !previous;
   reservation.isCompleted = done;
-  haptic(done ? "done" : "undo");
   setCollapsed(key, done);
   if (done && source === "text") anchorToElement(articles.get(key) ?? null);
   const finished = done && allDone.value;
@@ -263,14 +265,21 @@ onUnmounted(() => {
       {{ session?.name ?? t("sessionReading.backToSession") }}
     </RouterLink>
 
-    <div
-      v-if="isLoading && !session"
-      class="flex flex-col items-center justify-center py-16 text-text-secondary"
-    >
-      <div
-        class="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-primary/30 border-t-primary"
-      ></div>
-      <p class="animate-pulse font-medium">{{ t("detailSession.loadingSession") }}</p>
+    <!-- First load: gray shapes where the title, the count and the first
+         psalm will be (`.skeleton` waits before it shows), the sentence kept
+         for screen readers. -->
+    <div v-if="isLoading && !session" aria-busy="true">
+      <p class="sr-only" role="status">{{ t("detailSession.loadingSession") }}</p>
+      <div class="skeleton" aria-hidden="true">
+        <div class="mb-6 h-9 w-48 max-w-full rounded-lg bg-black/10 dark:bg-white/10"></div>
+        <div class="mb-8 h-16 rounded-card bg-black/10 dark:bg-white/10"></div>
+        <div class="mb-3 h-5 w-40 rounded bg-black/10 dark:bg-white/10"></div>
+        <div class="space-y-3">
+          <div class="h-5 w-full rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-5 w-5/6 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-5 w-2/3 rounded bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
     </div>
 
     <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
@@ -315,24 +324,22 @@ onUnmounted(() => {
                 <span class="text-sm font-medium">
                   {{ t("sessionReading.progress", { done: doneCount, total: readings.length }) }}
                 </span>
-                <span class="text-sm font-semibold text-primary">{{ percent }} %</span>
+                <span class="text-sm font-semibold text-primary"
+                  ><RollingNumber :value="percent" /> %</span
+                >
               </div>
               <ProgressBar :value="percent" :label="t('sessionReading.title')" />
             </template>
 
             <ul class="mt-4 divide-y divide-line">
               <li v-for="reading in readings" :key="keyOf(reading)" class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="check-btn"
-                  :class="{ 'is-done': reading.reservation.isCompleted }"
-                  :aria-pressed="reading.reservation.isCompleted"
-                  :aria-label="t('sessionReading.markReadNamed', { name: titleOf(reading) })"
-                  @click="toggleDone(reading, 'list')"
-                >
-                  <AppIcon v-if="reading.reservation.isCompleted" name="circle-check" :size="20" />
-                  <span v-else class="check-ring" />
-                </button>
+                <CheckRing
+                  :checked="reading.reservation.isCompleted"
+                  :label="t('sessionReading.markReadNamed', { name: titleOf(reading) })"
+                  :target="40"
+                  :size="20"
+                  @toggle="toggleDone(reading, 'list')"
+                />
                 <button
                   type="button"
                   class="min-h-11 min-w-0 flex-1 truncate text-start text-[15px] font-semibold hover:text-primary"
@@ -371,11 +378,10 @@ onUnmounted(() => {
                   :aria-expanded="!collapsed.has(keyOf(reading))"
                   @click="toggleCollapse(keyOf(reading))"
                 >
-                  <AppIcon
-                    name="chevron-down"
+                  <FoldChevron
+                    :open="!collapsed.has(keyOf(reading))"
                     :size="13"
-                    class="mt-1.5 text-text-secondary/60 transition-transform duration-200"
-                    :class="{ '-rotate-90': collapsed.has(keyOf(reading)) }"
+                    class="mt-1.5 text-text-secondary/60"
                   />
                   <span class="min-w-0">
                     <span class="block text-xs font-semibold text-primary">
@@ -399,24 +405,17 @@ onUnmounted(() => {
               <CollapseTransition>
                 <div v-show="!collapsed.has(keyOf(reading))">
                   <DailyReadingItem :entry="reading.entry" source="session_batch_reading" />
-                  <button
-                    type="button"
-                    class="mark-btn mt-4"
-                    :class="{ 'is-done': reading.reservation.isCompleted }"
-                    @click="toggleDone(reading, 'text')"
-                  >
-                    <AppIcon
-                      v-if="reading.reservation.isCompleted"
-                      name="circle-check"
-                      :size="15"
-                    />
-                    <span v-else class="mark-ring" />
-                    {{
+                  <ReadSlider
+                    class="mt-6"
+                    :done="reading.reservation.isCompleted"
+                    :name="
                       reading.reservation.isCompleted
-                        ? t("sessionReading.read")
-                        : t("sessionReading.markRead")
-                    }}
-                  </button>
+                        ? t('sessionReading.read')
+                        : t('sessionReading.markRead')
+                    "
+                    :label="t('sessionReading.markRead')"
+                    @toggle="toggleDone(reading, 'text')"
+                  />
                 </div>
               </CollapseTransition>
             </article>
@@ -443,44 +442,3 @@ onUnmounted(() => {
     </template>
   </main>
 </template>
-
-<style scoped>
-.check-btn {
-  display: grid;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  color: var(--color-text-secondary);
-}
-.check-btn:hover,
-.check-btn.is-done {
-  color: var(--color-primary);
-}
-.check-ring {
-  width: 18px;
-  height: 18px;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-pill);
-}
-.mark-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-.mark-btn:hover,
-.mark-btn.is-done {
-  color: var(--color-primary);
-}
-.mark-ring {
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-pill);
-}
-</style>

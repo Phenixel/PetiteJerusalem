@@ -88,7 +88,7 @@ function reply(): void {
 
 <template>
   <main class="mx-auto w-full max-w-3xl px-6 py-12">
-    <div v-if="status === 'loading'" class="card h-48 animate-pulse"></div>
+    <div v-if="status === 'loading'" class="card h-48 skeleton"></div>
 
     <p v-else-if="status === 'error'" class="card p-8 text-center text-text-secondary">
       <AppIcon name="alert-circle" :size="20" class="mx-auto mb-3" />

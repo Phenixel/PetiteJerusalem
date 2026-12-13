@@ -278,7 +278,6 @@ onBeforeUnmount(() => {
       </div>
       <header class="commentary-head" :class="{ 'has-nav': showNav }">
         <div class="min-w-0">
-          <p class="commentary-title">{{ t("textReading.commentaries.title") }}</p>
           <p class="commentary-place">{{ place }}</p>
         </div>
         <button
@@ -287,7 +286,7 @@ onBeforeUnmount(() => {
           :aria-label="t('common.close')"
           @click="emit('close')"
         >
-          <AppIcon name="x" :size="16" />
+          <AppIcon name="x" :size="18" />
         </button>
       </header>
       <!-- Several commentators: one tab each, to go from one to the other. -->
@@ -314,9 +313,18 @@ onBeforeUnmount(() => {
     </template>
 
     <div ref="body" class="commentary-body">
-      <p v-if="state === 'loading' || state === 'idle'" class="commentary-note">
-        {{ t("textReading.commentaries.loading") }}
-      </p>
+      <!-- Loading: gray shapes where a commentator's name and its first
+           lines will be (`.skeleton` waits before it shows), the sentence
+           kept for screen readers. -->
+      <div v-if="state === 'loading' || state === 'idle'" aria-busy="true">
+        <p class="sr-only" role="status">{{ t("textReading.commentaries.loading") }}</p>
+        <div class="skeleton space-y-3" aria-hidden="true">
+          <div class="h-5 w-24 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-full rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-11/12 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-2/3 rounded bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
       <p v-else-if="state === 'error'" class="commentary-note">
         {{ t("textReading.commentaries.error") }}
       </p>
@@ -333,10 +341,10 @@ onBeforeUnmount(() => {
         >
           <h3 class="commentary-source">
             {{ t(COMMENTARY_LABELS[group.source]) }}
-            <span class="commentary-count">{{ group.comments.length }}</span>
           </h3>
           <div v-for="(comment, i) in group.comments" :key="i" class="commentary-item">
             <p dir="rtl" class="commentary-text font-hebrew">
+              <span v-if="comment.n" class="commentary-number">{{ comment.n }}</span>
               <b v-if="comment.lead" class="commentary-lead">{{ comment.lead }}</b>
               {{ comment.text }}
             </p>
@@ -434,14 +442,8 @@ onBeforeUnmount(() => {
   padding-top: 0.9rem;
 }
 
-/* A group label, in lowercase (docs/design.md, « What we do not use »); the
-   place, what the panel is open on, comes first in the eye. */
-.commentary-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-primary);
-}
-
+/* The place, what the panel is open on, is the head's only line: the sheet
+   needs no "Comments" above it (its accessible label keeps the word). */
 .commentary-place {
   margin-top: 0.1rem;
   font-size: 1rem;
@@ -543,13 +545,6 @@ onBeforeUnmount(() => {
   color: var(--color-text-primary);
 }
 
-.commentary-count {
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
-}
-
 /* One comment (a dibbour hamat'hil and what follows), then a fine rule
    before the next: a long Rashi no longer reads as a single block. */
 .commentary-item {
@@ -579,6 +574,17 @@ onBeforeUnmount(() => {
 .commentary-lead {
   font-weight: 700;
   color: var(--color-primary);
+}
+
+/* The comment's own number (seif katan), written like a verse number in the
+   reader: the same small figure, in the theme color. */
+.commentary-number {
+  margin-inline-end: 0.4em;
+  font-family: var(--font-sans);
+  font-size: max(0.75rem, 0.55em);
+  font-weight: 600;
+  color: var(--color-primary);
+  user-select: none;
 }
 
 /* The translation under its comment: the reading font, one step below the

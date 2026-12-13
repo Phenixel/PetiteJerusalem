@@ -33,12 +33,13 @@ let feastDownload: Promise<void> | null = null;
  *
  * Les textes gardent leur adresse sous /bibliotheque : elle est publiée.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import { useToast } from "../composables/useToast";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../components/icons/AppIcon.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
 import CardArt, { type CardArtSpec } from "../components/CardArt.vue";
-import DoneCue from "../components/sidour/DoneCue.vue";
+import SwipeCue from "../components/SwipeCue.vue";
 import SidourLine from "../components/sidour/SidourLine.vue";
 import KotelCompass from "../components/KotelCompass.vue";
 import NaanouimCompass from "../components/NaanouimCompass.vue";
@@ -48,7 +49,7 @@ import { openNaanouimCompass } from "../composables/useNaanouimCompass";
 import { openTefilinMirror } from "../composables/useTefilinMirror";
 import { useNow } from "../composables/useNow";
 import { useOfficesDone } from "../composables/useOfficesDone";
-import { dragStyle, useSwipe } from "../composables/useSwipe";
+import { dragStyle, MARK_SWIPE_THRESHOLD, swipeCue, useSwipe } from "../composables/useSwipe";
 import { useSearchTracking } from "../composables/useSearchTracking";
 import { noteSwipe, useSwipeHint } from "../composables/useSwipeHint";
 import { useZmanimLocation } from "../composables/useZmanimLocation";
@@ -86,6 +87,7 @@ import { pageTitle, seoService } from "../services/seoService";
 import { SITE_URL } from "../config/site";
 
 const { t, locale } = useI18n();
+const toast = useToast();
 const now = useNow();
 const { place } = useZmanimLocation();
 const placeLabel = useZmanimPlaceLabel(place);
@@ -255,20 +257,18 @@ const moonLine = computed(() => {
 // As on the home page stack: swiped right past the threshold, the service
 // (the moon, the bedtime Chema) is said, and the card goes to what is said
 // next, or leaves. A holiday text is not swiped.
-const SWIPE_THRESHOLD = 110;
 const swipeable = computed(() => {
   const kind = hero.value?.kind;
   return kind === "tefila" || kind === "halevana" || kind === "chema";
 });
 
-/** The last thing said by a swipe, the time to undo it. */
-const lastSaid = ref<{ name: string; undo: () => void } | null>(null);
-let lastSaidTimer: ReturnType<typeof setTimeout> | undefined;
-
+/**
+ * What a swipe has just marked can be taken back: the message that says so
+ * carries « Annuler » for a few seconds, as everywhere a gesture acts
+ * without asking (useToast, `undoable`).
+ */
 function remember(name: string, undo: () => void): void {
-  clearTimeout(lastSaidTimer);
-  lastSaid.value = { name, undo };
-  lastSaidTimer = setTimeout(() => (lastSaid.value = null), 8000);
+  toast.undoable(t("sidour.said.done", { name }), undo);
 }
 
 function markHero(): void {
@@ -324,17 +324,9 @@ function sayMoon(): void {
   haptic("done");
 }
 
-function undoSaid(): void {
-  lastSaid.value?.undo();
-  lastSaid.value = null;
-  haptic("undo");
-}
-
-onUnmounted(() => clearTimeout(lastSaidTimer));
-
 const swipe = useSwipe({
   x: true,
-  threshold: SWIPE_THRESHOLD,
+  threshold: MARK_SWIPE_THRESHOLD,
   onSwipe: (direction) => {
     if (direction === "right" && swipeable.value) markHero();
   },
@@ -347,9 +339,8 @@ const showsHint = computed(() => hinting.value && swipeable.value && !swipe.drag
 
 /** What the gesture will do, attached to the card's left edge (as in the stack). */
 const heroCue = computed(() => {
-  if (!swipe.dragging.value || swipe.axis.value !== "x" || swipe.dx.value <= 0) return null;
-  const strength = Math.min(1, swipe.dx.value / SWIPE_THRESHOLD);
-  return { strength, armed: strength >= 1 };
+  if (!swipe.dragging.value || swipe.axis.value !== "x") return null;
+  return swipeCue(swipe.dx.value);
 });
 
 // --- Les outils ---------------------------------------------------------------
@@ -516,19 +507,11 @@ onMounted(() => {
             </span>
           </span>
           <!-- What the gesture will do, coming out from under the left edge. -->
-          <DoneCue v-if="heroCue" :strength="heroCue.strength" :armed="heroCue.armed" />
-          <DoneCue v-else-if="showsHint" :strength="1" :armed="false" hint />
+          <SwipeCue v-if="heroCue" :strength="heroCue.strength" :armed="heroCue.armed" />
+          <SwipeCue v-else-if="showsHint" :strength="1" :armed="false" hint />
         </RouterLink>
       </Transition>
     </div>
-
-    <!-- Just said, by a swipe: the time to undo it. -->
-    <p v-if="lastSaid" class="mt-2 flex items-center justify-center gap-2 text-sm" role="status">
-      <span class="text-text-secondary">{{ t("sidour.said.done", { name: lastSaid.name }) }}</span>
-      <button type="button" class="font-bold text-primary" @click="undoSaid">
-        {{ t("sidour.said.undo") }}
-      </button>
-    </p>
 
     <!-- One line below, at most, and only on an occasion's evening; then the
          moon on its nights. Like every highlighted line, each carries its
@@ -707,7 +690,7 @@ onMounted(() => {
 /* Said: the card flies off to the right, the next one rises in its place. */
 .sidour-next-leave-active {
   transition:
-    transform 0.28s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.28s var(--ease-exit),
     opacity 0.28s ease-in;
 }
 .sidour-next-leave-to {
@@ -780,10 +763,6 @@ onMounted(() => {
 }
 .sidour-tool:active {
   transform: scale(0.97);
-}
-.sidour-tool:focus-visible {
-  outline: 2px solid var(--color-secondary);
-  outline-offset: 2px;
 }
 
 /* Au survol, le dessin s'anime : l'aiguille de la boussole cherche son cap,

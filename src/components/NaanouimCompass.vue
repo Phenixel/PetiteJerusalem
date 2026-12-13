@@ -109,17 +109,13 @@ watch(
 </script>
 
 <template>
-  <AppModal :open="naanouimCompassOpen" :label="t('textReading.naanouim.title')" @close="close">
+  <AppModal
+    :open="naanouimCompassOpen"
+    :title="t('textReading.naanouim.title')"
+    header-class="mb-4"
+    @close="close"
+  >
     <template v-if="naanouimCompassOpen">
-      <div class="flex items-center justify-between gap-3 mb-4">
-        <h3 class="text-lg font-bold text-text-primary flex items-center gap-2">
-          {{ t("textReading.naanouim.title") }}
-        </h3>
-        <button type="button" class="icon-btn" :aria-label="t('common.close')" @click="close">
-          <AppIcon name="x" :size="18" />
-        </button>
-      </div>
-
       <p class="text-sm text-text-secondary leading-relaxed">
         {{ t("textReading.naanouim.intro") }}
       </p>

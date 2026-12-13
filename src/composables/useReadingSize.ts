@@ -17,6 +17,7 @@ import { ref, computed, onBeforeUnmount, onMounted, type ComputedRef, type Ref }
  * A− / A+ and the pinch drive whichever one is on screen
  * (useReadingSizeControl).
  */
+import { holdReadingPlace } from "./readingPlace";
 import { analyticsService } from "../services/analyticsService";
 import { devicePreference } from "../services/devicePreference";
 
@@ -44,6 +45,8 @@ function readingSizeSetting(
   scales: readonly number[],
   defaultLevel: number,
   formOf: () => SizedForm,
+  /** Runs just before the size changes, while the page is still as it was. */
+  beforeChange?: () => void,
 ): () => ReadingSize {
   /** What a level read from storage is worth: a step of the table, or nothing. */
   function parseLevel(value: string | null): number | null {
@@ -97,12 +100,14 @@ function readingSizeSetting(
 
   function increase() {
     if (!canIncrease.value) return;
+    beforeChange?.();
     level.value++;
     changed("increase");
   }
 
   function decrease() {
     if (!canDecrease.value) return;
+    beforeChange?.();
     level.value--;
     changed("decrease");
   }
@@ -118,6 +123,13 @@ function readingSizeSetting(
 
 /** The text of every reading page. */
 export const READING_SCALES = [0.85, 1, 1.15, 1.35, 1.6] as const;
+
+/**
+ * How long the text takes to go from one size to the next: `--motion-slow`,
+ * the transition of `.reading-scaled` in main.css, and a few frames more.
+ * The line being read is held in place for that time (readingPlace.ts).
+ */
+export const READING_SIZE_CHANGE_MS = 360 + 60;
 
 /**
  * The form of the page: the page as a whole, from its ordinary width (`1`,
@@ -138,6 +150,7 @@ export const useReadingSize = readingSizeSetting(
   READING_SCALES,
   1,
   () => "text",
+  () => holdReadingPlace(READING_SIZE_CHANGE_MS),
 );
 
 export const usePageFormSize = readingSizeSetting(

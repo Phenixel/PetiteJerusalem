@@ -14,6 +14,7 @@ import { computed, reactive, watch } from "vue";
 import { shouldPlayShelfIntro } from "../composables/useShelfIntro";
 import { prefersLessMotion } from "../composables/useMotion";
 import { bindingOf } from "../config/bindings";
+import { bookTouched } from "../router/bookOpening";
 
 export interface ShelfBook {
   /** Identifiant de corpus (tehilim, michna, talmud, tanakh, moussar, sidour…). */
@@ -85,6 +86,18 @@ const emit = defineEmits<{ (e: "open", corpus: string): void }>();
 const idOf = (book: ShelfBook): string => book.id ?? book.corpus;
 
 /**
+ * The page opens from the cover that was touched, and folds back into it
+ * (router/bookOpening). A click that opens another tab leaves this page as
+ * it is: nothing to open from.
+ */
+function onOpen(event: MouseEvent, book: ShelfBook): void {
+  emit("open", book.corpus);
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    return;
+  bookTouched(event.currentTarget as HTMLElement, idOf(book));
+}
+
+/**
  * The title on the cover, on one line while it fits (the library's sections:
  * « Tehilim », « Halakha »), otherwise over two or three (a text pinned to the
  * home page: « Chema al Hamita »), smaller when a word alone is too long.
@@ -140,7 +153,8 @@ const rows = computed(() => {
           :style="{ '--i': startIndex + index, '--binding': bindingOf(book.corpus) }"
           role="listitem"
           :aria-label="book.ariaLabel ?? book.label"
-          @click="emit('open', book.corpus)"
+          :data-book="idOf(book)"
+          @click="onOpen($event, book)"
         >
           <span class="book-rise">
             <span class="book-lift">

@@ -27,6 +27,15 @@ if (isNativeApp) {
   document.documentElement.classList.add("native-app");
 }
 
+// A pressed style (`:active`: the button or card that sinks, the row that
+// tints under the finger) needs a touch listener somewhere on the page for
+// WebKit on iOS to apply it; an empty one is enough. A precaution: not
+// measured on a device for this app, it is the long-standing behavior of
+// Safari on iPhone. Passive, so it never delays scrolling.
+if (typeof document !== "undefined") {
+  document.addEventListener("touchstart", () => {}, { passive: true });
+}
+
 // Après un déploiement, les chunks lazy-loadés changent de hash : un onglet
 // resté ouvert sur l'ancienne version obtient un 404 en naviguant (« Failed to
 // fetch dynamically imported module ») et la navigation échoue, page blanche à

@@ -7,6 +7,7 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 import { ENV } from './scripts/lib/environments.mjs'
+import { hoverForMouse } from './scripts/lib/hoverForMouse.mjs'
 
 /**
  * Version applicative figée dans le bundle (super propriété PostHog
@@ -88,6 +89,14 @@ export default defineConfig({
     tailwindcss(),
     appVersionManifest(appVersion),
   ],
+  // A hover is the mouse's: every `:hover` rule of our styles is kept for
+  // pointers that hover, and given to the finger as a press that goes out
+  // (scripts/lib/hoverForMouse.mjs; docs/design.md, "A hover is the mouse's").
+  css: {
+    postcss: {
+      plugins: [hoverForMouse()],
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

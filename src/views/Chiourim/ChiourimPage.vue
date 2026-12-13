@@ -18,7 +18,7 @@ import ChiourCover from "../../components/chiourim/ChiourCover.vue";
 import { inProgressSlugs } from "../../services/listeningProgress";
 import { seoService } from "../../services/seoService";
 import { isNativeApp } from "../../composables/useNativeApp";
-import { liveValue } from "../../composables/liveInput";
+import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import { useSearchMode } from "../../composables/useSearchMode";
 import { analyticsService } from "../../services/analyticsService";
 import { SITE_URL } from "../../config/site";
@@ -298,28 +298,12 @@ onMounted(() => {
       :class="isNativeApp ? 'app-sticky-search' : ''"
       class="mx-auto mb-3 flex max-w-2xl items-center gap-2 animate-[fadeIn_0.5s_ease]"
     >
-      <div class="relative min-w-0 flex-1">
-        <AppIcon
-          name="search"
-          :size="16"
-          class="absolute start-4 top-1/2 -translate-y-1/2 text-text-secondary/70 pointer-events-none"
-        />
-        <input
-          :value="searchTerm"
-          @input="searchTerm = liveValue($event)"
-          type="text"
-          :placeholder="t('chiourim.searchPlaceholder')"
-          class="field !ps-11 !pe-10"
-        />
-        <button
-          v-if="searchTerm"
-          @click="searchTerm = ''"
-          class="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary/70 hover:text-text-primary transition-colors"
-          :aria-label="t('chiourim.clearSearch')"
-        >
-          <AppIcon name="x" :size="14" />
-        </button>
-      </div>
+      <CatalogSearchField
+        v-model:term="searchTerm"
+        bare
+        class="min-w-0 flex-1"
+        :placeholder="t('chiourim.searchPlaceholder')"
+      />
       <button
         type="button"
         class="filters-btn"
@@ -421,7 +405,7 @@ onMounted(() => {
     <div :class="isNativeApp ? 'mb-6' : 'mb-10'"></div>
 
     <!-- Chargement -->
-    <div v-if="isLoading" class="animate-pulse space-y-10" aria-hidden="true">
+    <div v-if="isLoading" class="skeleton space-y-10" aria-hidden="true">
       <div>
         <div class="mb-4 h-7 w-40 rounded-lg bg-black/10 dark:bg-white/10"></div>
         <div class="flex gap-4 overflow-hidden">

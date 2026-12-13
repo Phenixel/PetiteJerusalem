@@ -13,7 +13,7 @@ import type { TextBlock } from "../services/textService";
 import { useReadingSize } from "../composables/useReadingSize";
 import LiturgyText from "../views/TextReading/LiturgyText.vue";
 import CollapseTransition from "./CollapseTransition.vue";
-import AppIcon from "./icons/AppIcon.vue";
+import FoldChevron from "./icons/FoldChevron.vue";
 
 defineProps<{
   blocks: TextBlock[];
@@ -44,16 +44,13 @@ const notBookmarked = () => false;
       @click="open = !open"
     >
       <span class="text-sm font-semibold text-text-secondary">{{ title }}</span>
-      <AppIcon
-        :name="open ? 'chevron-up' : 'chevron-down'"
-        :size="16"
-        class="flex-shrink-0 text-text-secondary"
-      />
+      <FoldChevron :open="open" :size="16" class="text-text-secondary" />
     </button>
 
     <CollapseTransition>
       <div v-show="open" class="px-4 pb-4">
         <LiturgyText
+          class="reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           :blocks="blocks"
           :show-phonetic="!!showPhonetic"
