@@ -120,4 +120,11 @@ describe("the measures everything else reads", () => {
     );
     expect(offenders).toEqual([]);
   });
+
+  it("the page that takes the whole screen keeps what it holds out of the column", () => {
+    // The bookmarks' dark room covers the tabs; its content stops at the rail.
+    const page = read("src/views/Library/BookmarksPage.vue");
+    expect(page).toContain("padding-left: var(--edge-left);");
+    expect(page).toContain("padding-right: var(--edge-right);");
+  });
 });

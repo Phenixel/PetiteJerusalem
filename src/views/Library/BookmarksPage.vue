@@ -195,6 +195,10 @@ onMounted(() => {
   flex-direction: column;
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
+  /* The room goes on under the system's column of a foldable iPhone, what
+     it holds stops at it (the side rail, main.css). */
+  padding-left: var(--edge-left);
+  padding-right: var(--edge-right);
   /* A dark room, in both modes: the colors of the text and of the controls
      are set here for everything the page holds. Same tint as the status bar
      (useNativeStatusBar). */
