@@ -26,6 +26,17 @@ export const ICONS = {
   "chevron-down": { body: '<path d="m6 9 6 6 6-6"/>' },
   "chevron-up": { body: '<path d="m18 15-6-6-6 6"/>' },
   x: { body: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' },
+  // The volet of the study desk, folded away and brought back.
+  "panel-close": {
+    body: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m17 9-3 3 3 3"/>',
+  },
+  "panel-open": {
+    body: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m14 9 3 3-3 3"/>',
+  },
+  // Two books changing sides.
+  swap: {
+    body: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  },
   list: {
     body: '<path d="M3 6h.01"/><path d="M8 6h13"/><path d="M3 12h.01"/><path d="M8 12h13"/><path d="M3 18h.01"/><path d="M8 18h13"/>',
   },

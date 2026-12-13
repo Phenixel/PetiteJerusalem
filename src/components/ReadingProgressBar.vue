@@ -94,15 +94,24 @@ const rtl = ref(false);
 let pointerId: number | null = null;
 let rect: DOMRect | null = null;
 let startProgress = 0;
-/** The width of the strip (the screen's): the line is drawn across it. */
+/** The width of the strip (what the sides leave of the screen's): the line is drawn across it. */
 const width = ref(0);
+const frame = ref<HTMLElement | null>(null);
+let sizes: ResizeObserver | null = null;
 
 function measureWidth(): void {
-  width.value = document.documentElement.clientWidth;
+  width.value = frame.value?.clientWidth || document.documentElement.clientWidth;
 }
 onMounted(() => {
   measureWidth();
-  window.addEventListener("resize", measureWidth, { passive: true });
+  // Observed, not only measured again with the window: the volet of the study
+  // desk gives its half back after the device has turned.
+  if (typeof ResizeObserver !== "undefined" && frame.value) {
+    sizes = new ResizeObserver(measureWidth);
+    sizes.observe(frame.value);
+  } else {
+    window.addEventListener("resize", measureWidth, { passive: true });
+  }
 });
 
 /**
@@ -212,6 +221,7 @@ watch(current, (now, before) => {
 });
 
 onUnmounted(() => {
+  sizes?.disconnect();
   window.removeEventListener("resize", measureWidth);
   if (raf) cancelAnimationFrame(raf);
   if (scrubbing.value) readingScrubbing.value = false;
@@ -334,7 +344,11 @@ const percent = computed(() =>
 </script>
 
 <template>
-  <div class="fixed edge-x pointer-events-none" :class="[bottomClass, humped ? 'z-[55]' : 'z-40']">
+  <div
+    ref="frame"
+    class="fixed edge-x pointer-events-none"
+    :class="[bottomClass, humped ? 'z-[55]' : 'z-40']"
+  >
     <!-- The line pulled up under the finger, and the titles on it. -->
     <div
       v-if="pulled"

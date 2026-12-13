@@ -3,17 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../icons/AppIcon.vue";
-import { useConfirm } from "../../composables/useConfirm";
-import { useToast } from "../../composables/useToast";
+import { useTableActions } from "../../composables/useTableActions";
 import { useOverlay } from "../../composables/useOverlayStack";
 import { lockPageScroll } from "../../composables/usePageScrollLock";
 import {
-  clearTable,
   closeTableSheet,
   openFromTable,
   placeOnTable,
-  removeFromTable,
-  restoreOnTable,
   useReadingTable,
   type TableText,
 } from "../../composables/useReadingTable";
@@ -38,10 +34,9 @@ import { analyticsService } from "../../services/analyticsService";
 const emit = defineEmits<{ closed: [] }>();
 
 const { t } = useI18n();
-const toast = useToast();
 const router = useRouter();
 const route = useRoute();
-const { confirm } = useConfirm();
+const { remove, clearAll } = useTableActions();
 const { texts, sheetOpen, openKey, reader } = useReadingTable();
 
 /** Le texte à l'écran, s'il n'est pas déjà sur la table : on peut l'y poser. */
@@ -82,23 +77,6 @@ function openText(text: TableText) {
   openFromTable(text.key, router);
 }
 
-/**
- * Taken off at a touch, without asking: the message that says so carries
- * « Annuler » for a few seconds, which puts the text back at its place.
- */
-function remove(text: TableText) {
-  const index = texts.value.findIndex((one) => one.key === text.key);
-  analyticsService.capture("reading_table_text_removed", {
-    text_id: text.key,
-    texts_count: texts.value.length - 1,
-  });
-  removeFromTable(text.key);
-  toast.undoable(t("common.removedNamed", { name: text.title }), () => {
-    restoreOnTable(text, index);
-    analyticsService.capture("removal_undone", { what: "reading_table_text" });
-  });
-}
-
 function placeCurrent() {
   const text = unplaced.value;
   if (!text) return;
@@ -123,17 +101,6 @@ function goToLibrary() {
   analyticsService.capture("reading_table_library_opened", { texts_count: texts.value.length });
   close();
   void router.push(LIBRARY_PATH);
-}
-
-async function clearAll() {
-  const accepted = await confirm({
-    title: t("readingTable.clearTitle"),
-    message: t("readingTable.clearMessage"),
-    confirmLabel: t("readingTable.clearConfirm"),
-  });
-  if (!accepted) return;
-  analyticsService.capture("reading_table_cleared", { texts_count: texts.value.length });
-  clearTable();
 }
 
 // --- Fermeture : Échap, retour Android, navigation ---

@@ -119,6 +119,8 @@ describe("the rail of the app itself, on a large screen held in landscape", () =
     })) as unknown as typeof window.matchMedia;
     vi.spyOn(screen, "width", "get").mockImplementation(() => pose.screen[0]);
     vi.spyOn(screen, "height", "get").mockImplementation(() => pose.screen[1]);
+    vi.spyOn(window, "innerWidth", "get").mockImplementation(() => windowSize()[0]);
+    vi.spyOn(window, "innerHeight", "get").mockImplementation(() => windowSize()[1]);
     Object.defineProperty(screen, "orientation", {
       configurable: true,
       get: () => ({
@@ -129,7 +131,7 @@ describe("the rail of the app itself, on a large screen held in landscape", () =
     const module = await import("../composables/useSideRail");
     module.startSideRail();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    return module.useSideRail();
+    return { ...module.useSideRail(), largeLandscape: module.largeLandscape };
   }
   function become(next: Pose): void {
     pose = next;
@@ -193,6 +195,20 @@ describe("the rail of the app itself, on a large screen held in landscape", () =
     expect(onSystemBar.value).toBe(true);
   });
 
+  it("knows an open iPhone Duo for a large screen, which gives its outer one", async () => {
+    // Read in the simulator (iOS 27.2): `screen` stays at 466 x 678, open or not.
+    const outer: [number, number] = [466, 678];
+    const opened: Pose = { screen: outer, window: [951, 669], held: "landscape" };
+    const { largeLandscape } = await open(opened, { platform: "ios", edge: "right" });
+    expect(largeLandscape.value).toBe(true);
+    // The keyboard rises: the same screen.
+    become({ ...opened, window: [951, 360] });
+    expect(largeLandscape.value).toBe(true);
+    // Closed and held on its side: a phone again.
+    become({ screen: outer, window: [678, 466], held: "landscape" });
+    expect(largeLandscape.value).toBe(false);
+  });
+
   it("stands on a tablet of Apple, which keeps no bar of its own", async () => {
     const ipad: Pose = { screen: [1180, 820], held: "landscape" };
     expect((await open(ipad, { platform: "ios", edge: "none" })).sideRail.value).toBe("left");
@@ -215,11 +231,19 @@ describe("the measures everything else reads", () => {
 
   it("widens the side that holds the rail, and only that one", () => {
     expect(css).toMatch(
-      /\[data-side-rail="left"\]\s*\{\s*--edge-left:\s*max\(var\(--safe-left\), 4\.5rem\);\s*\}/,
+      /\[data-side-rail="left"\]\s*\{\s*--rail-left:\s*max\(var\(--safe-left\), 4\.5rem\);\s*\}/,
     );
     expect(css).toMatch(
-      /\[data-side-rail="right"\]\s*\{\s*--edge-right:\s*max\(var\(--safe-right\), 4\.5rem\);\s*\}/,
+      /\[data-side-rail="right"\]\s*\{\s*--rail-right:\s*max\(var\(--safe-right\), 4\.5rem\);\s*\}/,
     );
+  });
+
+  it("keeps the rail from the page, and the half of the study volet when it is open", () => {
+    expect(css).toMatch(
+      /--edge-left:\s*var\(--rail-left\);\s*--edge-right:\s*var\(--rail-right\);/,
+    );
+    expect(css).toMatch(/\[data-study-volet="left"\]\s*\{\s*--edge-left:\s*50vw;\s*\}/);
+    expect(css).toMatch(/\[data-study-volet="right"\]\s*\{\s*--edge-right:\s*50vw;\s*\}/);
   });
 
   it("no file adds the bar's height as a number to the gesture area", () => {

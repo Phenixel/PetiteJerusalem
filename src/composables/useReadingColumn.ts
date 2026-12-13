@@ -26,12 +26,18 @@ export function useReadingColumn(): {
   function measure(): void {
     const rect = ruler.value?.getBoundingClientRect();
     if (!rect?.width) return;
-    // Le volet des commentaires, rangé à droite sur un écran large, borne la place.
-    const panel = document.querySelector(".commentary-panel.sheet-docked")?.getBoundingClientRect();
-    const edge =
-      panel?.width && panel.left >= rect.right ? panel.left : document.documentElement.clientWidth;
+    // The commentaries' column, on the right of a wide screen, bounds the
+    // room; so does the volet of the study desk, on either side.
+    let start = 0;
+    let end = document.documentElement.clientWidth;
+    for (const el of document.querySelectorAll(".commentary-panel.sheet-docked, .study-volet")) {
+      const panel = el.getBoundingClientRect();
+      if (!panel.width) continue;
+      if (panel.left >= rect.right) end = Math.min(end, panel.left);
+      else if (panel.right <= rect.left) start = Math.max(start, panel.right);
+    }
     column.value = rect.width;
-    free.value = { left: rect.left - GUTTER, right: edge - rect.right - GUTTER };
+    free.value = { left: rect.left - start - GUTTER, right: end - rect.right - GUTTER };
   }
 
   let frame = 0;
@@ -53,7 +59,10 @@ export function useReadingColumn(): {
       moves = new MutationObserver(remeasure);
       const page = ruler.value?.closest("main");
       if (page) moves.observe(page, { attributes: true, attributeFilter: ["class"] });
-      moves.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+      moves.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["style", "data-study-volet"],
+      });
     }
   });
 

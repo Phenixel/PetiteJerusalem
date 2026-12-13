@@ -52,18 +52,38 @@ const ownRailAllowed = ref(false);
 const largeScreen = ref(false);
 let started = false;
 
+/** The width of the window at the last measure. */
+let measuredWidth = 0;
+
 /**
- * Read on the screen, not on the window: on Android the keyboard shrinks the
- * window, and the tabs would leave the rail while a field is typed in. The
- * window's width is `sideBySide`'s business: half of a shared screen is not a
- * wide one.
+ * Read on the screen first, not on the window: on Android the keyboard
+ * shrinks the window, and the tabs would leave the rail while a field is
+ * typed in. The window's width is `sideBySide`'s business: half of a shared
+ * screen is not a wide one.
+ *
+ * The window counts too when it is the larger one: an open iPhone Duo goes on
+ * giving its outer screen (466 x 678) for a window of 951 x 669. There, a
+ * window that only loses height is the keyboard rising: the screen is still
+ * the same one.
  */
 function measureScreen(): void {
-  largeScreen.value = Math.min(screen.width, screen.height) >= LARGE_SCREEN_SHORT_SIDE;
+  const short = Math.max(
+    Math.min(screen.width, screen.height),
+    Math.min(window.innerWidth, window.innerHeight),
+  );
+  const sameWidth = window.innerWidth === measuredWidth;
+  measuredWidth = window.innerWidth;
+  largeScreen.value = short >= LARGE_SCREEN_SHORT_SIDE || (sameWidth && largeScreen.value);
 }
 
+/**
+ * The app on a large screen held in landscape: an open foldable, a tablet.
+ * Never true on the site, which measures nothing (`startSideRail`).
+ */
+export const largeLandscape = computed(() => largeScreen.value && sideBySide.value);
+
 const ownRail = computed<SideRail | null>(() => {
-  if (!ownRailAllowed.value || !largeScreen.value || !sideBySide.value) return null;
+  if (!ownRailAllowed.value || !largeLandscape.value) return null;
   return (i18n.global.locale as unknown as { value: string }).value === "he" ? "right" : "left";
 });
 

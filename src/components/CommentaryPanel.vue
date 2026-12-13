@@ -32,6 +32,9 @@ import type { TranslationSource } from "../services/textService";
  * its left.
  * Il se ferme aussi d'une croix, d'Échap ou du bouton retour.
  *
+ * On the study desk (useStudyDesk) it is the content of a tab of the volet
+ * (`embedded`): it has no frame of its own to close, to pull or to resize.
+ *
  * La colonne se tire par son bord gauche pour lui donner plus ou moins de
  * place (useStudyWidth) ; le texte à sa gauche suit. Au clavier, les flèches
  * gauche et droite la font grandir et rétrécir ; un double appui sur le bord
@@ -50,13 +53,15 @@ const props = defineProps<{
   state: "idle" | "loading" | "ready" | "error";
   /** Who translated the commentaries, when they come translated. */
   sources?: TranslationSource[];
+  /** Inside the volet of the study desk, which frames it. */
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{ (e: "close"): void }>();
 
 const { t } = useI18n();
 
-const open = ref(true);
+const open = ref(!props.embedded);
 useOverlay(open, () => emit("close"));
 
 /** Chaque passage repart du haut de ses commentaires (le corps du volet défile). */
@@ -140,7 +145,7 @@ const shownSources = computed<TranslationSource[]>(() =>
 );
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") emit("close");
+  if (event.key === "Escape" && !props.embedded) emit("close");
 }
 
 // ---- La largeur de la colonne, tirée par son bord gauche -------------------
@@ -250,14 +255,16 @@ onBeforeUnmount(() => {
 <template>
   <BottomSheet
     class="commentary-panel"
+    :class="{ 'in-volet': embedded }"
+    v-bind="embedded ? { role: 'region', 'aria-modal': undefined } : {}"
     :label="t('textReading.commentaries.title')"
     :snaps="[0.55, 0.92]"
-    :docked="sideBySide"
+    :docked="sideBySide || embedded"
     @close="emit('close')"
   >
     <template #header>
       <div
-        v-if="sideBySide"
+        v-if="sideBySide && !embedded"
         class="study-resizer"
         role="separator"
         aria-orientation="vertical"
@@ -281,6 +288,7 @@ onBeforeUnmount(() => {
           <p class="commentary-place">{{ place }}</p>
         </div>
         <button
+          v-if="!embedded"
           type="button"
           class="icon-btn shrink-0"
           :aria-label="t('common.close')"
@@ -389,6 +397,23 @@ onBeforeUnmount(() => {
   bottom: 0;
   max-height: none;
   border-radius: var(--radius-xl) 0 0 0;
+}
+
+/* In the volet of the study desk: no place nor surface of its own, it fills
+   what the tabs leave. Written on the root too, to win over the rules above
+   that place the column. */
+:global(:root .commentary-panel.sheet-docked.in-volet) {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  max-height: none;
+  padding-bottom: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 
 /* Le bord gauche de la colonne, qu'on tire pour la régler : une bande de

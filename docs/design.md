@@ -3956,6 +3956,9 @@ disappears.
 
 ### Texts set aside, on the table
 
+On a large screen held in landscape, the bar and the sheet described here
+give way to a tab of the volet: see "The study desk", in section 7.
+
 You rarely study a single book: you read a passage, go look at a
 commentary, a michna, a psalm, then come back. The study table reproduces
 that gesture: several books open on the table, each at its page.
@@ -5243,7 +5246,9 @@ height; on the right in Hebrew, where a line starts. **In portrait the bar
 stays at the bottom** (the owner's choice: the rail is for landscape only),
 and so it does on a phone turned on its side, closed foldable included, and on
 half of a shared screen. The keyboard does not move the tabs: the screen is
-measured, not the window it shrinks.
+measured, not the window it shrinks. One exception: an open foldable iPhone
+goes on giving the size of its outer screen, and its window, which is larger,
+is then the one that counts.
 
 **The column of the system.** On a foldable iPhone (iPhone Duo), in most
 poses, the system no longer keeps a status bar across the top: the camera, the clock and the status icons
@@ -5286,6 +5291,59 @@ one too): the native side says which side holds a bar (`useSideRail.ts`,
 `native/ios/App/PjLayoutPlugin.swift`), and the system's column wins over the
 rail of the app. The half open phone reads as the open one: the page is not told where the hinge
 is, so nothing is laid out around it.
+
+### The study desk
+
+In the app, on a large screen held in landscape (the same one as the rail's),
+a text to study is read on one half of the screen, and everything a phone lays
+over it comes in **one volet** on the other half: on the left, next to the
+tabs, on the right in Hebrew; an open foldable iPhone has it too, its tabs
+staying in the column of the system. The two meet in the middle, where a foldable
+folds. A text of the Sidour, which is prayed from end to end, and the share of
+a reading chain keep the whole page; so do portrait, phones and the site.
+
+- **One volet, three tabs**: the chapters, the commentaries, the table. One at
+  a time, never two columns next to the text, never a sheet over it.
+- **Each command exists once.** "Back" is at the head of the volet, and names
+  the shelf it goes to; "Mettre de côté" is at the head of the text. The bar
+  of the table, the list of chapters on its own page, the arrows at the top of
+  the chapter, the second "Mettre de côté" of the reading menu are not shown:
+  the volet replaces them. The owner turned down a first version in which each
+  half had its own.
+- **What is touched in the volet changes the text, and the volet stays.** A
+  chapter, a psalm, an aliya, and a **book of the table** alike: all open on
+  the text's side. "Ouvrir ici", on a book, is the one way to read it in the
+  volet, next to the text (the owner's choice).
+- **The first tab takes the name of what it lists**: chapters, psalms, or the
+  contents of a text that holds on one page. The first words of each chapter
+  stand across from its name. A book opens on a chapter, the one where the
+  reader had stopped: there is no page of chapters to go through.
+- **The commentaries follow.** While their tab is in view, a touch on a
+  passage shows its commentaries, without the bubble; on another tab, the
+  bubble opens as usual, and its "Commentaires" brings the tab. A text without
+  commentaries has two tabs, and so has the page of Vilna, which carries them
+  around the text.
+- **Two books side by side.** The one in the volet is there to be read: its
+  chapters, the translation when it is on. Commentaries and bookmarks belong
+  to the one on the text's side; one button makes them change sides, each at
+  its page.
+- **The head of the text stays at the top**: the name in Playfair, the place
+  under it, "Mettre de côté", which then says "Sur la table".
+- **The volet folds away** (the button at its head) and leaves the width to
+  the text, held to a readable column; the device remembers it. The verse at
+  the top of the screen does not move, when folding nor when opening.
+- **Turning the device loses nothing**: the commentaries open in the volet go
+  on in the sheet, and back.
+
+The page still scrolls as a whole, as everywhere: the volet is laid over one
+half, and the measures of the rail do the rest. `data-study-volet` on the
+document sets `--edge-left` (or `--edge-right`) to half the screen, so what is
+pinned to the text (bubble, reading menu, progress line, sheets) stands in its
+half without knowing about the desk. The state is in `useStudyDesk.ts`, the
+pieces in `components/studyDesk/`.
+
+Set aside by the owner: two facing pages of the same text, and a layout for a
+phone half folded on a table.
 
 ## 8. The logo and the share banners
 

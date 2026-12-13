@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import AppIcon from "../icons/AppIcon.vue";
-import { bindingOf } from "../../config/bindings";
+import TableBookCover from "./TableBookCover.vue";
 import { useMiniPlayerVisible } from "../../composables/audioPlayerState";
 import { useBottomChromeHeight } from "../../composables/useBottomChrome";
 import { isNativeApp } from "../../composables/useNativeApp";
@@ -12,6 +12,7 @@ import {
   endFlight,
   openFromTable,
   openTableSheet,
+  tableBarVisible,
   useReadingTable,
   type TableText,
 } from "../../composables/useReadingTable";
@@ -52,15 +53,6 @@ const bottom = useBottomChromeHeight("0.5rem", { table: false });
 // sa barre de lecture sur deux rangs) : la table s'en écarte d'autant.
 const miniPlayerVisible = useMiniPlayerVisible();
 const aboveWidePlayer = computed(() => miniPlayerVisible.value && !isNativeApp);
-
-/**
- * La taille du titre sur la couverture : un mot ne s'y coupe jamais
- * (« Berakho / t »). Le plus long mot du titre décide, entre 6,5 et 10 px.
- */
-function titleSize(title: string): string {
-  const longest = Math.max(...title.split(/\s+/).map((word) => word.length), 1);
-  return `${Math.min(10, Math.max(6.5, 74 / longest)).toFixed(1)}px`;
-}
 
 const openLabel = computed(() => t("readingTable.open", texts.value.length));
 
@@ -212,7 +204,7 @@ const ghostStyle = computed(() => {
 <template>
   <Transition :name="flight ? '' : 'table-bar'">
     <div
-      v-if="texts.length"
+      v-if="tableBarVisible"
       class="pointer-events-none fixed edge-x z-40 px-2"
       :class="{ invisible: sheetMounted, 'md:mb-3': aboveWidePlayer }"
       :style="{ bottom }"
@@ -238,21 +230,12 @@ const ghostStyle = computed(() => {
                 'table-book-open': text.key === openKey,
                 'opacity-0': text.key === landingKey,
               }"
-              :style="{
-                '--binding': bindingOf(text.corpus),
-                '--title-size': titleSize(text.title),
-              }"
               :aria-current="text.key === openKey ? 'page' : undefined"
               :aria-label="text.place ? `${text.title}, ${text.place}` : text.title"
               :title="text.place ? `${text.title} · ${text.place}` : text.title"
               @click.stop="onBook(text)"
             >
-              <span class="table-book-lift">
-                <span class="table-book-pages" aria-hidden="true"></span>
-                <span class="table-book-cover">
-                  <span dir="auto" class="table-book-title">{{ text.title }}</span>
-                </span>
-              </span>
+              <TableBookCover class="table-book-lift" :title="text.title" :corpus="text.corpus" />
             </button>
           </div>
         </div>
@@ -337,50 +320,6 @@ const ghostStyle = computed(() => {
   z-index: 1;
   transform-origin: bottom center;
   transition: transform 0.3s ease-out;
-}
-.table-book-pages {
-  position: absolute;
-  inset-block: 2px;
-  inset-inline-end: 0;
-  width: 5px;
-  border-radius: 2px;
-  background: #efe5d0;
-  box-shadow: inset -1.5px 0 0 #d6c8ab;
-}
-/* La couverture et son double filet crème, estampé comme sur l'étagère. */
-.table-book-cover {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inset-inline-end: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.45rem 0.3rem;
-  border-radius: 3px;
-  background-color: var(--binding);
-  box-shadow:
-    inset 0 0 0 3px var(--binding),
-    inset 0 0 0 4px rgb(236 223 196 / 0.5),
-    inset 0 0 0 5.5px var(--binding),
-    inset 0 0 0 6px rgb(236 223 196 / 0.28),
-    0 1px 2px rgb(30 26 18 / 0.25);
-}
-/* Le titre, comme doré à chaud : en serif, centré, sur deux ou trois lignes. */
-.table-book-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  color: #f3ead6;
-  font-family: var(--font-serif);
-  font-size: var(--title-size, 10px);
-  font-weight: 600;
-  line-height: 1.15;
-  text-align: center;
-  /* La règle de [dir="auto"] (assets/main.css) passe un mot trop long à la
-     ligne : sur une couverture, le titre rapetisse plutôt (titleSize). */
-  overflow-wrap: normal;
 }
 /* Le livre qu'on lit, sorti du rang ; les autres se soulèvent au survol. */
 @media (hover: hover) {

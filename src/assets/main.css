@@ -440,10 +440,20 @@ body {
   --tab-bar-height: 0px;
 }
 :root.native-app[data-side-rail="left"] {
-  --edge-left: max(var(--safe-left), 4.5rem);
+  --rail-left: max(var(--safe-left), 4.5rem);
 }
 :root.native-app[data-side-rail="right"] {
-  --edge-right: max(var(--safe-right), 4.5rem);
+  --rail-right: max(var(--safe-right), 4.5rem);
+}
+/* The study desk (useStudyDesk, docs/design.md "The study desk"): its volet
+   takes the rest of one half of the screen, up to the middle, which is the
+   fold of a foldable. The whole half is then kept from the page, so that the
+   text, and everything pinned around it, stands in the other one. */
+:root.native-app[data-study-volet="left"] {
+  --edge-left: 50vw;
+}
+:root.native-app[data-study-volet="right"] {
+  --edge-right: 50vw;
 }
 
 /* Safe-areas : env() est fourni par les WebViews récentes (viewport-fit=cover),
@@ -459,8 +469,11 @@ body {
      its side. Everything pinned to the sides of the screen reads these two.
      A plain inset (a notch in landscape) is not taken: the page was never
      laid out around it, and that is left as it was. */
-  --edge-left: 0px;
-  --edge-right: 0px;
+  --edge-left: var(--rail-left);
+  --edge-right: var(--rail-right);
+  /* Of which, the side rail alone: the width of the tabs' column. */
+  --rail-left: 0px;
+  --rail-right: 0px;
   /* The room the tab bar takes at the bottom of the screen: none on the
      site, its height in the app, none again when the tabs stand in the side
      rail. Everything that sits on the tab bar adds this, never a number. */

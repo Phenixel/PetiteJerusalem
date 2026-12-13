@@ -413,13 +413,13 @@ function toggleZmanim(event: MouseEvent) {
     0 0 0 3px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 /* The side rail: the bar stands along one side of the screen, as wide as the
-   page leaves it (`--edge-*`, main.css), the tabs gathered in the middle of
+   page leaves it (`--rail-*`, main.css), the tabs gathered in the middle of
    its height, the round button in their middle as it is at the bottom. */
 .tab-rail {
-  width: var(--edge-right);
+  width: var(--rail-right);
 }
 .tab-rail[data-rail="left"] {
-  width: var(--edge-left);
+  width: var(--rail-left);
 }
 .tab-rail .tab-list {
   flex-direction: column;
