@@ -337,6 +337,7 @@ onBeforeUnmount(() => {
           </h3>
           <div v-for="(comment, i) in group.comments" :key="i" class="commentary-item">
             <p dir="rtl" class="commentary-text font-hebrew">
+              <span v-if="comment.n" class="commentary-number">{{ comment.n }}</span>
               <b v-if="comment.lead" class="commentary-lead">{{ comment.lead }}</b>
               {{ comment.text }}
             </p>
@@ -579,6 +580,17 @@ onBeforeUnmount(() => {
 .commentary-lead {
   font-weight: 700;
   color: var(--color-primary);
+}
+
+/* The comment's own number (seif katan), written like a verse number in the
+   reader: the same small figure, in the theme color. */
+.commentary-number {
+  margin-inline-end: 0.4em;
+  font-family: var(--font-sans);
+  font-size: max(0.75rem, 0.55em);
+  font-weight: 600;
+  color: var(--color-primary);
+  user-select: none;
 }
 
 /* The translation under its comment: the reading font, one step below the

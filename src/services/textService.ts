@@ -1587,6 +1587,11 @@ export interface RashiComment {
   text: string;
   /** La traduction du commentaire, dibbour en gras (voir richRuns), si chargée. */
   tr?: string;
+  /**
+   * The comment's own number, where the commentary numbers its comments (the
+   * seif katan of the Mishna Berura, of the Magen Avraham...).
+   */
+  n?: number;
 }
 
 /** « <b>וישמע יתרו.</b> מה שמועה שמע… » → dibbour en avant, texte nettoyé. */
@@ -1760,15 +1765,38 @@ export const HALAKHA_MEFORSHIM_CHUNK = 5;
  */
 export type HalakhaMeforshim = Record<string, RashiComment[][]>;
 
-/** Une tranche de commentaires → ceux du siman `n`, ou {} s'il n'y est pas. */
+/**
+ * A slice of commentaries → those of siman `n`, or {} if it is not there.
+ * Each comment carries its number (seif katan) when the file gives it, in
+ * `numbers`: one grid per commentator, aligned on its comments.
+ */
 export function parseHalakhaMeforshim(data: Record<string, unknown>, n: number): HalakhaMeforshim {
   const simanim = Array.isArray(data.simanim) ? data.simanim : [];
   const at = simanim.indexOf(n);
   if (at < 0) return {};
+  const numbers =
+    data.numbers && typeof data.numbers === "object"
+      ? (data.numbers as Record<string, unknown>)
+      : {};
   const out: HalakhaMeforshim = {};
   for (const [key, grid] of Object.entries(data)) {
     if (key === "title" || key === "simanim" || !Array.isArray(grid)) continue;
-    out[key] = parseCommentaryGroups([grid[at]])[0] ?? [];
+    const seifim = parseCommentaryGroups([grid[at]])[0] ?? [];
+    const siman = Array.isArray(numbers[key]) ? (numbers[key] as unknown[])[at] : undefined;
+    // The numbers hold only when they line up comment for comment; a comment
+    // whose raw text was dropped as empty would shift them, so they go.
+    const rawSeifim = Array.isArray(grid[at]) ? (grid[at] as unknown[]) : [];
+    seifim.forEach((comments, seif) => {
+      const ns = Array.isArray(siman) ? (siman as unknown[])[seif] : undefined;
+      const raw = rawSeifim[seif];
+      if (!Array.isArray(ns) || !Array.isArray(raw) || ns.length !== comments.length) return;
+      if (raw.length !== comments.length) return;
+      comments.forEach((comment, c) => {
+        const number = ns[c];
+        if (typeof number === "number" && number > 0) comment.n = number;
+      });
+    });
+    out[key] = seifim;
   }
   return out;
 }
