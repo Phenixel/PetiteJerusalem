@@ -205,10 +205,18 @@ On [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → My Apps
 
   | Data | Linked to the user | Ad tracking | Use |
   |---|---|---|---|
-  | Email address, name, identifier | yes | no | app functionality |
-  | Approximate location | yes | no | reminder before chkia (rounded to a tenth of a degree, erased as soon as the reminder is turned off) |
-  | App interactions | yes | no | analytics (PostHog) |
-  | Crash data | no | no | app functionality |
+  | Email address, name, identifier | yes | no | app functionality, analytics (PostHog knows the signed-in account) |
+  | App interactions | yes | no | app functionality (reading progress), analytics (PostHog) |
+  | Customer support | yes | no | app functionality (the messages of « Nous écrire ») |
+  | Approximate location | yes | no | analytics: the city PostHog infers from the connection, the IP being discarded |
+  | Crash data | yes | no | app functionality (PostHog error tracking) |
+
+  The device's position is no longer sent since 4.0.0. The Google Play form
+  (*App content → Data safety*) declares the same list, with the phone number
+  a person may leave to be replied to and the diagnostics (Web Vitals).
+  Whoever adds a collected field updates the four places: this table, the
+  manifest in `scripts/setup-ios.mjs`, the privacy policy
+  (`src/content/seoPages.ts`) and the two store forms.
 
   Privacy policy URL:
   `https://petite-jerusalem.fr/confidentialite`.
