@@ -432,7 +432,7 @@ const panelStyle = computed(() =>
 }
 .table-sheet-enter-active,
 .table-sheet-leave-active {
-  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.3s var(--ease-sheet);
 }
 .table-sheet-enter-from,
 .table-sheet-leave-to {

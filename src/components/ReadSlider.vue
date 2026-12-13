@@ -52,6 +52,8 @@ const travel = ref(0);
  * from the list of the week's aliyot, which only follows.
  */
 const fresh = ref(false);
+/** Longer than the sweep, the landing and the drawing of the check below (850 ms). */
+const FRESH_MS = 1200;
 let freshTimer: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(freshTimer));
 
@@ -61,7 +63,7 @@ function toggle(): void {
   haptic(next ? "done" : "undo");
   fresh.value = next;
   clearTimeout(freshTimer);
-  freshTimer = setTimeout(() => (fresh.value = false), 1200);
+  freshTimer = setTimeout(() => (fresh.value = false), FRESH_MS);
   emit("toggle", next);
 }
 
@@ -106,7 +108,7 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
     ref="track"
     type="button"
     role="checkbox"
-    class="aliya-check"
+    class="read-slider"
     :class="{
       'is-done': done,
       'is-armed': armed,
@@ -121,13 +123,13 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
     v-bind="swipe.listeners"
     @click="toggle"
   >
-    <span class="aliya-check-fill" aria-hidden="true" />
-    <span class="aliya-check-text" aria-hidden="true">
+    <span class="read-slider-fill" aria-hidden="true" />
+    <span class="read-slider-text" aria-hidden="true">
       {{ name }}
-      <span v-if="done && doneText" class="aliya-check-done">· {{ doneText }}</span>
+      <span v-if="done && doneText" class="read-slider-done">· {{ doneText }}</span>
     </span>
-    <span class="aliya-check-knob" :class="{ 'is-checked': checked }" aria-hidden="true">
-      <svg v-if="checked" viewBox="0 0 24 24" class="aliya-check-icon">
+    <span class="read-slider-knob" :class="{ 'is-checked': checked }" aria-hidden="true">
+      <svg v-if="checked" viewBox="0 0 24 24" class="read-slider-icon">
         <path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" />
       </svg>
       <AppIcon v-else name="chevron-right" :size="18" />
@@ -141,7 +143,7 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
    surface of a card) and a soft gray disc. The swipe goes to the right in
    every language, as everywhere in the app, so the knob is placed with
    physical sides. */
-.aliya-check {
+.read-slider {
   /* The curve of the sweep: a quick start, a long soft landing. */
   --sweep: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
@@ -163,9 +165,9 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
 }
 
 /* The band of the brand color: hidden at rest, it follows the knob as soon
-   as it moves, then sweeps across the whole track once the aliyah is read.
+   as it moves, then sweeps across the whole track once the text is read.
    One flat color, no gradient. */
-.aliya-check-fill {
+.read-slider-fill {
   position: absolute;
   inset-block: 0;
   left: 0;
@@ -177,24 +179,24 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
     width 0.6s var(--sweep),
     opacity 0.25s ease;
 }
-.aliya-check.is-moving .aliya-check-fill,
-.aliya-check.is-done .aliya-check-fill {
+.read-slider.is-moving .read-slider-fill,
+.read-slider.is-done .read-slider-fill {
   opacity: 1;
 }
-.aliya-check.is-done .aliya-check-fill {
+.read-slider.is-done .read-slider-fill {
   width: calc(100% + var(--offset));
 }
 /* Unread again: the band withdraws, then fades once back under the knob. */
-.aliya-check:not(.is-done):not(.is-moving) .aliya-check-fill {
+.read-slider:not(.is-done):not(.is-moving) .read-slider-fill {
   transition:
     width 0.5s var(--sweep),
     opacity 0.2s ease 0.35s;
 }
-.aliya-check.is-dragging .aliya-check-fill {
+.read-slider.is-dragging .read-slider-fill {
   transition: opacity 0.15s ease;
 }
 
-.aliya-check-text {
+.read-slider-text {
   position: relative;
   min-width: 0;
   overflow: hidden;
@@ -207,14 +209,14 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
   opacity: calc(1 - var(--share) * 0.7);
   transition: color 0.3s ease 0.15s;
 }
-.aliya-check.is-done .aliya-check-text {
+.read-slider.is-done .read-slider-text {
   color: var(--color-on-brand);
 }
-.aliya-check-done {
+.read-slider-done {
   opacity: 0.85;
 }
 
-.aliya-check-knob {
+.read-slider-knob {
   position: absolute;
   top: 50%;
   left: 4px;
@@ -234,17 +236,17 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
     color 0.2s ease;
 }
 /* Under the finger, the knob takes the brand color. */
-.aliya-check.is-moving .aliya-check-knob {
+.read-slider.is-moving .read-slider-knob {
   background: var(--color-brand);
   color: var(--color-on-brand);
 }
 /* Read: on the right, white on the band, its check in the theme color. */
-.aliya-check.is-done .aliya-check-knob {
+.read-slider.is-done .read-slider-knob {
   left: calc(100% - 36px - 4px);
   background: var(--color-surface);
   color: var(--color-primary);
 }
-.aliya-check.is-dragging .aliya-check-knob {
+.read-slider.is-dragging .read-slider-knob {
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
@@ -252,10 +254,10 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
 /* Just read: the disc lands with a small bounce once the band is across.
    `scale`, not `transform`: the bounce adds to the slide instead of
    replacing it. */
-.aliya-check.is-fresh.is-done .aliya-check-knob {
-  animation: aliya-knob-land 0.45s var(--sweep) 0.35s;
+.read-slider.is-fresh.is-done .read-slider-knob {
+  animation: read-slider-land 0.45s var(--sweep) 0.35s;
 }
-.aliya-check-icon {
+.read-slider-icon {
   width: 20px;
   height: 20px;
   fill: none;
@@ -264,34 +266,28 @@ const checked = computed(() => (props.done ? !armed.value : armed.value));
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* ...and its check draws itself, stroke by stroke. */
-.aliya-check.is-fresh .aliya-check-icon path {
+/* ...and its check draws itself, stroke by stroke (`check-draw`, main.css). */
+.read-slider.is-fresh .read-slider-icon path {
   stroke-dasharray: 1;
-  animation: aliya-check-draw 0.4s ease-out 0.45s both;
+  animation: check-draw 0.4s ease-out 0.45s both;
 }
 
-@keyframes aliya-knob-land {
+@keyframes read-slider-land {
   40% {
     scale: 1.15;
   }
 }
-@keyframes aliya-check-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 
+/* Lite mode keeps the sweep and the landing: they answer the finger and
+   say that the text is marked (docs/design.md, "Motion answers a gesture"). */
 @media (prefers-reduced-motion: reduce) {
-  .aliya-check-fill,
-  .aliya-check-knob,
-  .aliya-check-text {
+  .read-slider-fill,
+  .read-slider-knob,
+  .read-slider-text {
     transition: none !important;
   }
-  .aliya-check-knob,
-  .aliya-check-icon path {
+  .read-slider-knob,
+  .read-slider-icon path {
     animation: none !important;
   }
 }

@@ -39,7 +39,7 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "../components/icons/AppIcon.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
 import CardArt, { type CardArtSpec } from "../components/CardArt.vue";
-import DoneCue from "../components/sidour/DoneCue.vue";
+import SwipeCue from "../components/SwipeCue.vue";
 import SidourLine from "../components/sidour/SidourLine.vue";
 import KotelCompass from "../components/KotelCompass.vue";
 import NaanouimCompass from "../components/NaanouimCompass.vue";
@@ -49,7 +49,7 @@ import { openNaanouimCompass } from "../composables/useNaanouimCompass";
 import { openTefilinMirror } from "../composables/useTefilinMirror";
 import { useNow } from "../composables/useNow";
 import { useOfficesDone } from "../composables/useOfficesDone";
-import { dragStyle, MARK_SWIPE_THRESHOLD, useSwipe } from "../composables/useSwipe";
+import { dragStyle, MARK_SWIPE_THRESHOLD, swipeCue, useSwipe } from "../composables/useSwipe";
 import { useSearchTracking } from "../composables/useSearchTracking";
 import { noteSwipe, useSwipeHint } from "../composables/useSwipeHint";
 import { useZmanimLocation } from "../composables/useZmanimLocation";
@@ -339,9 +339,8 @@ const showsHint = computed(() => hinting.value && swipeable.value && !swipe.drag
 
 /** What the gesture will do, attached to the card's left edge (as in the stack). */
 const heroCue = computed(() => {
-  if (!swipe.dragging.value || swipe.axis.value !== "x" || swipe.dx.value <= 0) return null;
-  const strength = Math.min(1, swipe.dx.value / MARK_SWIPE_THRESHOLD);
-  return { strength, armed: strength >= 1 };
+  if (!swipe.dragging.value || swipe.axis.value !== "x") return null;
+  return swipeCue(swipe.dx.value);
 });
 
 // --- Les outils ---------------------------------------------------------------
@@ -508,8 +507,8 @@ onMounted(() => {
             </span>
           </span>
           <!-- What the gesture will do, coming out from under the left edge. -->
-          <DoneCue v-if="heroCue" :strength="heroCue.strength" :armed="heroCue.armed" />
-          <DoneCue v-else-if="showsHint" :strength="1" :armed="false" hint />
+          <SwipeCue v-if="heroCue" :strength="heroCue.strength" :armed="heroCue.armed" />
+          <SwipeCue v-else-if="showsHint" :strength="1" :armed="false" hint />
         </RouterLink>
       </Transition>
     </div>
@@ -691,7 +690,7 @@ onMounted(() => {
 /* Said: the card flies off to the right, the next one rises in its place. */
 .sidour-next-leave-active {
   transition:
-    transform 0.28s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.28s var(--ease-exit),
     opacity 0.28s ease-in;
 }
 .sidour-next-leave-to {

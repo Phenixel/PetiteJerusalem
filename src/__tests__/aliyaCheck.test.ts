@@ -43,7 +43,7 @@ async function mount(initial: boolean) {
   app.use(createI18n({ legacy: false, locale: "fr", messages: { fr } }));
   app.mount(host);
   await nextTick();
-  const track = host.querySelector<HTMLButtonElement>(".aliya-check")!;
+  const track = host.querySelector<HTMLButtonElement>(".read-slider")!;
   Object.defineProperty(track, "offsetWidth", { value: 360 });
   track.setPointerCapture = () => {};
   // Vue ignores an event fired in the very millisecond its listener was
@@ -78,7 +78,7 @@ describe("AliyaCheck", () => {
     // One line: the aliyah's name, nothing to read besides it.
     expect(track.textContent?.trim()).toBe("Rishon");
     // At rest, the knob carries its chevron, not the check it will take.
-    expect(track.querySelector(".aliya-check-knob.is-checked")).toBeNull();
+    expect(track.querySelector(".read-slider-knob.is-checked")).toBeNull();
 
     await swipe(track, 160);
     expect(toggles).toEqual([true]);

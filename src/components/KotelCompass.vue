@@ -912,7 +912,7 @@ watch(
 }
 /* The lock: the arrow swells for a beat, and two rings leave the dial. */
 .kotel-aligned .kotel-needle {
-  animation: kotel-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: kotel-pop 0.5s var(--ease-bounce);
 }
 .kotel-ripple {
   fill: none;
@@ -925,7 +925,7 @@ watch(
   animation-delay: 0.18s;
 }
 .kotel-done-check {
-  animation: kotel-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: kotel-pop 0.5s var(--ease-bounce);
 }
 @keyframes kotel-pop {
   40% {

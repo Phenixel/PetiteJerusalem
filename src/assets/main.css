@@ -229,6 +229,9 @@ body {
   --shadow-card: 0 1px 2px rgb(58 50 30 / 0.05), 0 2px 8px rgb(58 50 30 / 0.05);
   --shadow-card-hover: 0 2px 4px rgb(58 50 30 / 0.06), 0 8px 24px rgb(58 50 30 / 0.09);
   --shadow-pop: 0 4px 12px rgb(30 26 18 / 0.08), 0 16px 40px rgb(30 26 18 / 0.14);
+  /* The ink of the veils drawn behind a sheet or a fan of settings, as three
+     channels: each veil sets its own strength (`rgb(var(--veil-ink) / 0.38)`). */
+  --veil-ink: 30 26 18;
 
   /* Motion. Three speeds, by the size of what moves: fast for what stays
      under the finger (a press, a tooltip), mid for a menu or a panel, slow
@@ -906,12 +909,10 @@ button,
     justify-content: center;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    background-color: rgb(30 26 18 / calc(0.38 * var(--sheet-veil, 1)));
-    transition: background-color 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color: rgb(var(--veil-ink) / calc(0.38 * var(--sheet-veil, 1)));
+    transition: background-color 0.4s var(--ease-sheet);
   }
   .sheet-panel {
-    /* The cross sits in its top corner (`.sheet-cross`). */
-    position: relative;
     width: 100%;
     max-width: 32rem;
     margin-top: auto;
@@ -919,12 +920,11 @@ button,
     border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
     background-color: var(--color-surface);
     box-shadow: var(--shadow-pop);
-    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    transition: transform 0.4s var(--ease-sheet);
   }
-  /* Every sheet shows a way out: the cross of the windows, level with the
-     handle, at the end of the line. */
-  .sheet-cross {
-    position: absolute;
+  /* Every sheet shows a way out: the cross of the windows (AppModal,
+     `cross`), level with the handle, at the end of the line. */
+  .sheet-panel .modal-cross-corner {
     top: 0.375rem;
     inset-inline-end: 0.5rem;
   }
@@ -951,7 +951,7 @@ button,
      travels one screen, not its whole height: it would cross it too fast. */
   .sheet-modal-enter-from,
   .sheet-modal-leave-to {
-    background-color: rgb(30 26 18 / 0);
+    background-color: rgb(var(--veil-ink) / 0);
   }
   .sheet-modal-enter-from .sheet-panel,
   .sheet-modal-leave-to .sheet-panel {
@@ -986,7 +986,10 @@ button,
 .reading-scaled {
   transition: --reading-scale var(--motion-slow) ease;
 }
-:root.perf-lite .reading-scaled {
+/* Lite mode, and a long text in a browser that cannot leave its far blocks
+   out of the layout while the size moves (readingPlace.ts): at once. */
+:root.perf-lite .reading-scaled,
+:root.reading-size-instant .reading-scaled {
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1060,6 +1063,17 @@ button,
 @media (prefers-reduced-motion: reduce) {
   .strike-drawn::after {
     transition: none;
+  }
+}
+
+/* A check that draws itself, stroke by stroke, on a path of `pathLength="1"`
+   with `stroke-dasharray: 1` (CheckMark, ReadSlider). */
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

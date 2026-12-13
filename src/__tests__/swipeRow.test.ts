@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, h, nextTick, ref, type App } from "vue";
 import { createI18n } from "vue-i18n";
+import CheckRing from "../components/CheckRing.vue";
 import ReadSlider from "../components/ReadSlider.vue";
+import { MARK_SWIPE_THRESHOLD, swipeCue } from "../composables/useSwipe";
 import SwipeRow from "../components/SwipeRow.vue";
 import fr from "../locales/fr";
 
@@ -126,7 +129,7 @@ describe("SwipeRow, the row of a list that is marked done", () => {
     expect(seen).toEqual([]);
   });
 
-  it("leaves the ring to the row that draws its own, and hands it the toggle", async () => {
+  it("leaves the ring to the row that draws its own", async () => {
     const done = ref(false);
     const host = await mount(() =>
       h(
@@ -138,8 +141,13 @@ describe("SwipeRow, the row of a list that is marked done", () => {
           onToggle: (v: boolean) => (done.value = v),
         },
         {
-          default: ({ toggle }: { toggle: () => void }) =>
-            h("button", { class: "mine", onClick: toggle }, "Lu"),
+          default: () =>
+            h(CheckRing, {
+              class: "mine",
+              checked: done.value,
+              label: "Lu",
+              onToggle: (v: boolean) => (done.value = v),
+            }),
         },
       ),
     );
@@ -147,6 +155,33 @@ describe("SwipeRow, the row of a list that is marked done", () => {
     host.querySelector<HTMLElement>(".mine")!.click();
     await nextTick();
     expect(done.value).toBe(true);
+  });
+});
+
+describe("SwipeCue, the pill that says what letting go will do", () => {
+  const source = (path: string): string => readFileSync(path, "utf8");
+
+  it("is absent before the pull, grows with it and is armed at the threshold", () => {
+    expect(swipeCue(0)).toBeNull();
+    expect(swipeCue(MARK_SWIPE_THRESHOLD / 2)).toEqual({ strength: 0.5, armed: false });
+    expect(swipeCue(MARK_SWIPE_THRESHOLD * 2)).toEqual({ strength: 1, armed: true });
+  });
+
+  it("is drawn once, for the rows and for the Sidour", () => {
+    for (const user of [
+      "src/components/SwipeRow.vue",
+      "src/components/sidour/SidourLine.vue",
+      "src/views/SidourPage.vue",
+    ]) {
+      expect(source(user)).toContain("<SwipeCue");
+      // The check of the pill is not redrawn by hand.
+      expect(source(user)).not.toContain("M5 12.5l4.5 4.5L19 7.5");
+    }
+  });
+
+  it("keeps its sides physical: the swipe goes to the right in Hebrew too", () => {
+    // Mirrored, the pill of the Sidour was drawn past the right edge of the screen.
+    expect(source("src/components/SwipeCue.vue")).not.toContain('[dir="rtl"]');
   });
 });
 

@@ -12,9 +12,11 @@ import {
   useReservationIndex,
   type TextDisplayStatus,
 } from "../../../composables/useReservationIndex";
+import { haptic } from "../../../services/haptics";
 import AppIcon from "../../../components/icons/AppIcon.vue";
 import FoldChevron from "../../../components/icons/FoldChevron.vue";
 import CheckMark from "../../../components/CheckMark.vue";
+import CheckRing from "../../../components/CheckRing.vue";
 import CollapseTransition from "../../../components/CollapseTransition.vue";
 import SwipeRow from "../../../components/SwipeRow.vue";
 
@@ -202,6 +204,15 @@ const groupedCards = computed(() => {
   return groups;
 });
 
+/**
+ * The mark of a one-chapter card carries its word beside the ring, so it is
+ * not a CheckRing: it answers the hand here, as the ring does.
+ */
+const toggleSingle = (card: TextCard) => {
+  haptic(card.single?.completed ? "undo" : "done");
+  emit("toggle-completion", card.text.id, 1);
+};
+
 const handleCardClick = (card: TextCard) => {
   if (card.single) {
     // Texte à un seul chapitre : la carte bascule la réservation.
@@ -358,7 +369,7 @@ const handleCardClick = (card: TextCard) => {
                 class="inline-flex min-h-11 items-center gap-2 self-start text-xs font-medium text-text-secondary"
                 :aria-checked="card.single.completed"
                 :aria-label="t('detailSession.textList.completed')"
-                @click.stop="emit('toggle-completion', card.text.id, 1)"
+                @click.stop="toggleSingle(card)"
               >
                 <CheckMark :checked="card.single.completed" :size="20" />
                 {{ t("detailSession.textList.completed") }}
@@ -392,11 +403,11 @@ const handleCardClick = (card: TextCard) => {
               >
                 {{ t("detailSession.textList.partiallyReserved") }}
               </span>
-              <!-- « Disponible » reste sans couleur : le vert dit « lu » partout
-                   ailleurs (interrupteur, bouton du lecteur), et deux sens pour
-                   une même teinte rendaient la liste illisible. Rien = libre,
-                   une couleur = quelqu'un s'en occupe. Même puce qu'au niveau
-                   chapitre, plus bas. -->
+              <!-- "Available" stays without a color: green says "read"
+                   everywhere else (the ring, the reader's button), and two
+                   meanings for one tint made the list unreadable. Nothing =
+                   free, a color = someone has it. The same chip as at the
+                   chapter level, further down. -->
               <span v-else class="chip bg-black/5 text-text-secondary dark:bg-white/10">
                 {{ t("detailSession.textList.available") }}
               </span>
@@ -438,7 +449,6 @@ const handleCardClick = (card: TextCard) => {
                 <SwipeRow
                   v-for="row in card.rows"
                   :key="row.chapter"
-                  v-slot="{ toggle }"
                   own-ring
                   :done="row.completed"
                   :disabled="!(row.reserved && row.canCancel)"
@@ -476,18 +486,15 @@ const handleCardClick = (card: TextCard) => {
                       <template v-if="row.reserved">
                         <!-- Read or not, only for our reservations: the row is
                            swiped (SwipeRow), or its ring touched. -->
-                        <button
+                        <CheckRing
                           v-if="row.canCancel"
-                          type="button"
-                          role="checkbox"
-                          class="grid h-9 w-9 shrink-0 place-items-center rounded-pill"
-                          :aria-checked="row.completed"
-                          :aria-label="t('detailSession.textList.readToggle')"
+                          :checked="row.completed"
+                          :label="t('detailSession.textList.readToggle')"
                           :title="t('detailSession.textList.readToggle')"
-                          @click.stop="toggle"
-                        >
-                          <CheckMark :checked="row.completed" :size="20" />
-                        </button>
+                          :target="36"
+                          :size="20"
+                          @toggle="emit('toggle-completion', card.text.id, row.chapter)"
+                        />
 
                         <!-- Badge de statut compact -->
                         <span

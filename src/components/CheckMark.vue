@@ -9,8 +9,8 @@
  * focus and the keyboard.
  *
  * Ticked while it is on screen, the ring lands with a small bounce and the
- * check draws itself, stroke by stroke, as the aliyah check does
- * (AliyaCheck). A row already done when the list opens shows its check at
+ * check draws itself, stroke by stroke, as the cursor at the end of a text
+ * does (ReadSlider). A row already done when the list opens shows its check at
  * once: nothing has just happened (docs/design.md, "Motion answers a
  * gesture").
  */
@@ -25,6 +25,9 @@ const props = withDefaults(
   { size: 20 },
 );
 
+/** Longer than the landing and the drawing of the check below (360 ms). */
+const FRESH_MS = 700;
+
 /** Just ticked, here and now: the only moment the mark moves. */
 const fresh = ref(false);
 let freshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -35,7 +38,7 @@ watch(
   (checked) => {
     clearTimeout(freshTimer);
     fresh.value = checked;
-    if (checked) freshTimer = setTimeout(() => (fresh.value = false), 700);
+    if (checked) freshTimer = setTimeout(() => (fresh.value = false), FRESH_MS);
   },
 );
 </script>
@@ -84,20 +87,13 @@ watch(
 }
 .check-mark.is-fresh .check-mark-icon path {
   stroke-dasharray: 1;
-  animation: check-mark-draw 260ms var(--ease-enter) 90ms both;
+  /* `check-draw`: main.css, shared with the cursor of a text (ReadSlider). */
+  animation: check-draw 260ms var(--ease-enter) 90ms both;
 }
 
 @keyframes check-mark-land {
   40% {
     scale: 1.18;
-  }
-}
-@keyframes check-mark-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }
 

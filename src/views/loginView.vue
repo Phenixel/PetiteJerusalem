@@ -612,7 +612,7 @@ onMounted(async () => {
   /* Only what moves, by name: `all` makes the browser watch every property. */
   transition-property: max-height, opacity, transform, margin-bottom;
   transition-duration: 0.4s;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-timing-function: var(--ease-enter);
   max-height: 120px;
   opacity: 1;
 }

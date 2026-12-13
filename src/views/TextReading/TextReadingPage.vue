@@ -114,8 +114,8 @@ import ReadingNav from "../../components/ReadingNav.vue";
 import TalmudDafText from "../../components/TalmudDafText.vue";
 import TalmudDafPages from "../../components/TalmudDafPages.vue";
 import TorahScroll from "../../components/TorahScroll.vue";
-import { PAGE_FORM_LABELS, pageFormAriaLabel, usePageForm } from "../../composables/usePageForm";
-import SegmentedControl, { type SegmentOption } from "../../components/SegmentedControl.vue";
+import { PAGE_FORM_LABELS, readingModeOptions, usePageForm } from "../../composables/usePageForm";
+import SegmentedControl from "../../components/SegmentedControl.vue";
 import { scrollPointed, setScrollPointed } from "../../composables/useScrollPointing";
 import {
   usePassageCommentaries,
@@ -157,7 +157,6 @@ import { isWalledCityPlace, pastChatzotNight } from "../../services/zmanimServic
 import { useKeepAwake } from "../../composables/useKeepAwake";
 import { enterPrayer, leavePrayer, PRAYER_QUIET_DELAY_MS } from "../../composables/usePrayerQuiet";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import { useLocalePath } from "../../composables/useLocalePath";
 import { useConfirm } from "../../composables/useConfirm";
 import {
@@ -635,22 +634,9 @@ type ReadingMode = "hebrew" | "page" | "phonetic";
 const readingMode = computed<ReadingMode>(() =>
   showPhonetic.value ? "phonetic" : showPageForm.value ? "page" : "hebrew",
 );
-const readingModeOptions = computed<SegmentOption[]>(() => [
-  { id: "hebrew", label: t("textReading.hebrew"), ariaLabel: t("textReading.hebrew") },
-  ...(pageFormKind.value
-    ? [
-        {
-          id: "page",
-          label: t(PAGE_FORM_LABELS[pageFormKind.value].label),
-          ariaLabel: pageFormAriaLabel(pageFormKind.value, t),
-          title: t(PAGE_FORM_LABELS[pageFormKind.value].hint),
-        },
-      ]
-    : []),
-  ...(canTransliterate.value
-    ? [{ id: "phonetic", label: t("textReading.phonetic"), ariaLabel: t("textReading.phonetic") }]
-    : []),
-]);
+const modeOptions = computed(() =>
+  readingModeOptions(t, { pageForm: pageFormKind.value, phonetic: canTransliterate.value }),
+);
 
 function setReadingMode(mode: ReadingMode): void {
   if (mode === readingMode.value) return;
@@ -1974,7 +1960,6 @@ async function toggleRead() {
   isReserving.value = true;
   try {
     await sessionService.markReservationAsCompleted(session.value.id, r.id, next);
-    haptic(next ? "done" : "undo");
     r.isCompleted = next;
     // La transaction a effacé l'échéance du tirage : l'état local doit suivre,
     // sinon « remettre en non lu » ferait réapparaître une réservation périmée
@@ -2806,7 +2791,7 @@ watch(textId, (_, previousTextId) => {
           <SegmentedControl
             v-if="canTransliterate || pageFormKind"
             size="sm"
-            :options="readingModeOptions"
+            :options="modeOptions"
             :model-value="readingMode"
             :label="`${t('textReading.hebrew')} / ${t('textReading.phonetic')}`"
             @update:model-value="(mode: string) => setReadingMode(mode as ReadingMode)"

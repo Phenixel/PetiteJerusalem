@@ -5,8 +5,8 @@ import { APP_SITE_URL } from "../config/environment";
 import { useRoute } from "vue-router";
 import AppIcon from "./icons/AppIcon.vue";
 import SwapIcon from "./icons/SwapIcon.vue";
-import { PAGE_FORM_LABELS, pageFormAriaLabel } from "../composables/usePageForm";
-import SegmentedControl, { type SegmentOption } from "./SegmentedControl.vue";
+import { PAGE_FORM_LABELS, readingModeOptions } from "../composables/usePageForm";
+import SegmentedControl from "./SegmentedControl.vue";
 import {
   scrollPeek,
   scrollPointed,
@@ -489,19 +489,40 @@ const quickAnchor = computed(() =>
 );
 const { isDark, setColorScheme } = useColorScheme();
 const sizeControl = useReadingSizeControl();
-const quickSettings = computed<QuickSetting[]>(() => {
-  const list: QuickSetting[] = [
-    isDark.value
-      ? { id: "scheme", icon: "sun", label: t("textReading.settings.quick.light") }
-      : { id: "scheme", icon: "moon", label: t("textReading.settings.quick.dark") },
-    isAutoScrolling.value
-      ? { id: "scroll", icon: "pause", label: t("textReading.settings.quick.scrollStop"), on: true }
-      : { id: "scroll", icon: "play", label: t("textReading.settings.quick.scrollStart") },
+
+/** A quick setting, and what letting go on it does. */
+type QuickAction = QuickSetting & { run: () => void | Promise<void> };
+
+async function switchColorScheme(): Promise<void> {
+  const user = await authService.getCurrentUser().catch(() => null);
+  await setColorScheme(user?.id ?? null, isDark.value ? "light" : "dark");
+}
+
+const quickSettings = computed<QuickAction[]>(() => {
+  const list: QuickAction[] = [
+    {
+      id: "scheme",
+      icon: isDark.value ? "sun" : "moon",
+      label: isDark.value
+        ? t("textReading.settings.quick.light")
+        : t("textReading.settings.quick.dark"),
+      run: switchColorScheme,
+    },
+    {
+      id: "scroll",
+      icon: isAutoScrolling.value ? "pause" : "play",
+      on: isAutoScrolling.value,
+      label: isAutoScrolling.value
+        ? t("textReading.settings.quick.scrollStop")
+        : t("textReading.settings.quick.scrollStart"),
+      run: toggleAutoScrollFromQuickSettings,
+    },
     {
       id: "bigger",
       glyph: "A+",
       label: t("textReading.settings.quick.bigger"),
       disabled: !sizeControl.canIncrease.value,
+      run: sizeControl.increase,
     },
   ];
   if (props.translationLangs.length) {
@@ -512,6 +533,7 @@ const quickSettings = computed<QuickSetting[]>(() => {
       label: translationShown.value
         ? t("textReading.settings.quick.translationHide")
         : t("textReading.settings.quick.translationShow"),
+      run: () => setTranslationShown(!translationShown.value, props.translationLang),
     });
   } else if (props.phonetic !== null) {
     list.push({
@@ -520,6 +542,7 @@ const quickSettings = computed<QuickSetting[]>(() => {
       label: props.phonetic
         ? t("textReading.settings.quick.hebrew")
         : t("textReading.settings.quick.phonetic"),
+      run: () => emit("update:phonetic", !props.phonetic),
     });
   } else {
     list.push({
@@ -527,57 +550,31 @@ const quickSettings = computed<QuickSetting[]>(() => {
       glyph: "A−",
       label: t("textReading.settings.quick.smaller"),
       disabled: !sizeControl.canDecrease.value,
+      run: sizeControl.decrease,
     });
   }
   return list;
 });
 
-// Hebrew, the form of the page, phonetic: three ways to show the same text,
-// one at a time, abbreviated here for lack of room.
-const modeOptions = computed<SegmentOption[]>(() => [
-  { id: "hebrew", label: "א", ariaLabel: t("textReading.hebrew"), title: t("textReading.hebrew") },
-  ...(props.pageForm
-    ? [
-        {
-          id: "page",
-          label: "",
-          ariaLabel: pageFormAriaLabel(props.pageForm, t),
-          title: pageFormAriaLabel(props.pageForm, t),
-        },
-      ]
-    : []),
-  ...(props.phonetic !== null
-    ? [
-        {
-          id: "phonetic",
-          label: "Aa",
-          ariaLabel: t("textReading.phonetic"),
-          title: t("textReading.phonetic"),
-        },
-      ]
-    : []),
-]);
+async function onQuickSetting(id: string): Promise<void> {
+  analyticsService.capture("reading_quick_setting", { setting: id });
+  await quickSettings.value.find((setting) => setting.id === id)?.run();
+}
+
+// Hebrew, the form of the page, phonetic, abbreviated here for lack of room.
+const modeOptions = computed(() =>
+  readingModeOptions(t, {
+    pageForm: props.pageForm,
+    phonetic: props.phonetic !== null,
+    short: true,
+  }),
+);
 const modeValue = computed(() =>
   props.pageFormActive ? "page" : props.phonetic ? "phonetic" : "hebrew",
 );
 function setMode(id: string): void {
   if (id === "page") emit("update:pageFormActive", true);
   else emit("update:phonetic", id === "phonetic");
-}
-
-async function onQuickSetting(id: string) {
-  analyticsService.capture("reading_quick_setting", { setting: id });
-  if (id === "scroll") toggleAutoScrollFromQuickSettings();
-  else if (id === "bigger") sizeControl.increase();
-  else if (id === "smaller") sizeControl.decrease();
-  else if (id === "translation") {
-    setTranslationShown(!translationShown.value, props.translationLang);
-  } else if (id === "phonetic") emit("update:phonetic", !props.phonetic);
-  else if (id === "scheme") {
-    const target = isDark.value ? "light" : "dark";
-    const user = await authService.getCurrentUser().catch(() => null);
-    await setColorScheme(user?.id ?? null, target);
-  }
 }
 
 const menuTip = computed<TourStep[]>(() => {
@@ -1150,7 +1147,7 @@ onUnmounted(() => {
     width 0.25s cubic-bezier(0.3, 1.1, 0.55, 1),
     padding 0.25s cubic-bezier(0.3, 1.1, 0.55, 1),
     opacity 0.15s ease-out 0.08s,
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s;
+    transform 0.25s var(--ease-bounce) 0.08s;
 }
 
 .fab-second-leave-active {

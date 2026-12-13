@@ -14,7 +14,6 @@ import type { Session, TextStudy, TextStudyReservation } from "../../models/mode
 import type { User } from "../../services/authService";
 import { useToast } from "../../composables/useToast";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import {
   NICHMAT_DAYS,
   dayRecordTextId,
@@ -134,7 +133,6 @@ const toggleReservationCompletion = async (
   const session = props.sessions.find((s) => s.id === sessionId);
   try {
     await reservationService.markReservationAsCompleted(sessionId, reservationId, isCompleted);
-    haptic(isCompleted ? "done" : "undo");
 
     const marked = session;
     // Troisième endroit d'où l'on coche « lu » (après la page de chaîne et le
@@ -180,7 +178,6 @@ const toggleNichmatToday = async (session: Session, read: boolean) => {
   if (!mine || day === null) return;
   try {
     await reservationService.setNichmatDayRead(session.id, mine.place, day, read);
-    haptic(read ? "done" : "undo");
     analyticsService.capture("nichmat_day_marked", {
       session_id: session.id,
       day,

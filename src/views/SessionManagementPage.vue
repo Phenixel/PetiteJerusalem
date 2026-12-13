@@ -19,7 +19,6 @@ import type { Session, TextStudy, TextStudyReservation } from "../models/models"
 import type { User } from "../services/authService";
 import { seoService, pageTitle } from "../services/seoService";
 import { analyticsService } from "../services/analyticsService";
-import { haptic } from "../services/haptics";
 import { isNichmat } from "../services/nichmatChain";
 
 import BatchSelectionBar from "../components/BatchSelectionBar.vue";
@@ -29,7 +28,7 @@ import AppSelect from "../components/AppSelect.vue";
 import AppIcon from "../components/icons/AppIcon.vue";
 import BusyIcon from "../components/icons/BusyIcon.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
-import CheckMark from "../components/CheckMark.vue";
+import CheckRing from "../components/CheckRing.vue";
 import { useConfirm } from "../composables/useConfirm";
 import {
   chaptersOf,
@@ -562,12 +561,11 @@ const toggleReservationCompletion = async (
 ) => {
   if (!session.value) return;
 
-  // Optimiste : l'interrupteur bascule tout de suite, et revient en arrière
-  // si l'écriture échoue. Relire toute la session pour une bascule
-  // redessinait la page entière.
+  // Optimistic: the ring is ticked at once (CheckRing, which answers the
+  // hand), and goes back if the write fails. Reading the whole session again
+  // for one tick redrew the entire page.
   const previous = reservation.isCompleted;
   reservation.isCompleted = isCompleted;
-  haptic(isCompleted ? "done" : "undo");
 
   try {
     await reservationService.markReservationAsCompleted(
@@ -914,20 +912,15 @@ onMounted(() => {
 
                     <div v-if="row.reservation" class="flex items-center gap-1.5">
                       <!-- Read or not: the ring every list marks with
-                           (CheckMark), not a switch, which says "setting". -->
-                      <button
-                        type="button"
-                        role="checkbox"
-                        class="grid h-9 w-9 shrink-0 place-items-center rounded-pill"
-                        :aria-checked="row.reservation.isCompleted"
-                        :aria-label="t('sessionManagement.markCompleted')"
+                           (CheckRing), not a switch, which says "setting". -->
+                      <CheckRing
+                        :checked="row.reservation.isCompleted"
+                        :label="t('sessionManagement.markCompleted')"
                         :title="t('sessionManagement.markCompleted')"
-                        @click="
-                          toggleReservationCompletion(row.reservation, !row.reservation.isCompleted)
-                        "
-                      >
-                        <CheckMark :checked="row.reservation.isCompleted" :size="20" />
-                      </button>
+                        :target="36"
+                        :size="20"
+                        @toggle="toggleReservationCompletion(row.reservation, $event)"
+                      />
 
                       <!-- Seuls les invités inscrits ici sont renommables :
                            le nom d'un compte vient de son profil. -->

@@ -43,7 +43,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch, type StyleValue } from
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import type { DeckCard } from "../../../composables/useTodayDeck";
-import { prefersLessMotion } from "../../../composables/useMotion";
+import { prefersLessMotion, prefersReducedMotion } from "../../../composables/useMotion";
+import { MARK_SWIPE_THRESHOLD } from "../../../composables/useSwipe";
 import { noteSwipe } from "../../../composables/useSwipeHint";
 import { haptic } from "../../../services/haptics";
 import CollapseTransition from "../../CollapseTransition.vue";
@@ -80,8 +81,11 @@ const router = useRouter();
 /** Le pas du portefeuille : ce qu'on voit d'une carte avant la suivante. */
 const STEP = 80;
 const CARD_HEIGHT = 124;
-/** Au-delà, la carte lâchée agit : sur la pile, dans le portefeuille. */
-const TOP_THRESHOLD = 110;
+/**
+ * Past this, a card let go acts: on the pile, at the distance of every
+ * swipe that marks; in the wallet, a little sooner.
+ */
+const TOP_THRESHOLD = MARK_SWIPE_THRESHOLD;
 const LIST_THRESHOLD = 90;
 /** Tirée de plus, la pile s'ouvre ; elle ne suit pas le doigt au-delà de PULL_MAX. */
 const PULL_OPEN = 50;
@@ -94,7 +98,10 @@ const LONG_PRESS_MS = 550;
 /** La coche se pose sur la carte faite, puis la carte s'envole. */
 const STAMP_MS = 260;
 const FLY_MS = 300;
-/** « Plus tard » : the card is tossed aside, then tucked back under the pile. */
+/**
+ * "Later": the card is tossed aside, then tucked back under the pile. The
+ * time of the toss is the transition of `.dk-toss` in the style below.
+ */
 const TOSS_MS = 240;
 /** The time it takes to be back under the pile, where it may fade. */
 const TUCK_MS = 380;
@@ -105,7 +112,7 @@ const FOLD_STEP_MS = 16;
 const CASCADE_MAX = 6;
 /** The time the cascade classes stay: the longest delay plus the spring (`--motion-spring`). */
 const CASCADE_MS = CASCADE_MAX * UNFOLD_STEP_MS + 560;
-/** The squeeze of a card just marked in the wallet. */
+/** The squeeze of a card just marked in the wallet: the length of `dk-pop` below. */
 const POP_MS = 420;
 /** Le halo de la carte montée en tête. */
 const ARRIVE_MS = 1400;
@@ -167,14 +174,6 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 /** Une carte qui attend son heure se laisse tirer un peu, et revient. */
 const resist = (dx: number) => Math.sign(dx) * Math.min(36, Math.abs(dx) * 0.25);
-
-/**
- * Le système demande moins d'animations : tout se fait d'un coup. Une petite
- * machine (`perf-lite`) garde, elle, la coche, la montée et le halo : ils
- * disent ce qui vient de se passer, et ne coûtent qu'un instant.
- */
-const reducedMotion = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 const top = computed(() => props.pending[0] ?? null);
 const rankOf = computed(() => new Map(props.pending.map((card, i) => [card.key, i])));
@@ -585,7 +584,10 @@ function onTouchMove(event: TouchEvent): void {
 function fly(card: DeckCard, side: "right" | "left", dx: number): void {
   reset();
   haptic(side === "right" ? "done" : "undo");
-  const calm = reducedMotion();
+  // The system asks for less motion: everything happens at once. A small
+  // machine (`perf-lite`) keeps the tick, the flight and the halo: they say
+  // what has just happened, and cost only an instant.
+  const calm = prefersReducedMotion();
   const next = props.pending[1] ?? null;
   const action = t(side === "right" ? "parcours.hub.done" : "parcours.hub.later");
   announce.value = next ? t("parcours.hub.announceNext", { action, title: next.title }) : action;
@@ -971,13 +973,15 @@ onBeforeUnmount(() => {
 /* For later: tossed to the left, it slows down in sight, then comes back
    under the pile on the cards' spring (it is a card of the pile again). */
 .dk-toss {
-  transition: transform 0.24s var(--ease-enter);
+  /* `TOSS_MS` in the script. */
+  transition: transform 240ms var(--ease-enter);
 }
 /* Marked in the wallet, the card stays in its place and answers: squeezed,
    then back a little past its size. `scale` leaves `transform` to the
    card's place. */
 .dk-pop {
-  animation: dk-pop 0.42s var(--ease-enter);
+  /* `POP_MS` in the script. */
+  animation: dk-pop 420ms var(--ease-enter);
 }
 @keyframes dk-pop {
   0% {
@@ -1052,7 +1056,7 @@ onBeforeUnmount(() => {
   color: var(--color-primary);
   box-shadow: var(--shadow-pop);
   transform: translateY(-50%);
-  animation: dk-stamp 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: dk-stamp 0.26s var(--ease-bounce) both;
 }
 @keyframes dk-stamp {
   from {

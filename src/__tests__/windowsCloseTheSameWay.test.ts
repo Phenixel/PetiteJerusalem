@@ -94,13 +94,15 @@ describe("the sources: one base, one cross", () => {
     expect(drawers.filter((file) => !pending.has(file))).toEqual([]);
   });
 
-  it("the cross is drawn at one size, by the base and by the sheet", () => {
-    for (const file of ["components/AppModal.vue", "components/parcours/BottomSheet.vue"]) {
-      const text = sources.find((source) => source.file.split(path.sep).join("/") === file)!.text;
-      const crosses = template(text).match(/<AppIcon name="x"[^>]*>/g) ?? [];
-      expect(crosses.length, `${file} draws no cross`).toBeGreaterThan(0);
-      for (const cross of crosses) expect(cross, `${file}: another size`).toContain(':size="18"');
-    }
+  it("the cross is drawn at one size, by the base alone: the sheet asks it for its own", () => {
+    const textOf = (file: string): string =>
+      sources.find((source) => source.file.split(path.sep).join("/") === file)!.text;
+    const crosses = template(textOf("components/AppModal.vue")).match(/<AppIcon name="x"[^>]*>/g);
+    expect(crosses?.length).toBeGreaterThan(0);
+    for (const cross of crosses ?? []) expect(cross).toContain(':size="18"');
+    const sheet = template(textOf("components/parcours/BottomSheet.vue"));
+    expect(sheet).not.toContain('name="x"');
+    expect(sheet).toMatch(/<AppModal[^>]*\scross\s/);
   });
 });
 
@@ -389,7 +391,8 @@ describe("a parcours sheet shows a way out", () => {
     );
     await nextTick();
     const button = cross()!;
-    expect(button.classList.contains("sheet-cross")).toBe(true);
+    // The modal's own cross, not a copy of it.
+    expect(button.classList.contains("modal-cross-corner")).toBe(true);
     expect(button.querySelector("svg")!.getAttribute("width")).toBe("18px");
     expect(document.activeElement?.textContent).toBe("Fait");
     button.click();

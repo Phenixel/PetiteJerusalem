@@ -386,7 +386,7 @@ function goToLogin() {
 }
 
 .slide-menu-enter-active {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.4s var(--ease-enter);
 }
 
 .slide-menu-leave-active {

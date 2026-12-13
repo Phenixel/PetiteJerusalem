@@ -133,6 +133,26 @@ describe("a book of the shelf", () => {
     expect(router.currentRoute.value.path).toBe("/bibliotheque/michna");
   });
 
+  it("changes page at once when the browser refuses the transition, and leaves nothing behind", async () => {
+    (document as unknown as Record<string, unknown>).startViewTransition = () => {
+      throw new Error("InvalidStateError");
+    };
+    const cover = book("michna");
+    bookTouched(cover, "michna");
+    await router.push("/bibliotheque/michna");
+    expect(router.currentRoute.value.path).toBe("/bibliotheque/michna");
+    expect(document.documentElement.className).toBe("");
+    expect(cover.style.getPropertyValue("view-transition-name")).toBe("");
+    // The next book opens: nothing was left "running".
+    stubViewTransitions();
+    await router.push("/bibliotheque");
+    await settled();
+    started.length = 0;
+    bookTouched(book("talmud"), "talmud");
+    await router.push("/bibliotheque/talmud");
+    expect(started).toEqual(["book-opening"]);
+  });
+
   it("does not open from a cover that is off the screen", async () => {
     bookTouched(book("michna", -400), "michna");
     await router.push("/bibliotheque/michna");

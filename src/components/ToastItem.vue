@@ -24,9 +24,16 @@ const { t } = useI18n();
 
 /** Beyond, the message is hidden behind the stack until those in front leave. */
 const MAX_BEHIND = 2;
+/**
+ * How far a message is swiped before letting go sends it away: less than
+ * what marks a reading (MARK_SWIPE_THRESHOLD), since nothing is at stake.
+ */
 const SWIPE_THRESHOLD = 70;
-/** The time the message takes to leave the screen once swiped (ms). */
-const SWIPE_OUT_MS = 220;
+/**
+ * The time the message takes to leave the screen once swiped: the
+ * transition of `.is-gone` below (`--motion-exit-slow`, 240 ms).
+ */
+const SWIPE_OUT_MS = 240;
 
 /** Swiped away: the side it leaves by, while it is still on its way out. */
 const gone = ref<"left" | "right" | null>(null);

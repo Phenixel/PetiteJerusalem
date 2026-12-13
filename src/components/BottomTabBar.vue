@@ -244,6 +244,8 @@ function toggleZmanim(event: MouseEvent) {
         </RouterLink>
       </template>
 
+      <!-- `zmanim-fab` is also how the window of the times finds the button
+           it grows out of (PageSheet.vue). -->
       <button
         type="button"
         class="zmanim-fab"

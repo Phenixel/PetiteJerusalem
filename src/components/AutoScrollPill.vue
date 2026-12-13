@@ -304,7 +304,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 .pill-leave-active {
   transition:
     opacity 0.2s ease,
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.25s var(--ease-bounce);
 }
 
 .pill-enter-from,

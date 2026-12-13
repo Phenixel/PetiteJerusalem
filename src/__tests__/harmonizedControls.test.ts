@@ -9,6 +9,8 @@ const { haptic } = vi.hoisted(() => ({ haptic: vi.fn() }));
 vi.mock("../services/haptics", () => ({ haptic }));
 
 import SegmentedControl from "../components/SegmentedControl.vue";
+import CheckRing from "../components/CheckRing.vue";
+import SwipeRow from "../components/SwipeRow.vue";
 import ToggleSwitch from "../components/ToggleSwitch.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
 import FoldChevron from "../components/icons/FoldChevron.vue";
@@ -248,6 +250,76 @@ describe("ToggleSwitch, the one control of a yes or a no", () => {
     expect(creation).toContain('<ToggleSwitch v-model="sessionData.guestEmailRequired"');
     // The list of books stays a list of checkboxes: several may be taken.
     expect(creation).toContain('v-model="selectedBooks"');
+  });
+});
+
+describe("CheckRing, the one round button of what is read", () => {
+  it("is a named checkbox that answers the touch and tells the page", () => {
+    const read = ref(false);
+    const host = mount(() =>
+      h(CheckRing, {
+        checked: read.value,
+        label: "Marquer comme lu",
+        onToggle: (next: boolean) => (read.value = next),
+      }),
+    );
+    const ring = host.querySelector<HTMLElement>('[role="checkbox"]')!;
+    expect(ring.getAttribute("aria-label")).toBe("Marquer comme lu");
+    expect(ring.getAttribute("aria-checked")).toBe("false");
+    ring.click();
+    expect(read.value).toBe(true);
+    expect(haptic).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith("done");
+  });
+
+  it("beats once inside a swiped row too", async () => {
+    const seen: boolean[] = [];
+    const host = mount(() =>
+      h(SwipeRow, { done: true, label: "Lu", onToggle: (next: boolean) => seen.push(next) }, () =>
+        h("span", "Rishon"),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    host.querySelector<HTMLElement>('[role="checkbox"]')!.click();
+    expect(seen).toEqual([false]);
+    expect(haptic).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith("undo");
+  });
+
+  it("is the only one: no page draws its own round check button", () => {
+    const handMade = /<button[^>]*role="checkbox"[^>]*>\s*<CheckMark[^>]*\/>\s*<\/button>/;
+    const pages = vueFiles("src").filter(
+      (path) => !path.endsWith("CheckRing.vue") && handMade.test(source(path)),
+    );
+    expect(pages).toEqual([]);
+  });
+
+  it("leaves the beat to the control: the page that writes does not beat again", () => {
+    /** The body of a function or of an arrow kept in a constant, up to its closing brace. */
+    const bodyOf = (code: string, name: string): string =>
+      code.match(
+        new RegExp(`(?:function\\s+${name}|const\\s+${name}\\s*=)[\\s\\S]*?\\n\\}`),
+      )?.[0] ?? "";
+    const control = /<(?:CheckRing|SwipeRow|ReadSlider|AliyaCheck)\b[^>]*?@toggle="([^"]*)"/g;
+    for (const path of vueFiles("src")) {
+      const code = source(path);
+      for (const [, expression] of code.matchAll(control)) {
+        for (const [, name] of expression.matchAll(/(\w+)\(/g)) {
+          // Handed on to the parent: its own handler is looked at there.
+          if (name === "emit" || name === "$emit") continue;
+          expect(bodyOf(code, name), `${name} in ${path}`).not.toContain("haptic(");
+        }
+      }
+    }
+    // The two handlers reached through a component of the page.
+    for (const [path, name] of [
+      ["src/views/ShareReading/DetailSession.vue", "toggleReservationCompletion"],
+      ["src/views/TextReading/TextReadingPage.vue", "toggleRead"],
+    ]) {
+      const body = bodyOf(source(path), name);
+      expect(body).not.toBe("");
+      expect(body).not.toContain("haptic(");
+    }
   });
 });
 

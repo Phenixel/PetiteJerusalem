@@ -24,7 +24,6 @@
  */
 import { computed, ref, watch } from "vue";
 import AppModal from "../AppModal.vue";
-import AppIcon from "../icons/AppIcon.vue";
 import { useSheetPull } from "../../composables/useSheetPull";
 
 const props = withDefaults(defineProps<{ open: boolean; label?: string; tall?: boolean }>(), {
@@ -71,6 +70,7 @@ watch(
     :open="open"
     :label="label"
     transition="sheet-modal"
+    cross
     :overlay-class="overlayClass"
     :panel-class="panelClass"
     @close="emit('close')"
@@ -78,16 +78,6 @@ watch(
     <div ref="root">
       <div class="mx-auto mb-7 h-1 w-10 rounded-pill bg-line-strong" aria-hidden="true" />
       <slot />
-      <!-- After the content: the keyboard still lands on the sheet's first
-           control, not on the cross. -->
-      <button
-        type="button"
-        class="icon-btn sheet-cross"
-        :aria-label="$t('common.close')"
-        @click="emit('close')"
-      >
-        <AppIcon name="x" :size="18" />
-      </button>
     </div>
   </AppModal>
 </template>

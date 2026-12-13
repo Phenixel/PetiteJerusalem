@@ -8,7 +8,7 @@
  *
  * Each psalm is marked read right where it is read, and the list on the side
  * (at the top on a phone) checks them off without scrolling: what is checked
- * is the reservation itself, as with the switch of the chain's list. Nothing
+ * is the reservation itself, as with the ring of the chain's list. Nothing
  * goes to Mon parcours. See services/sessionBatchReading.ts.
  *
  * A psalm picked on the perpetual chain holds its slot for an hour: while
@@ -32,7 +32,6 @@ import { encadrementBounds } from "../../services/encadrementService";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
 import { SearchService } from "../../services/searchService";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import { pageTitle, seoService } from "../../services/seoService";
 import { SITE_URL } from "../../config/site";
 import { useToast } from "../../composables/useToast";
@@ -42,7 +41,7 @@ import { useKeepAwake } from "../../composables/useKeepAwake";
 import { useEntriesTranslation } from "../../composables/useEntriesTranslation";
 import { anchorToElement } from "../../composables/scrollAnchor";
 import AppIcon from "../../components/icons/AppIcon.vue";
-import CheckMark from "../../components/CheckMark.vue";
+import CheckRing from "../../components/CheckRing.vue";
 import FoldChevron from "../../components/icons/FoldChevron.vue";
 import ReadSlider from "../../components/ReadSlider.vue";
 import RollingNumber from "../../components/RollingNumber.vue";
@@ -131,7 +130,6 @@ async function toggleDone(reading: BatchReading, source: "text" | "list"): Promi
   const previous = reservation.isCompleted;
   const done = !previous;
   reservation.isCompleted = done;
-  haptic(done ? "done" : "undo");
   setCollapsed(key, done);
   if (done && source === "text") anchorToElement(articles.get(key) ?? null);
   const finished = done && allDone.value;
@@ -335,16 +333,13 @@ onUnmounted(() => {
 
             <ul class="mt-4 divide-y divide-line">
               <li v-for="reading in readings" :key="keyOf(reading)" class="flex items-center gap-2">
-                <button
-                  type="button"
-                  role="checkbox"
-                  class="check-btn"
-                  :aria-checked="reading.reservation.isCompleted"
-                  :aria-label="t('sessionReading.markReadNamed', { name: titleOf(reading) })"
-                  @click="toggleDone(reading, 'list')"
-                >
-                  <CheckMark :checked="reading.reservation.isCompleted" />
-                </button>
+                <CheckRing
+                  :checked="reading.reservation.isCompleted"
+                  :label="t('sessionReading.markReadNamed', { name: titleOf(reading) })"
+                  :target="40"
+                  :size="20"
+                  @toggle="toggleDone(reading, 'list')"
+                />
                 <button
                   type="button"
                   class="min-h-11 min-w-0 flex-1 truncate text-start text-[15px] font-semibold hover:text-primary"
@@ -447,14 +442,3 @@ onUnmounted(() => {
     </template>
   </main>
 </template>
-
-<style scoped>
-.check-btn {
-  display: grid;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: var(--radius-pill);
-}
-</style>

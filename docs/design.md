@@ -1141,8 +1141,10 @@ with four kinds of feedback, always the same:
 answers a mark, its undoing, a threshold and a long press, and nothing
 else. A switch that flips and a short choice that changes give one light
 beat (`threshold`), sent by the shared component itself (`ToggleSwitch`,
-`SegmentedControl`, `ReadSlider`, `SwipeRow`): a page never adds its own,
-and one gesture never beats twice. Nothing beats on a page change, a tab of
+`SegmentedControl`, `ReadSlider`, `SwipeRow`, `CheckRing`): a page never
+adds its own, and one gesture never beats twice. The handler that writes a
+mark does not beat, even once the write has succeeded: the hand was already
+answered at the touch (held by `harmonizedControls.test.ts`). Nothing beats on a page change, a tab of
 the bottom bar, a scroll, a window that opens or closes, a hover or a
 focus.
 
@@ -1249,6 +1251,21 @@ line being read does not leave its place.
   moved, frame after frame (`readingPlace.ts`). Not at the very top of a
   text, which grows downward from its title, and not once a finger or the
   wheel takes the page.
+- **The text far from the screen rests.** An animated size lays the text
+  out again at every frame, and a long text (a parasha with its Targum)
+  takes several frames' worth of time to lay out once: animated as it is,
+  it stuttered where it used to jump. For the time of the change, the
+  blocks more than half a screen away keep the height they have and
+  are left out of the layout (`content-visibility: hidden`); a box much
+  taller than the screen is opened so that its far parts rest one by one.
+  They are laid out once, at the end, at the new size, and the line is put
+  back in the same breath. Where the browser cannot rest them (iOS before
+  18), a text longer than twelve screens changes size at once
+  (`reading-size-instant`), a shorter one is animated whole.
+- **The move never drags.** What is on screen may be one long paragraph (an
+  aliya of the parasha), which cannot rest. A device that takes more than
+  50 ms per frame to follow, twice, gets the new size at once: a jump, as
+  in lite mode, rather than a stutter.
 - **The forms of the page keep their step**: the lines of the daf and of
   the Sefer Torah are measured for one size, an in-between size would break
   them.
@@ -1430,8 +1447,12 @@ gesture now does it, according to where it is made:
 - **In a list, the row itself is swiped** (`SwipeRow.vue`): to the right it
   is done, back to the left it is not, with the pill of the home stack
   coming out from under the edge the row leaves (« C'est fait », then
-  « Annuler »). The ring at the end of the row (`CheckMark`) says where it
-  stands and does the same when touched; a row that does nothing else is
+  « Annuler »; `SwipeCue.vue`, the one drawing of that pill, shared with
+  the Sidour). The swipe goes to the right in every language, so the pill
+  keeps its physical side: mirrored in Hebrew, it was drawn off the screen.
+  The ring at the end of the row (`CheckRing.vue`, the one round button of
+  "read", also used alone where a row is not swiped) says where it stands
+  and does the same when touched; a row that does nothing else is
   ticked by a touch anywhere (`tapToToggle`). The week's aliyot, « Je
   participe », the chapters of a chain's text are such rows. A cursor per
   row would be too heavy for a list.

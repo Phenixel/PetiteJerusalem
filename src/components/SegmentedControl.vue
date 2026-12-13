@@ -285,16 +285,13 @@ function onKeydown(event: KeyboardEvent, index: number): void {
   color: var(--color-on-brand);
 }
 
+:root.perf-lite .segmented-pill.is-sliding {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .segmented-pill.is-sliding,
   .segmented-option {
     transition: none;
   }
-}
-</style>
-
-<style>
-:root.perf-lite .segmented-pill.is-sliding {
-  transition: none;
 }
 </style>

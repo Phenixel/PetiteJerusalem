@@ -112,12 +112,19 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+
+/**
+ * How long the window's classes stay: the longest of what moves, written in
+ * the style below. In, the circle that grows out of the button
+ * (`page-sheet-grow`, 420 ms); out, `--motion-exit-slow` (240 ms).
+ */
+const SHEET_MS = { enter: 420, leave: 240 };
 </script>
 
 <template>
   <Transition
     name="page-sheet"
-    :duration="{ enter: 420, leave: 240 }"
+    :duration="SHEET_MS"
     @before-enter="onBeforeEnter"
     @enter="aimAtButton"
     @before-leave="aimAtButton"
@@ -150,7 +157,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   position: fixed;
   inset: 0;
   z-index: 47;
-  background-color: rgb(30 26 18 / calc(0.38 * var(--sheet-veil, 1)));
+  background-color: rgb(var(--veil-ink) / calc(0.38 * var(--sheet-veil, 1)));
   transition: background-color var(--motion-slow) var(--ease-sheet);
 }
 .page-sheet-panel {
@@ -166,11 +173,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
      with the gesture. Vertical only, as for the other windows. */
   overscroll-behavior-y: contain;
   border-radius: var(--radius-3xl);
-  background-color: var(--color-bg-beige);
+  /* The page's own background: the window is a page, laid over another. */
+  background-color: var(--color-page);
   box-shadow: var(--shadow-pop);
-}
-:root.dark .page-sheet-panel {
-  background-color: #111827; /* gray-900, the dark background of the body */
 }
 .page-sheet-grip {
   flex: none;
@@ -195,7 +200,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 /* The veil comes and goes with the window. */
 .page-sheet-enter-from .page-sheet-veil,
 .page-sheet-leave-to .page-sheet-veil {
-  background-color: rgb(30 26 18 / 0);
+  background-color: rgb(var(--veil-ink) / 0);
 }
 .page-sheet-leave-active .page-sheet-veil {
   transition-duration: var(--motion-exit-slow);
@@ -207,6 +212,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 /* Out of the round button, and back into it. */
 .page-sheet-enter-active.is-from-button .page-sheet-panel {
+  /* 420 ms: `SHEET_MS.enter` in the script. */
   animation: page-sheet-grow 420ms var(--ease-sheet) backwards;
 }
 .page-sheet-leave-active.is-from-button:not(.is-pulled) .page-sheet-panel {

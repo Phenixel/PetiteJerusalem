@@ -20,15 +20,18 @@
  */
 import { nextTick } from "vue";
 import { isNavigationFailure, NavigationFailureType, type Router } from "vue-router";
+import { FULL_CLIP, SHEET_EASING } from "../components/chiourim/sheetMotion";
 import { prefersLessMotion } from "../composables/useMotion";
 
-/** The name the cover carries for the time of the move. */
+/**
+ * The name the cover carries for the time of the move. It is written in
+ * main.css too (`::view-transition-old(book-open)`), as are the two classes
+ * set on <html> below, `book-opening` and `book-closing`.
+ */
 const NAME = "book-open";
 /** A page that opens takes its time; the way back is shorter. */
 const OPEN_MS = 440;
 const CLOSE_MS = 300;
-/** `--ease-sheet`: a quick start and a long landing. */
-const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 /** A touch older than this is not the one that started the navigation. */
 const TOUCH_TTL_MS = 1500;
 /** The router never waits longer than this for the browser's picture. */
@@ -82,7 +85,6 @@ function inset(rect: DOMRect): string {
   const bottom = Math.max(0, window.innerHeight - rect.bottom);
   return `inset(${Math.max(0, rect.top)}px ${right}px ${bottom}px ${Math.max(0, rect.left)}px round 6px)`;
 }
-const FULL = "inset(0px 0px 0px 0px round 0px)";
 
 /** Seen at least in part: a volume scrolled away is not folded into. */
 function onScreen(rect: DOMRect): boolean {
@@ -98,7 +100,8 @@ function onScreen(rect: DOMRect): boolean {
 function animatePseudo(pseudoElement: string, keyframes: Keyframe[], duration: number): void {
   document.documentElement.animate(keyframes, {
     duration,
-    easing: EASE,
+    // The sheets' curve (`--ease-sheet`): a quick start and a long landing.
+    easing: SHEET_EASING,
     fill: "both",
     pseudoElement,
   });
@@ -108,7 +111,7 @@ function animatePseudo(pseudoElement: string, keyframes: Keyframe[], duration: n
 function playOpening(rect: DOMRect): void {
   animatePseudo(
     "::view-transition-new(root)",
-    [{ clipPath: inset(rect) }, { clipPath: FULL }],
+    [{ clipPath: inset(rect) }, { clipPath: FULL_CLIP }],
     OPEN_MS,
   );
   const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
@@ -131,7 +134,7 @@ function playClosing(rect: DOMRect): void {
   animatePseudo(
     "::view-transition-old(root)",
     [
-      { clipPath: FULL, opacity: 1 },
+      { clipPath: FULL_CLIP, opacity: 1 },
       { opacity: 1, offset: 0.7 },
       { clipPath: inset(rect), opacity: 0 },
     ],
@@ -164,7 +167,7 @@ export function trackBookOpening(router: Router): void {
   if (typeof document === "undefined") return;
 
   router.beforeResolve((to, from) => {
-    const from_touch =
+    const fromTouch =
       touched && performance.now() - touched.at < TOUCH_TTL_MS && touched.el.isConnected
         ? touched
         : null;
@@ -172,43 +175,58 @@ export function trackBookOpening(router: Router): void {
     const start = starter();
     if (!start || running || prefersLessMotion() || to.path === from.path) {
       // The book is opened all the same: its way back may still be played.
-      if (from_touch) opened = { id: from_touch.id, shelfPath: from.fullPath, pagePath: to.path };
+      if (fromTouch) opened = { id: fromTouch.id, shelfPath: from.fullPath, pagePath: to.path };
       return;
     }
     const back =
-      !from_touch && opened && to.fullPath === opened.shelfPath && from.path === opened.pagePath
+      !fromTouch && opened && to.fullPath === opened.shelfPath && from.path === opened.pagePath
         ? opened
         : null;
-    if (!from_touch && !back) return;
+    if (!fromTouch && !back) return;
 
-    const origin = from_touch ? from_touch.el.getBoundingClientRect() : null;
+    const origin = fromTouch ? fromTouch.el.getBoundingClientRect() : null;
     if (origin && !onScreen(origin)) return;
 
     return new Promise<void>((resolve) => {
       running = true;
       const root = document.documentElement;
-      const mode = from_touch ? "book-opening" : "book-closing";
+      const mode = fromTouch ? "book-opening" : "book-closing";
       root.classList.add(mode);
-      if (from_touch) from_touch.el.style.setProperty("view-transition-name", NAME);
+      if (fromTouch) fromTouch.el.style.setProperty("view-transition-name", NAME);
 
       let failed = false;
       const captured = setTimeout(resolve, CAPTURE_TIMEOUT_MS);
-      const transition = start(() => {
-        // The page that is left is in the picture: the router may go on.
-        clearTimeout(captured);
-        resolve();
-        return new Promise<void>((done) => {
-          const timer = setTimeout(() => {
-            settle = null;
-            done();
-          }, SETTLE_TIMEOUT_MS);
-          settle = (navigationFailed) => {
-            clearTimeout(timer);
-            failed = navigationFailed;
-            done();
-          };
+      /** Leaves nothing behind: the next book opens as if this one never had. */
+      const release = () => {
+        running = false;
+        root.classList.remove(mode);
+        fromTouch?.el.style.removeProperty("view-transition-name");
+      };
+      let transition: Transition;
+      try {
+        transition = start(() => {
+          // The page that is left is in the picture: the router may go on.
+          clearTimeout(captured);
+          resolve();
+          return new Promise<void>((done) => {
+            const timer = setTimeout(() => {
+              settle = null;
+              done();
+            }, SETTLE_TIMEOUT_MS);
+            settle = (navigationFailed) => {
+              clearTimeout(timer);
+              failed = navigationFailed;
+              done();
+            };
+          });
         });
-      });
+      } catch {
+        // The browser refused the transition: the page changes at once.
+        clearTimeout(captured);
+        release();
+        resolve();
+        return;
+      }
 
       void transition.ready
         .then(() => {
@@ -229,15 +247,9 @@ export function trackBookOpening(router: Router): void {
           else root.classList.remove(mode);
         })
         .catch(() => {});
-      void transition.finished
-        .catch(() => {})
-        .then(() => {
-          running = false;
-          root.classList.remove(mode);
-          from_touch?.el.style.removeProperty("view-transition-name");
-        });
+      void transition.finished.catch(() => {}).then(release);
 
-      if (from_touch) opened = { id: from_touch.id, shelfPath: from.fullPath, pagePath: to.path };
+      if (fromTouch) opened = { id: fromTouch.id, shelfPath: from.fullPath, pagePath: to.path };
       else opened = null;
     });
   });

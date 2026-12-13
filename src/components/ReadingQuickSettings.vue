@@ -39,6 +39,13 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ (e: "pick", id: string): void }>();
 
+/**
+ * How long the fan's classes stay. Leaving, a little more than the fold of
+ * the items (`--motion-exit-slow`, 240 ms), or the fan would be removed
+ * before it has closed; entering, the items move by their own rule and
+ * only need the first frame.
+ */
+const FAN_MS = { enter: 420, leave: 260 };
 /** How long the finger stays before the fan opens. */
 const HOLD_MS = 380;
 /** A finger that moves more than this before then is scrolling, not holding. */
@@ -205,7 +212,7 @@ onBeforeUnmount(hide);
 
 <template>
   <Teleport to="body">
-    <Transition name="quick-settings" :duration="{ enter: 420, leave: 260 }">
+    <Transition name="quick-settings" :duration="FAN_MS">
       <div
         v-if="open"
         class="quick-settings"
@@ -252,12 +259,6 @@ onBeforeUnmount(hide);
   -webkit-touch-callout: none;
   user-select: none;
 }
-/* Lite mode: the settings are simply there, no bounce. */
-:root.perf-lite .quick-settings .quick-item,
-:root.perf-lite .quick-settings .quick-disc {
-  transition-duration: 1ms !important;
-  transition-delay: 0ms !important;
-}
 </style>
 
 <style scoped>
@@ -270,7 +271,7 @@ onBeforeUnmount(hide);
 .quick-veil {
   position: absolute;
   inset: 0;
-  background-color: rgb(30 26 18 / 0.28);
+  background-color: rgb(var(--veil-ink) / 0.28);
   transition: opacity var(--motion-mid) ease;
 }
 
@@ -285,7 +286,7 @@ onBeforeUnmount(hide);
   margin: -1.5rem 0 0 -1.5rem;
   transform: translate(var(--x), var(--y));
   transition:
-    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d),
+    transform 380ms var(--ease-bounce) var(--d),
     opacity var(--motion-fast) ease var(--d);
 }
 .quick-item.is-active {
@@ -303,7 +304,7 @@ onBeforeUnmount(hide);
   box-shadow: var(--shadow-pop);
   color: var(--color-text-primary);
   transition:
-    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 260ms var(--ease-bounce),
     background-color var(--motion-fast) ease,
     color var(--motion-fast) ease;
 }
@@ -330,7 +331,7 @@ onBeforeUnmount(hide);
   transform: translate(0, 0) scale(0.3);
   opacity: 0;
 }
-/* Folding back is quicker, without the bounce, and the last out goes first. */
+/* Folding back is quicker, without the bounce, all together. */
 .quick-settings-leave-active .quick-item {
   transition:
     transform var(--motion-exit-slow) var(--ease-exit),
@@ -392,6 +393,11 @@ onBeforeUnmount(hide);
   opacity: 0;
 }
 
+/* Lite mode: the settings are simply there, no bounce. */
+:root.perf-lite .quick-item,
+:root.perf-lite .quick-disc {
+  transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .quick-item,
   .quick-disc,

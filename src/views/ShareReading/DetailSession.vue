@@ -43,7 +43,6 @@ import { useToast } from "../../composables/useToast";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import { moderationService } from "../../services/moderationService";
 import { useConfirm } from "../../composables/useConfirm";
 import { parseSlotKey, slotKey, useReservationIndex } from "../../composables/useReservationIndex";
@@ -581,12 +580,11 @@ const toggleReservationCompletion = async (textStudyId: string, section: number)
   const reservation = reservationAt(textStudyId, section);
   if (!reservation) return;
 
-  // Optimiste : l'interrupteur bascule tout de suite, et revient en arrière
-  // si l'écriture échoue.
+  // Optimistic: the mark is ticked at once (the control that was touched
+  // answers the hand: CheckRing, SwipeRow), and goes back if the write fails.
   const previous = reservation.isCompleted;
   const newCompletionStatus = !previous;
   reservation.isCompleted = newCompletionStatus;
-  haptic(newCompletionStatus ? "done" : "undo");
 
   try {
     await reservationService.markReservationAsCompleted(

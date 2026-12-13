@@ -23,9 +23,7 @@ withDefaults(defineProps<{ open: boolean; size?: number }>(), { size: 16 });
   />
 </template>
 
-<style>
-/* Not scoped: the class is also offered to a chevron that cannot be this
-   component (an svg drawn by hand). */
+<style scoped>
 .fold-chevron {
   transition: transform var(--motion-mid) var(--ease-enter);
 }

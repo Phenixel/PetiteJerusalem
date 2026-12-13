@@ -51,14 +51,8 @@ function clear(): void {
 </script>
 
 <template>
-  <div
-    :class="
-      bare
-        ? 'search-field relative'
-        : [isNativeApp ? 'app-sticky-search' : '', 'flex justify-center']
-    "
-  >
-    <div :class="bare ? 'contents' : 'search-field relative w-full md:w-96'">
+  <div :class="bare ? 'relative' : [isNativeApp ? 'app-sticky-search' : '', 'flex justify-center']">
+    <div :class="bare ? 'contents' : 'relative w-full md:w-96'">
       <AppIcon
         name="search"
         :size="16"

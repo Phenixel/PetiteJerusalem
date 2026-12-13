@@ -75,6 +75,11 @@ export function trackPageSheet(router: Router): void {
   router.options.history.listen(() => {
     popping = true;
   });
+  // A navigation that throws (a page whose code could not be loaded) never
+  // reaches `afterEach`: the flag must not be left for the next link.
+  router.onError(() => {
+    popping = false;
+  });
   router.afterEach((to, from, failure) => {
     const wasPop = popping;
     popping = false;
