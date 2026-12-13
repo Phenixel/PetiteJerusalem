@@ -41,6 +41,14 @@ function takeRevealOrigin(): RevealOrigin | null {
 }
 
 /**
+ * Forgets the pending origin: what opens is not a page that unveils itself
+ * (the times opened as a window, which grows out of the button on its own).
+ */
+export function dropRevealOrigin(): void {
+  pending = null;
+}
+
+/**
  * Dévoile l'élément en cercle depuis l'origine mémorisée.
  *
  * Le centre passe du repère de la fenêtre à celui de l'élément (le

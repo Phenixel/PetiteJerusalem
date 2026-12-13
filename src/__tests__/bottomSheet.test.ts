@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Transition, createApp, h, nextTick, ref, type App } from "vue";
+import { createI18n } from "vue-i18n";
+import fr from "../locales/fr";
 import BottomSheet from "../components/BottomSheet.vue";
 import { openSheetHeight } from "../composables/useBottomChrome";
 import ParcoursSheet from "../components/parcours/BottomSheet.vue";
@@ -205,6 +207,8 @@ describe("la feuille de Mon parcours", () => {
           h("div", { class: "inner" }, "contenu"),
         ),
     });
+    // The sheet names its cross ("Fermer"): it needs the app's translations.
+    monte.use(createI18n({ legacy: false, locale: "fr", messages: { fr } }));
     monte.mount(host);
     await nextTick();
     await nextTick();

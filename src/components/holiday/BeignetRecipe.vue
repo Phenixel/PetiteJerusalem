@@ -3,7 +3,6 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { beignetRecipe } from "../../content/beignetRecipe";
 import AppModal from "../AppModal.vue";
-import AppIcon from "../icons/AppIcon.vue";
 
 /**
  * The doughnut recipe, opened by the doughnut drawn on the left of the home
@@ -20,23 +19,12 @@ const recipe = computed(() => beignetRecipe(locale.value));
 <template>
   <AppModal
     :open="open"
-    labelledby="beignet-recipe-title"
+    :title="recipe.title"
+    :close-label="t('home.holiday.recipeClose')"
+    header-class=""
     panel-class="modal-panel flex max-h-[85dvh] flex-col gap-4 overflow-y-auto animate-[scaleIn_0.3s_ease]"
     @close="emit('close')"
   >
-    <div class="flex items-center justify-between gap-3">
-      <h3 id="beignet-recipe-title" class="font-display text-xl font-bold text-text-primary">
-        {{ recipe.title }}
-      </h3>
-      <button
-        type="button"
-        class="icon-btn -me-1.5"
-        :aria-label="t('home.holiday.recipeClose')"
-        @click="emit('close')"
-      >
-        <AppIcon name="x" :size="18" />
-      </button>
-    </div>
     <p class="-mt-2 text-sm leading-relaxed text-text-secondary">{{ recipe.intro }}</p>
 
     <section>

@@ -14,8 +14,9 @@ import { seoService } from "../../services/seoService";
 import { analyticsService } from "../../services/analyticsService";
 import SignupPromptModal from "../../components/SignupPromptModal.vue";
 import AppSelect from "../../components/AppSelect.vue";
+import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import AppDateField from "../../components/AppDateField.vue";
-import AppIcon from "../../components/icons/AppIcon.vue";
+import BusyIcon from "../../components/icons/BusyIcon.vue";
 import { useToast } from "../../composables/useToast";
 import { useConfirm } from "../../composables/useConfirm";
 import { SITE_URL } from "../../config/site";
@@ -595,12 +596,7 @@ const goBack = () => {
         </div>
 
         <div>
-          <label class="inline-flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              v-model="sessionData.guestEmailRequired"
-              class="w-5 h-5 mt-0.5 rounded accent-primary cursor-pointer shrink-0"
-            />
+          <label class="flex items-start justify-between gap-4 cursor-pointer">
             <span>
               <span class="block text-sm font-semibold text-text-primary">
                 {{ t("newSession.requireGuestEmail") }}
@@ -609,6 +605,7 @@ const goBack = () => {
                 {{ t("newSession.requireGuestEmailHint") }}
               </span>
             </span>
+            <ToggleSwitch v-model="sessionData.guestEmailRequired" class="mt-0.5" />
           </label>
         </div>
 
@@ -617,7 +614,7 @@ const goBack = () => {
             {{ t("common.cancel") }}
           </button>
           <button type="submit" class="btn btn-primary w-full sm:flex-1" :disabled="isLoading">
-            <AppIcon v-if="isLoading" name="spinner" :size="15" class="animate-spin" />
+            <BusyIcon :busy="isLoading" />
             {{ buttonText }}
           </button>
         </div>

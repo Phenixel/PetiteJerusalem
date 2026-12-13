@@ -171,3 +171,41 @@ export function chiourimOfTexte(
       return a.name.localeCompare(b.name, "fr");
     });
 }
+
+/**
+ * What the `socialPreview` function needs to link a class to its text in
+ * the page it serves to search engines: the functions codebase cannot import
+ * the library catalog, so the build writes this index next to the site
+ * (`dist/chiour-textes.json`, see scripts/prerender-seo.mjs) and the function
+ * reads it from there. Keyed by text id.
+ */
+export interface TexteLinkEntry {
+  /** The French title of the text (« Talmud Berakhot »). */
+  title: string;
+  /** The text's page in the library. */
+  path: string;
+  /** A text in several pages: a chapter has its own address. */
+  multi: boolean;
+  /** Whether a chapter can be named at all (see hasChapitres). */
+  chapters: boolean;
+  /** What a chapter from 1 on is called (see chapitreKind). */
+  kind: Exclude<ChapitreKind, "introduction">;
+  /** Chapter 0 is the introduction (a gate of 'Hovot Halevavot). */
+  intro: boolean;
+}
+
+export function buildTexteLinkIndex(): Record<string, TexteLinkEntry> {
+  const index: Record<string, TexteLinkEntry> = {};
+  for (const entry of linkableTextes()) {
+    const kind = chapitreKind(entry, 1);
+    index[String(entry.id)] = {
+      title: texteTitle(entry, "fr"),
+      path: hubPath(entry),
+      multi: isMultiSection(entry),
+      chapters: hasChapitres(entry),
+      kind: kind === "introduction" ? "chapter" : kind,
+      intro: chapitreKind(entry, 0) === "introduction",
+    };
+  }
+  return index;
+}

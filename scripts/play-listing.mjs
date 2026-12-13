@@ -8,7 +8,9 @@
  *   <locale>/title.txt                    (≤ 30 caractères)
  *   <locale>/short_description.txt        (≤ 80)
  *   <locale>/full_description.txt         (≤ 4000)
- *   <locale>/images/featureGraphic.png    (bannière 1024×500, optionnelle)
+ *   <locale>/images/featureGraphic.png    (banner, 1024×500, optional)
+ *   icon.png                              (store icon, 512×512, the same for
+ *                                          every language)
  *
  * Les captures d'écran, elles, sont communes aux deux fiches et vivent dans
  * store-assets/screenshots/<locale>/ : les `phone-*` (1080×1920) partent
@@ -52,6 +54,15 @@ function readText(locale, relPath) {
   return readFileSync(join(metadataDir, locale, relPath), "utf8").trim();
 }
 
+/** The size of a PNG, read in its header: Google rejects any other. */
+function pngSize(path) {
+  const header = readFileSync(path).subarray(16, 24);
+  return `${header.readUInt32BE(0)}×${header.readUInt32BE(4)}`;
+}
+
+const iconPath = join(metadataDir, "icon.png");
+const featureGraphicPath = (locale) => join(metadataDir, locale, "images/featureGraphic.png");
+
 function screenshotFiles(locale) {
   const dir = join(screenshotsDir, locale);
   if (!existsSync(dir)) return [];
@@ -86,6 +97,14 @@ for (const locale of locales) {
     );
   }
 }
+for (const [path, size] of [
+  [iconPath, "512×512"],
+  ...locales.map((locale) => [featureGraphicPath(locale), "1024×500"]),
+]) {
+  if (!existsSync(path) || pngSize(path) === size) continue;
+  console.error(`play-listing: ${path} is ${pngSize(path)}, Google wants ${size}`);
+  errors++;
+}
 if (errors > 0) process.exit(1);
 if (process.argv.includes("--check")) {
   console.log("play-listing: vérification OK");
@@ -110,6 +129,19 @@ const play = androidpublisher({ version: "v3", auth });
 
 const edit = await play.edits.insert({ packageName: PACKAGE_NAME });
 const editId = edit.data.id;
+
+/** Replaces the only image of its type (icon, banner) in a language. */
+async function replaceImage(language, imageType, path) {
+  await play.edits.images.deleteall({ packageName: PACKAGE_NAME, editId, language, imageType });
+  await play.edits.images.upload({
+    packageName: PACKAGE_NAME,
+    editId,
+    language,
+    imageType,
+    media: { mimeType: "image/png", body: createReadStream(path) },
+  });
+  console.log(`play-listing: ${imageType} sent (${language})`);
+}
 
 for (const locale of locales) {
   await play.edits.listings.update({
@@ -148,23 +180,9 @@ for (const locale of locales) {
     console.log(`play-listing: ${shots.length} captures d'écran envoyées (${locale})`);
   }
 
-  const featureGraphic = join(metadataDir, locale, "images/featureGraphic.png");
-  if (existsSync(featureGraphic)) {
-    await play.edits.images.deleteall({
-      packageName: PACKAGE_NAME,
-      editId,
-      language: locale,
-      imageType: "featureGraphic",
-    });
-    await play.edits.images.upload({
-      packageName: PACKAGE_NAME,
-      editId,
-      language: locale,
-      imageType: "featureGraphic",
-      media: { mimeType: "image/png", body: createReadStream(featureGraphic) },
-    });
-    console.log(`play-listing: bannière (feature graphic) envoyée (${locale})`);
-  }
+  if (existsSync(iconPath)) await replaceImage(locale, "icon", iconPath);
+  const featureGraphic = featureGraphicPath(locale);
+  if (existsSync(featureGraphic)) await replaceImage(locale, "featureGraphic", featureGraphic);
 }
 
 await play.edits.commit({ packageName: PACKAGE_NAME, editId });

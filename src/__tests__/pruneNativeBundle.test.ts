@@ -58,6 +58,8 @@ describe("prune-native-bundle", () => {
     write(root, "texts/tefila/slihot.json", "{}");
     write(root, "assets/app.js", "//");
     write(root, "videos/nouveautes-4.0-fr.mp4", "mp4");
+    write(root, "chiour-textes.json", "{}");
+    write(root, "podcast/chiourim.jpg", "jpg");
     execFileSync("node", [SCRIPT, root]);
   });
 
@@ -95,6 +97,11 @@ describe("prune-native-bundle", () => {
 
   it("leaves the what's new videos to the site, which streams them", () => {
     expect(existsSync(join(root, "videos"))).toBe(false);
+  });
+
+  it("leaves the chiourim SEO files to the site: the text index and the podcast artwork", () => {
+    expect(existsSync(join(root, "chiour-textes.json"))).toBe(false);
+    expect(existsSync(join(root, "podcast"))).toBe(false);
   });
 
   it("garde le Sidour, et lui seul parmi les tefilot", () => {

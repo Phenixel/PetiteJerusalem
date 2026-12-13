@@ -718,6 +718,20 @@ export function getTehilimOfWeekday(weekday: number): TehilimCycle {
   return toCycle(index + 1, [TEHILIM_WEEKLY[index]]);
 }
 
+/** How the library can cut the book of Tehilim besides its five books. */
+export type TehilimDivision = "month" | "week";
+
+/**
+ * Every day of a Tehilim cycle with its psalms, in order: the thirty days of
+ * the month (the 29th without the 30th's share, which it takes only in a
+ * month of 29 days), or the seven days of the week, Sunday first. The
+ * library lists the book by these days.
+ */
+export function tehilimDivisionDays(division: TehilimDivision): TehilimCycle[] {
+  const ranges = division === "month" ? TEHILIM_MONTHLY : TEHILIM_WEEKLY;
+  return ranges.map((range, i) => toCycle(i + 1, [range]));
+}
+
 /**
  * Les psaumes d'un jour civil (pris à midi) pour un cycle de Tehilim de Mon
  * parcours : ceux du jour du mois hébraïque, ou ceux du jour de la semaine.

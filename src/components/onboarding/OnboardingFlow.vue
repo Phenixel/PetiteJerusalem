@@ -145,7 +145,7 @@ watch(
 <template>
   <div
     ref="scroller"
-    class="fixed inset-0 z-[90] overflow-y-auto bg-bg-beige dark:bg-gray-900"
+    class="fixed inset-0 edge-pad z-[90] overflow-y-auto bg-bg-beige dark:bg-gray-900"
     role="dialog"
     aria-modal="true"
     :aria-label="t('onboarding.ariaLabel')"
@@ -160,7 +160,7 @@ watch(
           <span
             v-for="(step, i) in steps"
             :key="step"
-            class="h-1.5 rounded-full transition-all duration-300"
+            class="h-1.5 rounded-full transition-[width,background-color] duration-300"
             :class="
               i === index
                 ? 'w-6 bg-primary'

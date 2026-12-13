@@ -10,7 +10,10 @@
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useToast } from "../composables/useToast";
+import { analyticsService } from "../services/analyticsService";
 import AppIcon from "./icons/AppIcon.vue";
+import SwapIcon from "./icons/SwapIcon.vue";
 import CatalogSearchField from "./CatalogSearchField.vue";
 import {
   MAX_PINNED,
@@ -26,6 +29,7 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const toast = useToast();
 const home = useHomePinned();
 
 const pinnedBooks = computed(() =>
@@ -49,9 +53,21 @@ function pin(book: PinnedBook): void {
   emit("pinned", book);
 }
 
+/**
+ * Taken off at a touch, without asking: « Annuler » puts the book back where
+ * it stood on the shelf, if its place has not been taken since.
+ */
 function unpin(book: PinnedBook): void {
+  const index = home.pinned.value.indexOf(book.ref);
   home.unpin(book.ref);
   emit("unpinned", book);
+  toast.undoable(t("common.removedNamed", { name: book.title }), () => {
+    const list = [...home.pinned.value];
+    if (list.includes(book.ref) || list.length >= MAX_PINNED) return;
+    list.splice(Math.min(Math.max(index, 0), list.length), 0, book.ref);
+    home.replace(list);
+    analyticsService.capture("removal_undone", { what: "home_pin" });
+  });
 }
 
 function pinPrayers(): void {
@@ -104,7 +120,7 @@ function pinPrayers(): void {
         >
           <span class="min-w-0 truncate text-[15px] font-bold">{{ book.title }}</span>
           <span class="flex flex-none items-center gap-1 text-[13px] font-semibold text-primary">
-            <AppIcon :name="isPinned(book.ref) ? 'check' : 'plus'" :size="14" />
+            <SwapIcon :name="isPinned(book.ref) ? 'check' : 'plus'" :size="14" />
             {{ isPinned(book.ref) ? t("home.edit.pinned.added") : t("home.edit.pinned.add") }}
           </span>
         </button>

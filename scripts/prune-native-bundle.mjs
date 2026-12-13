@@ -57,6 +57,8 @@ const PRUNED_DIRS = [
   // from the site once after an update; embedded, they would weigh on every
   // install for a minute and a half of viewing.
   "videos",
+  // The chiourim podcast artwork, read by podcast directories on the site.
+  "podcast",
 ].map((d) => join(root, d));
 // Ce que seul le site sert : plan du site, fichiers pour les robots, logo des
 // données structurées, preuve de propriété pour un moteur, manifeste des
@@ -68,6 +70,7 @@ const PRUNED_FILES = [
   "sitemap-bibliotheque.xml",
   "sitemap-horaires.xml",
   "sitemap-calendrier.xml",
+  "chiour-textes.json",
   "robots.txt",
   "llms.txt",
   "llms-full.txt",

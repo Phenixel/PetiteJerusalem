@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ProgressBar from "./ProgressBar.vue";
 import AppModal from "./AppModal.vue";
-import AppIcon from "./icons/AppIcon.vue";
 import type { SessionParticipant } from "../services/sessionService";
 
 const { t } = useI18n();
@@ -111,24 +110,11 @@ const showParticipants = ref(false);
 
     <AppModal
       :open="showParticipants"
-      :label="t('progressBar.participantsTitle')"
+      :title="t('progressBar.participantsTitle')"
+      header-class="mb-4"
       panel-class="modal-panel flex flex-col max-h-full animate-[scaleIn_0.3s_ease]"
       @close="showParticipants = false"
     >
-      <div class="mb-4 flex items-center justify-between gap-3">
-        <h3 class="text-lg font-bold text-text-primary">
-          {{ t("progressBar.participantsTitle") }}
-        </h3>
-        <button
-          type="button"
-          class="icon-btn -me-1.5"
-          :aria-label="t('common.close')"
-          @click="showParticipants = false"
-        >
-          <AppIcon name="x" :size="18" />
-        </button>
-      </div>
-
       <!-- Du plus engagé au moins engagé, avec ce qu'il lui reste à lire :
            c'est ce qu'on vient chercher en ouvrant la liste. -->
       <ul class="-mx-1.5 overflow-y-auto">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import AppIcon from "../icons/AppIcon.vue";
+import SkyClockIcon from "../icons/tab/SkyClockIcon.vue";
+import TabIcon from "../icons/tab/TabIcon.vue";
 import MockScreen from "./MockScreen.vue";
 import MockTouch from "./MockTouch.vue";
 
@@ -11,6 +12,9 @@ import MockTouch from "./MockTouch.vue";
  * together (Bibliothèque, Chiourim, Partage), the pill sliding from one to
  * the next as each is touched (PageTabs.vue).
  *
+ * As in the app, only the open tab shows its name: Accueil, then Étude whose
+ * scroll unrolls.
+ *
  * Three fingers, each visible for its own touch: one loop, three taps. In
  * Hebrew the bar and the tabs run from the right, as in the app (`--way`).
  */
@@ -18,6 +22,8 @@ import MockTouch from "./MockTouch.vue";
 const { t, locale } = useI18n();
 /** 1 from the left, -1 from the right (Hebrew). */
 const way = computed(() => (locale.value === "he" ? -1 : 1));
+/** Ten past ten: the hands of a clock in a picture, well apart. */
+const MORNING = new Date(2026, 0, 1, 10, 10);
 </script>
 
 <template>
@@ -55,13 +61,20 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
 
     <!-- The bottom bar: four tabs and the times circle in the middle. -->
     <nav class="bar">
-      <span class="tab tab-home"> <AppIcon name="home" :size="11" />{{ t("common.home") }} </span>
-      <span class="tab"> <AppIcon name="book-open" :size="11" />{{ t("common.sidour") }} </span>
-      <span class="clock"><AppIcon name="clock" :size="12" /></span>
-      <span class="tab tab-study">
-        <AppIcon name="book-reader" :size="11" />{{ t("common.study") }}
+      <span class="tab tab-home">
+        <TabIcon class="tab-icon" name="home" :size="13" />
+        <span class="tab-name">{{ t("common.home") }}</span>
       </span>
-      <span class="tab"> <AppIcon name="user" :size="11" />{{ t("common.profile") }} </span>
+      <span class="tab"><TabIcon name="sidour" :size="13" /></span>
+      <span class="clock"><SkyClockIcon phase="day" :time="MORNING" :size="17" /></span>
+      <span class="tab tab-study">
+        <span class="tab-icon scroll">
+          <TabIcon class="scroll-closed" name="study" :size="13" />
+          <TabIcon class="scroll-open" name="study" open :size="13" />
+        </span>
+        <span class="tab-name">{{ t("common.study") }}</span>
+      </span>
+      <span class="tab"><TabIcon name="profile" :size="13" /></span>
     </nav>
 
     <MockTouch class="finger finger-study" duration="8s" delay="1.1s" />
@@ -231,12 +244,51 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
   white-space: nowrap;
 }
 
+/* What each tab is on the home page, then in Étude: lit or not, its name
+   shown and its icon raised (1) or not (0). */
 .tab-home {
-  animation: tab-home 8s ease-in-out infinite;
+  --color-at-home: var(--color-primary);
+  --color-in-study: var(--color-text-secondary);
 }
 
 .tab-study {
-  animation: tab-study 8s ease-in-out infinite;
+  --color-at-home: var(--color-text-secondary);
+  --color-in-study: var(--color-primary);
+  --at-home: 0;
+  --in-study: 1;
+}
+
+.tab-home,
+.scroll-closed {
+  --at-home: 1;
+  --in-study: 0;
+}
+
+.tab-home,
+.tab-study {
+  animation: tab-lit 8s ease-in-out infinite;
+}
+
+.tab-name {
+  line-height: 1;
+}
+
+.tab-name,
+.scroll-closed,
+.scroll-open {
+  animation: tab-shown 8s ease-in-out infinite;
+}
+
+.tab-icon {
+  animation: tab-icon-rises 8s ease-in-out infinite;
+}
+
+.scroll {
+  display: grid;
+}
+
+.scroll > * {
+  grid-area: 1 / 1;
 }
 
 .clock {
@@ -350,31 +402,39 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
   }
 }
 
-@keyframes tab-home {
+@keyframes tab-lit {
   0%,
-  14% {
-    color: var(--color-primary);
-  }
-  16%,
-  92% {
-    color: var(--color-text-secondary);
-  }
+  14%,
   100% {
-    color: var(--color-primary);
+    color: var(--color-at-home);
+  }
+  17%,
+  92% {
+    color: var(--color-in-study);
   }
 }
 
-@keyframes tab-study {
+@keyframes tab-shown {
   0%,
-  14% {
-    color: var(--color-text-secondary);
-  }
-  16%,
-  92% {
-    color: var(--color-primary);
-  }
+  14%,
   100% {
-    color: var(--color-text-secondary);
+    opacity: var(--at-home);
+  }
+  17%,
+  92% {
+    opacity: var(--in-study);
+  }
+}
+
+@keyframes tab-icon-rises {
+  0%,
+  14%,
+  100% {
+    transform: translateY(calc((1 - var(--at-home)) * 0.26rem));
+  }
+  17%,
+  92% {
+    transform: translateY(calc((1 - var(--in-study)) * 0.26rem));
   }
 }
 
@@ -447,12 +507,23 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
   .pill,
   .tab-home,
   .tab-study,
+  .tab-name,
+  .tab-icon,
+  .scroll-closed,
+  .scroll-open,
   .finger {
     animation: none;
   }
   /* Étude, open on its library, the finger on its tab. */
   .page-home {
     opacity: 0;
+  }
+  .tab-name,
+  .scroll-closed {
+    opacity: var(--in-study);
+  }
+  .tab-icon {
+    transform: translateY(calc((1 - var(--in-study)) * 0.26rem));
   }
   .page-study,
   .view-books,

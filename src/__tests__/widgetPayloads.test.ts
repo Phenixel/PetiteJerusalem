@@ -74,6 +74,27 @@ describe("buildZmanimWidgetPayload", () => {
     expect(shabbat.days[0].tachanun).toBeNull();
     expect(shabbat.days[0].tachanunStrong).toBe(false);
   });
+
+  it("gives the Kriat Shema widget both limits for every embedded day", () => {
+    // The widget picks, inside the window of each Hebrew day, the time of
+    // each opinion: the two must be there every day, the Magen Avraham's
+    // first, since it counts from dawn and not from sunrise.
+    for (const day of payload.days) {
+      const inDay = (key: string) =>
+        payload.times.filter((z) => z.key === key && day.from <= z.epoch && z.epoch < day.until);
+      const mga = inDay("sofZmanShmaMGA");
+      const gra = inDay("sofZmanShma");
+      expect(mga).toHaveLength(1);
+      expect(gra).toHaveLength(1);
+      expect(mga[0].epoch).toBeLessThan(gra[0].epoch);
+    }
+    // Their short names travel with them, already translated.
+    expect(payload.shema).toEqual({
+      title: "zmanim.widget.shema.title",
+      mga: "zmanim.widget.shema.mga",
+      gra: "zmanim.widget.shema.gra",
+    });
+  });
 });
 
 describe("buildZmanimWidgetPayload autour des fêtes", () => {

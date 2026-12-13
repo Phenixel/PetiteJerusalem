@@ -8,6 +8,7 @@ const fr = {
     previousMonth: "Mois précédent",
     nextMonth: "Mois suivant",
     home: "Accueil",
+    clearSearch: "Effacer la recherche",
     profile: "Profil",
     login: "Se connecter",
     logout: "Déconnexion",
@@ -21,6 +22,9 @@ const fr = {
     retry: "Réessayer",
     back: "Retour",
     cancel: "Annuler",
+    undo: "Annuler",
+    removedNamed: "Retiré\u00a0: {name}.",
+    doneNamed: "{name}\u00a0: c'est fait",
     confirm: "Confirmer",
     close: "Fermer",
     save: "Sauvegarder",
@@ -299,7 +303,7 @@ const fr = {
     home: {
       settings: {
         title: "À votre goût",
-        text: "L'onglet en bas à droite règle l'apparence : le thème de couleurs, la police des textes, le mode sombre et la taille de lecture.",
+        text: "Cet onglet règle l'apparence : le thème de couleurs, la police des textes, le mode sombre et la taille de lecture.",
       },
       account: {
         title: "Un compte, si vous voulez",
@@ -430,6 +434,9 @@ const fr = {
       pourim: "Pourim saméah",
       pessah: "Pessah cachère vésaméah",
       chavouot: "Hag Chavouot saméah",
+      rochHodech: "'Hodech tov",
+      kippour: "Gmar 'hatima tova",
+      hag: "Hag saméah",
       hanoukaLights: "{n}e soir de Hanouka\u00a0: ouvrir les bénédictions de l'allumage",
       recipeOpen: "La recette des beignets de Hanouka",
       recipeClose: "Fermer la recette",
@@ -758,6 +765,11 @@ const fr = {
       shabbat: "Chabbat",
       festivalOn: "{name} ce {day}",
       cholHamoed: "'Hol haMoed {name}",
+      shema: {
+        title: "Fin du Chéma",
+        mga: "Maguen Avraham",
+        gra: "Gaon de Vilna",
+      },
     },
     description:
       "Horaires halakhiques calculés pour votre position, directement sur votre appareil : votre position n'est envoyée nulle part.",
@@ -1222,7 +1234,6 @@ const fr = {
     guestSubtitle: "C'est possible : renseignez simplement votre nom, puis choisissez vos textes.",
     guestSubtitleWithEmail: "Renseignez votre nom et votre email, puis choisissez vos textes.",
     searchPlaceholder: "Rechercher un texte, un livre ou un chapitre...",
-    clearSearch: "Effacer la recherche",
     searchForValue: "Recherche : « {term} »",
     notFound: "Session introuvable.",
     loadError: "La session n'a pas pu être chargée.",
@@ -1615,7 +1626,6 @@ const fr = {
     noChiourim: "Aucun chiour disponible",
     noChiourimDesc: "Les chiourim seront bientôt ajoutés. Revenez vite !",
     listen: "Écouter",
-    clearSearch: "Effacer la recherche",
     seeAll: "Tout voir",
     railBack: "Défiler vers le début",
     railForward: "Défiler vers la suite",
@@ -1711,6 +1721,25 @@ const fr = {
     clearTitle: "Ranger tous les textes ?",
     clearMessage: "Ils quittent la table ; vos marque-pages et votre reprise de lecture restent.",
     clearConfirm: "Tout ranger",
+  },
+  studyDesk: {
+    title: "Le volet d'étude",
+    chapters: "Chapitres",
+    psalms: "Psaumes",
+    contents: "Sommaire",
+    table: "Table",
+    resize: "Largeur du volet",
+    fold: "Replier le volet",
+    unfold: "Ouvrir le volet",
+    reading: "En lecture",
+    openHere: "Ouvrir ici",
+    openHereNamed: "Ouvrir « {title} » ici, à côté du texte",
+    tableHint:
+      "Touchez un livre pour le lire à la place du texte, ou ouvrez-le ici pour avoir les deux côte à côte.",
+    tableEmpty: "Mettez un texte de côté : il vous attendra ici, à la page où vous l'aurez laissé.",
+    findBook: "Chercher un autre livre",
+    swap: "Échanger les deux livres",
+    closeBeside: "Refermer ce livre",
   },
   audioPlayer: {
     play: "Lecture",
@@ -1832,7 +1861,7 @@ const fr = {
     cancel: "Annuler la réservation",
     cancelConfirm: "Annuler cette réservation ?",
     markRead: "Marquer comme lu",
-    unmarkRead: "Remettre en non lu",
+    readDone: "Lu",
     read: "Lu",
     reservedByYou: "Vous avez réservé ce passage.",
     readByYou: "Vous avez lu ce passage.",
@@ -1860,6 +1889,7 @@ const fr = {
     bookmarks: "Marque-pages",
     bookmarkAdd: "Ajouter un marque-page",
     bookmarkRemove: "Retirer le marque-page",
+    bookmarkRemoved: "Marque-page retiré.",
     // La bulle de commandes d'un passage choisi (ReadingSelectionMenu) : elle
     // remplace le menu du système, coupé sur les textes.
     selection: {
@@ -1900,6 +1930,20 @@ const fr = {
       title: "Réglages",
       autoScroll: "Défilement automatique",
       autoScrollHint: "Un double appui sur le texte le fait descendre tout seul.",
+      // The quick settings: a long press on the round button of the reading
+      // menu, a slide to one of them, and it applies (ReadingQuickSettings).
+      quick: {
+        dark: "Fond sombre",
+        light: "Fond clair",
+        scrollStart: "Défilement automatique",
+        scrollStop: "Arrêter le défilement",
+        bigger: "Texte plus grand",
+        smaller: "Texte plus petit",
+        translationShow: "Afficher la traduction",
+        translationHide: "Masquer la traduction",
+        phonetic: "Phonétique",
+        hebrew: "Hébreu",
+      },
       sansTahanoun: "Sans tahanoun aujourd'hui",
       sansTahanounHint:
         "Brit mila, bar-mitsva, mariage, maison de deuil\u00a0: ce qui ne se dit pas ce jour-là est retiré du texte jusqu'à demain.",
@@ -2593,6 +2637,10 @@ const fr = {
       tehilimTitle: "Mes Tehilim journaliers",
       tehilimCard: "Mes Tehilim",
       tehilimCover: "Tehilim",
+      sectionTexts: "Mes textes",
+      sectionPsalms: "Mes psaumes",
+      shownTwice: "Affiché dans « {first} » et « {second} »",
+      alreadyRead: "Déjà lu dans « {section} »",
       edit: "Modifier ma liste",
       editDone: "Terminé",
       addTitle: "Ajouter des textes",
@@ -3100,6 +3148,17 @@ const fr = {
     searchAllPlaceholder: "Rechercher dans tous les textes…",
     noResults: "Aucun texte ne correspond à votre recherche.",
     sections: "{count} sections",
+    // The page of the bookmarks (BookmarksPage) and its button, under the
+    // reading resume.
+    bookmarks: {
+      open: "Voir mes marque-pages",
+      title: "Mes marque-pages",
+      placedOn: "Posé le {date}",
+      empty: "Aucun marque-page pour l'instant",
+      emptyHint:
+        "Dans un texte, touchez un verset puis « Marque-page » : le livre viendra se ranger ici.",
+      browse: "Ouvrir la bibliothèque",
+    },
     // Les livres du rayon Halakha, une carte chacun sur sa page (StudyPage).
     halakhaWorks: {
       choulhanAroukh: {
@@ -3111,6 +3170,16 @@ const fr = {
         desc: "Rabbi Chlomo Ganzfried : la halakha de tous les jours, du lever au deuil, en hébreu vocalisé.",
       },
       simanim: "{n} simanim",
+    },
+    tehilimDivision: {
+      label: "Classer les psaumes par",
+      book: "Livre",
+      month: "Jour du mois",
+      week: "Jour de la semaine",
+      monthDay: "Jour {day}",
+      verses: "{label}, versets {from} à {to}",
+      withThe29th: "{label}, lus le 29 quand le mois n'a que 29 jours",
+      today: "Aujourd'hui",
     },
     textsCount: "{count} texte | {count} textes",
     range: "{from} à {to}",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 import Navbar from "./components/NavbarComponents.vue";
 import StoneWallBackground from "./components/StoneWallBackground.vue";
 import SiteFooter from "./components/SiteFooter.vue";
@@ -24,6 +24,7 @@ import { readingPassage } from "./composables/useReadingSelection";
 import { recordUsageDay, restoreFeedbackNudge } from "./services/feedbackNudge";
 import { useModalKeyboard } from "./composables/useModalKeyboard";
 import { useNativeStatusBar } from "./composables/useNativeStatusBar";
+import { startSideRail } from "./composables/useSideRail";
 import { useLocale } from "./composables/useLocale";
 import { RouterView } from "vue-router";
 import { authService } from "./services/authService";
@@ -39,8 +40,9 @@ import {
   settleLeftoverPrayer,
 } from "./composables/usePrayerQuiet";
 import { prefersReducedMotion } from "./composables/useMotion";
+import RouteScope from "./components/RouteScope";
+import { isOverlayPath, pageSheetTouched, pageSheetUnder } from "./router/pageSheet";
 
-const route = useRoute();
 const router = useRouter();
 const { loadTheme, loadGuestTheme } = useTheme();
 const { loadFonts, loadGuestFonts } = useFonts();
@@ -79,6 +81,7 @@ if (isNativeApp) {
   void router.isReady().then(() => setTimeout(() => (schedulerMounted.value = true), 1500));
 }
 const OfflineNotice = defineAsyncComponent(() => import("./components/OfflineNotice.vue"));
+const PageSheet = defineAsyncComponent(() => import("./components/PageSheet.vue"));
 
 // Native Android app: when a tefila opens, the app goes down and the quiet
 // modes of the phone open above it (usePrayerQuiet, PrayerQuietPanel). The
@@ -143,26 +146,39 @@ watch(isFeedbackOpen, (open) => {
   if (open) feedbackMounted.value = true;
 });
 
-// App native : les horaires (et leur calendrier) se posent au-dessus de la
-// page en cours, comme un modal plein écran ; le bouton rond de la barre
-// basse les ouvre et les referme (BottomTabBar). La transition tient la page
-// quittée en place sous le cercle d'ouverture (useRevealOrigin), et replie la
-// page des horaires en cercle vers le bouton à la fermeture. Les styles
-// vivent plus bas ; le routeur retarde de son côté la remise à zéro du
-// défilement (voir router/index.ts).
-const isOverlayPath = (path: string) => /^\/(horaires|calendrier)/.test(path);
+// Native app, from home: the times (and their calendar) are laid over the
+// page, like a full-screen modal; the round button of the tab bar opens and
+// closes them (BottomTabBar). The transition holds the page being left in
+// place under the opening circle (useRevealOrigin), and folds the times'
+// page into a circle toward the button when it closes. The styles are
+// further down; the router delays the scroll reset on its side (see
+// router/index.ts).
+//
+// From any other page, they come as a window over that page (PageSheet):
+// the page is not left, so no transition is played on it, and the main view
+// keeps drawing it (`pageRoute`) while the address is the times'.
 const pageTransition = ref("");
 router.afterEach((to, from) => {
-  pageTransition.value = !isNativeApp
-    ? ""
-    : isOverlayPath(to.path) && !isOverlayPath(from.path)
-      ? "zmanim-open"
-      : isOverlayPath(from.path) && !isOverlayPath(to.path)
-        ? "zmanim-close"
-        : "";
+  pageTransition.value =
+    !isNativeApp || pageSheetTouched()
+      ? ""
+      : isOverlayPath(to.path) && !isOverlayPath(from.path)
+        ? "zmanim-open"
+        : isOverlayPath(from.path) && !isOverlayPath(to.path)
+          ? "zmanim-close"
+          : "";
 });
 
-const isHome = computed(() => route.name === "home");
+const pageRoute = computed(() => pageSheetUnder.value ?? router.currentRoute.value);
+
+// The window's chunk is fetched the first time it opens, then stays mounted
+// so that its closing is animated.
+const pageSheetMounted = ref(false);
+watch(pageSheetUnder, (under) => {
+  if (under) pageSheetMounted.value = true;
+});
+
+const isHome = computed(() => pageRoute.value.name === "home");
 
 // The footer waits for the first route. Before it, the route has no name:
 // the app is not known to be on the home page, and the footer was drawn
@@ -182,16 +198,25 @@ const isMiniPlayerVisible = useMiniPlayerVisible();
 // Pages de lecture (meta.plainBackground) : le mur de pierre disparaît pour
 // laisser le texte seul sur le fond uni. v-show plutôt que v-if : le mur n'est
 // pas re-généré (re-rasterisé, en mode canvas) à chaque aller-retour.
-const showStoneWall = computed(() => !route.meta.plainBackground);
+const showStoneWall = computed(() => !pageRoute.value.meta.plainBackground);
+
+// A page that takes the whole screen (meta.fullPage: the bookmarks). It is
+// laid over the bars itself; here, the site's header and footer step aside,
+// and the bars fixed at the bottom, hidden under it, leave the keyboard's way.
+const fullPage = computed(() => Boolean(pageRoute.value.meta.fullPage));
 
 // Hors ligne : les pages qui dépendent du réseau (sessions, chiourim, profil…)
 // affichent un message clair au lieu d'échouer en silence. Les pages marquées
 // meta.offlineOk (bibliothèque, lecture, contenus embarqués) restent servies.
 const online = useOnline();
-const showOfflineNotice = computed(() => !online.value && !route.meta.offlineOk);
+const showOfflineNotice = computed(() => !online.value && !pageRoute.value.meta.offlineOk);
 
 // La barre système prend la couleur et le style du fond de l'app (no-op sur le web).
-useNativeStatusBar();
+useNativeStatusBar(fullPage);
+
+// In landscape, and on a foldable iPhone, the tabs of the app stand along one
+// side (nothing happens on the site).
+startSideRail();
 
 // Le clavier logiciel couvre le bas de la fenêtre : les fenêtres modales se
 // posent sur ce qui reste visible, et le champ où l'on écrit y est ramené.
@@ -201,14 +226,15 @@ useModalKeyboard();
 // LanguageSelector (navbar/footer) n'est pas monté, personne d'autre ne le fait.
 useLocale();
 
-// Réserve la place des zones système (safe-areas, app native en edge-to-edge)
-// et des barres fixes du bas : bottom bar native, mini-lecteur audio.
+// Keeps the room of the system areas (safe areas: the native app draws edge to
+// edge), of the side rail where the tabs stand on a foldable (useSideRail),
+// and of the bars pinned to the bottom: the tab bar, the audio mini player.
 const chromePadClass = computed(() => {
   if (isNativeApp) {
     const bottom = isMiniPlayerVisible.value
-      ? "pb-[calc(8.5rem+var(--safe-bottom))]"
-      : "pb-[calc(3.5rem+var(--safe-bottom))]";
-    return `pt-[var(--safe-top)] ${bottom}`;
+      ? "pb-[calc(var(--tab-bar-height)+5rem+var(--safe-bottom))]"
+      : "pb-[calc(var(--tab-bar-height)+var(--safe-bottom))]";
+    return `pt-[var(--safe-top)] pl-[var(--edge-left)] pr-[var(--edge-right)] ${bottom}`;
   }
   // Sur téléphone, la barre du lecteur s'ajoute à la zone du geste d'accueil.
   return isMiniPlayerVisible.value ? "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-24" : "";
@@ -266,24 +292,29 @@ authService.onAuthChanged((user) => {
     >
       <StoneWallBackground v-show="showStoneWall" />
       <HolidayBackdrop v-if="showStoneWall && !isHome" />
-      <Navbar />
+      <Navbar v-if="!fullPage" />
       <!-- App native seulement : ne s'affiche que si le binaire installé est
          antérieur à la version publiée sur le store (appUpdateService). -->
       <AppUpdateBanner v-if="isNativeApp" />
       <ParcoursReminderScheduler v-if="schedulerMounted" />
       <OfflineNotice v-if="showOfflineNotice" />
-      <!-- App native seulement : la Transition porte la surcouche des horaires.
-         Le web garde le RouterView nu (des vues multi-racines s'accommodent
-         mal d'une Transition, et la surcouche ne concerne que l'app). -->
-      <RouterView v-else-if="isNativeApp" v-slot="{ Component }">
-        <Transition :name="pageTransition">
-          <component :is="Component" />
-        </Transition>
-      </RouterView>
+      <!-- Native app only: the Transition carries the overlay of the times.
+         The web keeps the bare RouterView (views with several roots do not
+         sit well in a Transition, and the overlay is the app's alone). The
+         view draws `pageRoute`: the page kept under the window of the times
+         while it is open (PageSheet), the address bar's route otherwise. -->
+      <RouteScope v-else-if="isNativeApp" :route="pageRoute">
+        <RouterView v-slot="{ Component }" :route="pageRoute">
+          <Transition :name="pageTransition">
+            <component :is="Component" />
+          </Transition>
+        </RouterView>
+      </RouteScope>
       <RouterView v-else />
+      <PageSheet v-if="isNativeApp && pageSheetMounted" />
       <!-- App native : pas de footer de site ; l'essentiel (à propos, mentions
          légales…) vit en bas du profil de l'app. -->
-      <SiteFooter v-if="firstRouteReady && !isHome && !isNativeApp" />
+      <SiteFooter v-if="firstRouteReady && !isHome && !isNativeApp && !fullPage" />
       <ScrollToTop />
       <AutoScrollPill v-if="autoScrollPillMounted" />
       <ToastContainer />
@@ -302,9 +333,11 @@ authService.onAuthChanged((user) => {
         :style="{ height: `${TABLE_BAR_REM}rem` }"
         aria-hidden="true"
       ></div>
-      <GlobalAudioPlayer v-if="audioPlayerMounted" />
-      <ReadingTableBar />
-      <BottomTabBar v-if="isNativeApp" />
+      <div :inert="fullPage">
+        <GlobalAudioPlayer v-if="audioPlayerMounted" />
+        <ReadingTableBar />
+        <BottomTabBar v-if="isNativeApp" />
+      </div>
       <!-- App native : le flou en dégradé qui rend l'heure et la batterie
          lisibles quand la page défile sous elles (l'app reste bord à bord). -->
       <StatusBarScrim v-if="isNativeApp" />
@@ -322,9 +355,9 @@ authService.onAuthChanged((user) => {
 .zmanim-close-leave-active {
   position: fixed;
   top: var(--safe-top);
-  right: 0;
+  right: var(--edge-right);
   bottom: 0;
-  left: 0;
+  left: var(--edge-left);
   z-index: 40;
   overflow: hidden;
   background-color: var(--color-bg-beige);

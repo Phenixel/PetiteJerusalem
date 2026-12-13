@@ -27,14 +27,16 @@ import {
   calendarDay,
   loadText,
   loadTranslation,
+  linesByDaf,
+  numbersVerses,
   translationLangs,
   MissingTextFileError,
   occasionsForDay,
-  placeLabel as describePlace,
   rubricText,
   saidOn,
   tractateFromLink,
   tractateSlug,
+  verseNumber,
 } from "../../services/textService";
 import type {
   TextBlock,
@@ -71,6 +73,7 @@ import { useScrollFrame } from "../../composables/useScrollFrame";
 import { useBookDownload } from "../../composables/useBookDownload";
 import { useVerseBookmarks } from "../../composables/useVerseBookmarks";
 import { useTextLabels } from "../../composables/useTextLabels";
+import { usePlaceLabel } from "../../composables/usePlaceLabel";
 import { localeMessagesReady } from "../../i18n";
 import { transliterate, hasNiqqud } from "../../services/hebrewTransliteration";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
@@ -114,13 +117,15 @@ import ReadingNav from "../../components/ReadingNav.vue";
 import TalmudDafText from "../../components/TalmudDafText.vue";
 import TalmudDafPages from "../../components/TalmudDafPages.vue";
 import TorahScroll from "../../components/TorahScroll.vue";
-import { PAGE_FORM_LABELS, pageFormAriaLabel, usePageForm } from "../../composables/usePageForm";
+import { PAGE_FORM_LABELS, readingModeOptions, usePageForm } from "../../composables/usePageForm";
+import SegmentedControl from "../../components/SegmentedControl.vue";
 import { scrollPointed, setScrollPointed } from "../../composables/useScrollPointing";
 import {
   usePassageCommentaries,
   type CommentaryLangPicker,
 } from "../../composables/usePassageCommentaries";
 import { sideBySide } from "../../composables/useSideBySide";
+import { lineStart, lowLandscape } from "../../composables/useSideRail";
 import type { CommentarySummary } from "../../composables/useReadingSelection";
 import CommentaryPanel from "../../components/CommentaryPanel.vue";
 import MarkedText from "../../components/MarkedText.vue";
@@ -130,6 +135,13 @@ import AppIcon from "../../components/icons/AppIcon.vue";
 const TexteChiourim = defineAsyncComponent(
   () => import("../../components/chiourim/TexteChiourim.vue"),
 );
+// The study desk of a large screen in landscape: loaded there only, like the
+// rest of what a phone in portrait never shows.
+const StudyVolet = defineAsyncComponent(() => import("../../components/studyDesk/StudyVolet.vue"));
+const StudyChapters = defineAsyncComponent(
+  () => import("../../components/studyDesk/StudyChapters.vue"),
+);
+const StudyTable = defineAsyncComponent(() => import("../../components/studyDesk/StudyTable.vue"));
 // La tâche de Mon parcours qui a mené à cette lecture : chargée à la demande,
 // elle tire le calendrier hébraïque, et ne sert qu'à qui vient du parcours.
 const ReaderTaskCard = defineAsyncComponent(
@@ -146,7 +158,15 @@ import { readingProgressService } from "../../services/readingProgressService";
 import type { Bookmark, ReadingPosition } from "../../services/readingProgressService";
 import { isNativeApp } from "../../composables/useNativeApp";
 import { ensureManifestLoaded } from "../../services/offlineTextStore";
-import { lineAnchor, lineLandmarks, scrollToBlockAnchor } from "../../composables/useReadingNav";
+import {
+  incipit,
+  lineAnchor,
+  lineLandmarks,
+  readingHeaderOffset,
+  scrollToBlockAnchor,
+  setReadingHeader,
+  useSectionPosition,
+} from "../../composables/useReadingNav";
 import type { ReadingNavSection } from "../../composables/useReadingNav";
 import { useReadingPinch } from "../../composables/useReadingPinch";
 import { useAutoScroll } from "../../composables/useAutoScroll";
@@ -156,7 +176,6 @@ import { isWalledCityPlace, pastChatzotNight } from "../../services/zmanimServic
 import { useKeepAwake } from "../../composables/useKeepAwake";
 import { enterPrayer, leavePrayer, PRAYER_QUIET_DELAY_MS } from "../../composables/usePrayerQuiet";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import { useLocalePath } from "../../composables/useLocalePath";
 import { useConfirm } from "../../composables/useConfirm";
 import {
@@ -166,10 +185,22 @@ import {
   registerTableReader,
   setAside,
   takeTableRestore,
+  tableExcerpt,
   useReadingTable,
   type TableText,
 } from "../../composables/useReadingTable";
+import {
+  readBeside,
+  setDeskReading,
+  setVoletOpen,
+  showDeskTab,
+  useStudyDesk,
+  type DeskTab,
+} from "../../composables/useStudyDesk";
+import { useDeskWidth } from "../../composables/useStudyWidth";
+import type { DeskChapter } from "../../components/studyDesk/StudyChapters.vue";
 import { waitUntilPositionReachable } from "../../router/scrollRestoration";
+import { staysUnderPageSheet } from "../../router/pageSheet";
 import {
   clearPassage,
   selectedPassageKey,
@@ -188,7 +219,8 @@ const toast = useToast();
 const readingSize = useReadingSize();
 // The form of the page (daf, Sefer Torah) has a size of its own.
 const pageFormSize = usePageFormSize();
-const { sectionLabel, blockLabel, dafLabel, headingLabel } = useTextLabels();
+const { sectionLabel, blockLabel, dafLabel } = useTextLabels();
+const describePlace = usePlaceLabel();
 // App native : pincer dans la page agrandit le texte lu, pas la page.
 useReadingPinch();
 
@@ -298,6 +330,12 @@ const isSingleSection = computed(() => content.value?.sections.length === 1);
 // Single-section texts read as one continuous flow, with a visual marker at
 // each chapter / montée (same pattern as the Talmud daf markers). Texts
 // without blocks render as one unlabelled group.
+/** The number before a line: a parasha's own verse number, else its rank in the block. */
+function lineNumber(line: number, blockOffset: number): string {
+  const section = currentSection.value;
+  return section ? verseNumber(section, line, blockOffset) : String(line - blockOffset + 1);
+}
+
 const verseBlocks = computed<TextBlock[]>(() => {
   const section = currentSection.value;
   if (!section) return [];
@@ -486,14 +524,25 @@ function blockLabelClass(index: number): string {
 // Melamdim) garde ses numéros : ce sont ceux de ses séifim.
 const showVerseNumbers = computed(
   () =>
-    !(textEntry.value && isLiturgy(textEntry.value)) &&
-    String(textEntry.value?.type) !== "Tehilim" &&
-    ((textEntry.value?.totalSections ?? 1) > 1 ||
-      String(textEntry.value?.type) === "Halakha" ||
-      (currentSection.value?.blocks?.length ?? 0) > 0),
+    !!textEntry.value &&
+    !isLiturgy(textEntry.value) &&
+    numbersVerses(textEntry.value, currentSection.value),
 );
 
 const showSectionList = computed(() => !isSingleSection.value && sectionParam.value === undefined);
+
+// --- The study desk (useStudyDesk) ---
+// On a large screen held in landscape, a text to study is read on one side,
+// its chapters, its commentaries and the books set aside in a volet on the
+// other. Not a text of the Sidour, which is prayed from end to end, nor the
+// share of a reading chain: they keep the page as it is.
+const { onDesk, voletOpen, deskSide, tab: deskTab, besideKey } = useStudyDesk();
+watch(
+  () => !!textEntry.value && !isLiturgy(textEntry.value) && sessionSlug.value === null,
+  (study) => setDeskReading(study),
+  { immediate: true, flush: "sync" },
+);
+onBeforeUnmount(() => setDeskReading(false));
 
 const currentSection = computed<TextSection | null>(() => {
   if (!content.value) return null;
@@ -540,17 +589,8 @@ const trLines = computed<string[]>(() => {
   return tr.sections.get(section.index) ?? [];
 });
 
-/** Talmud : les lignes traduites de chaque daf, découpées comme ses lignes. */
-const translationByDaf = computed<Map<string, string[]> | null>(() => {
-  if (!trLines.value.length) return null;
-  const byDaf = new Map<string, string[]>();
-  let offset = 0;
-  for (const block of currentSection.value?.dafBlocks ?? []) {
-    byDaf.set(block.daf, trLines.value.slice(offset, offset + block.lines.length));
-    offset += block.lines.length;
-  }
-  return byDaf;
-});
+/** Talmud: the translated lines of each daf, cut like its own. */
+const translationByDaf = computed(() => linesByDaf(currentSection.value, trLines.value));
 
 /**
  * Le texte n'est pas traduit dans la langue du lecteur : on le dit, avant de
@@ -633,6 +673,10 @@ type ReadingMode = "hebrew" | "page" | "phonetic";
 const readingMode = computed<ReadingMode>(() =>
   showPhonetic.value ? "phonetic" : showPageForm.value ? "page" : "hebrew",
 );
+const modeOptions = computed(() =>
+  readingModeOptions(t, { pageForm: pageFormKind.value, phonetic: canTransliterate.value }),
+);
+
 function setReadingMode(mode: ReadingMode): void {
   if (mode === readingMode.value) return;
   if (mode === "phonetic") {
@@ -988,6 +1032,35 @@ function exitReading() {
   goUp(libraryLocation(), true);
 }
 
+/**
+ * On the desk, the chapters are in the volet: the page that lists them has
+ * nothing left to show, and the book opens on a chapter, the one where the
+ * reader had stopped, the first otherwise. It takes the place of the list in
+ * the history: going back does not land on it.
+ */
+watch(
+  [onDesk, showSectionList, content],
+  ([desk, list, loaded]) => {
+    const entry = textEntry.value;
+    if (!desk || !list || !loaded || !entry || contentTextId !== textId.value) return;
+    const saved = readingProgressService.getPosition(textId.value)?.section;
+    const open = loaded.sections.find((s) => s.index === saved) ?? loaded.sections[0];
+    if (open) void router.replace({ path: sectionPath(entry, open.index), query: route.query });
+  },
+  { flush: "post" },
+);
+
+/** The only "back" of the desk: the shelf of the book, which it names. */
+function leaveDesk() {
+  goUp(libraryLocation(), false);
+}
+const shelfName = computed(() => {
+  const corpus = String(route.params.corpus);
+  return LIBRARY_CORPORA.has(corpus)
+    ? t(`study.types.${corpus === "michna" ? "mishna" : corpus}`)
+    : t("textReading.links.library");
+});
+
 function prevSection() {
   if (content.value && hasPrev.value)
     goToSection(content.value.sections[sectionIndexInList.value - 1].index, true);
@@ -1054,25 +1127,9 @@ const positionLabel = computed(() => {
     : base;
 });
 
-/**
- * "Chapitre 2 (ב) · 3e montée · verset 14" pour une position donnée ; dans la
- * Michna, "Chapitre 2 (ב) · michna 3" ; dans la halakha, "Siman 242 · séif 1".
- */
+/** "Chapitre 2 (ב) · 3e montée · verset 14" for a given position (usePlaceLabel). */
 function placeLabel(sectionIndex: number | null, line: number): string {
-  const type = String(textEntry.value?.type);
-  return describePlace(
-    content.value?.sections ?? [],
-    sectionIndex,
-    line,
-    (n) =>
-      type === "Mishna"
-        ? t("textReading.mishnaN", { n })
-        : type === "Halakha"
-          ? t("textReading.seifN", { n })
-          : t("textReading.verseN", { n }),
-    headingLabel,
-    (n) => t("textReading.passageN", { n }),
-  );
+  return describePlace(textEntry.value, content.value, sectionIndex, line);
 }
 
 // Un verset se repère par sa ligne : une section à l'écran à la fois. Le
@@ -1084,6 +1141,7 @@ const {
   isBookmarked,
   toggleBookmark,
   remove: removeBookmarkItem,
+  restore: restoreBookmarkItem,
   scrollTo,
 } = useVerseBookmarks<number>({
   textId: () => textId.value,
@@ -1151,15 +1209,55 @@ function scrollToLine(line: number) {
   // ne touche à la page (voir awaitingReaderGesture).
   awaitingReaderGesture = true;
   scrollTo(positionSection.value, line, () => {
-    const verse = document.querySelector(`[data-line="${line}"]`);
+    const verse = readingRoot.value?.querySelector(`[data-line="${line}"]`);
     // Pas de tel verset dans ce chapitre (un traité de Guemara n'a pas de
     // lignes repérées, sa reprise vaut toujours 0) : le chapitre s'ouvre en
     // haut. Le routeur ne remonte plus pour une arrivée sur un verset, et la
     // page restait à la hauteur où l'on avait laissé la liste des chapitres.
-    if (!verse) scrollTopProgrammatic();
+    // La page de Vilna non plus n'a pas de lignes repérées : c'est la page du
+    // daf qui porte le passage qu'on amène.
+    if (!verse && !scrollToDafPage(line)) scrollTopProgrammatic();
     return verse;
   });
 }
+
+/** How long the page of a daf is held in place while the chapter is drawn. */
+const DAF_HOLD_MS = 6000;
+let releaseDafPage: (() => void) | null = null;
+
+/**
+ * In the form of the Vilna page, brings the page of the daf that holds this
+ * line under the header; false when there is none to go to (another form, or
+ * the first page of the chapter: its top will do). The printed lines of the
+ * pages above and the commentaries arrive after the page is shown, and push
+ * it down: it is put back in place each time, until the reader takes over.
+ */
+function scrollToDafPage(line: number): boolean {
+  releaseDafPage?.();
+  if (!showPageForm.value || pageFormKind.value !== "daf") return false;
+  const page = dafOffsets.value.filter(({ offset }) => offset <= line).pop();
+  if (!page || page.offset === 0) return false;
+  const place = () => {
+    markProgrammaticScroll();
+    return scrollToBlockAnchor(String(page.offset));
+  };
+  if (!place()) return false;
+  const root = readingRoot.value;
+  if (!root || typeof ResizeObserver === "undefined") return true;
+  const observer = new ResizeObserver(() => {
+    if (awaitingReaderGesture) place();
+    else releaseDafPage?.();
+  });
+  const timer = window.setTimeout(() => releaseDafPage?.(), DAF_HOLD_MS);
+  releaseDafPage = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    releaseDafPage = null;
+  };
+  observer.observe(root);
+  return true;
+}
+onBeforeUnmount(() => releaseDafPage?.());
 
 // Arrivée avec ?verset=N (reprise, marque-page, lien partagé) : on scrolle au
 // verset dès que le contenu correspondant est rendu.
@@ -1257,16 +1355,17 @@ function savePositionNow(line: number, sectionIndex = positionSection.value) {
  * Le premier verset encore visible sous l'en-tête : c'est là qu'on reprendra,
  * que ce soit par la reprise de lecture ou par la table d'étude.
  */
-function firstVisibleVerse(root: ParentNode = document): HTMLElement | null {
-  for (const el of root.querySelectorAll<HTMLElement>("[data-line]")) {
-    if (el.getBoundingClientRect().bottom >= 96) return el;
+function firstVisibleVerse(): HTMLElement | null {
+  const top = readingHeaderOffset() + 12;
+  for (const el of readingRoot.value?.querySelectorAll<HTMLElement>("[data-line]") ?? []) {
+    if (el.getBoundingClientRect().bottom >= top) return el;
   }
   return null;
 }
 
 function capturePosition() {
   if (!currentSection.value || showSectionList.value) return;
-  if (!document.querySelector("[data-line]")) {
+  if (!readingRoot.value?.querySelector("[data-line]")) {
     // Talmud : pas d'éléments par verset, on retient le chapitre.
     savePositionNow(0);
     return;
@@ -1350,7 +1449,7 @@ function tableSnapshot(refresh = false): TableText | null {
   const root = readingRoot.value;
   if (currentSection.value && !showSectionList.value) {
     // Le premier verset encore visible sous l'en-tête, comme la reprise.
-    const verse = root ? firstVisibleVerse(root) : null;
+    const verse = firstVisibleVerse();
     if (verse) {
       line = Number(verse.dataset.line ?? 0);
       offset = verse.getBoundingClientRect().top;
@@ -1396,7 +1495,7 @@ function tableSnapshot(refresh = false): TableText | null {
     title: entry.type === "Mishna" ? `Michna ${latinName(entry)}` : latinName(entry),
     place,
     book: (livre.match(/\(([^)]+)\)\s*$/)?.[1] ?? livre).trim(),
-    excerpt: excerpt.replace(/\s+/g, " ").trim().slice(0, 160),
+    excerpt: tableExcerpt(excerpt),
     corpus: isEtudeRoute.value ? String(route.params.corpus) : (corpusOf(entry) ?? ""),
     line,
     offset,
@@ -1407,10 +1506,17 @@ function tableSnapshot(refresh = false): TableText | null {
   };
 }
 
+const onTable = computed(
+  () => onDesk.value && tableTexts.value.some((one) => one.key === textId.value),
+);
+
 /**
  * Mettre de côté : le texte rejoint la table (ou y retient sa page), la page
  * se réduit jusqu'à la barre du bas, et l'on retrouve la bibliothèque pour
  * en chercher un autre.
+ *
+ * On the desk, the book joins the volet's list of books, which opens, and
+ * the text stays in view: nothing to leave to find it again.
  */
 function setTextAside(from: "header" | "menu") {
   const alreadyOnTable = isOnTable(textId.value);
@@ -1421,6 +1527,20 @@ function setTextAside(from: "header" | "menu") {
       ? (tableTexts.value.find((t) => t.key === textId.value) ?? null)
       : tableSnapshot();
   if (!text) return;
+  if (onDesk.value) {
+    setAside(text, null);
+    analyticsService.capture("text_set_aside", {
+      text_id: text.key,
+      corpus: text.corpus,
+      texts_count: tableTexts.value.length,
+      from: "desk",
+      already_on_table: alreadyOnTable,
+    });
+    readBeside(null);
+    pickDeskTab("table");
+    unfoldVolet(true);
+    return;
+  }
   const rect = readingRoot.value?.getBoundingClientRect();
   const top = rect ? Math.max(rect.top, 0) : 0;
   const bottom = rect ? Math.min(rect.bottom, window.innerHeight) : 0;
@@ -1455,6 +1575,8 @@ let readerGone = false;
 onBeforeUnmount(() => {
   readerGone = true;
   unregisterTableReader?.();
+  // Left for good while the times' window was over it: see the route guard.
+  if (underPageSheet) void releaseUnreadRandomDraw();
 });
 
 // En quittant un texte posé sur la table (un autre texte, un autre chapitre,
@@ -1504,6 +1626,7 @@ watch(
       window.scrollTo({ top: Math.max(0, top) });
     };
     place();
+    if (studying.value && text.line !== null) studyLine.value = text.line;
     // App native : la page qu'on quitte reste dans le document le temps de
     // sa transition, au-dessus du texte (App.vue) ; à son départ, le texte
     // remontait de toute sa hauteur. Il se repose tant que le texte bouge
@@ -1532,6 +1655,18 @@ const bookmarkedLines = computed(() =>
         .filter((b) => (b.section ?? 0) === (positionSection.value ?? 0))
         .map((b) => b.line),
 );
+
+/**
+ * A bookmark goes at a touch from the list, without asking: the message that
+ * says so carries « Annuler », which puts it back on its verse.
+ */
+function removeBookmarkWithUndo(bookmark: Bookmark) {
+  removeBookmarkItem(bookmark);
+  toast.undoable(t("textReading.bookmarkRemoved"), () => {
+    restoreBookmarkItem(bookmark);
+    analyticsService.capture("removal_undone", { what: "bookmark" });
+  });
+}
 
 function toggleBookmarkAt(line: number) {
   if (!textEntry.value) return;
@@ -1596,7 +1731,7 @@ function commentarySummary(line: number): CommentarySummary {
  * sous le bas de l'écran. Dans les deux cas, on le remonte sous le bandeau.
  */
 function keepPassageInView(line: number): void {
-  const el = document.querySelector<HTMLElement>(`[data-line="${line}"]`);
+  const el = readingRoot.value?.querySelector<HTMLElement>(`[data-line="${line}"]`);
   if (!el) return;
   const rect = el.getBoundingClientRect();
   // Le haut du volet, là où il est vraiment (dans l'app, il se pose sur la
@@ -1614,8 +1749,15 @@ function openStudy(line: number): void {
   studyLine.value = line;
   studyViewed = 1;
   clearPassage();
-  // Après la mise en page : la colonne de texte vient peut-être de se rétrécir.
-  void nextTick(() => requestAnimationFrame(() => keepPassageInView(line)));
+  // On the desk, the commentaries come in the volet: the text does not move,
+  // unless the volet was folded away and takes its half back.
+  if (onDesk.value) {
+    showDeskTab("comments");
+    unfoldVolet(true);
+  } else {
+    // Après la mise en page : la colonne de texte vient peut-être de se rétrécir.
+    void nextTick(() => requestAnimationFrame(() => keepPassageInView(line)));
+  }
   // Les commentaires : trouvés, et sur quel corpus.
   analyticsService.capture("commentaries_opened", {
     corpus: commentaries.corpus.value,
@@ -1632,6 +1774,254 @@ function closeStudy(): void {
 }
 watch([textId, sectionParam], closeStudy);
 onBeforeUnmount(closeStudy);
+
+// --- The volet of the study desk: its three tabs ---
+
+/** The text has commentaries, and not already around it (the page of Vilna). */
+const hasCommentaries = computed(
+  () => commentaries.corpus.value !== null && !(showPageForm.value && pageFormKind.value === "daf"),
+);
+/** The tab shown: a text without commentaries falls back on its chapters. */
+const voletTab = computed<DeskTab>(() =>
+  deskTab.value === "comments" && currentSection.value && !hasCommentaries.value
+    ? "chapters"
+    : deskTab.value,
+);
+
+/**
+ * What the first tab lists: the chapters of a book read chapter by chapter;
+ * the psalms; otherwise the divisions of a text that holds on one page (the
+ * aliyot of a parasha, the chapters of a prophet), or, when it has none, the
+ * texts next to it.
+ */
+type ChapterKind = "sections" | "landmarks" | "texts";
+const chapterKind = computed<ChapterKind>(() =>
+  !isSingleSection.value
+    ? "sections"
+    : String(textEntry.value?.type) !== "Tehilim" && navSections.value.length > 1
+      ? "landmarks"
+      : "texts",
+);
+const neighbors = computed(() =>
+  String(textEntry.value?.type) === "Tehilim"
+    ? siblings.value
+    : siblings.value.filter((one) => one.livre === textEntry.value?.livre),
+);
+/** The first words of a chapter, without the point or the comma they stop on. */
+const opening = (line: string | undefined): string =>
+  incipit(line ?? "", 4).replace(/[\s.,:;…]+$/u, "");
+const chapterItems = computed<DeskChapter[]>(() => {
+  if (!content.value) return [];
+  if (chapterKind.value === "sections") {
+    return content.value.sections.map((section) => ({
+      id: String(section.index),
+      label: sectionLabel(section),
+      excerpt: opening(section.he[0]),
+    }));
+  }
+  if (chapterKind.value === "landmarks") {
+    const lines = currentSection.value?.he ?? [];
+    return navSections.value.map((one) => ({
+      id: one.anchor,
+      label: one.label,
+      excerpt: opening(lines[one.offset]),
+    }));
+  }
+  return neighbors.value.map((one) => ({ id: String(one.id), label: latinName(one) }));
+});
+const { current: currentLandmark } = useSectionPosition(() =>
+  voletOpen.value && chapterKind.value === "landmarks" ? navSections.value : [],
+);
+const currentChapter = computed(() =>
+  chapterKind.value === "sections"
+    ? (sectionParam.value?.toString() ?? null)
+    : chapterKind.value === "landmarks"
+      ? (currentLandmark.value?.anchor ?? navSections.value[0]?.anchor ?? null)
+      : textId.value,
+);
+const chaptersLabel = computed(() => {
+  if (String(textEntry.value?.type) === "Tehilim") return t("studyDesk.psalms");
+  const kinds =
+    chapterKind.value === "sections" ? content.value?.sections : currentSection.value?.blocks;
+  const heading = kinds?.[0]?.heading?.kind;
+  // The book still on its way: the name it will have, rather than one that changes.
+  if (!content.value && (textEntry.value?.totalSections ?? 1) > 1) return t("studyDesk.chapters");
+  if (heading === "chapter" || heading === "chapterDaf") return t("studyDesk.chapters");
+  return t("studyDesk.contents");
+});
+
+/** A chapter touched in the volet: the text changes, the volet stays. */
+function pickChapter(id: string) {
+  if (id === currentChapter.value && chapterKind.value !== "landmarks") return;
+  if (chapterKind.value === "sections") {
+    goToSection(Number(id), true);
+  } else if (chapterKind.value === "landmarks") {
+    scrollToBlockAnchor(id);
+  } else {
+    const target = neighbors.value.find((one) => String(one.id) === id);
+    if (target) goToText(target);
+  }
+}
+
+const voletTabs = computed(() => [
+  { id: "chapters", label: chaptersLabel.value },
+  ...(hasCommentaries.value
+    ? [{ id: "comments", label: t("textReading.commentaries.title") }]
+    : []),
+  { id: "table", label: t("studyDesk.table") },
+]);
+
+function pickDeskTab(next: DeskTab) {
+  if (next !== deskTab.value) analyticsService.capture("study_desk_tab_opened", { tab: next });
+  showDeskTab(next);
+}
+
+/**
+ * Folds the volet away, or brings it back. The text takes the whole width,
+ * or leaves half of it: the verse at the top of the screen stays there.
+ */
+function unfoldVolet(open: boolean): void {
+  if (open === voletOpen.value) return;
+  const keep = holdVerse();
+  setVoletOpen(open);
+  void nextTick(keep);
+}
+/** Takes the verse at the top of the screen; called, puts it back there. */
+function holdVerse(): () => void {
+  const verse = window.scrollY > 0 ? firstVisibleVerse() : null;
+  const top = verse?.getBoundingClientRect().top ?? 0;
+  return () => {
+    if (!verse?.isConnected) return;
+    const shift = verse.getBoundingClientRect().top - top;
+    if (Math.abs(shift) < 1) return;
+    markProgrammaticScroll();
+    window.scrollBy({ top: shift });
+  };
+}
+
+// The edge of the volet pulled: the lines of the text wrap anew under the
+// finger, around the same verse from one end of the gesture to the other.
+const deskWidth = useDeskWidth();
+let keepVerse: (() => void) | null = null;
+function resizeVolet(width: number) {
+  keepVerse ??= holdVerse();
+  deskWidth.preview(width);
+  keepVerse();
+}
+function voletResized() {
+  keepVerse = null;
+  deskWidth.commit();
+  captureVoletWidth();
+}
+function resetVoletWidth() {
+  const keep = holdVerse();
+  deskWidth.reset();
+  keep();
+  captureVoletWidth();
+}
+function captureVoletWidth() {
+  analyticsService.capture("study_volet_resized", {
+    width: deskWidth.chosen.value,
+    viewport_width: window.innerWidth,
+  });
+}
+function toggleVolet(open: boolean) {
+  analyticsService.capture("study_volet_toggled", { open });
+  unfoldVolet(open);
+}
+
+/** The commentaries are the tab in view: the text is studied passage by passage. */
+const studying = computed(() => voletOpen.value && voletTab.value === "comments");
+/** The last passage studied, to come back to it from another tab. */
+let lastStudied: { place: string; line: number } | null = null;
+const studyPlace = () => `${textId.value}#${positionSection.value ?? 0}`;
+watch(studyLine, (line) => {
+  if (line !== null) lastStudied = { place: studyPlace(), line };
+});
+
+// The tab opened by hand, or a chapter that arrives while it is in view: the
+// commentaries are those of the passage left there, of the one the address
+// names, of the first verse on the screen otherwise. The tab left, or the
+// volet folded away, a touch on a verse opens its commands again.
+watch(
+  [studying, currentSection],
+  ([on, section]) => {
+    if (!on) {
+      if (onDesk.value) closeStudy();
+      return;
+    }
+    if (!section || studyLine.value !== null || contentTextId !== textId.value) return;
+    void commentaries.ensure();
+    const named = Number(route.query.verset ?? Number.NaN);
+    openStudy(
+      lastStudied?.place === studyPlace()
+        ? lastStudied.line
+        : Number.isInteger(named) && named >= 0 && named < section.he.length
+          ? named
+          : Number(firstVisibleVerse()?.dataset.line ?? 0),
+    );
+  },
+  { flush: "post", immediate: true },
+);
+// The device turned to landscape with the commentaries in their sheet: they
+// go on in the volet.
+watch(onDesk, (desk) => {
+  if (desk && studyLine.value !== null) {
+    showDeskTab("comments");
+    setVoletOpen(true);
+  }
+});
+// The book read in the volet opened on the text's side: one copy is enough.
+watch(textId, (id) => {
+  if (besideKey.value === id) readBeside(null);
+});
+
+// The title of the book stays at the top of the text, over what scrolls: what
+// has to come to rest under it must know its height.
+const head = ref<HTMLElement | null>(null);
+let headSizes: ResizeObserver | null = null;
+watch(
+  [head, onDesk],
+  ([el, desk]) => {
+    headSizes?.disconnect();
+    headSizes = null;
+    // Elsewhere than on the desk, it goes by with the text.
+    if (!el || !desk) {
+      setReadingHeader(null);
+      return;
+    }
+    // Its height, and the system area it rests under when it is stuck.
+    const measure = () =>
+      setReadingHeader(el.offsetHeight + (parseFloat(getComputedStyle(el).top) || 0) + 8);
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      headSizes = new ResizeObserver(measure);
+      headSizes.observe(el);
+    }
+  },
+  { flush: "post" },
+);
+onBeforeUnmount(() => {
+  headSizes?.disconnect();
+  setReadingHeader(null);
+});
+
+/**
+ * The names of the catalog are written twice, "ברכות (Berakhot)": on one
+ * line, the one of the interface's language first, the Hebrew after it.
+ */
+function bothNames(name: string): { main: string; hebrew: string } {
+  const both = name.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  if (!both) return { main: name, hebrew: "" };
+  return locale.value === "he" ? { main: both[1], hebrew: "" } : { main: both[2], hebrew: both[1] };
+}
+const lineTitle = computed(() => bothNames(textEntry.value?.name ?? ""));
+/** The chapter; for a text that holds on one page, its book, unless it bears the same name. */
+const linePlace = computed(() => {
+  if (!isSingleSection.value) return currentSection.value ? sectionLabel(currentSection.value) : "";
+  const book = bothNames(String(textEntry.value?.livre ?? "")).main;
+  return book === lineTitle.value.main ? "" : book;
+});
 // Relâché d'ailleurs (un appui hors du texte, Échap, le bouton retour) : le
 // surlignage suit.
 watch(selectedPassageKey, (key) => {
@@ -1940,7 +2330,6 @@ async function toggleRead() {
   isReserving.value = true;
   try {
     await sessionService.markReservationAsCompleted(session.value.id, r.id, next);
-    haptic(next ? "done" : "undo");
     r.isCompleted = next;
     // La transaction a effacé l'échéance du tirage : l'état local doit suivre,
     // sinon « remettre en non lu » ferait réapparaître une réservation périmée
@@ -2353,7 +2742,14 @@ const RELEASE_BEFORE_CHAIN_MS = 1500;
 // par le lecteur, avec son interrupteur « Lu », qui répondait « Réservation
 // introuvable » (section_mark_read_failed, septembre 2026). Ailleurs, la
 // libération ne retarde rien.
-onBeforeRouteLeave((to) => {
+//
+// The times opened as a window over this page (router/pageSheet.ts) do not
+// leave it: the draw is kept, and released when the page really goes (the
+// route guard does not run a second time then).
+let underPageSheet = false;
+onBeforeRouteLeave((to, from) => {
+  underPageSheet = staysUnderPageSheet(to, from);
+  if (underPageSheet) return;
   const releasing = releaseUnreadRandomDraw();
   if (to.name !== "detail-session") return;
   return Promise.race([
@@ -2488,7 +2884,7 @@ onBeforeUnmount(() => {
 const sectionNavProps = computed(() => ({
   prevLabel: hasPrev.value ? t("textReading.previous") : null,
   nextLabel: hasNext.value ? t("textReading.next") : null,
-  middleLabel: t("textReading.allSections"),
+  middleLabel: onDesk.value ? null : t("textReading.allSections"),
   onPrev: prevSection,
   onNext: nextSection,
   onMiddle: backToSectionList,
@@ -2499,6 +2895,21 @@ const siblingNavProps = computed(() => ({
   onPrev: () => prevText.value && goToText(prevText.value),
   onNext: () => nextText.value && goToText(nextText.value),
 }));
+/** In landscape in the app, the head of the text holds on one line. */
+const oneLineHead = computed(() => onDesk.value || lowLandscape.value);
+/**
+ * On a phone turned on its side with the commentaries open, the text keeps
+ * half the width: its head is down to the book and its two commands. The
+ * column says the place, the arrows are at the end of the chapter.
+ */
+const besideColumn = computed(() => lowLandscape.value && studyLine.value !== null);
+/** The arrows over the text: its chapters, or its neighbors when it has only one. */
+const topNavProps = computed(() =>
+  isSingleSection.value ? siblingNavProps.value : sectionNavProps.value,
+);
+const backLabel = computed(() =>
+  t(sessionSlug.value ? "textReading.backToSession" : "textReading.back"),
+);
 const reservationCardProps = computed(() => ({
   sessionSlug: sessionSlug.value ?? "",
   sessionName: session.value?.name ?? "",
@@ -2537,23 +2948,78 @@ watch(textId, (_, previousTextId) => {
 <template>
   <main
     ref="readingRoot"
-    class="mx-auto px-6 py-12 max-w-3xl w-full"
-    :class="{ 'study-open': studyLine !== null }"
+    class="mx-auto px-6 max-w-3xl w-full"
+    :class="[
+      onDesk ? 'pb-12' : lowLandscape ? 'pt-3 pb-12' : 'py-12',
+      { 'study-open': studyLine !== null && !onDesk },
+    ]"
   >
-    <div class="mb-8 flex items-center justify-between gap-3">
-      <button @click="exitReading" class="back-link">
+    <!-- In landscape in the app, one line over the text: the book, where one is
+         in it, and what puts it on the table. On the study desk, "back" is at
+         the head of the volet; folded away, the button that brings the volet
+         back stands here, on the side it comes from. A phone turned on its
+         side has no volet: "back" and the arrows are on the line. -->
+    <div
+      ref="head"
+      :class="
+        oneLineHead
+          ? ['line-head', { 'is-desk': onDesk }]
+          : 'mb-8 flex items-center justify-between gap-3'
+      "
+    >
+      <button v-if="!oneLineHead" @click="exitReading" class="back-link">
         <AppIcon name="chevron-left" :size="14" />
-        {{ sessionSlug ? t("textReading.backToSession") : t("textReading.back") }}
+        {{ backLabel }}
       </button>
-      <!-- La table d'étude : on pose ce texte pour en ouvrir un autre. -->
+      <template v-else>
+        <button
+          v-if="lowLandscape"
+          type="button"
+          class="icon-btn -ms-2 flex-shrink-0"
+          :aria-label="backLabel"
+          @click="exitReading"
+        >
+          <AppIcon name="chevron-left" :size="18" />
+        </button>
+        <button
+          v-else-if="!voletOpen"
+          type="button"
+          class="icon-btn flex-shrink-0"
+          :class="deskSide === lineStart ? '-ms-2' : 'order-last -me-2'"
+          :aria-label="t('studyDesk.unfold')"
+          :title="t('studyDesk.unfold')"
+          @click="toggleVolet(true)"
+        >
+          <AppIcon name="panel-open" :size="20" :class="{ '-scale-x-100': deskSide === 'right' }" />
+        </button>
+        <div class="line-head-names min-w-0 flex-1">
+          <h1 class="line-title truncate">
+            {{ lineTitle.main }}
+            <span v-if="lineTitle.hebrew" dir="rtl" class="line-title-he font-hebrew">{{
+              lineTitle.hebrew
+            }}</span>
+          </h1>
+          <p v-if="linePlace && !besideColumn" class="line-place truncate">{{ linePlace }}</p>
+        </div>
+        <ReadingNav
+          v-if="lowLandscape && currentSection && !besideColumn"
+          v-bind="topNavProps"
+          compact
+          class="flex-shrink-0"
+        />
+      </template>
+      <!-- The study table: this text is put down to open another one. -->
       <button
         v-if="canSetAside"
         type="button"
-        class="btn btn-soft !px-3 !py-1.5 text-sm"
+        class="btn btn-soft flex-shrink-0 !px-3 !py-1.5 text-sm"
+        :class="{ 'text-text-secondary': onTable }"
         @click="setTextAside('header')"
       >
-        <AppIcon name="books" :size="15" class="text-primary" />
-        {{ t("readingTable.setAside") }}
+        <AppIcon :name="onTable ? 'check' : 'books'" :size="15" class="text-primary" />
+        <span :class="{ 'sr-only': besideColumn }">{{
+          onTable ? t("readingTable.title") : t("readingTable.setAside")
+        }}</span>
       </button>
     </div>
 
@@ -2563,7 +3029,7 @@ watch(textId, (_, previousTextId) => {
       <p class="text-text-secondary">{{ t("textReading.notFound") }}</p>
     </div>
 
-    <div v-else-if="loading" class="animate-pulse">
+    <div v-else-if="loading" class="skeleton">
       <div class="h-4 w-24 bg-primary/10 rounded-full mb-3"></div>
       <div class="h-9 bg-black/10 rounded-lg w-2/3 mb-8 dark:bg-white/10"></div>
       <div class="space-y-4">
@@ -2595,7 +3061,7 @@ watch(textId, (_, previousTextId) => {
     </div>
 
     <template v-else-if="content">
-      <header class="mb-8 min-w-0">
+      <header v-if="!oneLineHead" class="mb-8 min-w-0">
         <p class="text-sm font-semibold text-primary mb-1">
           {{ textEntry.livre }}
         </p>
@@ -2632,7 +3098,7 @@ watch(textId, (_, previousTextId) => {
       </div>
 
       <!-- Passage list (multi-section texts) -->
-      <div v-if="showSectionList">
+      <div v-if="showSectionList && !onDesk">
         <ReadingNav v-if="prevText || nextText" v-bind="siblingNavProps" class="mb-8" />
         <!-- Les cours audio sur ce livre, avant ses chapitres -->
         <TexteChiourim
@@ -2700,8 +3166,11 @@ watch(textId, (_, previousTextId) => {
         </SessionReservationCard>
 
         <!-- Top navigation -->
-        <ReadingNav v-if="!isSingleSection" v-bind="sectionNavProps" class="mb-8" />
-        <ReadingNav v-else-if="prevText || nextText" v-bind="siblingNavProps" class="mb-8" />
+        <ReadingNav
+          v-if="!oneLineHead && (!isSingleSection || prevText || nextText)"
+          v-bind="topNavProps"
+          class="mb-8"
+        />
 
         <!-- Reading toolbar: marque-pages, taille, voyelles du tikoun,
              traduction, puis la bascule hébreu / forme / phonétique, toujours
@@ -2762,68 +3231,34 @@ watch(textId, (_, previousTextId) => {
 
           <!-- Hébreu, forme de la page (guemara, Torah), phonétique : trois
                façons de montrer le même texte, une seule à la fois. -->
-          <div
+          <SegmentedControl
             v-if="canTransliterate || pageFormKind"
-            class="inline-flex p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-            role="group"
+            size="sm"
+            :options="modeOptions"
+            :model-value="readingMode"
+            :label="`${t('textReading.hebrew')} / ${t('textReading.phonetic')}`"
+            @update:model-value="(mode: string) => setReadingMode(mode as ReadingMode)"
           >
-            <button
-              @click="setReadingMode('hebrew')"
-              class="px-2.5 sm:px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-              :class="
-                readingMode === 'hebrew'
-                  ? 'bg-surface text-primary shadow-sm'
-                  : 'text-text-secondary'
-              "
-              :aria-pressed="readingMode === 'hebrew'"
-              :aria-label="t('textReading.hebrew')"
-              :title="t('textReading.hebrew')"
-            >
-              <span v-if="readingMode !== 'hebrew'" class="sm:hidden" aria-hidden="true">א</span>
-              <span :class="readingMode === 'hebrew' ? '' : 'hidden sm:inline'">{{
-                t("textReading.hebrew")
-              }}</span>
-            </button>
-            <button
-              v-if="pageFormKind"
-              @click="setReadingMode('page')"
-              class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-              :class="
-                readingMode === 'page' ? 'bg-surface text-primary shadow-sm' : 'text-text-secondary'
-              "
-              :aria-pressed="readingMode === 'page'"
-              :aria-label="pageFormAriaLabel(pageFormKind, t)"
-              :title="t(PAGE_FORM_LABELS[pageFormKind].hint)"
-            >
-              <AppIcon :name="PAGE_FORM_LABELS[pageFormKind].icon" :size="14" />
-              <span :class="readingMode === 'page' ? '' : 'hidden sm:inline'">{{
-                t(PAGE_FORM_LABELS[pageFormKind].label)
-              }}</span>
-              <span
-                v-if="PAGE_FORM_LABELS[pageFormKind].beta"
-                class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
-                >{{ t(PAGE_FORM_LABELS[pageFormKind].beta!) }}</span
-              >
-            </button>
-            <button
-              v-if="canTransliterate"
-              @click="setReadingMode('phonetic')"
-              class="px-2.5 sm:px-3 py-1 rounded-segment text-sm font-medium transition-colors"
-              :class="
-                readingMode === 'phonetic'
-                  ? 'bg-surface text-primary shadow-sm'
-                  : 'text-text-secondary'
-              "
-              :aria-pressed="readingMode === 'phonetic'"
-              :aria-label="t('textReading.phonetic')"
-              :title="t('textReading.phonetic')"
-            >
-              <span v-if="readingMode !== 'phonetic'" class="sm:hidden" aria-hidden="true">Aa</span>
-              <span :class="readingMode === 'phonetic' ? '' : 'hidden sm:inline'">{{
-                t("textReading.phonetic")
-              }}</span>
-            </button>
-          </div>
+            <!-- On a phone, only the mode taken says its name in full. -->
+            <template #option="{ option, on }">
+              <span class="inline-flex items-center gap-1.5">
+                <AppIcon
+                  v-if="option.id === 'page' && pageFormKind"
+                  :name="PAGE_FORM_LABELS[pageFormKind].icon"
+                  :size="14"
+                />
+                <span v-else-if="!on" class="sm:hidden" aria-hidden="true">{{
+                  option.id === "hebrew" ? "א" : "Aa"
+                }}</span>
+                <span :class="on ? '' : 'hidden sm:inline'">{{ option.label }}</span>
+                <span
+                  v-if="option.id === 'page' && pageFormKind && PAGE_FORM_LABELS[pageFormKind].beta"
+                  class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
+                  >{{ t(PAGE_FORM_LABELS[pageFormKind].beta!) }}</span
+                >
+              </span>
+            </template>
+          </SegmentedControl>
         </div>
 
         <p v-if="translationFallback" class="mb-5 text-sm text-text-secondary">
@@ -2854,7 +3289,7 @@ watch(textId, (_, previousTextId) => {
               <span class="truncate">{{ bookmarkPlace(b) }}</span>
             </button>
             <button
-              @click="removeBookmarkItem(b)"
+              @click="removeBookmarkWithUndo(b)"
               class="icon-btn hover:!text-red-600"
               :title="t('textReading.bookmarkRemove')"
             >
@@ -2920,7 +3355,7 @@ watch(textId, (_, previousTextId) => {
         </div>
         <div
           v-else-if="content.type === 'Talmud Bavli'"
-          class="ph-no-deadclick"
+          class="ph-no-deadclick reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
         >
           <TalmudDafText
@@ -2942,7 +3377,7 @@ watch(textId, (_, previousTextId) => {
              calendrier et encadrés des dix jours de pénitence. -->
         <LiturgyText
           v-else-if="isLiturgyText"
-          class="ph-no-deadclick"
+          class="ph-no-deadclick reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           :blocks="visibleBlocks"
           :show-phonetic="showPhonetic"
@@ -2955,7 +3390,11 @@ watch(textId, (_, previousTextId) => {
 
         <!-- Verses / mishnayot (numbered for reference texts), grouped by
              chapter / montée with a marker at each block start -->
-        <div v-else class="ph-no-deadclick" :style="{ '--reading-scale': readingSize.scale.value }">
+        <div
+          v-else
+          class="ph-no-deadclick reading-scaled"
+          :style="{ '--reading-scale': readingSize.scale.value }"
+        >
           <template v-for="(block, blockIndex) in verseBlocks" :key="anchorOf(block)">
             <!-- Une strophe du psaume 119 : sa lettre en grand et en gras,
                  qu'on repère d'un coup d'œil en cherchant celles d'un nom.
@@ -3005,14 +3444,18 @@ watch(textId, (_, previousTextId) => {
                     dir="rtl"
                     class="font-hebrew text-text-primary reading-he"
                   >
-                    <span v-if="showVerseNumbers" class="verse-num">{{ index + 1 }}</span
+                    <span v-if="showVerseNumbers" class="verse-num">{{
+                      lineNumber(block.offset + index, block.offset)
+                    }}</span
                     ><MarkedText
                       :text="line"
                       :leads="studyLeads?.line === block.offset + index ? studyLeads.leads : null"
                     />
                   </p>
                   <p v-else dir="ltr" class="leading-relaxed italic text-text-secondary reading-tl">
-                    <span v-if="showVerseNumbers" class="verse-num">{{ index + 1 }}</span
+                    <span v-if="showVerseNumbers" class="verse-num">{{
+                      lineNumber(block.offset + index, block.offset)
+                    }}</span
                     >{{ phoneticLines[block.offset + index] }}
                   </p>
                   <!-- La traduction du verset, sous lui, dans la police de
@@ -3050,6 +3493,7 @@ watch(textId, (_, previousTextId) => {
           v-if="showReservationBar"
           class="mt-12"
           v-bind="reservationCardProps"
+          mark-here
           guest-form-id-prefix="guest-bottom"
           v-model:reservation-form="reservationForm"
         />
@@ -3141,8 +3585,8 @@ watch(textId, (_, previousTextId) => {
         :translation-lang="translationLang"
         :share-title="shareTitle"
         :share-url="shareReadingUrl"
-        :concealed="studyLine !== null"
-        :set-aside="canSetAside"
+        :concealed="studyLine !== null && !onDesk"
+        :set-aside="canSetAside && !onDesk"
         @update:phonetic="setReadingMode($event ? 'phonetic' : 'hebrew')"
         @update:page-form-active="setReadingMode($event ? 'page' : 'hebrew')"
         @download="toggleDownload()"
@@ -3161,16 +3605,60 @@ watch(textId, (_, previousTextId) => {
            goes back down (BottomSheet.vue). -->
       <Transition name="bottom-sheet">
         <CommentaryPanel
-          v-if="studyLine !== null"
+          v-if="studyLine !== null && !onDesk"
           :place="placeLabel(positionSection, studyLine)"
           :groups="studyGroups"
           :state="commentaries.state.value"
           :sources="commentaries.sources.value"
+          class="reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           @close="closeStudy"
         />
       </Transition>
     </template>
+
+    <StudyVolet
+      v-if="voletOpen"
+      :back="shelfName"
+      :tabs="voletTabs"
+      :tab="voletTab"
+      :side="deskSide"
+      :on-table="tableTexts.length"
+      @back="leaveDesk"
+      @fold="toggleVolet(false)"
+      @update:tab="pickDeskTab"
+      @resize="resizeVolet"
+      @resized="voletResized"
+      @reset-width="resetVoletWidth"
+    >
+      <StudyChapters
+        v-if="voletTab === 'chapters'"
+        :items="chapterItems"
+        :current="currentChapter"
+        :label="chaptersLabel"
+        @pick="pickChapter"
+      >
+        <!-- The audio classes on the whole book; those of the chapter are
+             under its text. -->
+        <TexteChiourim
+          v-if="textEntry && content && !isSingleSection"
+          :entry="textEntry"
+          :chapitre="null"
+          class="mt-8"
+        />
+      </StudyChapters>
+      <CommentaryPanel
+        v-else-if="voletTab === 'comments' && studyLine !== null"
+        embedded
+        :place="placeLabel(positionSection, studyLine)"
+        :groups="studyGroups"
+        :state="commentaries.state.value"
+        :sources="commentaries.sources.value"
+        class="reading-scaled"
+        :style="{ '--reading-scale': readingSize.scale.value }"
+      />
+      <StudyTable v-else-if="voletTab === 'table'" />
+    </StudyVolet>
   </main>
 </template>
 
@@ -3209,7 +3697,77 @@ watch(textId, (_, previousTextId) => {
     calc((100% - var(--study-text)) / 2),
     calc(var(--study-room) - var(--study-text))
   );
-  margin-right: 0;
+  /* The rest goes to the right: with both margins set, a page in Hebrew would
+     hold to the right one, and slip under the column. */
+  margin-right: auto;
+}
+/* The column on the left, against the tabs: the same, the other way. */
+:global([data-side-rail="left"].side-by-side .study-open) {
+  margin-left: max(
+    calc((100% - var(--study-text)) / 2),
+    calc(var(--study-width) + var(--study-gap))
+  );
+}
+
+/* The head of the text on one line, in landscape in the app: the book, where
+   one is in it, its commands. */
+.line-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+/* On the study desk it stays at the top while the text goes by, under the
+   system area, on the page's own background and over the whole width of the
+   column. A phone turned on its side has no height to spare: there it goes by
+   with the text, the title and the chapter next to each other. */
+.line-head.is-desk {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 30;
+  margin-inline: -1.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1.5rem 0.65rem;
+  border-bottom: 1px solid var(--color-line);
+  background-color: var(--color-bg-beige);
+}
+:global(:root.dark .line-head.is-desk) {
+  background-color: #111827; /* gray-900, the dark background of the body */
+}
+.line-head:not(.is-desk) {
+  margin-bottom: 0.75rem;
+  container-type: inline-size;
+}
+.line-head:not(.is-desk) .line-head-names {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.line-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+.line-title-he {
+  margin-inline-start: 0.25rem;
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+.line-place {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+/* On the smallest phones the line cannot hold the two names of the book and
+   the chapter: the Hebrew name goes, the chapter stays whole. */
+.line-head:not(.is-desk) .line-place {
+  max-width: 60%;
+  flex-shrink: 0;
+}
+@container (max-width: 40rem) {
+  .line-head:not(.is-desk) .line-title-he {
+    display: none;
+  }
 }
 
 /* Le texte glisse en place quand le panneau s'ouvre ou se ferme, au lieu de

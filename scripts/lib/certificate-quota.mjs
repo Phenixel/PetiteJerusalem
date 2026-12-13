@@ -1,11 +1,11 @@
 /**
- * Quota de certificats de distribution : lesquels peuvent partir, lesquels
- * doivent rester.
+ * Quota of distribution certificates: which ones can go, which ones must stay.
  *
- * Apple n'en accepte que trois par compte, et celui qui a signé un binaire
- * doit lui survivre : la signature d'origine est re-validée à chaque mise en
- * file d'examen (ITMS-90035, cf. l'en-tête de scripts/ios-signing.mjs). Il
- * faut donc désigner, sans se tromper, ceux dont plus aucun binaire ne dépend.
+ * Apple accepts only a couple per account (see CERTIFICATE_QUOTA), and the one
+ * that signed a binary must outlive it: the original signature is checked
+ * again each time a build is queued for review (ITMS-90035, see the header of
+ * scripts/ios-signing.mjs). So the ones no binary depends on anymore have to
+ * be named, without a mistake.
  *
  * L'API App Store Connect ne dit pas quel certificat a signé quel build. La CI
  * laisse donc la trace elle-même : le profil du run qui a envoyé son binaire
@@ -29,8 +29,17 @@
  * @typedef {{ label: string, buildNumber: string | undefined, uploadedAt: number }} Upload
  */
 
-/** Le plafond Apple, par compte développeur. */
-export const CERTIFICATE_QUOTA = 3;
+/**
+ * How many distribution certificates the account can really hold.
+ *
+ * It was three on August 23, 2026, when three were listed side by side. Since
+ * October 16, 2026 Apple refuses a new one (409, "You already have a current
+ * Distribution certificate or a pending certificate request") with only two
+ * listed: staging run 16 that day, then the staging runs of November 13,
+ * December 7 and December 13. Counting on a third place makes a full account
+ * look as if it had one left.
+ */
+export const CERTIFICATE_QUOTA = 2;
 
 /**
  * Les fenêtres se recouvrent de deux heures : la date de création est déduite

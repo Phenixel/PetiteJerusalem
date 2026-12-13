@@ -4,6 +4,8 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import AppModal from "./AppModal.vue";
 import AppIcon from "./icons/AppIcon.vue";
+import ToggleSwitch from "./ToggleSwitch.vue";
+import BusyIcon from "./icons/BusyIcon.vue";
 import { useToast } from "../composables/useToast";
 import {
   feedbackPrefill,
@@ -164,18 +166,11 @@ async function submit(): Promise<void> {
 <template>
   <AppModal
     :open="isFeedbackOpen"
-    labelledby="feedback-title"
+    :title="t('feedback.title')"
+    header-class="mb-2"
     panel-class="modal-panel !max-w-md animate-[scaleIn_0.3s_ease]"
     @close="closeFeedback"
   >
-    <div class="flex justify-between items-center mb-2">
-      <h3 id="feedback-title" class="text-xl font-bold text-text-primary">
-        {{ t("feedback.title") }}
-      </h3>
-      <button type="button" class="icon-btn" :aria-label="t('common.close')" @click="closeFeedback">
-        <AppIcon name="x" :size="16" />
-      </button>
-    </div>
     <p class="text-sm text-text-secondary mb-5">
       {{ t("feedback.subtitle") }}
     </p>
@@ -255,12 +250,9 @@ async function submit(): Promise<void> {
       </div>
 
       <div class="space-y-3">
-        <label class="flex items-start gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            v-model="canContact"
-            class="w-5 h-5 mt-0.5 rounded accent-primary cursor-pointer shrink-0"
-          />
+        <!-- A yes or no on how the answer comes back, which opens a field:
+             the switch of the settings, not a browser checkbox. -->
+        <label class="flex cursor-pointer items-start justify-between gap-3">
           <span>
             <span class="block text-sm font-semibold text-text-primary">
               {{ t("feedback.contactToggle") }}
@@ -269,6 +261,7 @@ async function submit(): Promise<void> {
               {{ isWebGuest ? t("feedback.contactHintGuest") : t("feedback.contactHint") }}
             </span>
           </span>
+          <ToggleSwitch v-model="canContact" class="mt-0.5" />
         </label>
         <div v-if="canContact">
           <label
@@ -301,8 +294,7 @@ async function submit(): Promise<void> {
           {{ t("common.cancel") }}
         </button>
         <button type="submit" class="btn btn-primary flex-1" :disabled="isSubmitting || !canSubmit">
-          <AppIcon v-if="isSubmitting" name="spinner" :size="15" class="animate-spin" />
-          <AppIcon v-else name="message" :size="15" />
+          <BusyIcon :busy="isSubmitting" idle="message" />
           {{ isSubmitting ? t("feedback.sending") : t("feedback.send") }}
         </button>
       </div>

@@ -20,7 +20,6 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { HDate, months } from "@hebcal/core";
-import { useOverlay } from "../../composables/useOverlayStack";
 import { useConfirm } from "../../composables/useConfirm";
 import { analyticsService } from "../../services/analyticsService";
 import { useHebrewOccasions, type OccasionDraft } from "../../composables/useHebrewOccasions";
@@ -43,6 +42,7 @@ import { localDayFrom } from "../../services/dateService";
 import { dateTimeFormat } from "../../services/intlCache";
 import { isNativeApp } from "../../composables/useNativeApp";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import AppModal from "../../components/AppModal.vue";
 import AppSelect from "../../components/AppSelect.vue";
 import AppDateField from "../../components/AppDateField.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
@@ -265,260 +265,247 @@ function close(): void {
   emit("update:show", false);
 }
 
-// Le bouton retour d'Android ferme le formulaire, puis la fenêtre.
-useOverlay(
-  computed(() => props.show),
-  () => {
-    if (view.value === "form") view.value = "list";
-    else close();
-  },
-);
+// Escape and Android's back button leave the form first, then the window
+// (AppModal's `backStep`); the cross and the veil close the window.
+const backToList = computed(() => (view.value === "form" ? () => (view.value = "list") : null));
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay animate-[fadeIn_0.3s_ease]" @click="close">
-    <div class="modal-panel !max-w-sm animate-[scaleIn_0.3s_ease]" @click.stop>
-      <div class="mb-1 flex items-center justify-between gap-2">
-        <h3 class="flex min-w-0 items-center gap-2 text-lg font-bold text-text-primary">
-          <!-- Le formulaire n'est qu'un détour : on en revient sans rien perdre. -->
+  <AppModal
+    :open="show"
+    :back-step="backToList"
+    header-class="mb-1"
+    panel-class="modal-panel !max-w-sm animate-[scaleIn_0.3s_ease]"
+    @close="close"
+  >
+    <template #title>
+      <!-- The form is only a detour: one comes back from it losing nothing. -->
+      <button
+        v-if="view === 'form'"
+        type="button"
+        class="icon-btn shrink-0"
+        :aria-label="t('common.back')"
+        @click="view = 'list'"
+      >
+        <AppIcon name="chevron-left" :size="18" class="rtl:rotate-180" />
+      </button>
+      <span class="truncate">
+        {{ view === "form" ? t("occasions.formTitle") : t("occasions.title") }}
+      </span>
+    </template>
+
+    <!-- ===== The list of the dates set ===== -->
+    <template v-if="view === 'list'">
+      <p class="text-sm text-text-secondary">{{ t("occasions.description") }} {{ storageNote }}</p>
+
+      <p v-if="occasions.length === 0" class="mt-5 text-sm text-text-secondary">
+        {{ t("occasions.empty") }}
+      </p>
+      <ul v-else class="mt-3 flex flex-col divide-y divide-line">
+        <li
+          v-for="occasion in occasions"
+          :key="occasion.id"
+          class="flex items-start justify-between gap-3 py-3"
+        >
           <button
-            v-if="view === 'form'"
+            type="button"
+            class="flex min-w-0 flex-1 items-start gap-2.5 text-start"
+            :aria-label="t('occasions.editAria', { name: occasion.name })"
+            @click="openForm(occasion)"
+          >
+            <AppIcon
+              :name="KIND_ICONS[occasion.kind]"
+              :size="16"
+              class="mt-0.5 shrink-0 text-primary"
+            />
+            <span class="min-w-0">
+              <span class="block truncate font-medium text-text-primary">
+                {{ occasion.name }}
+              </span>
+              <span class="block text-sm text-text-secondary">{{ dayAndMonth(occasion) }}</span>
+              <span class="block text-xs text-text-secondary/80">{{ nextLabel(occasion) }}</span>
+              <span
+                v-if="occasion.reminder !== 'none'"
+                class="mt-0.5 flex items-center gap-1 text-xs text-primary"
+              >
+                {{ t(`occasions.reminders.${occasion.reminder}`) }}
+              </span>
+            </span>
+          </button>
+          <button
             type="button"
             class="icon-btn shrink-0"
-            :aria-label="t('common.back')"
-            @click="view = 'list'"
+            :aria-label="t('occasions.removeAria', { name: occasion.name })"
+            @click="remove(occasion.id)"
           >
-            <AppIcon name="chevron-left" :size="18" class="rtl:rotate-180" />
+            <AppIcon name="trash" :size="16" />
           </button>
-          <span class="truncate">
-            {{ view === "form" ? t("occasions.formTitle") : t("occasions.title") }}
-          </span>
-        </h3>
+        </li>
+      </ul>
+
+      <p v-if="full" class="mt-4 flex items-center gap-1.5 text-sm text-text-secondary">
+        {{ t("occasions.full") }}
+      </p>
+
+      <div class="flex justify-end gap-3 pt-6">
+        <button type="button" class="btn btn-soft" @click="close">
+          {{ t("common.close") }}
+        </button>
+        <button type="button" class="btn btn-primary" :disabled="full" @click="openForm()">
+          <AppIcon name="plus" :size="14" />
+          {{ t("occasions.add") }}
+        </button>
+      </div>
+    </template>
+
+    <!-- ===== Le formulaire d'une date ===== -->
+    <template v-else>
+      <label class="mt-3 block text-sm font-medium text-text-primary" for="occasion-name">
+        {{ t("occasions.name") }}
+      </label>
+      <input
+        id="occasion-name"
+        v-model="draft.name"
+        type="text"
+        class="field mt-1"
+        :maxlength="MAX_OCCASION_NAME"
+        :placeholder="t('occasions.namePlaceholder')"
+      />
+
+      <p class="mt-4 text-sm font-medium text-text-primary">{{ t("occasions.kind") }}</p>
+      <div class="mt-1.5 flex flex-wrap gap-2">
         <button
+          v-for="kind in OCCASION_KINDS"
+          :key="kind"
           type="button"
-          class="icon-btn shrink-0"
-          :aria-label="t('common.close')"
-          @click="close"
+          :class="[
+            'flex items-center gap-1.5 rounded-pill px-3 py-1 text-sm font-medium transition-colors',
+            draft.kind === kind
+              ? 'bg-brand text-on-brand'
+              : 'bg-black/5 text-text-secondary hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15',
+          ]"
+          @click="draft.kind = kind"
         >
-          <AppIcon name="x" :size="18" />
+          <AppIcon :name="KIND_ICONS[kind]" :size="14" />
+          {{ t(`occasions.kinds.${kind}`) }}
         </button>
       </div>
 
-      <!-- ===== La liste des dates posées ===== -->
-      <template v-if="view === 'list'">
-        <p class="text-sm text-text-secondary">
-          {{ t("occasions.description") }} {{ storageNote }}
+      <!-- The Hebrew date first: it is the one that comes back every year.
+           Who does not know it goes through the civil date, year included.
+           For a leilouy nichmat, a line under the heading says which one to
+           set: the date of the death, from which the years are counted,
+           except the first, counted from the burial. -->
+      <template v-if="dateEntry === 'hebrew'">
+        <p class="mt-4 text-sm font-medium text-text-primary">{{ t("occasions.date") }}</p>
+        <p
+          v-if="draft.kind === 'yahrzeit'"
+          class="mt-1 text-xs leading-relaxed text-text-secondary"
+        >
+          {{ t("occasions.yahrzeitHint") }}
         </p>
-
-        <p v-if="occasions.length === 0" class="mt-5 text-sm text-text-secondary">
-          {{ t("occasions.empty") }}
-        </p>
-        <ul v-else class="mt-3 flex flex-col divide-y divide-line">
-          <li
-            v-for="occasion in occasions"
-            :key="occasion.id"
-            class="flex items-start justify-between gap-3 py-3"
-          >
-            <button
-              type="button"
-              class="flex min-w-0 flex-1 items-start gap-2.5 text-start"
-              :aria-label="t('occasions.editAria', { name: occasion.name })"
-              @click="openForm(occasion)"
-            >
-              <AppIcon
-                :name="KIND_ICONS[occasion.kind]"
-                :size="16"
-                class="mt-0.5 shrink-0 text-primary"
-              />
-              <span class="min-w-0">
-                <span class="block truncate font-medium text-text-primary">
-                  {{ occasion.name }}
-                </span>
-                <span class="block text-sm text-text-secondary">{{ dayAndMonth(occasion) }}</span>
-                <span class="block text-xs text-text-secondary/80">{{ nextLabel(occasion) }}</span>
-                <span
-                  v-if="occasion.reminder !== 'none'"
-                  class="mt-0.5 flex items-center gap-1 text-xs text-primary"
-                >
-                  {{ t(`occasions.reminders.${occasion.reminder}`) }}
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              class="icon-btn shrink-0"
-              :aria-label="t('occasions.removeAria', { name: occasion.name })"
-              @click="remove(occasion.id)"
-            >
-              <AppIcon name="trash" :size="16" />
-            </button>
-          </li>
-        </ul>
-
-        <p v-if="full" class="mt-4 flex items-center gap-1.5 text-sm text-text-secondary">
-          {{ t("occasions.full") }}
-        </p>
-
-        <div class="flex justify-end gap-3 pt-6">
-          <button type="button" class="btn btn-soft" @click="close">
-            {{ t("common.close") }}
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="full" @click="openForm()">
-            <AppIcon name="plus" :size="14" />
-            {{ t("occasions.add") }}
-          </button>
+        <div class="mt-1.5 flex gap-3">
+          <div class="w-24 shrink-0">
+            <AppSelect v-model="dayModel" :options="dayOptions" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <AppSelect v-model="monthModel" :options="monthOptions" />
+          </div>
         </div>
       </template>
-
-      <!-- ===== Le formulaire d'une date ===== -->
       <template v-else>
-        <label class="mt-3 block text-sm font-medium text-text-primary" for="occasion-name">
-          {{ t("occasions.name") }}
+        <label class="mt-4 block text-sm font-medium text-text-primary" for="occasion-civil">
+          {{ t("occasions.civilDate") }}
         </label>
-        <input
-          id="occasion-name"
-          v-model="draft.name"
-          type="text"
-          class="field mt-1"
-          :maxlength="MAX_OCCASION_NAME"
-          :placeholder="t('occasions.namePlaceholder')"
+        <p
+          v-if="draft.kind === 'yahrzeit'"
+          class="mt-1 text-xs leading-relaxed text-text-secondary"
+        >
+          {{ t("occasions.yahrzeitHint") }}
+        </p>
+        <AppDateField
+          id="occasion-civil"
+          v-model="civilDay"
+          class="mt-1.5"
+          :first-year="1900"
+          :label="t('occasions.civilDate')"
         />
-
-        <p class="mt-4 text-sm font-medium text-text-primary">{{ t("occasions.kind") }}</p>
-        <div class="mt-1.5 flex flex-wrap gap-2">
-          <button
-            v-for="kind in OCCASION_KINDS"
-            :key="kind"
-            type="button"
-            :class="[
-              'flex items-center gap-1.5 rounded-pill px-3 py-1 text-sm font-medium transition-colors',
-              draft.kind === kind
-                ? 'bg-brand text-on-brand'
-                : 'bg-black/5 text-text-secondary hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15',
-            ]"
-            @click="draft.kind = kind"
-          >
-            <AppIcon :name="KIND_ICONS[kind]" :size="14" />
-            {{ t(`occasions.kinds.${kind}`) }}
-          </button>
-        </div>
-
-        <!-- La date hébraïque d'abord, c'est elle qui revient chaque année.
-             Qui ne la connaît pas passe par la date civile, année comprise.
-             Pour un leilouy nichmat, une ligne sous l'intitulé dit laquelle
-             poser : celle du décès, d'où se comptent les années, la première
-             exceptée, qui se compte de l'enterrement. -->
-        <template v-if="dateEntry === 'hebrew'">
-          <p class="mt-4 text-sm font-medium text-text-primary">{{ t("occasions.date") }}</p>
-          <p
-            v-if="draft.kind === 'yahrzeit'"
-            class="mt-1 text-xs leading-relaxed text-text-secondary"
-          >
-            {{ t("occasions.yahrzeitHint") }}
-          </p>
-          <div class="mt-1.5 flex gap-3">
-            <div class="w-24 shrink-0">
-              <AppSelect v-model="dayModel" :options="dayOptions" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <AppSelect v-model="monthModel" :options="monthOptions" />
-            </div>
-          </div>
-        </template>
-        <template v-else>
-          <label class="mt-4 block text-sm font-medium text-text-primary" for="occasion-civil">
-            {{ t("occasions.civilDate") }}
-          </label>
-          <p
-            v-if="draft.kind === 'yahrzeit'"
-            class="mt-1 text-xs leading-relaxed text-text-secondary"
-          >
-            {{ t("occasions.yahrzeitHint") }}
-          </p>
-          <AppDateField
-            id="occasion-civil"
-            v-model="civilDay"
-            class="mt-1.5"
-            :first-year="1900"
-            :label="t('occasions.civilDate')"
-          />
-          <label class="mt-3 flex items-center justify-between gap-3">
-            <span class="min-w-0">
-              <span class="block text-sm font-medium text-text-primary">
-                {{ t("converter.afterSunset") }}
-              </span>
-              <span class="block text-xs text-text-secondary">
-                {{ t("converter.afterSunsetHint") }}
-              </span>
+        <label class="mt-3 flex items-center justify-between gap-3">
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-text-primary">
+              {{ t("converter.afterSunset") }}
             </span>
-            <ToggleSwitch v-model="civilAfterSunset" />
-          </label>
-          <p class="mt-2 text-sm" aria-live="polite">
-            <span v-if="civilHebrew" class="font-medium text-text-primary">
-              {{ t("occasions.civilResult", { hebrew: formatHebrewDate(civilHebrew, locale) }) }}
+            <span class="block text-xs text-text-secondary">
+              {{ t("converter.afterSunsetHint") }}
             </span>
-            <span v-else class="text-text-secondary">{{ t("occasions.pickCivil") }}</span>
-          </p>
-        </template>
-        <button type="button" class="btn btn-soft btn-sm mt-2" @click="switchDateEntry">
-          <AppIcon name="rotate" :size="14" />
-          {{ dateEntry === "hebrew" ? t("occasions.useCivil") : t("occasions.useHebrew") }}
-        </button>
-
-        <!-- Le rappel est programmé par le téléphone : un navigateur n'a rien
-             à programmer, le réglage n'y paraît donc pas (voir
-             zmanReminderService). -->
-        <p v-if="isNativeApp" class="mt-4 text-sm font-medium text-text-primary">
-          {{ t("occasions.reminder") }}
+          </span>
+          <ToggleSwitch v-model="civilAfterSunset" />
+        </label>
+        <p class="mt-2 text-sm" aria-live="polite">
+          <span v-if="civilHebrew" class="font-medium text-text-primary">
+            {{ t("occasions.civilResult", { hebrew: formatHebrewDate(civilHebrew, locale) }) }}
+          </span>
+          <span v-else class="text-text-secondary">{{ t("occasions.pickCivil") }}</span>
         </p>
-        <div v-if="isNativeApp" class="mt-1.5 flex flex-wrap gap-2">
-          <button
-            v-for="reminder in OCCASION_REMINDERS"
-            :key="reminder"
-            type="button"
-            :class="[
-              'rounded-pill px-3 py-1 text-sm font-medium transition-colors',
-              draft.reminder === reminder
-                ? 'bg-brand text-on-brand'
-                : 'bg-black/5 text-text-secondary hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15',
-            ]"
-            @click="draft.reminder = reminder as OccasionReminder"
-          >
-            {{ t(`occasions.reminders.${reminder}`) }}
-          </button>
-        </div>
-
-        <p class="mt-4 text-sm leading-relaxed text-text-secondary">
-          {{ t("occasions.note") }}
-          <template v-if="!isNativeApp"> {{ t("occasions.remindersInApp") }}</template>
-        </p>
-
-        <div class="flex flex-col gap-3 pt-6">
-          <button
-            v-if="editing"
-            type="button"
-            class="btn btn-soft self-start text-primary"
-            @click="remove(draft.id!)"
-          >
-            <AppIcon name="trash" :size="14" />
-            {{ t("occasions.remove") }}
-          </button>
-          <div class="flex justify-end gap-3">
-            <button type="button" class="btn btn-soft" @click="view = 'list'">
-              {{ t("common.cancel") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary disabled:opacity-50"
-              :disabled="!canSave"
-              @click="save"
-            >
-              <AppIcon name="check" :size="14" />
-              {{ t("common.confirm") }}
-            </button>
-          </div>
-        </div>
       </template>
-    </div>
-  </div>
+      <button type="button" class="btn btn-soft btn-sm mt-2" @click="switchDateEntry">
+        <AppIcon name="rotate" :size="14" />
+        {{ dateEntry === "hebrew" ? t("occasions.useCivil") : t("occasions.useHebrew") }}
+      </button>
+
+      <!-- The reminder is scheduled by the phone: a browser has nothing to
+           schedule, so the setting does not show there (see
+           zmanReminderService). -->
+      <p v-if="isNativeApp" class="mt-4 text-sm font-medium text-text-primary">
+        {{ t("occasions.reminder") }}
+      </p>
+      <div v-if="isNativeApp" class="mt-1.5 flex flex-wrap gap-2">
+        <button
+          v-for="reminder in OCCASION_REMINDERS"
+          :key="reminder"
+          type="button"
+          :class="[
+            'rounded-pill px-3 py-1 text-sm font-medium transition-colors',
+            draft.reminder === reminder
+              ? 'bg-brand text-on-brand'
+              : 'bg-black/5 text-text-secondary hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15',
+          ]"
+          @click="draft.reminder = reminder as OccasionReminder"
+        >
+          {{ t(`occasions.reminders.${reminder}`) }}
+        </button>
+      </div>
+
+      <p class="mt-4 text-sm leading-relaxed text-text-secondary">
+        {{ t("occasions.note") }}
+        <template v-if="!isNativeApp"> {{ t("occasions.remindersInApp") }}</template>
+      </p>
+
+      <div class="flex flex-col gap-3 pt-6">
+        <button
+          v-if="editing"
+          type="button"
+          class="btn btn-soft self-start text-primary"
+          @click="remove(draft.id!)"
+        >
+          <AppIcon name="trash" :size="14" />
+          {{ t("occasions.remove") }}
+        </button>
+        <div class="flex justify-end gap-3">
+          <button type="button" class="btn btn-soft" @click="view = 'list'">
+            {{ t("common.cancel") }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary disabled:opacity-50"
+            :disabled="!canSave"
+            @click="save"
+          >
+            <AppIcon name="check" :size="14" />
+            {{ t("common.confirm") }}
+          </button>
+        </div>
+      </div>
+    </template>
+  </AppModal>
 </template>

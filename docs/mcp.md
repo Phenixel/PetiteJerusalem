@@ -68,8 +68,17 @@ The approval checks the ID token locally (signature, project, expiry) and
 wants it minted in the last five minutes: the page forces a fresh one, and
 Firebase refuses to mint one for a disabled or signed-out account. No call
 to the Auth API, so no IAM permission is needed for that step. Refreshing a
-token does look the account up (`auth.getUser`); a failure there is logged
-and refuses the refresh.
+token looks the account up (`auth.getUser`) and refuses it when the account
+is gone, disabled, or no longer `admin@phenixel.fr` with a verified email.
+The function's runtime service account may hold no Firebase Authentication
+role (`scripts/setup-staging-iam.sh` grants none), so that call can be
+refused: the refresh then goes on with the access the owner granted, and
+the function logs `mcp owner check: account lookup failed, refresh kept`
+with the error code. Refusing it instead cut the
+connector an hour after each sign-in, when the first access token expired.
+To get the full check back, grant the runtime service account
+`roles/firebaseauth.viewer`; disconnecting the connector in Claude (or
+deleting its documents in `mcpTokens`) cuts the access either way.
 
 ## How a client connects
 
@@ -97,7 +106,8 @@ expects of a remote connector:
 5. The client trades the code and its PKCE verifier at `/mcp/oauth/token`
    for an access token (one hour) and a refresh token (30 days). Each
    refresh replaces the refresh token, and is refused once the account is
-   no longer the owner's (disabled, email changed).
+   no longer the owner's (deleted, disabled, email changed), when the Auth
+   API can be asked (see "Who can connect").
 
 Tokens are opaque and random; Firestore keeps only their SHA-256 hash.
 `/mcp/oauth/revoke` revokes one.

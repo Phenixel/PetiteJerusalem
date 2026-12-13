@@ -1,6 +1,7 @@
 package fr.petitejerusalem.app;
 
 import android.content.Context;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.List;
@@ -18,6 +19,13 @@ import java.util.List;
  *
  * Pendant Android de l'EssentialsWidget d'iOS : mêmes horaires, même choix du
  * jour, même tableau.
+ *
+ * The four rows share the whole height under the header (each one weighs
+ * 1 in `pj_essentials_body`), and the frame decides the rest: a taller
+ * widget gets larger times, and labels on two lines rather than cut short
+ * ("Fin du Chéma (Gaon de Vilna)" says which opinion only in full), instead
+ * of an empty band at the bottom. The labels keep their size: grown, they
+ * would lose the end that names the opinion.
  */
 public class EssentialsWidgetProvider extends PjWidgetProvider {
 
@@ -55,6 +63,39 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
     }
 
     @Override
+    protected boolean responsive() {
+        return true;
+    }
+
+    /** What a frame gives each row: the size of the time, and lines for the label. */
+    static final class Fit {
+        final float timeDp;
+        final int labelLines;
+
+        Fit(float timeDp, int labelLines) {
+            this.timeDp = timeDp;
+            this.labelLines = labelLines;
+        }
+    }
+
+    /**
+     * The fit of a row for a frame. The height of a row is what the frame
+     * leaves under the header, shared by four. Null when the launcher gave
+     * no size: the template's sizes then stay.
+     */
+    static Fit fit(Size size, boolean wide, float fontScale) {
+        if (size.widthDp <= 0 || size.heightDp <= 0) return null;
+        // 14dp of padding on each side, a 16sp header line, 8dp under it.
+        float row = (size.heightDp - 28 - 16 * fontScale - 8) / ROWS.length;
+        // Never below the template's 12sp at the user's font size.
+        float floor = 12 * fontScale;
+        float time = clamp(row / 1.5f, floor, Math.max(floor, wide ? 24 : 20));
+        // A label line (12sp) takes about 16sp; two fit when the row has them.
+        int lines = row >= 2 * 16 * fontScale + 2 ? 2 : 1;
+        return new Fit(time, lines);
+    }
+
+    @Override
     protected Rendered render(Context context, Size size) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_essentials);
         views.setOnClickPendingIntent(R.id.pj_essentials_root, openAppIntent(context));
@@ -76,6 +117,7 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
             views.setTextViewText(R.id.pj_essentials_place, payload.place);
             views.setViewVisibility(R.id.pj_essentials_message, View.GONE);
             int accent = parseAccent(payload.accent);
+            Fit fit = fit(size, size.isWide(), fontScale(context));
             for (int i = 0; i < ROWS.length; i++) {
                 if (i >= lines.size()) {
                     views.setViewVisibility(ROWS[i], View.GONE);
@@ -85,6 +127,10 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
                 views.setTextViewText(ROW_LABELS[i], lines.get(i).label);
                 views.setTextViewText(ROW_TIMES[i], lines.get(i).time);
                 views.setTextColor(ROW_TIMES[i], accent);
+                if (fit != null) {
+                    views.setTextViewTextSize(ROW_TIMES[i], TypedValue.COMPLEX_UNIT_DIP, fit.timeDp);
+                    views.setInt(ROW_LABELS[i], "setMaxLines", fit.labelLines);
+                }
             }
             // Le tableau tourne à la chkia, qui ferme la fenêtre du jour.
             return new Rendered(views, day.until + 1000);

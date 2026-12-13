@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="fixed inset-0 z-[95] flex flex-col bg-bg-beige transition-opacity duration-300 dark:bg-gray-900"
+    class="fixed inset-0 edge-pad z-[95] flex flex-col bg-bg-beige transition-opacity duration-300 dark:bg-gray-900"
     :class="visible ? 'opacity-100' : 'pointer-events-none opacity-0'"
     role="dialog"
     aria-modal="true"

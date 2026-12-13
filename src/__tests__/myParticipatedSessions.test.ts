@@ -74,7 +74,8 @@ describe("Je participe", () => {
     // Il ne reste que la lue : tout est lu.
     expect(host.textContent).toContain(fr.shareReading.allRead);
     expect(host.textContent).not.toContain("1/2");
-    expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    // One row to tick: its ring is the checkbox (SwipeRow).
+    expect(host.querySelectorAll('[role="checkbox"]')).toHaveLength(1);
     host.remove();
   });
 });

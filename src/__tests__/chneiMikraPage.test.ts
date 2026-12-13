@@ -44,6 +44,10 @@ function mount(component: unknown) {
   // Un clic sur une flèche pousse une nouvelle URL : on laisse le routeur
   // traverser ses gardes (une tâche complète) avant de relire la page.
   const click = async (el: Element) => {
+    // The clock is frozen here, and Vue drops an event that reaches a second
+    // listener at the very instant that listener was attached: a row that is
+    // swiped has two (the swipe's, then the ring's). Time moves on first.
+    vi.advanceTimersByTime(1);
     el.dispatchEvent(new MouseEvent("click"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
@@ -197,9 +201,11 @@ describe("ChneiMikraPage", () => {
     expect(rows()).toHaveLength(7);
     expect(rows()[2].textContent).toContain("3e montée");
 
-    // Ticking the third aliyah lights the third dot.
-    await page.click(rows()[2]);
-    expect(rows()[2].getAttribute("aria-checked")).toBe("true");
+    // Ticking the third aliyah lights the third dot. A row is swiped or
+    // touched (SwipeRow); the ring at its end is its checkbox.
+    const ring = (row: HTMLElement) => row.querySelector<HTMLElement>('[role="checkbox"]')!;
+    await page.click(ring(rows()[2]));
+    expect(ring(rows()[2]).getAttribute("aria-checked")).toBe("true");
     expect(dots().map((d) => d.classList.contains("is-done"))).toEqual([
       false,
       false,
@@ -211,8 +217,9 @@ describe("ChneiMikraPage", () => {
     ]);
     expect(page.text()).toContain("Montées lues : 1 sur 7");
 
-    // The week's state is shared: unticked for the following tests.
-    await page.click(rows()[2]);
+    // The week's state is shared: unticked for the following tests, this
+    // time by touching the row itself.
+    await page.click(rows()[2].querySelector<HTMLElement>(".swipe-row-body")!);
     expect(dots().filter((d) => d.classList.contains("is-done"))).toHaveLength(0);
   });
 

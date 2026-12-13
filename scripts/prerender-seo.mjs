@@ -42,6 +42,8 @@ import { createJiti } from "jiti";
 import { makeLastmod } from "./lib/lastmod.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+/** The classes' sitemap, served by the function (see functions/src/chiourimSeo.ts). */
+const CHIOURIM_SITEMAP = "sitemap-chiourim.xml";
 const jiti = createJiti(import.meta.url);
 
 const {
@@ -53,7 +55,12 @@ const {
   buildAppShell,
   SITE_URL,
 } = await jiti.import("../src/content/seoPages.ts");
-const { isSectionPath } = await jiti.import("../src/content/seoLocales.ts");
+const {
+  isSectionPath,
+  sectionPath: localeSectionPath,
+  SEO_LOCALES,
+} = await jiti.import("../src/content/seoLocales.ts");
+const { buildTexteLinkIndex } = await jiti.import("../src/services/chiourTexte.ts");
 const { buildZmanimSeoPages } = await jiti.import("../src/content/zmanimSeoPages.ts");
 const { buildParashaSeoPages, parashaNotes } = await jiti.import(
   "../src/content/parashaSeoPages.ts",
@@ -285,6 +292,15 @@ function generateEtudePages(dist, template, lastmodOf) {
   return sitemap;
 }
 
+/** Insert a section at the end of a page's `<main>`. */
+function withSection(bodyHtml, sectionHtml) {
+  if (!sectionHtml) return bodyHtml;
+  const at = bodyHtml.lastIndexOf("</main>");
+  return at < 0
+    ? bodyHtml + sectionHtml
+    : `${bodyHtml.slice(0, at)}${sectionHtml}\n  ${bodyHtml.slice(at)}`;
+}
+
 function main() {
   const dist = join(__dirname, "..", "dist");
   const template = readFileSync(join(dist, "index.html"), "utf-8");
@@ -319,7 +335,18 @@ function main() {
   // 2. One static HTML file per indexable page (body + head + JSON-LD).
   //    Some pages live in a subfolder (e.g. tehilim/refoua-chelema.html), so
   //    make sure the target directory exists before writing.
-  for (const page of allPages) {
+  // The zmanim pages are computed first: the home pages carry their « next
+  // holidays » section (upcomingHtml), dated by this build.
+  const { pages: zmanimPages, sitemapEntries: zmanimEntries, upcomingHtml } = buildZmanimSeoPages();
+  const homePaths = new Map(SEO_LOCALES.map((l) => [localeSectionPath("home", l), l]));
+  for (const original of allPages) {
+    // A page the function serves (/chiourim, with the live catalog) gets no
+    // file: a static file would take precedence over the hosting rewrite.
+    if (original.servedByFunction) continue;
+    const homeLocale = homePaths.get(original.path);
+    const page = homeLocale
+      ? { ...original, bodyHtml: withSection(original.bodyHtml, upcomingHtml[homeLocale]) }
+      : original;
     const html = renderPage(template, page);
     const target = join(dist, page.file);
     mkdirSync(dirname(target), { recursive: true });
@@ -335,7 +362,6 @@ function main() {
   //     content computed at build time (hebcal), so it lives in its own module
   //     (src/content/zmanimSeoPages.ts) instead of seoPages.ts, keeping hebcal
   //     out of the Vue chunks that import seoPages.
-  const { pages: zmanimPages, sitemapEntries: zmanimEntries } = buildZmanimSeoPages();
   for (const page of zmanimPages) {
     writePage(dist, template, page);
     console.log(`[prerender-seo] ${page.path} -> dist/${page.file}`);
@@ -365,14 +391,17 @@ function main() {
     writeFileSync(join(dist, file), buildSitemapFile(today, entries), "utf-8");
     console.log(`[prerender-seo] ${file}: ${entries.length} URL(s)`);
   }
+  // The classes live in Firestore: their sitemap is served live by the
+  // `socialPreview` function (firebase.json), the index only names it.
   writeFileSync(
     join(dist, "sitemap.xml"),
-    buildSitemapIndex(
-      today,
-      sitemaps.map(([file]) => file),
-    ),
+    buildSitemapIndex(today, [...sitemaps.map(([file]) => file), CHIOURIM_SITEMAP]),
     "utf-8",
   );
+
+  // 3b. The library texts a class can study, for the class pages the
+  //     function serves to search engines (it cannot import the catalog).
+  writeFileSync(join(dist, "chiour-textes.json"), JSON.stringify(buildTexteLinkIndex()), "utf-8");
 
   // 4. llms-full.txt : le texte des pages principales, en français (les pages
   //    de villes sont exclues : le hub /horaires porte déjà Paris et l'annuaire).

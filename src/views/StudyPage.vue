@@ -38,11 +38,13 @@ import {
 } from "../services/offlineLibraryService";
 import { ensureManifestLoaded } from "../services/offlineTextStore";
 import { readingProgressService, type ReadingPosition } from "../services/readingProgressService";
+import { bookmarkShelf } from "../services/bookmarkShelf";
 import { useToast } from "../composables/useToast";
 import { useConfirm } from "../composables/useConfirm";
 import { useSearchMode } from "../composables/useSearchMode";
 import { requestScrollToTop } from "../composables/useScrollToTop";
 import { useFoldedBooks } from "../composables/useFoldedBooks";
+import { devicePreference } from "../services/devicePreference";
 import { useCatalogSearch } from "../composables/useCatalogSearch";
 import { useSearchTracking } from "../composables/useSearchTracking";
 import { markReadingEntry } from "../services/readingEntry";
@@ -53,6 +55,10 @@ import AccountCta from "../components/AccountCta.vue";
 import LibraryOfflineRow from "../components/LibraryOfflineRow.vue";
 import LibraryShelf, { type ShelfBook } from "../components/LibraryShelf.vue";
 import CollapseTransition from "../components/CollapseTransition.vue";
+import SegmentedControl from "../components/SegmentedControl.vue";
+import BusyIcon from "../components/icons/BusyIcon.vue";
+import FoldChevron from "../components/icons/FoldChevron.vue";
+import SwapIcon from "../components/icons/SwapIcon.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
 import { SITE_URL } from "../config/site";
 
@@ -69,6 +75,10 @@ const StudyToday = defineAsyncComponent(() => import("../components/StudyToday.v
 // Ce qu'on dit avant de lire des Tehilim et après : les textes et leur rendu
 // liturgique pèsent, et ne servent qu'à ce livre.
 const BookEncadrement = defineAsyncComponent(() => import("../components/BookEncadrement.vue"));
+// The Tehilim by day of the month or of the week: it pulls hebcal too.
+const TehilimDivisionList = defineAsyncComponent(
+  () => import("../components/TehilimDivisionList.vue"),
+);
 
 const { t, locale } = useI18n();
 const toast = useToast();
@@ -383,6 +393,41 @@ const showTehilimDay = computed(() => browsingBook("tehilim"));
 // Today's Daf Yomi heads the Talmud.
 const showDafYomi = computed(() => browsingBook("talmud"));
 
+// --- The Tehilim by book, by day of the month or by day of the week. ---
+// The psalms were listed only by their five books, though each day of the
+// month and of the week has its own: the list can be cut by those days too.
+// The choice stays on the device, the way one reads the book.
+type TehilimDivisionChoice = "book" | "month" | "week";
+const TEHILIM_DIVISIONS: TehilimDivisionChoice[] = ["book", "month", "week"];
+const TEHILIM_DIVISION_LABELS: Record<TehilimDivisionChoice, string> = {
+  book: "study.tehilimDivision.book",
+  month: "study.tehilimDivision.month",
+  week: "study.tehilimDivision.week",
+};
+const tehilimDivisionStore = devicePreference<TehilimDivisionChoice>(
+  "pj_tehilim_division",
+  (raw) => TEHILIM_DIVISIONS.find((choice) => choice === raw) ?? null,
+  (value) => value,
+);
+const tehilimDivision = ref<TehilimDivisionChoice>(tehilimDivisionStore.read() ?? "book");
+
+const tehilimDivisionOptions = computed(() =>
+  TEHILIM_DIVISIONS.map((choice) => ({ id: choice, label: t(TEHILIM_DIVISION_LABELS[choice]) })),
+);
+
+function setTehilimDivision(choice: TehilimDivisionChoice): void {
+  if (choice === tehilimDivision.value) return;
+  tehilimDivision.value = choice;
+  tehilimDivisionStore.write(choice);
+  analyticsService.capture("library_tehilim_division_changed", { division: choice });
+}
+
+// The choice shows while the whole book is browsed; a search lists what it found, by book.
+const showTehilimDivisions = computed(() => browsingBook("tehilim"));
+const tehilimByDay = computed<"month" | "week" | null>(() =>
+  showTehilimDivisions.value && tehilimDivision.value !== "book" ? tehilimDivision.value : null,
+);
+
 // Le Yehi ratson des Tehilim se dit à l'ouverture du livre, une fois pour les
 // psaumes qu'on va y lire : sa place est ici, pas sur chacun des cent
 // cinquante (voir EncadrementPlace).
@@ -426,6 +471,16 @@ function dismissResume() {
   analyticsService.capture("reading_resume_dismissed", {
     text_id: current.textId,
     source: "library",
+  });
+}
+
+// The bookmarks, all books together: the button only exists once one is placed.
+const bookmarkedBooks = ref(0);
+
+function trackBookmarksOpened() {
+  analyticsService.capture("bookmarks_opened", {
+    source: "library",
+    books_count: bookmarkedBooks.value,
   });
 }
 
@@ -611,15 +666,17 @@ function applySeoMeta() {
 // arrivent par import dynamique, parfois après le montage (voir ParashaPage).
 watch([currentCorpus, locale, localeMessagesReady], applySeoMeta);
 
+function readProgress() {
+  bookmarkCounts.value = readingProgressService.getBookmarkCounts();
+  bookmarkedBooks.value = bookmarkShelf().length;
+  lastReading.value = readingProgressService.getResumePosition();
+}
+
 onMounted(() => {
   trackLibraryViewed();
-  bookmarkCounts.value = readingProgressService.getBookmarkCounts();
-  // Position locale tout de suite, affinée quand la synchro du compte aboutit.
-  lastReading.value = readingProgressService.getResumePosition();
-  void readingProgressService.ensureSynced().then(() => {
-    bookmarkCounts.value = readingProgressService.getBookmarkCounts();
-    lastReading.value = readingProgressService.getResumePosition();
-  });
+  // What the device knows right away, refined once the account has synced.
+  readProgress();
+  void readingProgressService.ensureSynced().then(readProgress);
   if (isNativeApp) {
     void ensureManifestLoaded();
   }
@@ -715,13 +772,7 @@ onMounted(() => {
              une copie téléchargée par une version d'avant. -->
         <template v-if="tabBooks.length > 0">
           <button v-if="!tabAllDownloaded" class="btn btn-soft" @click="downloadAllInTab()">
-            <AppIcon
-              v-if="downloadingPaths.size > 0"
-              name="spinner"
-              :size="14"
-              class="animate-spin"
-            />
-            <AppIcon v-else name="download" :size="14" />
+            <BusyIcon :busy="downloadingPaths.size > 0" idle="download" :size="14" />
             {{ t("downloads.downloadAll") }}
           </button>
           <p v-else class="flex items-center gap-1.5 text-sm text-primary">
@@ -737,8 +788,7 @@ onMounted(() => {
           :aria-label="deleteAllLabel"
           @click="removeAllInTab()"
         >
-          <AppIcon v-if="removingAll" name="spinner" :size="15" class="animate-spin" />
-          <AppIcon v-else name="trash" :size="15" />
+          <SwapIcon :name="removingAll ? 'spinner' : 'trash'" :size="15" />
         </button>
       </span>
       <p v-if="totalDownloadedSize > 0" class="text-sm text-text-secondary">
@@ -758,6 +808,20 @@ onMounted(() => {
 
     <!-- Tehilim : ce qu'on dit avant d'en lire, et ce qu'on dit après. -->
     <BookEncadrement v-if="showBookEncadrement" corpus="tehilim" class="max-w-5xl mx-auto mb-10" />
+
+    <!-- Tehilim: the list by book, by day of the month or by day of the week. -->
+    <div v-if="showTehilimDivisions" class="max-w-5xl mx-auto mb-8">
+      <p id="tehilim-division-label" class="mb-2 text-sm font-semibold text-text-secondary">
+        {{ t("study.tehilimDivision.label") }}
+      </p>
+      <SegmentedControl
+        :options="tehilimDivisionOptions"
+        :model-value="tehilimDivision"
+        labelledby="tehilim-division-label"
+        size="sm"
+        @update:model-value="setTehilimDivision($event as TehilimDivisionChoice)"
+      />
+    </div>
 
     <!-- ===== Halakha : ses livres, dans les cartes de la liste des textes ===== -->
     <div
@@ -806,6 +870,19 @@ onMounted(() => {
         </button>
       </div>
 
+      <!-- The bookmarks, right under: they used to show only on the page of
+           the text that held them. No bookmark, no button. -->
+      <div v-if="bookmarkedBooks" class="flex justify-center -mt-2 mb-6 animate-[fadeIn_0.5s_ease]">
+        <RouterLink
+          to="/bibliotheque/marque-pages"
+          class="btn btn-soft btn-sm"
+          @click="trackBookmarksOpened()"
+        >
+          <AppIcon name="bookmark" :size="14" class="text-primary" />
+          {{ t("study.bookmarks.open") }}
+        </RouterLink>
+      </div>
+
       <!-- Les grandes sections : on est dans la bibliothèque, les livres sont
            la porte d'entrée principale, visibles sans scroller, même sur
            téléphone. Dans l'app, chacun dit dans son angle s'il est sur le
@@ -830,7 +907,13 @@ onMounted(() => {
 
     <!-- ===== Liste détaillée : page corpus, ou recherche depuis l'accueil ===== -->
     <template v-else>
-      <div v-if="hasResults" class="max-w-5xl mx-auto space-y-12 animate-[fadeIn_0.5s_ease]">
+      <TehilimDivisionList
+        v-if="tehilimByDay"
+        class="max-w-5xl mx-auto animate-[fadeIn_0.5s_ease]"
+        :division="tehilimByDay"
+        :bookmark-counts="bookmarkCounts"
+      />
+      <div v-else-if="hasResults" class="max-w-5xl mx-auto space-y-12 animate-[fadeIn_0.5s_ease]">
         <div v-for="typeGroup in studyResultGroups" :key="typeGroup.key" class="space-y-10">
           <!-- Type heading: shown only when searching across the whole library. -->
           <h2 v-if="!currentCorpus" class="text-2xl font-bold text-text-primary">
@@ -851,10 +934,10 @@ onMounted(() => {
                 </span>
                 <span class="block text-sm text-text-secondary">{{ groupHint(texts) }}</span>
               </span>
-              <AppIcon
-                :name="isGroupOpen(String(livre)) ? 'chevron-up' : 'chevron-down'"
+              <FoldChevron
+                :open="isGroupOpen(String(livre))"
                 :size="18"
-                class="shrink-0 text-text-secondary"
+                class="text-text-secondary"
               />
             </button>
             <template v-else-if="halakhaWork">
@@ -921,18 +1004,17 @@ onMounted(() => {
                         : t('downloads.download')
                     "
                   >
-                    <AppIcon
-                      v-if="bookState(text) === 'downloading'"
-                      name="spinner"
+                    <SwapIcon
+                      :name="
+                        bookState(text) === 'downloading'
+                          ? 'spinner'
+                          : bookState(text) === 'downloaded'
+                            ? 'circle-check'
+                            : 'download'
+                      "
                       :size="19"
-                      class="animate-spin text-primary"
+                      :class="{ 'text-primary': bookState(text) === 'downloading' }"
                     />
-                    <AppIcon
-                      v-else-if="bookState(text) === 'downloaded'"
-                      name="circle-check"
-                      :size="19"
-                    />
-                    <AppIcon v-else name="download" :size="19" />
                   </button>
                 </router-link>
               </div>

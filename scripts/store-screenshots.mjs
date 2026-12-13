@@ -30,9 +30,12 @@
  * Le Play Store en prend huit au plus par format (le compte y est), l'App
  * Store dix.
  *
- * Usage :
- *   npm run store:screenshots                      les trois formats
- *   npm run store:screenshots -- --device iphone   un seul (itération locale)
+ * Usage:
+ *   npm run store:screenshots                      the three formats above
+ *   npm run store:screenshots -- --device iphone   only one (local iteration)
+ *   npm run store:screenshots -- --device foldwide --device foldsquare --device foldclosed
+ *                                                  the foldable set of the Play
+ *                                                  listing, uploaded by hand
  *
  * Prérequis : CLI firebase + JDK 21 (émulateurs), Chrome de préférence (voir
  * launchBrowser). Les émulateurs de dev (npm run dev:local) doivent être
@@ -69,6 +72,28 @@ const DEVICES = {
   phone: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 3 }, // 1080×1920, Play
   iphone: { viewport: { width: 440, height: 956 }, deviceScaleFactor: 3 }, // 1320×2868, 6,9"
   ipad: { viewport: { width: 1032, height: 1376 }, deviceScaleFactor: 2 }, // 2064×2752, 13"
+  // Foldables, Play listing. Google wants the three shapes and eight images at
+  // most over the three, hence `screens`. `manual`: its API has no image type
+  // for them, they are uploaded by hand in the Play Console, so a release does
+  // not generate them.
+  foldwide: {
+    viewport: { width: 1024, height: 768 }, // 2048×1536, open, 4:3
+    deviceScaleFactor: 2,
+    screens: ["01-accueil", "05-bibliotheque", "09-etude"],
+    manual: true,
+  },
+  foldsquare: {
+    viewport: { width: 840, height: 840 }, // 1680×1680, open, 1:1
+    deviceScaleFactor: 2,
+    screens: ["01-accueil", "05-bibliotheque", "07-chiour"],
+    manual: true,
+  },
+  foldclosed: {
+    viewport: { width: 400, height: 640 }, // 1200×1920, closed, 10:16
+    deviceScaleFactor: 3,
+    screens: ["01-accueil", "05-bibliotheque"],
+    manual: true,
+  },
 };
 
 // --device iphone (répétable) : un format seulement, pour itérer vite en local.
@@ -83,7 +108,10 @@ for (const device of wantedDevices) {
     process.exit(1);
   }
 }
-const devices = wantedDevices.length > 0 ? wantedDevices : Object.keys(DEVICES);
+const devices =
+  wantedDevices.length > 0
+    ? wantedDevices
+    : Object.keys(DEVICES).filter((device) => !DEVICES[device].manual);
 
 const DEMO_EMAIL = "demo@petite-jerusalem.fr";
 const DEMO_PASSWORD = "demo-petite-jerusalem";
@@ -433,7 +461,27 @@ const SCREENS = [
   // Le calendrier des fêtes, l'onglet voisin des horaires : ses lignes
   // disent l'heure d'allumage de chaque fête.
   { name: "08-calendrier", path: "/calendrier", readyText: "Allumage" },
+  // The study desk: the Guemara on one half, Rachi and Tossafot on the other.
+  // Only a large screen in landscape has it, hence `onRequest`: a device takes
+  // it by naming it in its `screens`.
+  {
+    name: "09-etude",
+    path: "/bibliotheque/talmud/berakhot/1",
+    readyText: "Daf 2a",
+    onRequest: true,
+    beforeShot: async (page) => {
+      const volet = page.locator(".study-volet");
+      await volet.getByText("Commentaires", { exact: true }).click();
+      await volet.getByText("Tossafot").first().waitFor();
+    },
+  },
 ];
+
+/** The screens of a device: those it names, all the ordinary ones otherwise. */
+function screensOf(device) {
+  const { screens } = DEVICES[device];
+  return SCREENS.filter(({ name, onRequest }) => (screens ? screens.includes(name) : !onRequest));
+}
 
 // --- Navigateur --------------------------------------------------------------
 
@@ -456,8 +504,10 @@ async function launchBrowser() {
 
 /** Contexte « app native » fr-FR aux dimensions d'un format de DEVICES. */
 async function newAppContext(browser, device) {
+  const { viewport, deviceScaleFactor } = DEVICES[device];
   const context = await browser.newContext({
-    ...DEVICES[device],
+    viewport,
+    deviceScaleFactor,
     isMobile: true,
     hasTouch: true,
     locale: "fr-FR",
@@ -520,7 +570,7 @@ async function captureDevice(browser, device) {
   const files = [];
   try {
     await signIn(page);
-    for (const screen of SCREENS) {
+    for (const screen of screensOf(device)) {
       await openScreen(page, screen);
       const file = `${device}-${screen.name}.jpg`;
       await page.screenshot({ path: join(outDir, file), type: "jpeg", quality: 90 });

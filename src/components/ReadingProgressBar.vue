@@ -21,6 +21,7 @@ import {
   type Spring,
 } from "../composables/readingScrub";
 import { HUMP_HEIGHT, humpHeight } from "../composables/tabBarHump";
+import { useSideRail } from "../composables/useSideRail";
 import { haptic } from "../services/haptics";
 import { analyticsService } from "../services/analyticsService";
 
@@ -51,7 +52,9 @@ const { locale } = useI18n();
 
 // Native app: the bar sits above the bottom bar (h-14 + safe area), not
 // against the edge of the screen where the gesture bar would cover it.
-const bottomClass = isNativeApp ? "bottom-[calc(3.5rem+var(--safe-bottom))]" : "bottom-0";
+const bottomClass = isNativeApp
+  ? "bottom-[calc(var(--tab-bar-height)+var(--safe-bottom))]"
+  : "bottom-0";
 
 const scrubbing = ref(false);
 /** The share under the finger: the bar follows it, not the next frame. */
@@ -76,9 +79,11 @@ const interactive = computed(
  * In the app, the line runs along the top edge of the bottom bar, over it,
  * and rides over the bump the bar makes around its round button
  * (tabBarHump). Not while the mini player lies there: the line stays under
- * it, flat, as before.
+ * it, flat, as before. Nor where the tabs stand in the side rail: there is no
+ * bar at the bottom, so no bump to ride over.
  */
-const humped = computed(() => isNativeApp && !isMiniPlayerVisible.value);
+const { sideRail } = useSideRail();
+const humped = computed(() => isNativeApp && !isMiniPlayerVisible.value && !sideRail.value);
 
 /** How high the bar's edge, and so the line at rest, stands at `x`. */
 function base(x: number): number {
@@ -89,15 +94,24 @@ const rtl = ref(false);
 let pointerId: number | null = null;
 let rect: DOMRect | null = null;
 let startProgress = 0;
-/** The width of the strip (the screen's): the line is drawn across it. */
+/** The width of the strip (what the sides leave of the screen's): the line is drawn across it. */
 const width = ref(0);
+const frame = ref<HTMLElement | null>(null);
+let sizes: ResizeObserver | null = null;
 
 function measureWidth(): void {
-  width.value = document.documentElement.clientWidth;
+  width.value = frame.value?.clientWidth || document.documentElement.clientWidth;
 }
 onMounted(() => {
   measureWidth();
-  window.addEventListener("resize", measureWidth, { passive: true });
+  // Observed, not only measured again with the window: the volet of the study
+  // desk gives its half back after the device has turned.
+  if (typeof ResizeObserver !== "undefined" && frame.value) {
+    sizes = new ResizeObserver(measureWidth);
+    sizes.observe(frame.value);
+  } else {
+    window.addEventListener("resize", measureWidth, { passive: true });
+  }
 });
 
 /**
@@ -207,6 +221,7 @@ watch(current, (now, before) => {
 });
 
 onUnmounted(() => {
+  sizes?.disconnect();
   window.removeEventListener("resize", measureWidth);
   if (raf) cancelAnimationFrame(raf);
   if (scrubbing.value) readingScrubbing.value = false;
@@ -330,7 +345,8 @@ const percent = computed(() =>
 
 <template>
   <div
-    class="fixed inset-x-0 pointer-events-none"
+    ref="frame"
+    class="fixed edge-x pointer-events-none"
     :class="[bottomClass, humped ? 'z-[55]' : 'z-40']"
   >
     <!-- The line pulled up under the finger, and the titles on it. -->
@@ -424,12 +440,24 @@ const percent = computed(() =>
         ></div>
       </div>
     </div>
+    <!-- With the tabs in the side rail, no bar lies under the line: the
+         gesture area below it is closed with the page's color, so that the
+         text does not show again under the line. -->
+    <div
+      v-if="isNativeApp && sideRail"
+      class="rail-foot absolute inset-x-0 top-full bg-page"
+      aria-hidden="true"
+    ></div>
   </div>
 </template>
 
 <style scoped>
 .scrub-strip {
   touch-action: none;
+}
+
+.rail-foot {
+  height: var(--safe-bottom);
 }
 
 /* Over the round button of the app's bar, which rises into the strip, the

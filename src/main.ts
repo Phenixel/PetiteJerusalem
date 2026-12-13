@@ -4,7 +4,7 @@ import { createApp, watch } from "vue";
 import App from "./App.vue";
 import router from "./router";
 import i18n, { localeReady, waitsForLocale } from "./i18n";
-import { isNativeApp } from "./composables/useNativeApp";
+import { appPlatform, isNativeApp } from "./composables/useNativeApp";
 import { closeTopOverlay } from "./composables/useOverlayStack";
 import { chunkNameFrom, isChunkLoadError } from "./config/chunkErrors";
 
@@ -16,7 +16,8 @@ import { chunkNameFrom, isChunkLoadError } from "./config/chunkErrors";
 //   (barres comprises), déborde du viewport et ne se remet jamais droit. Dans
 //   les pages de texte, le pincement pilote à la place la taille de lecture
 //   (useReadingPinch), le réflexe reste le bon, l'effet devient utile.
-// - la classe native-app active les styles réservés à l'app (main.css).
+// - the native-app class turns on the styles kept for the app (main.css),
+//   native-android those of Android alone.
 if (isNativeApp) {
   document
     .querySelector('meta[name="viewport"]')
@@ -25,6 +26,16 @@ if (isNativeApp) {
       "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover",
     );
   document.documentElement.classList.add("native-app");
+  if (appPlatform === "android") document.documentElement.classList.add("native-android");
+}
+
+// A pressed style (`:active`: the button or card that sinks, the row that
+// tints under the finger) needs a touch listener somewhere on the page for
+// WebKit on iOS to apply it; an empty one is enough. A precaution: not
+// measured on a device for this app, it is the long-standing behavior of
+// Safari on iPhone. Passive, so it never delays scrolling.
+if (typeof document !== "undefined") {
+  document.addEventListener("touchstart", () => {}, { passive: true });
 }
 
 // Après un déploiement, les chunks lazy-loadés changent de hash : un onglet

@@ -216,9 +216,19 @@ export function useZmanReminders() {
    */
   function setReminder(key: ZmanKey, minutesBefore: number): void {
     const minutes = clampMinutes(minutesBefore);
-    const zmanim = state.value.zmanim.filter((entry) => entry.key !== key);
-    zmanim.push({ key, minutesBefore: minutes });
-    state.value = { ...state.value, zmanim, lastMinutes: minutes };
+    state.value = { ...state.value, zmanim: withReminder(key, minutes), lastMinutes: minutes };
+  }
+
+  /**
+   * Sets a reminder back as it was (a removal taken back). Nothing was
+   * chosen here: the delay the quick gesture takes up is left alone.
+   */
+  function restoreReminder(key: ZmanKey, minutesBefore: number): void {
+    state.value = { ...state.value, zmanim: withReminder(key, clampMinutes(minutesBefore)) };
+  }
+
+  function withReminder(key: ZmanKey, minutesBefore: number): ZmanReminder[] {
+    return [...state.value.zmanim.filter((entry) => entry.key !== key), { key, minutesBefore }];
   }
 
   function clearReminder(key: ZmanKey): void {
@@ -240,6 +250,7 @@ export function useZmanReminders() {
     exactAlarms,
     reminderFor,
     setReminder,
+    restoreReminder,
     clearReminder,
     setRestEnabled,
   };

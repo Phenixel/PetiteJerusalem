@@ -41,6 +41,40 @@ test.describe("bibliothèque", () => {
     await gotoApp(page, "/telechargements");
     await expect(page).toHaveURL(/\/bibliotheque$/);
   });
+
+  test("the bookmarks: a button on the library, the wheel, and the verse", async ({ page }) => {
+    // A bookmark used to show only on the page of its text.
+    await gotoApp(page, "/bibliotheque");
+    const button = page.getByRole("link", { name: "Voir mes marque-pages" });
+    await expect(page.locator('a[href="/bibliotheque/tehilim"]').first()).toBeVisible();
+    await expect(button).toHaveCount(0);
+
+    const bookmark = (textId: string, section: number, line: number, at: number) => ({
+      id: `${textId}#${section}#${line}`,
+      textId,
+      section,
+      line,
+      path: "/bibliotheque",
+      label: "",
+      at,
+    });
+    // Shir Hashirim 3 (id 331), then Avot 2 (id 78), placed before it.
+    await page.evaluate(
+      (saved) => localStorage.setItem("pj-bookmarks", JSON.stringify(saved)),
+      [bookmark("78", 2, 3, Date.now() - 86_400_000), bookmark("331", 3, 8, Date.now())],
+    );
+    await page.reload();
+    await button.click();
+    await expect(page).toHaveURL(/\/bibliotheque\/marque-pages$/);
+    const books = page.locator("a[data-book]");
+    await expect(books).toHaveCount(2);
+
+    await books.first().click();
+    await expect(page).toHaveURL(/\/shir-hashirim\/3\?verset=8$/);
+    await expect(page.locator('[data-line="8"]').first()).toBeInViewport({ timeout: 5_000 });
+    await page.goBack();
+    await expect(books).toHaveCount(2);
+  });
 });
 
 test.describe("sidour", () => {

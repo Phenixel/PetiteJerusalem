@@ -79,9 +79,9 @@ describe("destinations des widgets", () => {
   const urls = widgetUrls();
 
   it("porte une URL par widget, aucune oubliée", () => {
-    // Huit `widgetURL` pour huit widgets : trois grands (horaires, horaires
-    // essentiels, lecture) et cinq raccourcis.
-    expect(urls).toHaveLength(8);
+    // Nine `widgetURL` for nine widgets: four large ones (times, essential
+    // times, Kriat Shema, reading) and five shortcuts.
+    expect(urls).toHaveLength(9);
   });
 
   it("n'ouvre que des chemins que le routeur reconnaît", () => {
@@ -130,9 +130,9 @@ describe("destinations des widgets Android", () => {
   const urls = androidWidgetUrls();
 
   it("ouvre l'app, et non le navigateur", () => {
-    // Huit widgets, huit destinations : les mêmes que sur iOS (la parité des
-    // deux plateformes a son propre test, widgetParity.test.ts).
-    expect(urls).toHaveLength(8);
+    // Nine widgets, nine destinations: the same as on iOS (the parity of the
+    // two platforms has its own test, widgetParity.test.ts).
+    expect(urls).toHaveLength(9);
     const matchers = routerMatchers();
     const unmatched: string[] = [];
     // Un chemin absent de la liste des liens d'application s'ouvrirait dans

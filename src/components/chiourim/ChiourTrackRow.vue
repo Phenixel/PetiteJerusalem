@@ -9,6 +9,11 @@
  * restent sa description et son texte. Sa page (sa description, le texte qu'il
  * étudie) s'ouvre depuis le lecteur plein écran. Le cours qui joue se
  * reconnaît à sa couleur et à ses barres.
+ *
+ * The row is an `<a href>` to the class's page with the button role: a plain
+ * click still plays, but search engines only follow real links, and a
+ * button gave them no path to any class page (SEO.md, "Chiourim"). A click
+ * with a modifier key (new tab, new window) keeps the link's own behavior.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -81,22 +86,36 @@ const playLabel = computed(() =>
       : t("audioPlayer.playTitle", { title: props.chiour.name }),
 );
 
+const href = computed(() => `/chiourim/${props.chiour.slug}`);
+
 function play() {
   if (!props.chiour.mediaUrl) {
-    void router.push(`/chiourim/${props.chiour.slug}`);
+    void router.push(href.value);
     return;
   }
   playFrom(props.list, props.chiour, props.source, props.context);
   emit("played");
 }
+
+/** A plain click plays; a click meant for a new tab or window opens the page. */
+function onClick(event: MouseEvent) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  play();
+}
 </script>
 
 <template>
-  <button
-    type="button"
+  <a
+    :href="href"
+    role="button"
+    draggable="false"
     class="track group flex w-full items-center gap-3 rounded-control px-2 py-2 text-start transition-colors hover:bg-black/[0.04] active:bg-black/[0.06] dark:hover:bg-white/5"
     :aria-label="playLabel"
-    @click="play"
+    @click="onClick"
+    @keydown.space.prevent="play"
   >
     <!-- Le numéro d'épisode, ou la pochette ; les barres sur le cours qui joue -->
     <span
@@ -147,5 +166,13 @@ function play() {
     <span v-if="timeLabel" class="shrink-0 text-xs tabular-nums text-text-secondary">{{
       timeLabel
     }}</span>
-  </button>
+  </a>
 </template>
+
+<style scoped>
+/* No link preview on a long press in the native WebView: the row stays the
+   row it was. */
+.track {
+  -webkit-touch-callout: none;
+}
+</style>

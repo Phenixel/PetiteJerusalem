@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../icons/AppIcon.vue";
+import BusyIcon from "../icons/BusyIcon.vue";
 import { useAnnouncements } from "../../composables/useAnnouncements";
 import { analyticsService } from "../../services/analyticsService";
 import { localized, type Announcement, type Poll } from "../../services/announcements";
@@ -162,8 +163,7 @@ function change(): void {
           :disabled="!choices.length || sending"
           @click="submit"
         >
-          <AppIcon v-if="sending" name="spinner" :size="14" class="animate-spin" />
-          <AppIcon v-else name="check" :size="14" />
+          <BusyIcon :busy="sending" idle="check" :size="14" />
           {{ t("announcements.poll.submit") }}
         </button>
         <template v-else>

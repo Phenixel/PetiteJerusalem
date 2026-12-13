@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import BottomSheet from "./BottomSheet.vue";
+import PanelResizer from "./PanelResizer.vue";
 import TranslationAiNotice from "./TranslationAiNotice.vue";
 import TranslationCredit from "./TranslationCredit.vue";
 import TranslationText from "./TranslationText.vue";
 import { sideBySide } from "../composables/useSideBySide";
+import { useSideRail } from "../composables/useSideRail";
 import { useOverlay } from "../composables/useOverlayStack";
-import { STUDY_MIN, TEXT_ROOM, useStudyWidth } from "../composables/useStudyWidth";
+import { STUDY_MIN, useStudyWidth } from "../composables/useStudyWidth";
 import { analyticsService } from "../services/analyticsService";
 import { prefersLessMotion } from "../composables/useMotion";
 import { COMMENTARY_LABELS, type CommentaryGroup } from "../composables/usePassageCommentaries";
@@ -29,13 +31,14 @@ import type { TranslationSource } from "../services/textService";
  * reads to the end). When the screen has room for two columns and is held
  * in landscape (tablet, open foldable, phone in landscape, computer: see
  * useSideBySide), it is a column on the right of the text, which moves to
- * its left.
+ * its left; in the app, against the tabs, on the left when they stand there.
  * Il se ferme aussi d'une croix, d'Échap ou du bouton retour.
  *
- * La colonne se tire par son bord gauche pour lui donner plus ou moins de
- * place (useStudyWidth) ; le texte à sa gauche suit. Au clavier, les flèches
- * gauche et droite la font grandir et rétrécir ; un double appui sur le bord
- * lui rend sa largeur d'origine.
+ * On the study desk (useStudyDesk) it is the content of a tab of the volet
+ * (`embedded`): it has no frame of its own to close, to pull or to resize.
+ *
+ * The column is pulled by its edge on the text's side to give it more or
+ * less room (PanelResizer, useStudyWidth); the text next to it follows.
  *
  * With the translation on, a translated commentary (Rashi on the Torah) has
  * its translation under each comment, the AI notice above when it is the
@@ -50,13 +53,15 @@ const props = defineProps<{
   state: "idle" | "loading" | "ready" | "error";
   /** Who translated the commentaries, when they come translated. */
   sources?: TranslationSource[];
+  /** Inside the volet of the study desk, which frames it. */
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{ (e: "close"): void }>();
 
 const { t } = useI18n();
 
-const open = ref(true);
+const open = ref(!props.embedded);
 useOverlay(open, () => emit("close"));
 
 /** Chaque passage repart du haut de ses commentaires (le corps du volet défile). */
@@ -140,86 +145,13 @@ const shownSources = computed<TranslationSource[]>(() =>
 );
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") emit("close");
+  if (event.key === "Escape" && !props.embedded) emit("close");
 }
 
-// ---- La largeur de la colonne, tirée par son bord gauche -------------------
+// ---- The width of the column, pulled by its edge (PanelResizer) ------------
 
 const studyWidth = useStudyWidth();
-const panelWidth = ref(0);
-const maxWidth = ref(STUDY_MIN);
-let drag: { pointer: number; moved: boolean } | null = null;
-
-function panelEl(): HTMLElement | null {
-  return body.value?.closest(".commentary-panel") ?? null;
-}
-
-function measureWidth(): void {
-  panelWidth.value = Math.round(panelEl()?.getBoundingClientRect().width ?? 0);
-  maxWidth.value = Math.max(STUDY_MIN, window.innerWidth - TEXT_ROOM);
-}
-
-/** Pendant le geste, rien ne glisse en douceur et rien ne se sélectionne. */
-function setResizing(on: boolean): void {
-  document.documentElement.classList.toggle("study-resizing", on);
-}
-
-function onResizeStart(event: PointerEvent): void {
-  if (event.button > 0) return;
-  event.preventDefault();
-  drag = { pointer: event.pointerId, moved: false };
-  (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-  setResizing(true);
-}
-
-function onResizeMove(event: PointerEvent): void {
-  if (!drag || event.pointerId !== drag.pointer) return;
-  drag.moved = true;
-  // La colonne tient le bord droit de l'écran : sa largeur est ce qui reste
-  // à droite du doigt.
-  studyWidth.preview(document.documentElement.clientWidth - event.clientX);
-  measureWidth();
-}
-
-function onResizeEnd(event: PointerEvent): void {
-  if (!drag || event.pointerId !== drag.pointer) return;
-  const moved = drag.moved;
-  drag = null;
-  setResizing(false);
-  if (!moved) return;
-  studyWidth.commit();
-  captureResize();
-}
-
-function onResizeKey(event: KeyboardEvent): void {
-  const step = event.shiftKey ? 64 : 24;
-  const current = panelWidth.value || STUDY_MIN;
-  const next =
-    event.key === "ArrowLeft"
-      ? current + step
-      : event.key === "ArrowRight"
-        ? current - step
-        : event.key === "Home"
-          ? STUDY_MIN
-          : event.key === "End"
-            ? maxWidth.value
-            : null;
-  if (next === null) return;
-  event.preventDefault();
-  studyWidth.preview(next);
-  studyWidth.commit();
-  void nextTick(measureWidth);
-  captureResize();
-}
-
-function resetWidth(): void {
-  studyWidth.reset();
-  void nextTick(measureWidth);
-  analyticsService.capture("commentaries_resized", {
-    width: null,
-    viewport_width: window.innerWidth,
-  });
-}
+const { sideRail } = useSideRail();
 
 function captureResize(): void {
   analyticsService.capture("commentaries_resized", {
@@ -227,67 +159,62 @@ function captureResize(): void {
     viewport_width: window.innerWidth,
   });
 }
+function onResized(): void {
+  studyWidth.commit();
+  captureResize();
+}
+function resetWidth(): void {
+  studyWidth.reset();
+  captureResize();
+}
 
-watch(sideBySide, () => void nextTick(measureWidth));
 let scrollBox: HTMLElement | null = null;
 onMounted(() => {
   scrollBox = scroller();
   scrollBox?.addEventListener("scroll", followReading, { passive: true });
   window.addEventListener("keydown", onKeydown);
-  window.addEventListener("resize", measureWidth);
-  measureWidth();
 });
 onBeforeUnmount(() => {
   open.value = false;
   clearTimeout(jumping);
   scrollBox?.removeEventListener("scroll", followReading);
   window.removeEventListener("keydown", onKeydown);
-  window.removeEventListener("resize", measureWidth);
-  setResizing(false);
 });
 </script>
 
 <template>
   <BottomSheet
     class="commentary-panel"
+    :class="{ 'in-volet': embedded }"
+    v-bind="embedded ? { role: 'region', 'aria-modal': undefined } : {}"
     :label="t('textReading.commentaries.title')"
     :snaps="[0.55, 0.92]"
-    :docked="sideBySide"
+    :docked="sideBySide || embedded"
     @close="emit('close')"
   >
     <template #header>
-      <div
-        v-if="sideBySide"
-        class="study-resizer"
-        role="separator"
-        aria-orientation="vertical"
-        tabindex="0"
-        :aria-label="t('textReading.commentaries.resize')"
-        :title="t('textReading.commentaries.resizeHint')"
-        :aria-valuemin="STUDY_MIN"
-        :aria-valuemax="maxWidth"
-        :aria-valuenow="panelWidth"
-        @pointerdown="onResizeStart"
-        @pointermove="onResizeMove"
-        @pointerup="onResizeEnd"
-        @pointercancel="onResizeEnd"
-        @dblclick="resetWidth"
-        @keydown="onResizeKey"
-      >
-        <span class="study-resizer-grip" aria-hidden="true"></span>
-      </div>
+      <PanelResizer
+        v-if="sideBySide && !embedded"
+        :edge="sideRail === 'left' ? 'right' : 'left'"
+        :min="STUDY_MIN"
+        :label="t('textReading.commentaries.resize')"
+        :hint="t('textReading.commentaries.resizeHint')"
+        @preview="studyWidth.preview"
+        @commit="onResized"
+        @reset="resetWidth"
+      />
       <header class="commentary-head" :class="{ 'has-nav': showNav }">
         <div class="min-w-0">
-          <p class="commentary-title">{{ t("textReading.commentaries.title") }}</p>
           <p class="commentary-place">{{ place }}</p>
         </div>
         <button
+          v-if="!embedded"
           type="button"
           class="icon-btn shrink-0"
           :aria-label="t('common.close')"
           @click="emit('close')"
         >
-          <AppIcon name="x" :size="16" />
+          <AppIcon name="x" :size="18" />
         </button>
       </header>
       <!-- Several commentators: one tab each, to go from one to the other. -->
@@ -314,9 +241,18 @@ onBeforeUnmount(() => {
     </template>
 
     <div ref="body" class="commentary-body">
-      <p v-if="state === 'loading' || state === 'idle'" class="commentary-note">
-        {{ t("textReading.commentaries.loading") }}
-      </p>
+      <!-- Loading: gray shapes where a commentator's name and its first
+           lines will be (`.skeleton` waits before it shows), the sentence
+           kept for screen readers. -->
+      <div v-if="state === 'loading' || state === 'idle'" aria-busy="true">
+        <p class="sr-only" role="status">{{ t("textReading.commentaries.loading") }}</p>
+        <div class="skeleton space-y-3" aria-hidden="true">
+          <div class="h-5 w-24 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-full rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-11/12 rounded bg-black/10 dark:bg-white/10"></div>
+          <div class="h-4 w-2/3 rounded bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
       <p v-else-if="state === 'error'" class="commentary-note">
         {{ t("textReading.commentaries.error") }}
       </p>
@@ -333,10 +269,10 @@ onBeforeUnmount(() => {
         >
           <h3 class="commentary-source">
             {{ t(COMMENTARY_LABELS[group.source]) }}
-            <span class="commentary-count">{{ group.comments.length }}</span>
           </h3>
           <div v-for="(comment, i) in group.comments" :key="i" class="commentary-item">
             <p dir="rtl" class="commentary-text font-hebrew">
+              <span v-if="comment.n" class="commentary-number">{{ comment.n }}</span>
               <b v-if="comment.lead" class="commentary-lead">{{ comment.lead }}</b>
               {{ comment.text }}
             </p>
@@ -357,11 +293,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Écran large : le volet devient une colonne à droite, sous le bandeau, sur
-   toute la hauteur (la page se range à sa gauche, voir TextReadingPage), de
-   la largeur `--study-width` (main.css). */
+/* A wide screen: the panel becomes a column on the right, under the header,
+   over the whole height (the page stands on its left, see TextReadingPage),
+   `--study-width` wide (main.css). */
 .commentary-panel.sheet-docked {
-  inset: calc(var(--safe-top, 0px) + var(--navbar-height, 4rem)) 0 0 auto;
+  inset: calc(var(--safe-top, 0px) + var(--navbar-height, 4rem)) var(--edge-right) 0 auto;
   z-index: 46;
   width: var(--study-width);
   max-height: none;
@@ -369,56 +305,40 @@ onBeforeUnmount(() => {
   animation: none;
 }
 
-/* Dans l'app, sur une tablette : la colonne s'arrête au-dessus de la barre
-   d'onglets (3,5 rem, plus la zone des gestes). */
+/* In the app, on a tablet: the column stops above the tab bar (its height,
+   plus the gesture area). */
 :global(.native-app .commentary-panel.sheet-docked) {
-  bottom: calc(3.5rem + var(--safe-bottom, 0px));
+  bottom: calc(var(--tab-bar-height) + var(--safe-bottom, 0px));
   border-radius: var(--radius-xl) 0 0 var(--radius-xl);
 }
-
-/* Le bord gauche de la colonne, qu'on tire pour la régler : une bande de
-   14 px à cheval sur le bord, et, au milieu de sa hauteur, un trait vertical
-   comme la poignée d'un volet. Survolée ou au clavier, elle prend la couleur
-   du thème sur toute sa hauteur. */
-.study-resizer {
-  position: absolute;
-  inset: 0 auto 0 -7px;
-  z-index: 1;
-  display: flex;
-  width: 14px;
-  align-items: center;
-  justify-content: center;
-  cursor: col-resize;
-  touch-action: none;
+/* With the side rail, no bar under the column: it goes down to the edge of
+   the screen, against the rail, on whichever side it stands. */
+:global(.native-app[data-side-rail] .commentary-panel.sheet-docked) {
+  bottom: 0;
+  max-height: none;
+  border-radius: var(--radius-xl) 0 0 0;
+}
+:global(.native-app[data-side-rail="left"] .commentary-panel.sheet-docked) {
+  right: auto;
+  left: var(--edge-left);
+  border-radius: 0 var(--radius-xl) 0 0;
 }
 
-.study-resizer::before {
-  position: absolute;
-  inset: var(--radius-xl) auto var(--radius-xl) 6px;
-  width: 2px;
-  border-radius: 999px;
-  background-color: var(--color-primary);
-  content: "";
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.study-resizer:hover::before,
-.study-resizer:focus-visible::before,
-:global(.study-resizing .study-resizer::before) {
-  opacity: 1;
-}
-
-.study-resizer:focus-visible {
-  outline: none;
-}
-
-.study-resizer-grip {
-  position: relative;
-  width: 0.3rem;
-  height: 2.25rem;
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+/* In the volet of the study desk: no place nor surface of its own, it fills
+   what the tabs leave. Written on the root too, to win over the rules above
+   that place the column. */
+:global(:root .commentary-panel.sheet-docked.in-volet) {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  max-height: none;
+  padding-bottom: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .commentary-head {
@@ -434,14 +354,8 @@ onBeforeUnmount(() => {
   padding-top: 0.9rem;
 }
 
-/* A group label, in lowercase (docs/design.md, « What we do not use »); the
-   place, what the panel is open on, comes first in the eye. */
-.commentary-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-primary);
-}
-
+/* The place, what the panel is open on, is the head's only line: the sheet
+   needs no "Comments" above it (its accessible label keeps the word). */
 .commentary-place {
   margin-top: 0.1rem;
   font-size: 1rem;
@@ -543,13 +457,6 @@ onBeforeUnmount(() => {
   color: var(--color-text-primary);
 }
 
-.commentary-count {
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
-}
-
 /* One comment (a dibbour hamat'hil and what follows), then a fine rule
    before the next: a long Rashi no longer reads as a single block. */
 .commentary-item {
@@ -579,6 +486,17 @@ onBeforeUnmount(() => {
 .commentary-lead {
   font-weight: 700;
   color: var(--color-primary);
+}
+
+/* The comment's own number (seif katan), written like a verse number in the
+   reader: the same small figure, in the theme color. */
+.commentary-number {
+  margin-inline-end: 0.4em;
+  font-family: var(--font-sans);
+  font-size: max(0.75rem, 0.55em);
+  font-weight: 600;
+  color: var(--color-primary);
+  user-select: none;
 }
 
 /* The translation under its comment: the reading font, one step below the

@@ -34,6 +34,7 @@ import LightsSheet from "../../components/parcours/LightsSheet.vue";
 import StoneWall from "../../components/parcours/StoneWall.vue";
 import StreakLight from "../../components/parcours/StreakLight.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import RollingNumber from "../../components/RollingNumber.vue";
 import VolumeShelf from "../../components/parcours/VolumeShelf.vue";
 import { prefersReducedMotion } from "../../composables/useMotion";
 import { isNativeApp } from "../../composables/useNativeApp";
@@ -235,7 +236,7 @@ onMounted(() => {
           </button>
           <p class="mt-1.5 flex items-baseline gap-2">
             <span class="font-display text-[44px] font-bold leading-none text-primary">
-              {{ store.streak.value.current }}
+              <RollingNumber :value="store.streak.value.current" />
             </span>
             <span class="text-base font-bold">
               {{ t("parcours.streak.days", store.streak.value.current) }}

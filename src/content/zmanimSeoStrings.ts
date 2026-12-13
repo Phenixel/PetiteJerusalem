@@ -134,6 +134,9 @@ export type ZmanimStrings = {
   festivalNoTimesNote: (links: ZmanimLinks) => string;
   festivalAroundTitle: (label: string) => string;
   festivalAroundHtml: (links: ZmanimLinks) => string;
+  /** The home page's block of the next holidays, each linked to its page. */
+  upcomingTitle: string;
+  upcomingAllLink: string;
   /**
    * Le rappel de l'application, sous les liens de la fête : les horaires s'y
    * recalculent aux coordonnées du lecteur, et hors connexion. Le site seul
@@ -374,6 +377,8 @@ const FR: ZmanimStrings = {
       ni de sortie comme Chabbat. Pour les horaires de la journée (l'aube, le netz, la sortie des
       étoiles) à votre ville, voir les <a href="${links.horaires}">horaires</a>.`,
   festivalAroundTitle: (label) => `Autour de ${label}`,
+  upcomingTitle: "Les prochaines fêtes",
+  upcomingAllLink: "Toutes les fêtes de l'année",
   festivalAroundHtml: (
     links,
   ) => `<p>Voir le <a href="${links.calendrier}">calendrier complet des fêtes juives</a>,
@@ -650,6 +655,8 @@ const EN: ZmanimStrings = {
       Shabbat does. For the times of the day (dawn, sunrise, nightfall) in your city, see
       <a href="${links.horaires}">Shabbat times</a>.`,
   festivalAroundTitle: (label) => `Around ${label}`,
+  upcomingTitle: "Upcoming holidays",
+  upcomingAllLink: "All the holidays of the year",
   festivalAroundHtml: (
     links,
   ) => `<p>See the full <a href="${links.calendrier}">Jewish holiday calendar</a>, the
@@ -917,6 +924,8 @@ const HE: ZmanimStrings = {
       היום (עלות השחר, הנץ, צאת הכוכבים) בעיר שלכם, ראו <a href="${links.horaires}">זמני
       שבת</a>.`,
   festivalAroundTitle: (label) => `סביב ${label}`,
+  upcomingTitle: "החגים הקרובים",
+  upcomingAllLink: "כל חגי השנה",
   festivalAroundHtml: (links) => `<p>ראו את <a href="${links.calendrier}">לוח החגים המלא</a>, את
       <a href="${links.horaires}">זמני השבת והחגים</a> ואת <a href="${links.zmanim}">זמני היום
       ההלכתיים</a> (עלות השחר, הנץ, השקיעה וצאת הכוכבים), שנותנים את משמעות הזמנים שבטבלה.</p>`,

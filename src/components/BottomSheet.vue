@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
    le partage d'un passage s'ouvre par-dessus son volet. */
 .bottom-sheet {
   position: fixed;
-  inset: auto 0 0 0;
+  inset: auto var(--edge-right) 0 var(--edge-left);
   z-index: 55;
   display: flex;
   max-height: 92dvh;
@@ -305,15 +305,26 @@ onBeforeUnmount(() => {
   transform: translateY(var(--sheet-offset, 0px));
 }
 
-/* Dans l'app, le volet se pose sur la barre d'onglets (3,5 rem, plus la zone
-   des gestes), qui reste visible : c'est le menu de l'app, on ne le perd pas
-   en lisant un commentaire. Il passe sous la barre, dont le bouton rond des
-   horaires déborde au-dessus de son bord, et lui garde une marge en bas. */
+/* In the app, the sheet rests on the tab bar (its height, plus the gesture
+   area), which stays visible: it is the app's menu, reading a commentary
+   does not take it away. It goes under the bar, whose round button of the
+   times rises above its edge, and keeps a margin for it at the bottom. Where
+   the tabs stand in the side rail, on its sides it stops at the rail
+   (`--edge-*`). */
 :global(.native-app .bottom-sheet) {
-  bottom: calc(3.5rem + var(--safe-bottom, 0px));
+  bottom: calc(var(--tab-bar-height) + var(--safe-bottom, 0px));
   z-index: 45;
-  max-height: calc(92dvh - 3.5rem - var(--safe-bottom, 0px));
+  max-height: calc(92dvh - var(--tab-bar-height) - var(--safe-bottom, 0px));
   padding-bottom: 1.25rem;
+}
+/* With the side rail there is no bar to rest on: the sheet goes down to the
+   edge of the screen, as on the site, and keeps the gesture area inside. A
+   sheet left floating above that area would show a strip of the page under
+   it. */
+:global(.native-app[data-side-rail] .bottom-sheet) {
+  bottom: 0;
+  max-height: 92dvh;
+  padding-bottom: max(1.25rem, var(--safe-bottom, 0px));
 }
 
 /* Sous le doigt, aucune inertie : le volet suit. */

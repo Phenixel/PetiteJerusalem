@@ -2,6 +2,7 @@ import { computed, reactive, type ComputedRef } from "vue";
 import { useMiniPlayerVisible } from "./audioPlayerState";
 import { isNativeApp } from "./useNativeApp";
 import { tableBarVisible } from "./useReadingTable";
+import { useSideRail } from "./useSideRail";
 
 /**
  * La place que prend la barre de la table d'étude (ReadingTableBar) : la
@@ -59,19 +60,25 @@ export function useBottomChromeHeight(
   { table = true }: { table?: boolean } = {},
 ): ComputedRef<string> {
   const isMiniPlayerVisible = useMiniPlayerVisible();
+  const { sideRail } = useSideRail();
   return computed(() => {
     const layers: string[] = [extra];
-    // Réserve système du bas : bottom bar native (3.5rem) ou, sur le web,
-    // l'encoche safe-area des navigateurs mobiles.
-    if (isNativeApp) layers.push("3.5rem", "var(--safe-bottom)");
-    // Un volet ouvert : on passe au-dessus de lui (il porte lui-même la
-    // marge de l'encoche sur le web, et couvre le mini-lecteur).
+    // What is kept at the bottom: in the app, the tab bar and the gesture
+    // area under it; with the tabs in the side rail (a foldable iPhone) or on
+    // the web, only the safe area of the bottom.
+    const onTabBar = isNativeApp && !sideRail.value;
+    if (onTabBar) layers.push("var(--tab-bar-height)", "var(--safe-bottom)");
+    // An open sheet: we go above it. Where no tab bar lies under it (the
+    // web, the side rail), it goes down to the edge of the screen and holds
+    // the safe area itself; it also covers the mini player.
     const sheet = openSheetHeight();
     if (sheet > 0) {
       layers.push(`${Math.round(sheet)}px`);
       return `calc(${layers.join(" + ")})`;
     }
-    if (!isNativeApp) layers.push("env(safe-area-inset-bottom, 0px)");
+    if (!onTabBar) {
+      layers.push(isNativeApp ? "var(--safe-bottom)" : "env(safe-area-inset-bottom, 0px)");
+    }
     // Mini-lecteur audio empilé par-dessus (même hauteur web/natif).
     if (isMiniPlayerVisible.value) layers.push("4.5rem");
     if (table && tableBarVisible.value) layers.push(`${TABLE_BAR_REM}rem`);

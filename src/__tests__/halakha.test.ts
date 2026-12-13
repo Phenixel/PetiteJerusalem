@@ -268,6 +268,34 @@ describe("rayon Halakha : les commentaires du Choulhan Aroukh", () => {
     );
     expect(Object.keys(yoreDea)).toContain("chakh");
   });
+
+  it("numbers the Mishna Berura by its seif katan, running through the siman", () => {
+    const siman1 = parseHalakhaMeforshim(
+      JSON.parse(readFileSync(chunkOf(byId(500), 1), "utf8")),
+      1,
+    );
+    const numbers = siman1.mishnaBerura.map((seif) => seif.map((comment) => comment.n));
+    // Seif 1 calls seifim katanim 1 to 8, seif 2 none, seif 3 goes on at 9.
+    expect(numbers.slice(0, 3)).toEqual([[1, 2, 3, 4, 5, 6, 7, 8], [], [9, 10, 11]]);
+  });
+
+  it("gives every comment of the Choulhan Aroukh its number", () => {
+    const unnumbered: string[] = [];
+    for (const entry of choulhanAroukh) {
+      const content = load(entry);
+      for (const n of simanOf(content)) {
+        const meforshim = parseHalakhaMeforshim(
+          JSON.parse(readFileSync(chunkOf(entry, n), "utf8")),
+          n,
+        );
+        for (const [source, seifim] of Object.entries(meforshim)) {
+          const missing = seifim.flat().filter((comment) => !comment.n).length;
+          if (missing) unnumbered.push(`${entry.name}, siman ${n}, ${source}: ${missing}`);
+        }
+      }
+    }
+    expect(unnumbered).toEqual([]);
+  });
 });
 
 describe("rayon Halakha : la recherche", () => {

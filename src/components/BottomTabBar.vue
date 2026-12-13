@@ -2,11 +2,12 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import AppIcon from "./icons/AppIcon.vue";
-import type { IconName } from "./icons/registry";
+import TabIcon, { type TabIconName } from "./icons/tab/TabIcon.vue";
+import SkyClockIcon from "./icons/tab/SkyClockIcon.vue";
 import { analyticsService } from "../services/analyticsService";
 import { authService } from "../services/authService";
 import { setRevealOrigin } from "../composables/useRevealOrigin";
+import { closePageSheet, pageSheetUnder } from "../router/pageSheet";
 import { refreshSupportUnread, useSupportUnread } from "../composables/useSupportUnread";
 import { useHolidayTheme } from "../composables/useHolidayTheme";
 import HolidayFabShape from "./holiday/HolidayFabShape.vue";
@@ -14,8 +15,19 @@ import { useLocalePath } from "../composables/useLocalePath";
 import { isSectionPath } from "../content/seoLocales";
 import { SIDOUR_PATH, STUDY_PATH, isSidourPath, isStudyPath } from "../config/navSections";
 import { HUMP_HEIGHT, HUMP_WIDTH, humpPoints } from "../composables/tabBarHump";
+import { useSideRail } from "../composables/useSideRail";
+import { prefersReducedMotion } from "../composables/useMotion";
+import { useNow } from "../composables/useNow";
+import { useZmanimLocation } from "../composables/useZmanimLocation";
+import { skyPhaseAt } from "../services/skyPhase";
 
 const { t } = useI18n();
+
+// The tabs stand along one side of the screen instead of lying at the bottom
+// on a screen held in landscape, and where the system keeps a column of its
+// own, on a foldable iPhone (see useSideRail, and the rail's styles further
+// down).
+const { sideRail, onSystemBar } = useSideRail();
 
 /** The bump of the bar over the round button: its fill, and its edge. */
 const hump = (() => {
@@ -70,21 +82,15 @@ onUnmounted(() => {
  */
 const { localePath } = useLocalePath();
 
-// `anim` : personnalité de l'icône au toucher, en écho aux illustrations de
-// l'accueil (maison qui gonfle, livre qui se redresse, lecteur qui se
-// balance, personnage qui bondit).
-//
-// `isActive` : les adresses qui allument l'onglet. Le `active-class` de
-// RouterLink ne suffit pas, il compare les routes déclarées et non les
-// adresses : /bibliotheque/tehilim et /bibliotheque sont deux routes
-// distinctes, l'onglet s'éteignait donc dès qu'on ouvrait un corpus. Et les
-// textes de liturgie, s'ils vivent sous /bibliotheque, allument le Sidour,
-// pas l'Étude (voir config/navSections).
+// `isActive`: the addresses that light the tab. RouterLink's `active-class`
+// is not enough, it compares the declared routes and not the addresses:
+// /bibliotheque/tehilim and /bibliotheque are two routes, so the tab went out
+// as soon as a corpus was opened. And the texts of the liturgy, though they
+// live under /bibliotheque, light the Sidour, not Study (config/navSections).
 type Tab = {
   to: string;
-  icon: IconName;
+  icon: TabIconName;
   labelKey: string;
-  anim: string;
   isActive: (path: string) => boolean;
 };
 const tabs = computed<Tab[]>(() => {
@@ -92,33 +98,29 @@ const tabs = computed<Tab[]>(() => {
   // comme le bouton des horaires plus bas.
   const home = localePath("home");
   return [
-    { to: home, icon: "home", labelKey: "common.home", anim: "pop", isActive: (p) => p === home },
-    // Le Sidour garde la place et le dessin de l'ancienne bibliothèque : c'est
-    // par ce livre ouvert qu'on allait chercher l'office, le geste ne change
-    // pas, il mène simplement plus vite.
+    { to: home, icon: "home", labelKey: "common.home", isActive: (p) => p === home },
+    // A book with its ribbon for the Sidour, a scroll for Study: the names of
+    // the closed tabs are not shown, so the two must not look alike.
     {
       to: SIDOUR_PATH,
-      icon: "book-open",
+      icon: "sidour",
       labelKey: "common.sidour",
-      anim: "sway",
       isActive: isSidourPath,
     },
-    // L'Étude réunit la bibliothèque, les chiourim et le partage, reliés par
-    // les onglets en tête de leurs pages (PageTabs).
+    // Study brings together the library, the chiourim and sharing, linked by
+    // the tabs at the top of their pages (PageTabs).
     {
       to: STUDY_PATH,
-      icon: "book-reader",
+      icon: "study",
       labelKey: "common.study",
-      anim: "bow",
       isActive: isStudyPath,
     },
     // The profile's sub-pages (/profile/appearance...) are routes of their
     // own, and so is the help center it opens: the tab stays lit there.
     {
       to: "/profile",
-      icon: isLoggedIn.value ? "user" : "settings",
+      icon: isLoggedIn.value ? "profile" : "settings",
       labelKey: isLoggedIn.value ? "common.profile" : "profile.guestTitle",
-      anim: "hop",
       isActive: (p) =>
         p === "/profile" || p.startsWith("/profile/") || p === "/aide" || p.startsWith("/aide/"),
     },
@@ -127,24 +129,44 @@ const tabs = computed<Tab[]>(() => {
 
 const zmanimPath = computed(() => localePath("horaires"));
 
-// Le temps d'une fête, le rond prend la forme d'un objet de la fête (la
-// pomme de Roch Hachana, la soucca), l'horloge restant au milieu : c'est le
-// seul bouton que tout le monde touche tous les jours, et c'est là que la
-// fête se voit d'abord (voir useHolidayTheme, HolidayFabShape).
+// During a holiday, the round button takes the shape of one of its objects
+// (the apple of Roch Hachana, the soucca), the clock staying in the middle:
+// it is the one button everybody touches every day, so the holiday shows
+// there first (see useHolidayTheme, HolidayFabShape).
 const { activeHolidayTheme } = useHolidayTheme();
 
-// Onglet dont l'icône s'anime. Remis à null d'abord pour que l'animation
-// reparte même en retouchant l'onglet déjà actif.
-const poppedTab = ref<string | null>(null);
-function popIcon(to: string) {
+// The clock of the round button: its hands give the time of the phone, its
+// dial the sky of that hour where the times are computed.
+const now = useNow();
+const { place } = useZmanimLocation();
+const skyPhase = computed(() => skyPhaseAt(place.value, now.value));
+
+/** How many times each tab was touched: each touch plays its icon (TabIcon). */
+const beats = ref<Record<string, number>>({});
+function playIcon(to: string) {
   if (to === "/profile") {
     analyticsService.capture("profile_opened", { source: "bottom_bar" });
   }
-  poppedTab.value = null;
-  requestAnimationFrame(() => {
-    poppedTab.value = to;
-  });
+  beats.value[to] = (beats.value[to] ?? 0) + 1;
 }
+
+// The tab just touched opens at once, without waiting for its page: the first
+// visit loads the page's code, and the icon answers the finger. The address
+// decides again as soon as the navigation is over, done or refused.
+const touched = ref<string | null>(null);
+const isLit = (tab: Tab) => (touched.value ? touched.value === tab.to : tab.isActive(route.path));
+const stopTouched = router.afterEach((to, _from, failure) => {
+  // Given up for another tab touched meanwhile: that one is still on its way.
+  if (failure && to.path !== touched.value) return;
+  touched.value = null;
+});
+// A page whose code could not be fetched (offline) ends in an error, which
+// never reaches `afterEach`: we have not moved, so neither has the lit tab.
+const stopTouchedError = router.onError(() => (touched.value = null));
+onUnmounted(() => {
+  stopTouched();
+  stopTouchedError();
+});
 
 /**
  * Toucher l'onglet de la page où l'on est déjà la remonte en haut, comme sur
@@ -154,18 +176,30 @@ function popIcon(to: string) {
  * page de l'onglet, comme avant.
  */
 function onTabClick(tab: Tab) {
-  popIcon(tab.to);
-  if (route.path !== tab.to) return;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  playIcon(tab.to);
+  if (route.path !== tab.to) {
+    touched.value = tab.to;
+    return;
+  }
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
-// La page des horaires se comporte en surcouche (voir App.vue) : le bouton
-// rond l'ouvre en cercle depuis lui-même, et la referme si elle est déjà là.
+// The times behave as an overlay (see App.vue): the round button opens them
+// in a circle from itself, and closes them when they are already there. From
+// a page other than home they are a window over that page (PageSheet), and
+// closing goes back to the page underneath, whichever tab of the window was
+// visited.
 const onZmanim = computed(() => isSectionPath(route.path, "horaires"));
+const zmanimWindowOpen = computed(() => pageSheetUnder.value !== null);
+// Either way a second touch closes them, and the cross says so.
+const zmanimOpen = computed(() => onZmanim.value || zmanimWindowOpen.value);
 
 function toggleZmanim(event: MouseEvent) {
-  popIcon(zmanimPath.value);
+  if (zmanimWindowOpen.value) {
+    analyticsService.capture("zmanim_closed", { source: "bottom_bar" });
+    closePageSheet(router);
+    return;
+  }
   if (onZmanim.value) {
     analyticsService.capture("zmanim_closed", { source: "bottom_bar" });
     // Refermer, c'est revenir sur la page que la surcouche recouvrait.
@@ -180,19 +214,32 @@ function toggleZmanim(event: MouseEvent) {
 }
 </script>
 
-<!-- Barre de navigation basse de l'app native (remplace le menu hamburger du
-     site). Fixée au-dessus de la barre de gestes Android (safe-area).
-     Au centre, un bouton rond en accès rapide aux horaires du jour : c'est ce
-     qu'on vient vérifier le plus souvent, et toujours en vitesse. -->
+<!-- The navigation bar of the native app (it replaces the site's hamburger
+     menu). Pinned at the bottom, above the gesture area (safe area), or
+     standing in the side rail (a screen held in landscape, a foldable
+     iPhone): same tabs, same order, read from top to bottom.
+     In the middle, a round button for the times of the day: it is what
+     people come to check most often, and always in a hurry. -->
 <template>
   <nav
-    class="fixed bottom-0 inset-x-0 z-50 bg-surface border-t border-black/5 dark:border-white/10 pb-[var(--safe-bottom)]"
+    class="fixed z-50 bg-surface border-black/5 dark:border-white/10 pb-[var(--safe-bottom)]"
+    :class="
+      sideRail
+        ? [
+            'tab-rail inset-y-0',
+            onSystemBar ? 'tab-rail-system' : '',
+            sideRail === 'left' ? 'left-0 border-r' : 'right-0 border-l',
+          ]
+        : 'bottom-0 edge-x border-t'
+    "
+    :data-rail="sideRail ?? undefined"
     :aria-label="t('navbar.mainMenu')"
   >
     <!-- The white of the bar rises over the round button rather than the
          button sticking out of it; the reading progress line rides over the
          same bump (tabBarHump). -->
     <svg
+      v-if="!sideRail"
       class="tab-hump"
       :width="HUMP_WIDTH"
       :height="HUMP_HEIGHT + 3"
@@ -202,25 +249,28 @@ function toggleZmanim(event: MouseEvent) {
       <path :d="hump.fill" class="fill-surface" />
       <path :d="hump.edge" class="tab-hump-edge stroke-black/5 dark:stroke-white/10" />
     </svg>
-    <div class="relative flex items-stretch h-14">
+    <div class="tab-list relative flex items-stretch" :class="{ 'h-14': !sideRail }">
       <template v-for="(tab, index) in tabs" :key="tab.to">
-        <!-- Place réservée au bouton rond, à mi-parcours des onglets -->
-        <span v-if="index === tabs.length / 2" class="w-16 shrink-0" aria-hidden="true"></span>
+        <!-- The room kept for the round button, halfway through the tabs -->
+        <span
+          v-if="!sideRail && index === tabs.length / 2"
+          class="w-16 shrink-0"
+          aria-hidden="true"
+        ></span>
         <RouterLink
           :to="tab.to"
           class="tab-item"
-          :class="tab.isActive(route.path) ? 'tab-item-active' : ''"
+          :class="[
+            isLit(tab) ? 'tab-item-active' : '',
+            index >= tabs.length / 2 ? 'tab-item-after' : '',
+          ]"
           :aria-current="tab.isActive(route.path) ? 'page' : undefined"
           exact-active-class="tab-item-noop"
           active-class="tab-item-noop"
           @click="onTabClick(tab)"
         >
-          <span
-            class="tab-icon"
-            :class="poppedTab === tab.to ? `tab-icon-${tab.anim}` : ''"
-            @animationend="poppedTab = null"
-          >
-            <AppIcon :name="tab.icon" :size="21" />
+          <span class="tab-icon">
+            <TabIcon :name="tab.icon" :open="isLit(tab)" :beat="beats[tab.to]" />
             <span
               v-if="tab.to === '/profile' && supportUnread > 0"
               class="tab-badge"
@@ -229,27 +279,32 @@ function toggleZmanim(event: MouseEvent) {
               {{ supportUnread > 9 ? "9+" : supportUnread }}
             </span>
           </span>
-          <span class="text-[11px] font-medium leading-none">{{ t(tab.labelKey) }}</span>
+          <span class="tab-label text-[11px] font-medium leading-none">{{ t(tab.labelKey) }}</span>
         </RouterLink>
       </template>
 
+      <!-- `zmanim-fab` is also how the window of the times finds the button
+           it grows out of (PageSheet.vue). -->
       <button
         type="button"
         class="zmanim-fab"
-        :class="{ 'zmanim-fab-active': onZmanim, 'zmanim-fab-shaped': activeHolidayTheme }"
-        :aria-label="t('zmanim.title')"
-        :title="t('zmanim.title')"
-        :aria-pressed="onZmanim"
+        :class="{
+          'zmanim-fab-active': zmanimOpen,
+          'zmanim-fab-shaped': activeHolidayTheme,
+        }"
+        :aria-label="zmanimOpen ? t('common.close') : t('zmanim.title')"
+        :title="zmanimOpen ? t('common.close') : t('zmanim.title')"
+        :aria-pressed="zmanimOpen"
         @click="toggleZmanim"
       >
         <HolidayFabShape v-if="activeHolidayTheme" :theme="activeHolidayTheme.id" />
-        <span
-          class="tab-icon relative"
-          :class="poppedTab === zmanimPath ? 'tab-icon-pop' : ''"
-          @animationend="poppedTab = null"
-        >
-          <AppIcon name="clock" :size="24" />
-        </span>
+        <SkyClockIcon
+          class="relative"
+          :phase="skyPhase"
+          :time="now"
+          :close="zmanimOpen"
+          :size="activeHolidayTheme ? 26 : 30"
+        />
       </button>
     </div>
   </nav>
@@ -269,10 +324,29 @@ function toggleZmanim(event: MouseEvent) {
 .tab-item-active {
   color: var(--color-primary);
 }
+/* Only the open tab shows its name: the others keep their icon alone, in the
+   middle of the bar, and their name for screen readers (the text stays, it is
+   not hidden from them). The name and its gap take 15 px: the icon comes down
+   by half of it. Only transforms and opacities move. */
 .tab-icon {
   position: relative;
   display: inline-flex;
-  transform-origin: center;
+  transform: translateY(7.5px);
+  transition: transform var(--motion-mid) var(--ease-enter);
+}
+.tab-label {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--motion-exit-mid) ease,
+    transform var(--motion-mid) var(--ease-enter);
+}
+.tab-item-active .tab-icon {
+  transform: none;
+}
+.tab-item-active .tab-label {
+  opacity: 1;
+  transform: none;
 }
 
 /* Une réponse de l'équipe pas encore lue (Nous écrire) : le compte, sur la
@@ -338,6 +412,80 @@ function toggleZmanim(event: MouseEvent) {
     0 6px 18px color-mix(in srgb, var(--color-primary) 45%, transparent),
     0 0 0 3px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
+/* The side rail: the bar stands along one side of the screen, as wide as the
+   page leaves it (`--rail-*`, main.css), the tabs gathered in the middle of
+   its height, the round button in their middle as it is at the bottom. */
+.tab-rail {
+  width: var(--rail-right);
+}
+.tab-rail[data-rail="left"] {
+  width: var(--rail-left);
+}
+/* Next to the buttons of Android, where it stands them on that side. */
+:global(.native-android .tab-rail[data-rail="left"]) {
+  padding-left: var(--safe-left);
+}
+:global(.native-android .tab-rail[data-rail="right"]) {
+  padding-right: var(--safe-right);
+}
+.tab-rail .tab-list {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.625rem;
+  height: 100%;
+}
+/* In the column the system keeps on a foldable iPhone, its own items (camera,
+   clock, status icons) hold the top: the tabs gather in what is left under
+   them. The system gives the width of its column, not the height of what it
+   puts there: the clearance is ours, measured on the tallest case (the closed
+   phone, camera included). */
+.tab-rail-system .tab-list {
+  padding-top: 9.5rem;
+}
+.tab-rail .tab-item {
+  flex: 0 0 3.625rem;
+}
+.tab-rail .tab-item-after {
+  order: 2;
+}
+.tab-rail .zmanim-fab {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  order: 1;
+  flex: none;
+  align-self: center;
+  margin-block: 0.125rem;
+  transform: none;
+}
+.tab-rail .zmanim-fab:active {
+  transform: scale(0.92);
+}
+/* A low screen (the closed phone held on its side): no room for the names,
+   and the tabs gather in the middle of the column. The camera sits at one
+   end of it, the top or the bottom depending on which way the phone was
+   turned, and nothing says which: the middle is clear of both. The icons
+   keep a 44 px target. */
+@media (max-height: 520px) {
+  .tab-rail .tab-list {
+    gap: 0.125rem;
+    padding-top: 0;
+  }
+  .tab-rail .tab-item {
+    flex-basis: 2.75rem;
+  }
+  .tab-rail .tab-label {
+    display: none;
+  }
+  .tab-rail .tab-icon {
+    transform: none;
+  }
+  .tab-rail .zmanim-fab {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
 /* Le temps d'une fête, le rond s'efface derrière la forme de l'objet
    (HolidayFabShape), qui porte l'ombre à sa place ; l'état ouvert se lit
    alors par un halo autour de la forme, l'anneau du rond n'ayant plus de
@@ -351,91 +499,14 @@ function toggleZmanim(event: MouseEvent) {
     drop-shadow(0 0 3px color-mix(in srgb, var(--color-primary) 55%, transparent));
 }
 
-/* Accueil : la maison gonfle d'aise, on arrive chez soi. */
-.tab-icon-pop {
-  animation: tab-icon-pop 0.35s ease;
+:root.perf-lite .tab-icon,
+:root.perf-lite .tab-label {
+  transition: none;
 }
-@keyframes tab-icon-pop {
-  0% {
-    transform: scale(1);
-  }
-  35% {
-    transform: scale(0.75);
-  }
-  70% {
-    transform: scale(1.18);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* Sidour : le livre penche puis se redresse (cf. tome-straighten). */
-.tab-icon-sway {
-  transform-origin: bottom center;
-  animation: tab-icon-sway 0.45s ease-out;
-}
-@keyframes tab-icon-sway {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  35% {
-    transform: translateY(-1px) rotate(-12deg);
-  }
-  70% {
-    transform: rotate(5deg);
-  }
-}
-
-/* Étude : le lecteur se balance au-dessus de son livre, deux fois, comme on
-   le fait en étudiant. */
-.tab-icon-bow {
-  transform-origin: bottom center;
-  animation: tab-icon-bow 0.6s ease-in-out;
-}
-@keyframes tab-icon-bow {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  25% {
-    transform: translateY(1.5px) rotate(7deg);
-  }
-  50% {
-    transform: translateY(0) rotate(0deg);
-  }
-  75% {
-    transform: translateY(1px) rotate(5deg);
-  }
-}
-
-/* Profil : petit bond amical avec réception en douceur (cf. person-hop). */
-.tab-icon-hop {
-  animation: tab-icon-hop 0.4s ease;
-}
-@keyframes tab-icon-hop {
-  0%,
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-  20% {
-    transform: translateY(0) scale(1.1, 0.85);
-  }
-  55% {
-    transform: translateY(-4px) scale(0.95, 1.05);
-  }
-  85% {
-    transform: translateY(0) scale(1.05, 0.92);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tab-icon-pop,
-  .tab-icon-sway,
-  .tab-icon-bow,
-  .tab-icon-hop {
-    animation: none;
+  .tab-icon,
+  .tab-label {
+    transition: none;
   }
 }
 </style>

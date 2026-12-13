@@ -13,7 +13,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { ALIYOT_PER_PARASHA, aliyaName } from "../services/parcours/aliyot";
-import AppIcon from "./icons/AppIcon.vue";
+import SwipeRow from "./SwipeRow.vue";
 import BottomSheet from "./parcours/BottomSheet.vue";
 
 const props = defineProps<{
@@ -52,48 +52,34 @@ const groups = computed(() =>
       <p v-if="groups.length > 1" class="mt-4 mb-1 text-sm font-semibold text-text-secondary">
         {{ group.name }}
       </p>
-      <button
+      <SwipeRow
         v-for="row in group.aliyot"
         :key="row.aliya"
-        type="button"
-        role="checkbox"
         class="aliya-row"
         :class="{ 'is-done': checked.has(row.aliya) }"
-        :aria-checked="checked.has(row.aliya)"
-        @click="emit('toggle', row.aliya, !checked.has(row.aliya))"
+        :done="checked.has(row.aliya)"
+        :label="t('chneiMikra.aliyaCheck', { aliya: row.label })"
+        tap-to-toggle
+        @toggle="(done: boolean) => emit('toggle', row.aliya, done)"
       >
-        <AppIcon v-if="checked.has(row.aliya)" name="circle-check" :size="20" />
-        <span v-else class="aliya-ring" />
         <span class="text-[15px] font-semibold">{{ row.label }}</span>
-      </button>
+      </SwipeRow>
     </div>
-    <button type="button" class="btn btn-primary sheet-close" @click="emit('close')">
+    <button type="button" class="btn btn-soft sheet-close" @click="emit('close')">
       {{ t("common.close") }}
     </button>
   </BottomSheet>
 </template>
 
 <style scoped>
-/* A row per aliyah, the whole row being the checkbox: the ring of
-   « Marquer comme lue », filled with its check once read. */
+/* A row per aliyah, swiped right once read or touched anywhere (SwipeRow):
+   the ring at its end takes its check (CheckMark). */
 .aliya-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
   min-height: 44px;
-  text-align: start;
   color: var(--color-text-primary);
 }
 .aliya-row.is-done {
   color: var(--color-primary);
-}
-.aliya-ring {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
 }
 .sheet-close {
   width: 100%;

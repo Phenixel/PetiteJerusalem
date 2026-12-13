@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../components/icons/AppIcon.vue";
+import BusyIcon from "../components/icons/BusyIcon.vue";
 import AppModal from "../components/AppModal.vue";
 import SupportConversation from "../components/SupportConversation.vue";
 import { isNativeApp } from "../composables/useNativeApp";
@@ -207,7 +208,7 @@ async function sendReply() {
       class="flex flex-col overflow-hidden"
       :class="
         isNativeApp
-          ? 'fixed inset-x-0 top-0 z-[60] bg-page'
+          ? 'fixed edge-x top-0 z-[60] bg-page'
           : 'card h-[min(80dvh,760px)] min-h-[480px]'
       "
       :style="screenStyle"
@@ -245,8 +246,8 @@ async function sendReply() {
       <!-- Le fil, qui défile seul. -->
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
         <div v-if="status === 'loading'" class="space-y-3" aria-busy="true">
-          <div class="ms-auto h-14 w-3/5 animate-pulse rounded-control bg-primary/10"></div>
-          <div class="h-20 w-2/3 animate-pulse rounded-control bg-surface-soft"></div>
+          <div class="ms-auto h-14 w-3/5 skeleton rounded-control bg-primary/10"></div>
+          <div class="h-20 w-2/3 skeleton rounded-control bg-surface-soft"></div>
         </div>
 
         <p v-else-if="status === 'error'" class="py-10 text-center text-text-secondary">
@@ -302,8 +303,7 @@ async function sendReply() {
           :disabled="sending || !draft.trim()"
           :aria-label="t('support.reply')"
         >
-          <AppIcon v-if="sending" name="spinner" :size="16" class="animate-spin" />
-          <AppIcon v-else name="arrow-up" :size="18" />
+          <BusyIcon :busy="sending" idle="arrow-up" :size="16" :idle-size="18" />
         </button>
       </form>
     </div>
@@ -312,23 +312,11 @@ async function sendReply() {
     <AppModal
       v-if="thread"
       :open="showDetails"
-      labelledby="support-details-title"
+      :title="t('support.thread.factsTitle')"
+      header-class="mb-3"
       panel-class="modal-panel !max-w-md animate-[scaleIn_0.3s_ease]"
       @close="showDetails = false"
     >
-      <div class="mb-3 flex items-center justify-between">
-        <h3 id="support-details-title" class="text-xl font-bold text-text-primary">
-          {{ t("support.thread.factsTitle") }}
-        </h3>
-        <button
-          type="button"
-          class="icon-btn"
-          :aria-label="t('common.close')"
-          @click="showDetails = false"
-        >
-          <AppIcon name="x" :size="16" />
-        </button>
-      </div>
       <dl class="divide-y divide-line text-sm">
         <div
           v-for="fact in facts"

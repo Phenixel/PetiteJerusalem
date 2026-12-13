@@ -80,6 +80,15 @@ export type SeoPage = {
    * n'a aucun moyen de savoir que la version anglaise existe.
    */
   alternates?: Alternates;
+  /**
+   * Served by the `socialPreview` function, not by a static file: the page
+   * lists data that only exists at runtime (the chiourim, in Firestore). The
+   * build writes no file for it, so the hosting rewrite reaches the function
+   * (a static file would win over it); the page stays in the sitemap, and
+   * its title and description here are the ones the function serves
+   * (functions/src/chiourimSeo.ts, a test checks they match).
+   */
+  servedByFunction?: true;
 };
 
 // ---- Shared HTML building blocks ---------------------------------------
@@ -571,6 +580,7 @@ export const appPages: SeoPage[] = [
   {
     file: "chiourim.html",
     path: "/chiourim",
+    servedByFunction: true,
     title: "Chiourim : cours et leçons de Torah à écouter | Petite Jérusalem",
     description:
       "Écoutez des chiourim : cours et leçons de Torah partagés par la communauté. Trouvez un cours par thème ou par rav et apprenez à votre rythme, gratuitement.",
@@ -820,8 +830,14 @@ function buildLegal(path: string, s: LegalStrings): LandingLocaleContent {
 // shared reading sessions store a display name (and a guest's email if they
 // reserve without an account) and are publicly readable via their link;
 // audience measurement is PostHog (EU cloud), loaded only after opt-in consent
-// (ConsentBanner / analyticsService), with session replay inputs masked; no ad
-// tracker anywhere.
+// (ConsentBanner / analyticsService), with session replay inputs masked, and
+// reached through PostHog's managed proxy on e.petite-jerusalem.fr (Cloudflare,
+// see POSTHOG_HOST); no ad tracker anywhere. Since 4.0.0 every reminder is a
+// local notification: no version sends a position anymore, and what older ones
+// left in userPreferences is erased by parcoursReminderService. PostHog still
+// infers an approximate city from the connection (GeoIP), and discards the IP.
+// The store forms and the iOS privacy manifest (scripts/setup-ios.mjs) declare
+// the same list: see "App privacy" in docs/ios-release-plan.md.
 
 const PRIVACY_FR: LegalStrings = {
   lang: "fr-FR",
@@ -831,7 +847,7 @@ const PRIVACY_FR: LegalStrings = {
   h1: "Politique de confidentialité",
   intro:
     "Cette page explique quelles données Petite Jérusalem collecte, pourquoi, et comment les gérer ou les supprimer.",
-  updated: "Dernière mise à jour : 4 août 2026",
+  updated: "Dernière mise à jour : 13 décembre 2026",
   sections: [
     {
       heading: "Qui est responsable de vos données ?",
@@ -846,20 +862,21 @@ const PRIVACY_FR: LegalStrings = {
       html: `<ul>
         <li><strong>Si vous créez un compte</strong> : adresse email et nom affiché, fournis par vous ou par Google/Apple lors de la connexion.</li>
         <li><strong>Préférences et progression</strong> : thème, polices choisies, liste et progression de vos lectures quotidiennes.</li>
-        <li><strong>Notifications</strong> : si vous activez les rappels de lecture, un identifiant technique (jeton) de votre appareil, les rappels choisis (heure fixe, dernier appel avant la chkia) et la langue de la notification. Le rappel d'avant-chkia enregistre en plus votre position arrondie au dixième de degré (environ 11 km) et votre fuseau horaire : la chkia doit être calculée pendant que votre téléphone dort. Ils sont effacés dès que ce rappel est désactivé.</li>
+        <li><strong>Notifications</strong> : si vous les acceptez, un identifiant technique (jeton) de votre appareil, pour les informations de l'équipe et les réponses à vos messages. Les rappels (lecture, horaires, Chabbat) sont programmés sur votre téléphone, sans passer par un serveur. Avant la version 4.0 de l'application, le rappel de lecture était envoyé par notre serveur : il enregistrait les heures choisies, la langue et, pour le rappel d'avant-chkia, votre position arrondie au dixième de degré (environ 11 km) et votre fuseau horaire. Cette position est effacée du serveur quand le rappel passe sur votre téléphone, à l'ouverture d'une version récente.</li>
+        <li><strong>Messages à l'équipe</strong> : ce que vous nous écrivez depuis le site ou l'application, la page et la version d'où vous écrivez et, si vous le laissez, un email ou un numéro de téléphone pour vous répondre.</li>
         <li><strong>Partage de lecture</strong> : si vous créez ou rejoignez une session partagée (Talmud, Tehilim…), le nom que vous indiquez (et votre email si vous participez sans créer de compte) est visible par toute personne disposant du lien de la session.</li>
-        <li><strong>Horaires (zmanim)</strong> : si vous demandez les horaires de votre position, vos coordonnées sont enregistrées dans le stockage local de votre appareil pour le calcul, qui se fait entièrement hors ligne. Elles ne quittent l'appareil que si vous activez le rappel d'avant-chkia, et arrondies (voir ci-dessus) ; le bouton « Revenir à Paris » les efface.</li>
+        <li><strong>Horaires (zmanim)</strong> : si vous demandez les horaires de votre position, vos coordonnées sont enregistrées dans le stockage local de votre appareil pour le calcul, qui se fait entièrement hors ligne. Elles ne sont envoyées nulle part ; choisir une ville dans la liste les remplace.</li>
       </ul>
       <p>Nous ne collectons aucune donnée à des fins publicitaires et n'utilisons aucun traceur publicitaire.</p>`,
     },
     {
       heading: "Mesure d'audience et cookies",
-      html: `<p>Avec votre accord (bannière affichée à la première visite), nous utilisons PostHog pour comprendre comment l'application est utilisée et corriger ses bugs : pages vues, interactions, erreurs techniques, et enregistrements de session dans lesquels tout ce que vous tapez est masqué. Ces données sont hébergées dans l'Union européenne.</p>
+      html: `<p>Avec votre accord (bannière affichée à la première visite), nous utilisons PostHog pour comprendre comment l'application est utilisée et corriger ses bugs : pages vues, interactions, erreurs techniques, et enregistrements de session dans lesquels tout ce que vous tapez est masqué. Ces données passent par une adresse de notre domaine (e.petite-jerusalem.fr), que Cloudflare relaie vers PostHog, et sont hébergées dans l'Union européenne. PostHog déduit de votre connexion une ville approximative, sans conserver l'adresse IP. Si vous êtes connecté à votre compte, ces données y sont rattachées.</p>
       <p>Tant que vous n'avez pas accepté, aucun cookie ni traceur de mesure d'audience n'est déposé. Vous pouvez retirer ou donner votre accord à tout moment via le lien « Gérer les cookies » en bas de page (ou, dans l'application, depuis l'onglet Profil, qui s'appelle Réglages sans compte).</p>`,
     },
     {
       heading: "Où sont hébergées ces données ?",
-      html: `<p>Petite Jérusalem utilise Firebase (Google) comme sous-traitant technique : authentification, base de données (Firestore), fonctions serveur et hébergement du site. Les données sont hébergées sur l'infrastructure Google (principalement aux États-Unis). Google agit uniquement en tant que prestataire technique et n'utilise pas ces données à ses propres fins. Les données de mesure d'audience sont traitées par PostHog et hébergées dans l'Union européenne.</p>`,
+      html: `<p>Petite Jérusalem utilise Firebase (Google) comme sous-traitant technique : authentification, base de données (Firestore), fonctions serveur et hébergement du site. Les données sont hébergées sur l'infrastructure Google (principalement aux États-Unis). Google agit uniquement en tant que prestataire technique et n'utilise pas ces données à ses propres fins. Les données de mesure d'audience sont traitées par PostHog et hébergées dans l'Union européenne ; Cloudflare, sous-traitant de PostHog, les achemine et peut les faire transiter par un serveur situé hors de l'Union.</p>`,
     },
     {
       heading: "Pourquoi ces données sont-elles utilisées ?",
@@ -908,7 +925,7 @@ const PRIVACY_EN: LegalStrings = {
   h1: "Privacy Policy",
   intro:
     "This page explains what data Petite Jérusalem collects, why, and how to manage or delete it.",
-  updated: "Last updated: August 4, 2026",
+  updated: "Last updated: December 13, 2026",
   sections: [
     {
       heading: "Who is responsible for your data?",
@@ -923,20 +940,21 @@ const PRIVACY_EN: LegalStrings = {
       html: `<ul>
         <li><strong>If you create an account</strong>: your email address and display name, provided by you or by Google/Apple when you sign in.</li>
         <li><strong>Preferences and progress</strong>: theme, chosen fonts, your daily reading list and progress.</li>
-        <li><strong>Notifications</strong>: if you enable the reading reminders, a technical device token, the reminders you chose (set time, last call before shkia), and the notification language. The before-shkia reminder additionally stores your location rounded to a tenth of a degree (about 11 km) and your time zone: shkia has to be computed while your phone sleeps. Both are erased as soon as that reminder is turned off.</li>
+        <li><strong>Notifications</strong>: if you accept them, a technical device token, for the team's announcements and the replies to your messages. Reminders (reading, zmanim, Shabbat) are scheduled on your phone, without going through a server. Before version 4.0 of the app, the reading reminder was sent by our server: it stored the times you chose, the language and, for the before-shkia reminder, your location rounded to a tenth of a degree (about 11 km) and your time zone. That location is erased from the server when the reminder moves to your phone, as you open a recent version.</li>
+        <li><strong>Messages to the team</strong>: what you write to us from the site or the app, the page and version you write from and, if you leave one, an email or a phone number to reply to you.</li>
         <li><strong>Shared reading</strong>: if you create or join a shared session (Talmud, Tehilim…), the name you provide (and your email if you take part without an account) is visible to anyone with the session link.</li>
-        <li><strong>Zmanim</strong>: if you ask for the times of your location, your coordinates are saved in your device's local storage for the computation, which happens entirely offline. They only leave the device if you enable the before-shkia reminder, and rounded (see above); the “Back to Paris” button erases them.</li>
+        <li><strong>Zmanim</strong>: if you ask for the times of your location, your coordinates are saved in your device's local storage for the computation, which happens entirely offline. They are never sent anywhere; picking a city from the list replaces them.</li>
       </ul>
       <p>We do not collect any data for advertising purposes and do not use any ad trackers.</p>`,
     },
     {
       heading: "Analytics and cookies",
-      html: `<p>With your consent (a banner is shown on your first visit), we use PostHog to understand how the app is used and fix its bugs: page views, interactions, technical errors, and session recordings in which everything you type is masked. This data is hosted in the European Union.</p>
+      html: `<p>With your consent (a banner is shown on your first visit), we use PostHog to understand how the app is used and fix its bugs: page views, interactions, technical errors, and session recordings in which everything you type is masked. This data goes through an address of our own domain (e.petite-jerusalem.fr), which Cloudflare relays to PostHog, and is hosted in the European Union. PostHog infers an approximate city from your connection, without keeping the IP address. If you are signed in, this data is tied to your account.</p>
       <p>Until you accept, no analytics cookie or tracker is set. You can withdraw or give your consent at any time via the "Manage cookies" link at the bottom of the page (or, in the app, from the Profile tab, called Settings without an account).</p>`,
     },
     {
       heading: "Where is this data hosted?",
-      html: `<p>Petite Jérusalem uses Firebase (Google) as its technical processor: authentication, database (Firestore), server functions, and site hosting. Data is hosted on Google's infrastructure (primarily in the United States). Google acts solely as a technical provider and does not use this data for its own purposes. Analytics data is processed by PostHog and hosted in the European Union.</p>`,
+      html: `<p>Petite Jérusalem uses Firebase (Google) as its technical processor: authentication, database (Firestore), server functions, and site hosting. Data is hosted on Google's infrastructure (primarily in the United States). Google acts solely as a technical provider and does not use this data for its own purposes. Analytics data is processed by PostHog and hosted in the European Union; Cloudflare, a processor of PostHog, carries it and may route it through a server outside the Union.</p>`,
     },
     {
       heading: "Why is this data used?",
@@ -984,7 +1002,7 @@ const PRIVACY_HE: LegalStrings = {
     "אילו נתונים פטיט ירושלים אוספת, מדוע וכיצד למחוק אותם. חשבון אופציונלי, ללא פרסומות, מדידת שימוש רק בהסכמתכם.",
   h1: "מדיניות פרטיות",
   intro: "עמוד זה מסביר אילו נתונים פטיט ירושלים אוספת, מדוע, וכיצד לנהל או למחוק אותם.",
-  updated: "עודכן לאחרונה: 4 באוגוסט 2026",
+  updated: "עודכן לאחרונה: 13 בדצמבר 2026",
   sections: [
     {
       heading: "מי אחראי על הנתונים שלך?",
@@ -999,20 +1017,21 @@ const PRIVACY_HE: LegalStrings = {
       html: `<ul>
         <li><strong>אם אתם יוצרים חשבון</strong>: כתובת האימייל והשם המוצג שלכם, שסופקו על ידכם או על ידי Google/Apple בעת ההתחברות.</li>
         <li><strong>העדפות והתקדמות</strong>: ערכת נושא, גופנים שנבחרו, רשימת הקריאה היומית וההתקדמות בה.</li>
-        <li><strong>התראות</strong>: אם תפעילו את תזכורות הקריאה, אסימון מכשיר טכני, התזכורות שבחרתם (שעה קבועה, קריאה אחרונה לפני השקיעה) ושפת ההתראה. תזכורת טרום-השקיעה שומרת בנוסף את מיקומכם מעוגל לעשירית מעלה (כ-11 ק״מ) ואת אזור הזמן שלכם: את השקיעה יש לחשב בזמן שהטלפון שלכם ישן. הם נמחקים ברגע שתזכורת זו מכובה.</li>
+        <li><strong>התראות</strong>: אם תאשרו אותן, אסימון מכשיר טכני, עבור עדכוני הצוות והתשובות להודעות שלכם. התזכורות (קריאה, זמני היום, שבת) נקבעות בטלפון שלכם, בלי לעבור דרך שרת. לפני גרסה 4.0 של האפליקציה נשלחה תזכורת הקריאה מהשרת שלנו: הוא שמר את השעות שבחרתם, את השפה, ובתזכורת טרום-השקיעה גם את מיקומכם מעוגל לעשירית מעלה (כ-11 ק״מ) ואת אזור הזמן שלכם. מיקום זה נמחק מהשרת כשהתזכורת עוברת לטלפון שלכם, בפתיחת גרסה עדכנית.</li>
+        <li><strong>הודעות לצוות</strong>: מה שתכתבו לנו מהאתר או מהאפליקציה, העמוד והגרסה שמהם כתבתם, וגם כתובת אימייל או מספר טלפון לצורך מענה, אם תשאירו אותם.</li>
         <li><strong>שיתוף קריאה</strong>: אם תיצרו או תצטרפו לפגישת קריאה משותפת (תלמוד, תהילים...), השם שתמסרו (והאימייל שלכם אם אתם משתתפים ללא חשבון) גלוי לכל מי שיש לו את קישור הפגישה.</li>
-        <li><strong>זמני היום</strong>: אם תבקשו את הזמנים למיקומכם, הקואורדינטות נשמרות באחסון המקומי של המכשיר לצורך החישוב, המתבצע כולו ללא חיבור לאינטרנט. הן עוזבות את המכשיר רק אם תפעילו את תזכורת טרום-השקיעה, ומעוגלות (ראו למעלה); הכפתור «חזרה לפריז» מוחק אותן.</li>
+        <li><strong>זמני היום</strong>: אם תבקשו את הזמנים למיקומכם, הקואורדינטות נשמרות באחסון המקומי של המכשיר לצורך החישוב, המתבצע כולו ללא חיבור לאינטרנט. הן אינן נשלחות לשום מקום; בחירת עיר מהרשימה מחליפה אותן.</li>
       </ul>
       <p>איננו אוספים נתונים לצרכי פרסום ואיננו משתמשים בעוקבים פרסומיים.</p>`,
     },
     {
       heading: "מדידת שימוש ועוגיות",
-      html: `<p>בהסכמתכם (באנר המוצג בביקור הראשון), אנו משתמשים ב-PostHog כדי להבין כיצד נעשה שימוש באפליקציה ולתקן תקלות: צפיות בעמודים, אינטראקציות, שגיאות טכניות והקלטות שימוש שבהן כל מה שאתם מקלידים מוסתר. נתונים אלה מאוחסנים באיחוד האירופי.</p>
+      html: `<p>בהסכמתכם (באנר המוצג בביקור הראשון), אנו משתמשים ב-PostHog כדי להבין כיצד נעשה שימוש באפליקציה ולתקן תקלות: צפיות בעמודים, אינטראקציות, שגיאות טכניות והקלטות שימוש שבהן כל מה שאתם מקלידים מוסתר. נתונים אלה עוברים דרך כתובת בדומיין שלנו (e.petite-jerusalem.fr), ש-Cloudflare מעבירה אל PostHog, ומאוחסנים באיחוד האירופי. PostHog מסיקה מהחיבור שלכם עיר משוערת, בלי לשמור את כתובת ה-IP. אם אתם מחוברים לחשבון, נתונים אלה משויכים אליו.</p>
       <p>כל עוד לא אישרתם, לא מוצבת אף עוגיית מדידה. תוכלו לתת או לבטל את הסכמתכם בכל עת דרך הקישור «ניהול עוגיות» בתחתית העמוד (או באפליקציה, בלשונית הפרופיל, שנקראת הגדרות ללא חשבון).</p>`,
     },
     {
       heading: "היכן מאוחסנים הנתונים?",
-      html: `<p>פטיט ירושלים משתמשת ב-Firebase (Google) כמעבד טכני: אימות, מסד נתונים (Firestore), פונקציות שרת ואירוח האתר. הנתונים מאוחסנים על תשתית Google (בעיקר בארצות הברית). Google פועלת אך ורק כספקית טכנית ואינה משתמשת בנתונים אלה למטרותיה שלה. נתוני מדידת השימוש מעובדים על ידי PostHog ומאוחסנים באיחוד האירופי.</p>`,
+      html: `<p>פטיט ירושלים משתמשת ב-Firebase (Google) כמעבד טכני: אימות, מסד נתונים (Firestore), פונקציות שרת ואירוח האתר. הנתונים מאוחסנים על תשתית Google (בעיקר בארצות הברית). Google פועלת אך ורק כספקית טכנית ואינה משתמשת בנתונים אלה למטרותיה שלה. נתוני מדידת השימוש מעובדים על ידי PostHog ומאוחסנים באיחוד האירופי; Cloudflare, מעבדת משנה של PostHog, מעבירה אותם ועשויה להעביר אותם דרך שרת מחוץ לאיחוד.</p>`,
     },
     {
       heading: "מדוע נעשה שימוש בנתונים אלה?",

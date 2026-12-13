@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- updatePeriodMillis = 30 min (system minimum): a safety net, the real
+     updates come from the app (payload) and from the alarm set at the next
+     limit of the Shema, then at chkia, when the Hebrew day turns.
+     targetCell* only applies from Android 12, ignored before. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/pj_widget_shema_description"
+    android:initialLayout="@layout/widget_shema"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

@@ -19,6 +19,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "./icons/AppIcon.vue";
+import FoldChevron from "./icons/FoldChevron.vue";
 import { useOverlay } from "../composables/useOverlayStack";
 import { useBottomChromeHeight } from "../composables/useBottomChrome";
 
@@ -233,12 +234,7 @@ onBeforeUnmount(() => {
       @keydown.esc="onEscape"
     >
       <span>{{ currentLabel }}</span>
-      <AppIcon
-        name="chevron-down"
-        :size="14"
-        class="shrink-0 text-text-secondary transition-transform duration-200"
-        :class="open ? 'rotate-180' : ''"
-      />
+      <FoldChevron :open="open" :size="14" class="text-text-secondary" />
     </button>
 
     <Transition name="select-panel">
@@ -289,9 +285,13 @@ onBeforeUnmount(() => {
 .select-panel-enter-active,
 .select-panel-leave-active {
   transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+    opacity var(--motion-fast) var(--ease-enter),
+    transform var(--motion-fast) var(--ease-enter);
   transform-origin: top center;
+}
+.select-panel-leave-active {
+  transition-duration: var(--motion-exit-fast);
+  transition-timing-function: var(--ease-exit);
 }
 .select-panel-up {
   transform-origin: bottom center;

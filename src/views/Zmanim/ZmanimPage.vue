@@ -292,7 +292,8 @@ const isNext = (zman: ZmanTime) => upcoming.value?.key === zman.key;
  * quand le lieu, la langue ou le jour changent.
  */
 const toast = useToast();
-const { reminderFor, setReminder, clearReminder, lastMinutes, restEnabled } = useZmanReminders();
+const { reminderFor, setReminder, restoreReminder, clearReminder, lastMinutes, restEnabled } =
+  useZmanReminders();
 const reminderZman = ref<ZmanTime | null>(null);
 const reminderOpen = ref(false);
 /**
@@ -393,10 +394,23 @@ async function applyReminder(zman: ZmanTime, minutes: number, source: string): P
   );
 }
 
+/**
+ * A reminder goes at a swipe, without asking: the message that says so
+ * carries « Annuler », which sets it again with the delay it had.
+ */
 function removeReminder(zman: ZmanTime, source: string): void {
+  const minutes = reminderFor(zman.key)?.minutesBefore;
   clearReminder(zman.key);
   analyticsService.capture("zman_reminder_cleared", { zman: zman.key, source });
-  toast.success(t("zmanim.reminder.clearedToast", { name: zmanName(zman) }));
+  const message = t("zmanim.reminder.clearedToast", { name: zmanName(zman) });
+  if (minutes === undefined) {
+    toast.success(message);
+    return;
+  }
+  toast.undoable(message, () => {
+    restoreReminder(zman.key, minutes);
+    analyticsService.capture("removal_undone", { what: "zman_reminder" });
+  });
 }
 
 /**
@@ -920,23 +934,11 @@ onMounted(() => {
     <CityPicker v-model:show="pickerOpen" :current="place.city" @select="chooseCity" />
     <AppModal
       :open="aboutOpen"
-      :label="t('zmanim.about.title')"
+      :title="t('zmanim.about.title')"
+      header-class="mb-1"
       panel-class="modal-panel !max-w-sm animate-[scaleIn_0.3s_ease]"
       @close="aboutOpen = false"
     >
-      <div class="mb-1 flex items-center justify-between">
-        <h3 class="flex items-center gap-2 text-lg font-bold text-text-primary">
-          {{ t("zmanim.about.title") }}
-        </h3>
-        <button
-          type="button"
-          class="icon-btn -me-1.5"
-          :aria-label="t('common.close')"
-          @click="aboutOpen = false"
-        >
-          <AppIcon name="x" :size="18" />
-        </button>
-      </div>
       <p class="text-sm text-text-secondary leading-relaxed">
         {{ t(isNativeApp ? "zmanim.descriptionOffline" : "zmanim.description") }}
       </p>

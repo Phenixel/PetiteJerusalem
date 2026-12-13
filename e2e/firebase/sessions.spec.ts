@@ -101,9 +101,12 @@ test.describe("chaînes de lecture", () => {
     await expect(page).toHaveURL(/\/lire\//, { timeout: 20_000 });
     await expect.poll(async () => (await reservationsOf(session.id)).length).toBe(1);
 
-    await page.getByRole("button", { name: "Marquer comme lu" }).first().click();
+    // The reading is marked with the cursor at the end of the text: a
+    // checkbox, touched once to mark and once more to go back.
+    const markRead = page.getByRole("checkbox", { name: "Marquer comme lu" }).first();
+    await markRead.click();
     await expect.poll(async () => (await reservationsOf(session.id))[0]?.isCompleted).toBe(true);
-    await page.getByRole("button", { name: "Remettre en non lu" }).first().click();
+    await markRead.click();
     await expect.poll(async () => (await reservationsOf(session.id))[0]?.isCompleted).toBe(false);
 
     // Le retour à la chaîne attend la libération d'un tirage : s'il y en avait
@@ -171,12 +174,8 @@ test.describe("chaînes de lecture", () => {
     expect(reservation.textStudyId).toBe(tehilimId(1));
     expect(reservation.isCompleted).toBe(false);
 
-    // Marquer lu : l'interrupteur « Terminé » de la réservation.
-    // La case est masquée visuellement (interrupteur) : on clique son étiquette.
-    await page
-      .locator("label", { has: page.getByRole("checkbox", { name: "Terminé" }) })
-      .first()
-      .click();
+    // Mark as read: the « Terminé » ring of the reservation.
+    await page.getByRole("checkbox", { name: "Terminé" }).first().click();
     await expect.poll(async () => (await reservationsOf(session.id))[0]?.isCompleted).toBe(true);
 
     // Annuler : décocher sa propre réservation puis confirmer.
@@ -210,7 +209,7 @@ test.describe("chaînes de lecture", () => {
     await expect(page.getByText("Lus\u00a0: 0 sur 2")).toBeVisible();
 
     // The list beside the text checks the reservation itself.
-    await page.getByRole("button", { name: /^Tehilim 1.*marquer comme lu$/ }).click();
+    await page.getByRole("checkbox", { name: /^Tehilim 1.*marquer comme lu$/ }).click();
     await expect
       .poll(
         async () =>

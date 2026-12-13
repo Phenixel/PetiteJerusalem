@@ -12,7 +12,7 @@ import { CITY_ALIASES } from "../../datas/cityAliases";
 import type { City } from "../../services/zmanimService";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import AppModal from "../../components/AppModal.vue";
-import { liveValue } from "../../composables/liveInput";
+import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import { searchItems } from "../../services/fuzzySearch";
 
 const props = defineProps<{ show: boolean; current: string | null }>();
@@ -56,35 +56,17 @@ function choose(city: City) {
 <template>
   <AppModal
     :open="show"
-    :label="t('zmanim.place.chooseCity')"
+    :title="t('zmanim.place.chooseCity')"
+    header-class="mb-4"
     panel-class="modal-panel flex flex-col max-h-full animate-[scaleIn_0.3s_ease]"
     @close="close"
   >
-    <div class="flex items-center justify-between gap-3 mb-4">
-      <h3 class="text-lg font-bold text-text-primary">
-        {{ t("zmanim.place.chooseCity") }}
-      </h3>
-      <button type="button" class="icon-btn -mr-1.5" :aria-label="t('common.close')" @click="close">
-        <AppIcon name="x" :size="18" />
-      </button>
-    </div>
-
-    <label class="relative block">
-      <span class="sr-only">{{ t("zmanim.place.searchCity") }}</span>
-      <AppIcon
-        name="search"
-        :size="16"
-        class="absolute top-1/2 -translate-y-1/2 start-3 text-text-secondary"
-      />
-      <input
-        data-autofocus
-        :value="query"
-        @input="query = liveValue($event)"
-        type="search"
-        class="field ps-9"
-        :placeholder="t('zmanim.place.searchCity')"
-      />
-    </label>
+    <CatalogSearchField
+      v-model:term="query"
+      bare
+      autofocus
+      :placeholder="t('zmanim.place.searchCity')"
+    />
 
     <ul v-if="results.length" class="mt-3 -mx-1.5 overflow-y-auto flex flex-col">
       <li v-for="city in results" :key="`${city.country}-${city.name}`">

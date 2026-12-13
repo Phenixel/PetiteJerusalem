@@ -11,8 +11,8 @@
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import CardArt, { type CardArtSpec } from "../CardArt.vue";
-import { dragStyle, useSwipe } from "../../composables/useSwipe";
-import DoneCue from "./DoneCue.vue";
+import { dragStyle, MARK_SWIPE_THRESHOLD, swipeCue, useSwipe } from "../../composables/useSwipe";
+import SwipeCue from "../SwipeCue.vue";
 
 const props = defineProps<{
   to: RouteLocationRaw;
@@ -27,11 +27,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ (e: "done"): void; (e: "open"): void }>();
 
-const SWIPE_THRESHOLD = 110;
-
 const swipe = useSwipe({
   x: true,
-  threshold: SWIPE_THRESHOLD,
+  threshold: MARK_SWIPE_THRESHOLD,
   onSwipe: (direction) => {
     if (direction === "right" && props.swipeable) emit("done");
   },
@@ -39,9 +37,7 @@ const swipe = useSwipe({
 const style = computed(() => (props.swipeable ? dragStyle(swipe, { right: true }) : {}));
 const cue = computed(() => {
   if (!props.swipeable || !swipe.dragging.value || swipe.axis.value !== "x") return null;
-  if (swipe.dx.value <= 0) return null;
-  const strength = Math.min(1, swipe.dx.value / SWIPE_THRESHOLD);
-  return { strength, armed: strength >= 1 };
+  return swipeCue(swipe.dx.value);
 });
 </script>
 
@@ -63,7 +59,7 @@ const cue = computed(() => {
         </span>
         <span class="text-sm text-text-secondary">{{ meta }}</span>
       </span>
-      <DoneCue v-if="cue" :strength="cue.strength" :armed="cue.armed" />
+      <SwipeCue v-if="cue" :strength="cue.strength" :armed="cue.armed" />
     </RouterLink>
   </div>
 </template>

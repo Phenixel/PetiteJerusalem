@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
+import SwapIcon from "./icons/SwapIcon.vue";
 import ChiourCover from "./chiourim/ChiourCover.vue";
 import PlayerSeek from "./chiourim/PlayerSeek.vue";
 import PlayerSpeed from "./chiourim/PlayerSpeed.vue";
@@ -104,10 +105,10 @@ watch(
   <Transition name="slide-up" appear>
     <div
       v-if="player.track.value"
-      class="fixed inset-x-0 z-40"
+      class="fixed edge-x z-40"
       :class="[
         isNativeApp
-          ? 'bottom-[calc(3.5rem+var(--safe-bottom))] px-2 pb-2'
+          ? 'bottom-[calc(var(--tab-bar-height)+var(--safe-bottom))] px-2 pb-2'
           : 'bottom-0 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:p-0',
         { invisible: !isVisible || sheetMounted },
       ]"
@@ -185,7 +186,10 @@ watch(
                 :title="playLabel"
                 @click="player.toggle()"
               >
-                <AppIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="16" />
+                <SwapIcon
+                  :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'"
+                  :size="16"
+                />
               </button>
               <button
                 class="bar-icon"
@@ -234,7 +238,7 @@ watch(
               :title="playLabel"
               @click="player.toggle()"
             >
-              <AppIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="22" />
+              <SwapIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="22" />
             </button>
             <button
               v-if="player.isPlaying.value && player.hasNext.value"

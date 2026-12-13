@@ -83,7 +83,7 @@ function answer(kind: "fine" | "feedback"): void {
   <Transition name="nudge">
     <div
       v-if="visible"
-      class="card fixed inset-x-4 z-40 mx-auto max-w-sm p-5 [box-shadow:var(--shadow-pop)] sm:inset-x-auto sm:end-6"
+      class="card fixed left-[calc(var(--edge-left)+1rem)] right-[calc(var(--edge-right)+1rem)] z-40 mx-auto max-w-sm p-5 [box-shadow:var(--shadow-pop)] sm:ltr:left-auto sm:ltr:right-[calc(var(--edge-right)+1.5rem)] sm:rtl:right-auto sm:rtl:left-[calc(var(--edge-left)+1.5rem)]"
       :style="{ bottom: bottomOffset }"
       role="dialog"
       aria-labelledby="feedback-nudge-title"

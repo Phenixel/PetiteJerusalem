@@ -117,7 +117,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
     <!-- Touching the pill does not close the passage's sheet it sits on. -->
     <div
       v-if="isAutoScrolling"
-      class="fixed left-1/2 z-50 -translate-x-1/2"
+      class="fixed left-[calc(var(--edge-left)+(100%-var(--edge-left)-var(--edge-right))/2)] z-[46] -translate-x-1/2"
       :style="{ bottom }"
       role="status"
       data-keep-passage
@@ -161,7 +161,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 
       <button
         type="button"
-        class="flex items-center gap-2 whitespace-nowrap rounded-full bg-surface py-2 ps-3 pe-3.5 text-sm font-semibold text-text-primary shadow-pop transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        class="flex items-center gap-2 whitespace-nowrap rounded-full bg-surface py-2 ps-3 pe-3.5 text-sm font-semibold text-text-primary shadow-pop transition-colors hover:text-primary"
         :aria-label="open ? undefined : t('textReading.autoScroll.openMenu')"
         :aria-expanded="open"
         @click="press"
@@ -304,7 +304,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 .pill-leave-active {
   transition:
     opacity 0.2s ease,
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.25s var(--ease-bounce);
 }
 
 .pill-enter-from,

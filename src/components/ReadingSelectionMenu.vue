@@ -429,7 +429,8 @@ onBeforeUnmount(() => {
    bord d'un écran étroit. */
 .bubble-anchor {
   position: fixed;
-  inset-inline: 0;
+  left: var(--edge-left);
+  right: var(--edge-right);
   z-index: 45;
   display: flex;
   justify-content: center;

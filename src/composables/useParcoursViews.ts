@@ -19,6 +19,7 @@ import type {
   Objective,
   ProgramObjective,
   Rhythm,
+  TehilimCycleId,
   UnitKind,
 } from "../services/parcours/model";
 import { isTehilimCycle } from "../services/parcours/model";
@@ -264,6 +265,19 @@ export function useParcoursViews() {
       return daf ? dafYomiLabel(daf, locale.value) : "";
     }
     return parashaTitle(getWeeklyParasha(date, isIsraelPlace(place.value)));
+  }
+
+  /**
+   * The day a Tehilim cycle is at: the Hebrew date for the month's cycle
+   * (« 3 Heshvan 5787 »), the day of the week for the week's (« Mercredi »,
+   * « Chabbat »).
+   * The daily book writes it above the psalms the cycle gives.
+   */
+  function tehilimCycleDay(cycle: TehilimCycleId, day: DayKey): string {
+    const date = localDayFrom(day) ?? new Date();
+    date.setHours(12);
+    if (cycle === "tehilim-month") return formatHebrewDate(new HDate(date), locale.value);
+    return t(`parcours.weekdays.${date.getDay()}`);
   }
 
   /**
@@ -541,6 +555,7 @@ export function useParcoursViews() {
     whenLabel,
     objectiveTitle,
     dailyName,
+    tehilimCycleDay,
     objectiveColor,
     objectiveArt,
     coverLabel,

@@ -55,6 +55,8 @@ const ticked = ref<PsalmsTicked | null>(psalmsStore.read());
 /** A reading of the day, read or not. */
 export interface DailyReadingState extends DailyReading {
   done: boolean;
+  /** Already read today in the other section that holds it (`twin`): said, never marked for the reader. */
+  doneElsewhere: boolean;
 }
 
 export function useDailyBook() {
@@ -102,16 +104,19 @@ export function useDailyBook() {
     return reading.cycleTasks.every((task) => readFor(task).includes(id));
   }
 
-  const readings = computed<DailyReadingState[]>(() =>
-    dailyReadings(tasks.value, store.data.value.objectives, today.value).map((reading) => ({
-      ...reading,
-      done: isDone(reading),
-    })),
-  );
+  const readings = computed<DailyReadingState[]>(() => {
+    const held = dailyReadings(tasks.value, store.data.value.objectives, today.value);
+    return held.map((reading) => {
+      const twin =
+        reading.twin &&
+        held.find((one) => one.section === reading.twin && one.entry.id === reading.entry.id);
+      return { ...reading, done: isDone(reading), doneElsewhere: twin ? isDone(twin) : false };
+    });
+  });
 
   const doneCount = computed(() => readings.value.filter((reading) => reading.done).length);
 
-  /** Marks a reading read (or not): its daily text, and its psalm in each cycle that gives it. */
+  /** Marks a reading read (or not): its daily text, or its psalm in each cycle that gives it. */
   function setRead(reading: DailyReading, read: boolean, source: string): void {
     const day = today.value;
     if (reading.textTask && taskDone(reading.textTask) !== read) {

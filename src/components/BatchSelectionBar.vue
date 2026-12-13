@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import AppIcon from "./icons/AppIcon.vue";
+import BusyIcon from "./icons/BusyIcon.vue";
 import { useBottomChromeHeight } from "../composables/useBottomChrome";
 
 const { t } = useI18n();
@@ -25,7 +25,7 @@ defineEmits<{
 <template>
   <div
     v-if="count > 0"
-    class="fixed left-0 right-0 p-4 z-50 animate-[fadeIn_0.3s_ease]"
+    class="fixed edge-x p-4 z-50 animate-[fadeIn_0.3s_ease]"
     :style="{ bottom: bottomOffset }"
   >
     <div
@@ -46,8 +46,7 @@ defineEmits<{
       <div class="flex items-center gap-2">
         <slot name="actions">
           <button @click="$emit('confirm')" :disabled="loading" class="btn btn-primary">
-            <AppIcon v-if="loading" name="spinner" :size="15" class="animate-spin" />
-            <AppIcon v-else name="check" :size="15" />
+            <BusyIcon :busy="Boolean(loading)" idle="check" />
             {{
               loading ? buttonLoadingText || t("common.loading") : buttonText || t("common.confirm")
             }}

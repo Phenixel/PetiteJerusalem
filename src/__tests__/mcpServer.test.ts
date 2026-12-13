@@ -24,7 +24,12 @@ import {
   SCOPES,
 } from "../../functions/src/mcp/scopes";
 import { planTeamReply, ReplyRefused } from "../../functions/src/mcp/teamReply";
-import { isOwner, OWNER_EMAILS, ownerVerdict } from "../../functions/src/mcp/owner";
+import {
+  isOwner,
+  OWNER_EMAILS,
+  ownerVerdict,
+  refreshSurvivesLookupError,
+} from "../../functions/src/mcp/owner";
 import { escapeHtml, renderConsentPage } from "../../functions/src/mcp/consentPage";
 
 const row = (id: string, data: Record<string, unknown>): SupportRow => ({ id, data });
@@ -228,6 +233,14 @@ describe("who may connect an assistant", () => {
     expect(ownerVerdict({ ...owner, iat: now - 3600 }, now)).toEqual({
       refused: expect.stringContaining("trop longtemps"),
     });
+  });
+
+  it("keeps a refresh when the account lookup fails, not when the account is gone", () => {
+    expect(refreshSurvivesLookupError("auth/insufficient-permission")).toBe(true);
+    expect(refreshSurvivesLookupError("auth/internal-error")).toBe(true);
+    expect(refreshSurvivesLookupError("unknown")).toBe(true);
+    expect(refreshSurvivesLookupError("auth/user-not-found")).toBe(false);
+    expect(refreshSurvivesLookupError("auth/invalid-uid")).toBe(false);
   });
 
   it("is the same account the Firestore rules call admin", () => {

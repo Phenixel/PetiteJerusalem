@@ -229,6 +229,62 @@ body {
   --shadow-card: 0 1px 2px rgb(58 50 30 / 0.05), 0 2px 8px rgb(58 50 30 / 0.05);
   --shadow-card-hover: 0 2px 4px rgb(58 50 30 / 0.06), 0 8px 24px rgb(58 50 30 / 0.09);
   --shadow-pop: 0 4px 12px rgb(30 26 18 / 0.08), 0 16px 40px rgb(30 26 18 / 0.14);
+  /* The ink of the veils drawn behind a sheet or a fan of settings, as three
+     channels: each veil sets its own strength (`rgb(var(--veil-ink) / 0.38)`). */
+  --veil-ink: 30 26 18;
+
+  /* Motion. Three speeds, by the size of what moves: fast for what stays
+     under the finger (a press, a tooltip), mid for a menu or a panel, slow
+     for a sheet or a window. What leaves goes faster than what arrives, and
+     without the long tail: the exit durations and --ease-exit. --ease-sheet
+     is the curve of the bottom sheets (SHEET_EASING in sheetMotion.ts, held
+     equal by src/__tests__/motionFoundations.test.ts). See docs/design.md,
+     "Three speeds, and a shorter way out". */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* The bounce of small things: what lands goes a little past its place and
+     comes back (the pill of a segmented control). */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* The cards' spring: what travels far (a card of the home stack, the
+     wallet opening) goes about 8 % past its place and settles, over
+     --motion-spring. This curve is the fallback, for a browser without
+     `linear()`; the real spring is set just after this block. */
+  --ease-spring: cubic-bezier(0.3, 1.45, 0.55, 1);
+  --motion-spring: 560ms;
+  --motion-fast: 120ms;
+  --motion-mid: 200ms;
+  --motion-slow: 360ms;
+  --motion-exit-fast: 80ms;
+  --motion-exit-mid: 140ms;
+  --motion-exit-slow: 240ms;
+}
+
+/* The cards' spring, as a real damped spring (damping 0.62): one overshoot
+   of 8 %, a faint return, rest. Browsers that do not know `linear()` (iOS
+   before 17.2) keep the curve of the token above. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.011 1.8%,
+      0.048 3.8%,
+      0.122 6.2%,
+      0.256 9.8%,
+      0.608 18%,
+      0.756 22%,
+      0.869 25.8%,
+      0.956 29.5%,
+      1.02 33.5%,
+      1.061 37.8%,
+      1.082 42.8%,
+      1.078 49.5%,
+      1.009 71.8%,
+      0.993 86.5%,
+      0.995 99.8%,
+      1
+    );
+  }
 }
 
 /* Dark mode: flip the semantic tokens so most components adapt without
@@ -302,6 +358,36 @@ body {
   }
 }
 
+/* One focus ring for the keyboard: 2 px of the theme's ink, 2 px away from
+   what it circles. It used to be drawn component by component (twenty-one
+   files) and left to the browser everywhere else, so Tab showed a different
+   ring from one control to the next. `:where()` keeps it at zero
+   specificity: a control that needs the ring inside its box (a row of a
+   list, a tab pressed against an edge) only restates `outline-offset`.
+   Text fields are left out: they say they have the focus with their border.
+   Held by src/__tests__/motionFoundations.test.ts. */
+@layer base {
+  :where(
+    a,
+    button,
+    summary,
+    select,
+    [role="button"],
+    [role="checkbox"],
+    [role="switch"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    [tabindex]:not([tabindex="-1"]),
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"]
+  ):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
 /* Global Styles */
 body {
   font-family: var(--font-sans);
@@ -343,12 +429,74 @@ body {
   overscroll-behavior-y: none;
 }
 
+:root.native-app {
+  --tab-bar-height: 3.5rem;
+}
+/* The side rail (useSideRail, docs/design.md "The side rail"): in landscape
+   the tabs stand along one side of the screen (BottomTabBar), in a column of
+   4.5rem, or as wide as the system's own on a foldable iPhone. On the other
+   side, the page keeps clear of the system's inset: on a phone turned on its
+   side, it is where the camera is. */
+:root.native-app[data-side-rail] {
+  --tab-bar-height: 0px;
+}
+:root.native-app[data-side-rail="left"] {
+  --rail-left: max(var(--safe-left), 4.5rem);
+  --edge-right: var(--safe-right);
+}
+:root.native-app[data-side-rail="right"] {
+  --rail-right: max(var(--safe-right), 4.5rem);
+  --edge-left: var(--safe-left);
+}
+/* On a phone turned on its side, Android stands its three buttons on the side
+   away from the camera, the rail's: the tabs stand next to them. An iPhone
+   counts an inset there too, but keeps nothing in it. */
+:root.native-android[data-side-rail="left"] {
+  --rail-left: calc(var(--safe-left) + 4.5rem);
+}
+:root.native-android[data-side-rail="right"] {
+  --rail-right: calc(var(--safe-right) + 4.5rem);
+}
+/* The study desk (useStudyDesk, docs/design.md "The study desk"): its volet
+   stands against the rail and goes up to the middle of the screen, which is
+   the fold of a foldable, or to where its edge was pulled (useDeskWidth). It
+   leaves at least 22rem to the text. Rail and volet are kept from the page,
+   so that the text, and everything pinned around it, stands next to them. */
+:root.native-app[data-study-volet] {
+  --desk-width: clamp(
+    22rem,
+    var(--desk-width-chosen, calc(50vw - var(--rail-left) - var(--rail-right))),
+    calc(100vw - var(--rail-left) - var(--rail-right) - 22rem)
+  );
+}
+:root.native-app[data-study-volet="left"] {
+  --edge-left: calc(var(--rail-left) + var(--desk-width));
+}
+:root.native-app[data-study-volet="right"] {
+  --edge-right: calc(var(--rail-right) + var(--desk-width));
+}
+
 /* Safe-areas : env() est fourni par les WebViews récentes (viewport-fit=cover),
    les variables --safe-area-inset-* sont injectées par Capacitor en secours.
    max() prend celle qui est renseignée. */
 :root {
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  /* What each side of the screen keeps from the page: nothing, except where
+     the tabs stand in a side rail (below), which takes the system's inset on
+     its side, and the inset of the other side with it. Everything pinned to
+     the sides of the screen reads these two. */
+  --edge-left: var(--rail-left);
+  --edge-right: var(--rail-right);
+  /* Of which, the side rail alone: the width of the tabs' column. */
+  --rail-left: 0px;
+  --rail-right: 0px;
+  /* The room the tab bar takes at the bottom of the screen: none on the
+     site, its height in the app, none again when the tabs stand in the side
+     rail. Everything that sits on the tab bar adds this, never a number. */
+  --tab-bar-height: 0px;
   /* Hauteur réelle du bandeau de site, publiée par NavbarComponents. Reste à
      0 dans l'app native, où le bandeau n'est pas rendu. */
   --navbar-height: 0px;
@@ -357,14 +505,20 @@ body {
      that the reading column (48 rem) and its margins (4 rem) leave free,
      from 17 rem (enough to read a Tossafot on a foldable in landscape) to
      32 rem (beyond that, the lines would grow too long): a large screen
-     gives it air without taking anything from the text, a small one shares. */
-  --study-width: clamp(17rem, calc(100vw - 52rem), 32rem);
+     gives it air without taking anything from the text, a small one shares.
+     Or the width its edge was pulled to (useStudyWidth). Either way, it never
+     leaves the text less than 22rem, unless it is down to its own 17. */
+  --study-width: max(
+    17rem,
+    min(
+      var(--study-width-chosen, clamp(17rem, calc(100vw - 52rem), 32rem)),
+      calc(100vw - var(--edge-left) - var(--edge-right) - 22rem)
+    )
+  );
 }
 
-/* On tire le bord de la colonne des commentaires (CommentaryPanel.vue) : la
-   flèche de redimensionnement partout, et pas de texte sélectionné au
-   passage du doigt. Une largeur choisie s'écrit sur la racine, en pixels,
-   par-dessus `--study-width` (useStudyWidth). */
+/* The edge of a panel next to the text is being pulled (PanelResizer.vue):
+   the resize arrow everywhere, and no text selected under the finger. */
 .study-resizing {
   cursor: col-resize;
   user-select: none;
@@ -435,6 +589,22 @@ button,
 }
 
 /* ---- Shared component styles ------------------------------------------- */
+/* The sides of the screen, for what is pinned to them. `edge-x` stops a bar
+   or a sheet at what each side keeps (the side rail, where there is one);
+   `edge-pad` is for a veil or a full screen page, whose background goes on
+   to the glass while its content stops at the side rail: transparent borders,
+   so that the element's own padding is left alone. It covers the volet of the
+   study desk, which is part of the page under it. Both are nothing on the
+   site, where the measures are zero. */
+@utility edge-x {
+  left: var(--edge-left);
+  right: var(--edge-right);
+}
+@utility edge-pad {
+  border-left: var(--rail-left) solid transparent;
+  border-right: var(--rail-right) solid transparent;
+}
+
 @layer components {
   /* Flat surface: no border, separated from the beige background by a soft
      warm shadow. The house card. */
@@ -448,24 +618,26 @@ button,
      (title color, illustration…), the box itself stays put. */
   .card-hover {
     transition:
-      box-shadow 0.25s ease,
-      background-color 0.25s ease;
+      box-shadow var(--motion-mid) ease,
+      background-color var(--motion-mid) ease;
   }
   .card-hover:hover {
     box-shadow: var(--shadow-card-hover);
   }
 
-  /* Une surface qu'on touche s'enfonce à peine sous le doigt : le geste a été
-     reçu. Le mouvement répond au geste, rien ne bouge de lui-même (voir
-     docs/design.md, « Le mouvement répond à un geste »). */
+  /* A surface you touch sinks barely under the finger: the gesture was
+     received. Motion answers the gesture, nothing moves by itself (see
+     docs/design.md, "Motion answers a gesture"). It sinks fast and comes
+     back more slowly: the press is the finger's, the release is ours. */
   .press-feedback {
     transition:
-      transform 0.15s ease,
-      box-shadow 0.25s ease,
-      background-color 0.25s ease;
+      transform var(--motion-mid) var(--ease-enter),
+      box-shadow var(--motion-mid) ease,
+      background-color var(--motion-mid) ease;
   }
   .press-feedback:active {
     transform: scale(0.985);
+    transition-duration: var(--motion-exit-fast);
   }
   :root.perf-lite .press-feedback:active {
     transform: none;
@@ -487,17 +659,22 @@ button,
     padding: 0.625rem 1.25rem;
     font-size: 0.9375rem;
     transition:
-      background-color 0.2s ease,
-      color 0.2s ease,
-      box-shadow 0.2s ease;
+      transform var(--motion-mid) var(--ease-enter),
+      background-color var(--motion-mid) ease,
+      color var(--motion-mid) ease,
+      box-shadow var(--motion-mid) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* A button sinks under the finger, a little more than a card does: it is
+     smaller, and the same 1.5 % would not show (see docs/design.md, "Motion
+     answers a gesture"). */
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: var(--motion-exit-fast);
   }
   .btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-  }
-  .btn:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
   }
 
   /* Small button: a command that serves a title (the place of the times)
@@ -550,8 +727,24 @@ button,
     border-radius: var(--radius-control);
     color: var(--color-text-secondary);
     transition:
-      background-color 0.2s ease,
-      color 0.2s ease;
+      transform var(--motion-mid) var(--ease-enter),
+      background-color var(--motion-mid) ease,
+      color var(--motion-mid) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.94);
+    transition-duration: var(--motion-exit-fast);
+  }
+  :root.perf-lite .btn:active:not(:disabled),
+  :root.perf-lite .icon-btn:active:not(:disabled) {
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn:active:not(:disabled),
+    .icon-btn:active:not(:disabled) {
+      transform: none;
+    }
   }
   .icon-btn:hover {
     background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
@@ -579,7 +772,7 @@ button,
     padding: 0.7rem 1rem;
     color: var(--color-text-primary);
     box-shadow: inset 0 0 0 1px var(--color-line);
-    transition: box-shadow 0.2s ease;
+    transition: box-shadow var(--motion-mid) ease;
   }
   .field::placeholder {
     color: color-mix(in srgb, var(--color-text-secondary) 70%, transparent);
@@ -600,7 +793,7 @@ button,
     gap: 0.875rem;
     padding: 0.75rem 1rem;
     text-align: start;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--motion-fast) ease;
     -webkit-tap-highlight-color: transparent;
   }
   .settings-row:active {
@@ -706,6 +899,10 @@ button,
   .modal-overlay {
     position: fixed;
     inset-inline: 0;
+    /* The veil goes on to the glass, the frame stops at what the sides keep
+       (`edge-pad`, above). */
+    border-left: var(--rail-left) solid transparent;
+    border-right: var(--rail-right) solid transparent;
     /* La fenêtre modale se pose sur ce qui est VISIBLE, et non sur la page :
        un clavier logiciel ne rétrécit pas la fenêtre, il la couvre par le bas
        (voir composables/useModalKeyboard.ts, qui pose les deux mesures). Sans
@@ -745,6 +942,40 @@ button,
     margin-block: auto;
   }
 
+  /* One way to close a window, drawn once by AppModal: the heading on a
+     line with the cross at its end, or the cross alone in the top corner of
+     a window that has its own heading. The same button and the same 18 px
+     cross everywhere; logical properties put it on the left in Hebrew. */
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .modal-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+  }
+  .modal-cross {
+    flex-shrink: 0;
+    margin-inline-end: -0.375rem;
+  }
+  .modal-panel-cross {
+    position: relative;
+  }
+  .modal-cross-corner {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline-end: 0.75rem;
+    margin-inline-end: 0;
+  }
+
   /* The bottom sheet (parcours/BottomSheet.vue): set at the foot of the
      screen, rounded at the top only, with its handle. On a large screen, it
      keeps the width of a phone, centered.
@@ -758,6 +989,8 @@ button,
   .sheet-overlay {
     position: fixed;
     inset-inline: 0;
+    border-left: var(--rail-left) solid transparent;
+    border-right: var(--rail-right) solid transparent;
     top: var(--modal-viewport-top, 0px);
     height: var(--modal-viewport-height, 100%);
     z-index: 60;
@@ -766,8 +999,8 @@ button,
     justify-content: center;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    background-color: rgb(30 26 18 / calc(0.38 * var(--sheet-veil, 1)));
-    transition: background-color 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color: rgb(var(--veil-ink) / calc(0.38 * var(--sheet-veil, 1)));
+    transition: background-color 0.4s var(--ease-sheet);
   }
   .sheet-panel {
     width: 100%;
@@ -777,7 +1010,13 @@ button,
     border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
     background-color: var(--color-surface);
     box-shadow: var(--shadow-pop);
-    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    transition: transform 0.4s var(--ease-sheet);
+  }
+  /* Every sheet shows a way out: the cross of the windows (AppModal,
+     `cross`), level with the handle, at the end of the line. */
+  .sheet-panel .modal-cross-corner {
+    top: 0.375rem;
+    inset-inline-end: 0.5rem;
   }
   /* A sheet taller than the screen opens at half height: the veil scrolls,
      and the sheet swiped up unfolds (BottomSheet, `tall`). Aligned at the
@@ -802,7 +1041,7 @@ button,
      travels one screen, not its whole height: it would cross it too fast. */
   .sheet-modal-enter-from,
   .sheet-modal-leave-to {
-    background-color: rgb(30 26 18 / 0);
+    background-color: rgb(var(--veil-ink) / 0);
   }
   .sheet-modal-enter-from .sheet-panel,
   .sheet-modal-leave-to .sheet-panel {
@@ -816,6 +1055,115 @@ button,
     .sheet-panel {
       transition: none;
     }
+  }
+}
+
+/* The size of the reading text (A− / A+, the pinch, the quick settings) is
+   a number the browser can animate: declared as one, it goes from a size to
+   the next in one continuous move instead of a jump, and every `font-size`
+   computed from it follows. A browser that does not know `@property` keeps
+   the jump. `.reading-scaled` is on the elements that set the text's size;
+   the forms of the page (the daf, the Sefer Torah) keep theirs: their lines
+   are measured for one size. */
+@property --reading-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+/* A plain `ease`: the text grows in place, it has no path to arrive by, and
+   `--ease-enter` would do most of the change in its first frames, which
+   reads as the jump this is here to remove. */
+.reading-scaled {
+  transition: --reading-scale var(--motion-slow) ease;
+}
+/* Lite mode, and a long text in a browser that cannot leave its far blocks
+   out of the layout while the size moves (readingPlace.ts): at once. */
+:root.perf-lite .reading-scaled,
+:root.reading-size-instant .reading-scaled {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-scaled {
+    transition: none;
+  }
+}
+
+/* A loading placeholder that knows how to wait. For the first 160 ms it
+   shows nothing: a page that loads fast never flashes gray shapes. Then it
+   fades in over 250 ms and breathes until the content takes its place. It
+   replaces `animate-pulse` on what stands for content still to come. With
+   reduced motion or on a small machine, the shapes are simply there. */
+.skeleton {
+  animation:
+    skeleton-in 250ms var(--ease-enter) 160ms backwards,
+    skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 410ms infinite;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+:root.perf-lite .skeleton {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* A line that is struck while you watch: the stroke runs across the words
+   from where the reading starts, instead of appearing at once. It is drawn
+   by a pseudo-element (a `text-decoration` cannot be drawn progressively),
+   so it holds on one line of text only: the row truncates. Already struck
+   when the list opens, the line is simply there; a transition only plays on
+   a change. The line fades back faster than it came (docs/design.md, "Three
+   speeds, and a shorter way out"). */
+.strike-drawn {
+  position: relative;
+}
+.strike-drawn::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 54%;
+  width: 0;
+  height: 1px;
+  background-color: currentColor;
+  opacity: 0;
+  transition:
+    width var(--motion-exit-mid) var(--ease-exit),
+    opacity var(--motion-exit-mid) ease;
+}
+.strike-drawn.is-struck::after {
+  width: 100%;
+  opacity: 0.55;
+  transition:
+    width var(--motion-slow) var(--ease-enter) 120ms,
+    opacity var(--motion-fast) ease 120ms;
+}
+:root.perf-lite .strike-drawn::after {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strike-drawn::after {
+    transition: none;
+  }
+}
+
+/* A check that draws itself, stroke by stroke, on a path of `pathLength="1"`
+   with `stroke-dasharray: 1` (CheckMark, ReadSlider). */
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -1120,4 +1468,21 @@ button,
 .reading-page .reading-nav a {
   color: var(--color-primary);
   font-weight: 600;
+}
+
+/* A book opens from its cover, and folds back into it (router/bookOpening).
+   The two pages are pictures the browser holds for the time of the move:
+   its own cross-fade is cut, the script draws the journey (the page that
+   comes grows out of the cover; the page that leaves folds into it, above
+   the shelf). The class is only there for the time of the move. */
+html.book-opening::view-transition-old(root),
+html.book-opening::view-transition-new(root),
+html.book-closing::view-transition-old(root),
+html.book-closing::view-transition-new(root),
+html.book-opening::view-transition-old(book-open) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.book-closing::view-transition-old(root) {
+  z-index: 1;
 }

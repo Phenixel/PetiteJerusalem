@@ -21,7 +21,7 @@ async function buildApp(): Promise<Express> {
     { PjOAuthProvider },
     { firestoreStore },
     { firestoreSupportReplies, firestoreSupportSource },
-    { isOwner, ownerVerdict },
+    { isOwner, ownerVerdict, refreshSurvivesLookupError },
   ] = await Promise.all([
     import("firebase-admin/firestore"),
     import("firebase-admin/auth"),
@@ -57,14 +57,24 @@ async function buildApp(): Promise<Express> {
         return verdict;
       },
       async isStillOwner(uid) {
+        let user;
         try {
-          return isOwner(await auth.getUser(uid));
+          user = await auth.getUser(uid);
         } catch (error) {
-          // Fails closed. Logged, because a missing permission on the Auth
-          // API would otherwise look like a lost owner.
-          console.error("mcp owner check: account lookup failed", authErrorCode(error));
-          return false;
+          // A lookup the Auth API refuses (no IAM role for it) says nothing
+          // about the account: the refresh goes on. Only "no such account"
+          // refuses (owner.ts).
+          const code = authErrorCode(error);
+          const keep = refreshSurvivesLookupError(code);
+          console.warn(
+            keep
+              ? "mcp owner check: account lookup failed, refresh kept"
+              : "mcp owner check: account gone, refresh refused",
+            code,
+          );
+          return keep;
         }
+        return isOwner(user);
       },
     },
   });

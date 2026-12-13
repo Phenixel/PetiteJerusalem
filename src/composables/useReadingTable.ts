@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from "vue";
 import type { Router } from "vue-router";
 import { markReadingEntry } from "../services/readingEntry";
+import { onDesk } from "./useStudyDesk";
 
 /**
  * La table d'étude : les textes qu'on a mis de côté pour y revenir, comme
@@ -15,8 +16,8 @@ import { markReadingEntry } from "../services/readingEntry";
  *
  * L'état vit ici, hors des composants : la barre, le panneau de la table, le
  * lecteur et le routeur (qui ne remet pas en haut un texte qu'on rouvre) le
- * partagent. Rien d'autre que Vue n'est importé : la barre est montée sur
- * toutes les pages et ce module fait partie du chargement initial.
+ * partagent. Rien de lourd n'est importé : la barre est montée sur toutes
+ * les pages et ce module fait partie du chargement initial.
  *
  * Sur l'appareil seulement (localStorage) : la table est celle d'une séance
  * d'étude, elle survit à un rechargement ou à une app refermée, mais ne
@@ -210,6 +211,17 @@ export function refreshOnTable(text: TableText | null): void {
   if (!same) placeOnTable(text);
 }
 
+/**
+ * Puts back, at the place it had, a text that `removeFromTable` has just
+ * taken off (« Annuler »). Without effect if it has come back since, or if
+ * the table has filled up meanwhile.
+ */
+export function restoreOnTable(text: TableText, index: number): void {
+  if (indexOf(text.key) !== -1 || texts.value.length >= MAX_TABLE_TEXTS) return;
+  texts.value.splice(Math.min(Math.max(index, 0), texts.value.length), 0, text);
+  save(texts.value);
+}
+
 export function removeFromTable(key: string): void {
   const index = indexOf(key);
   if (index !== -1) texts.value.splice(index, 1);
@@ -317,8 +329,17 @@ export function closeTableSheet(): void {
   sheetOpen.value = false;
 }
 
-/** La barre du bas est là dès qu'un texte est posé (voir useBottomChrome). */
-export const tableBarVisible = computed(() => texts.value.length > 0);
+/** The first words of the page a text is left at, as the table shows them. */
+export function tableExcerpt(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+/**
+ * The bar at the bottom is there as soon as a text is set aside (see
+ * useBottomChrome). Not on the study desk: the "Table" tab of its volet
+ * takes its place (useStudyDesk).
+ */
+export const tableBarVisible = computed(() => texts.value.length > 0 && !onDesk.value);
 
 export function useReadingTable() {
   return {

@@ -99,15 +99,18 @@ export function encadrementOfBook(corpus: string): Encadrement | null {
 }
 
 /**
- * Où poser les encadrements dans une liste de lectures. Le « avant » s'ouvre
- * au premier texte d'une même lecture, le « après » se ferme au dernier :
- * cinq Tehilim à la suite ne répètent pas cinq fois le Yehi ratson, qui ne se
- * dit qu'une fois pour tout ce qu'on lit.
+ * Where what is said before and after goes in a list of readings. "Before"
+ * opens at the first text of a same reading, "after" closes at the last: five
+ * Tehilim in a row do not repeat the Yehi ratson five times, said only once
+ * for everything read.
  *
- * Rendu par id d'entrée, pour que la vue n'ait rien à recalculer en boucle.
+ * Keyed by entry id, so that the view computes nothing in its loop; `keyOf`
+ * gives another key when the same text stands twice in the list (a psalm of
+ * the daily book both chosen and given by the day).
  */
 export function encadrementBounds(
   entries: TextStudyJsonEntry[],
+  keyOf: (entry: TextStudyJsonEntry, index: number) => string = (entry) => String(entry.id),
 ): Map<string, { before?: TextBlock[]; after?: TextBlock[] }> {
   const bounds = new Map<string, { before?: TextBlock[]; after?: TextBlock[] }>();
   entries.forEach((entry, i) => {
@@ -118,7 +121,7 @@ export function encadrementBounds(
     const place: { before?: TextBlock[]; after?: TextBlock[] } = {};
     if (encadrementKeyOf(entries[i - 1]) !== key) place.before = passages.before;
     if (encadrementKeyOf(entries[i + 1]) !== key) place.after = passages.after;
-    if (place.before || place.after) bounds.set(String(entry.id), place);
+    if (place.before || place.after) bounds.set(keyOf(entry, i), place);
   });
   return bounds;
 }
