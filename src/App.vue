@@ -199,6 +199,11 @@ const isMiniPlayerVisible = useMiniPlayerVisible();
 // pas re-généré (re-rasterisé, en mode canvas) à chaque aller-retour.
 const showStoneWall = computed(() => !pageRoute.value.meta.plainBackground);
 
+// A page that takes the whole screen (meta.fullPage: the bookmarks). It is
+// laid over the bars itself; here, the site's header and footer step aside,
+// and the bars fixed at the bottom, hidden under it, leave the keyboard's way.
+const fullPage = computed(() => Boolean(pageRoute.value.meta.fullPage));
+
 // Hors ligne : les pages qui dépendent du réseau (sessions, chiourim, profil…)
 // affichent un message clair au lieu d'échouer en silence. Les pages marquées
 // meta.offlineOk (bibliothèque, lecture, contenus embarqués) restent servies.
@@ -206,7 +211,7 @@ const online = useOnline();
 const showOfflineNotice = computed(() => !online.value && !pageRoute.value.meta.offlineOk);
 
 // La barre système prend la couleur et le style du fond de l'app (no-op sur le web).
-useNativeStatusBar();
+useNativeStatusBar(fullPage);
 
 // Le clavier logiciel couvre le bas de la fenêtre : les fenêtres modales se
 // posent sur ce qui reste visible, et le champ où l'on écrit y est ramené.
@@ -281,7 +286,7 @@ authService.onAuthChanged((user) => {
     >
       <StoneWallBackground v-show="showStoneWall" />
       <HolidayBackdrop v-if="showStoneWall && !isHome" />
-      <Navbar />
+      <Navbar v-if="!fullPage" />
       <!-- App native seulement : ne s'affiche que si le binaire installé est
          antérieur à la version publiée sur le store (appUpdateService). -->
       <AppUpdateBanner v-if="isNativeApp" />
@@ -303,7 +308,7 @@ authService.onAuthChanged((user) => {
       <PageSheet v-if="isNativeApp && pageSheetMounted" />
       <!-- App native : pas de footer de site ; l'essentiel (à propos, mentions
          légales…) vit en bas du profil de l'app. -->
-      <SiteFooter v-if="firstRouteReady && !isHome && !isNativeApp" />
+      <SiteFooter v-if="firstRouteReady && !isHome && !isNativeApp && !fullPage" />
       <ScrollToTop />
       <AutoScrollPill v-if="autoScrollPillMounted" />
       <ToastContainer />
@@ -322,9 +327,11 @@ authService.onAuthChanged((user) => {
         :style="{ height: `${TABLE_BAR_REM}rem` }"
         aria-hidden="true"
       ></div>
-      <GlobalAudioPlayer v-if="audioPlayerMounted" />
-      <ReadingTableBar />
-      <BottomTabBar v-if="isNativeApp" />
+      <div :inert="fullPage">
+        <GlobalAudioPlayer v-if="audioPlayerMounted" />
+        <ReadingTableBar />
+        <BottomTabBar v-if="isNativeApp" />
+      </div>
       <!-- App native : le flou en dégradé qui rend l'heure et la batterie
          lisibles quand la page défile sous elles (l'app reste bord à bord). -->
       <StatusBarScrim v-if="isNativeApp" />

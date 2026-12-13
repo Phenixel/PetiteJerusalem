@@ -303,6 +303,14 @@ class ReadingProgressService {
       .sort((a, b) => (a.section ?? 0) - (b.section ?? 0) || a.line - b.line);
   }
 
+  /**
+   * Every bookmark, of the library and of the daily reading, the latest first
+   * (the page of the bookmarks, see bookmarkShelf.ts).
+   */
+  getAllBookmarks(): Bookmark[] {
+    return this.bookmarksAll().sort((a, b) => b.at - a.at);
+  }
+
   /** Nombre de marque-pages par texte (badges de la bibliothèque). */
   getBookmarkCounts(scope: BookmarkScope = "library"): Record<string, number> {
     const counts: Record<string, number> = {};

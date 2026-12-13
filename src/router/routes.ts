@@ -43,6 +43,7 @@ const NouvelObjectifPage = () => import("../views/Parcours/NouvelObjectifPage.vu
 const ObjectifPage = () => import("../views/Parcours/ObjectifPage.vue");
 const ProgrammeReglagesPage = () => import("../views/Parcours/ProgrammeReglagesPage.vue");
 const ChneiMikraPage = () => import("../views/Library/ChneiMikraPage.vue");
+const BookmarksPage = () => import("../views/Library/BookmarksPage.vue");
 const TehilimDayPage = () => import("../views/Library/TehilimDayPage.vue");
 const ContentPage = () => import("../views/ContentPage.vue");
 const ZmanimPage = () => import("../views/Zmanim/ZmanimPage.vue");
@@ -309,6 +310,15 @@ export default [
     name: "tehilim-day",
     meta: { offlineOk: true, plainBackground: true },
     component: TehilimDayPage,
+  },
+  // The bookmarks: the books that hold one, seen by their spines, on a wheel
+  // one scrolls through. It takes the whole screen (`fullPage`, see App.vue).
+  // Static, so it comes before /bibliotheque/:corpus.
+  {
+    path: "/bibliotheque/marque-pages",
+    name: "bookmarks",
+    meta: { offlineOk: true, plainBackground: true, fullPage: true },
+    component: BookmarksPage,
   },
   // Détail d'un corpus de la bibliothèque (liste des textes) : la page
   // d'accueil de la bibliothèque ne montre que les grandes sections.

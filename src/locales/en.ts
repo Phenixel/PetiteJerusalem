@@ -3031,6 +3031,14 @@ const en: LocaleMessages = {
     searchAllPlaceholder: "Search all texts…",
     noResults: "No text matches your search.",
     sections: "{count} sections",
+    bookmarks: {
+      open: "See my bookmarks",
+      title: "My bookmarks",
+      placedOn: "Placed on {date}",
+      empty: "No bookmark yet",
+      emptyHint: "In a text, touch a verse, then “Bookmark”: the book will come and lie here.",
+      browse: "Open the library",
+    },
     halakhaWorks: {
       choulhanAroukh: {
         name: "Shulchan Arukh",
