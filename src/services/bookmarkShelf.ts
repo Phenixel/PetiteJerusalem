@@ -1,5 +1,5 @@
 import type { TextStudyJsonEntry } from "../models/models";
-import { corpusOf, hubPath, isMultiSection, sectionPath, type Corpus } from "../content/etudeTexts";
+import { corpusOf, hubPath, sectionPath, type Corpus } from "../content/etudeTexts";
 import { hebrewName, latinTexteName, texteOf } from "./chiourTexte";
 import { toHebrewNumeral } from "./hebrewNumerals";
 import { readingProgressService, type Bookmark } from "./readingProgressService";
@@ -31,8 +31,7 @@ function shelved(bookmark: Bookmark): ShelvedBookmark | null {
   const corpus = entry ? corpusOf(entry) : undefined;
   if (!entry || !corpus) return null;
   const { section, line } = bookmark;
-  const path =
-    section !== null && isMultiSection(entry) ? sectionPath(entry, section) : hubPath(entry);
+  const path = section === null ? hubPath(entry) : sectionPath(entry, section);
   return {
     id: bookmark.id,
     entry,

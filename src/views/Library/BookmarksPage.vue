@@ -25,9 +25,11 @@ import { useI18n } from "vue-i18n";
 import { localeMessagesReady } from "../../i18n";
 import { SITE_URL } from "../../config/site";
 import { isNativeApp } from "../../composables/useNativeApp";
+import { PINNABLE_SECTIONS } from "../../composables/useHomePinned";
 import { useTextLabels } from "../../composables/useTextLabels";
 import { analyticsService } from "../../services/analyticsService";
 import { bookmarkShelf, spineTitle, type ShelvedBookmark } from "../../services/bookmarkShelf";
+import { dateTimeFormat } from "../../services/intlCache";
 import { readingProgressService } from "../../services/readingProgressService";
 import { pageTitle, seoService } from "../../services/seoService";
 import AppIcon from "../../components/icons/AppIcon.vue";
@@ -47,14 +49,11 @@ const focused = ref(0);
 const startId = router.options.history.state.forward ? lastOpened : null;
 lastOpened = null;
 
-const SHELF_NAMES: Record<string, string> = {
-  tehilim: "study.types.tehilim",
-  michna: "study.types.mishna",
-  talmud: "study.types.talmud",
-  tanakh: "study.types.tanakh",
-  moussar: "study.types.moussar",
-  halakha: "study.types.halakha",
-};
+/** The name of a corpus, as the library and the home page write it. */
+function shelfName(corpus: string): string {
+  const section = PINNABLE_SECTIONS.find((known) => known.corpus === corpus);
+  return section ? t(section.labelKey) : "";
+}
 
 /**
  * Where the bookmark is, as far as it can be told without loading the text:
@@ -81,21 +80,19 @@ function placeOf({ corpus, section, line, label }: ShelvedBookmark): string {
 }
 
 const dateOf = (at: number): string =>
-  new Intl.DateTimeFormat(locale.value, { day: "numeric", month: "long", year: "numeric" }).format(
-    at,
-  );
+  dateTimeFormat(locale.value, { day: "numeric", month: "long", year: "numeric" }).format(at);
 
 const books = computed<WheelBook[]>(() =>
   shelf.value.map((book) => {
     const title = spineTitle(book.entry, locale.value);
-    const shelfName = SHELF_NAMES[book.corpus] ? t(SHELF_NAMES[book.corpus]) : "";
+    const shelf = shelfName(book.corpus);
     return {
       id: book.id,
       to: book.to,
       title,
-      shelf: shelfName,
+      shelf,
       corpus: book.corpus,
-      ariaLabel: [title, shelfName, placeOf(book)].filter(Boolean).join(", "),
+      ariaLabel: [title, shelf, placeOf(book)].filter(Boolean).join(", "),
     };
   }),
 );
