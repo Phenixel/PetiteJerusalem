@@ -8,12 +8,16 @@ import { readingProgressService, type Bookmark } from "./readingProgressService"
  * The bookmarks as books: what the bookmarks page shows of each one, and the
  * address that opens it at its verse.
  *
- * A bookmark of the daily reading is there too, and opens the same verse in
- * the library: the daily page changes from one day to the next, and the verse
- * may no longer be on it. A verse marked on both sides is one book.
+ * Only the library's bookmarks. Those of the daily reading stay on the daily
+ * page: shown here, they opened in the library reader, which neither shows
+ * nor removes them, and their daily page had often moved on to other texts.
+ * They could no longer be taken away (docs/design.md, "Your bookmarks, a
+ * wheel of books").
  */
 export interface ShelvedBookmark {
   id: string;
+  /** The bookmark as it is stored, to remove it and to put it back. */
+  bookmark: Bookmark;
   entry: TextStudyJsonEntry;
   corpus: Corpus;
   /** Index of the section (chapter, siman), null for a text in one piece. */
@@ -34,6 +38,7 @@ function shelved(bookmark: Bookmark): ShelvedBookmark | null {
   const path = section === null ? hubPath(entry) : sectionPath(entry, section);
   return {
     id: bookmark.id,
+    bookmark,
     entry,
     corpus,
     section,
@@ -44,19 +49,13 @@ function shelved(bookmark: Bookmark): ShelvedBookmark | null {
   };
 }
 
-/** The books that hold a bookmark, the latest placed first. */
+/** The books that hold a bookmark of the library, the latest placed first. */
 export function bookmarkShelf(): ShelvedBookmark[] {
-  const places = new Set<string>();
-  const books: ShelvedBookmark[] = [];
-  for (const bookmark of readingProgressService.getAllBookmarks()) {
-    const book = shelved(bookmark);
-    if (!book) continue;
-    const place = `${book.to.path}#${book.line}`;
-    if (places.has(place)) continue;
-    places.add(place);
-    books.push(book);
-  }
-  return books;
+  return readingProgressService
+    .getAllBookmarks()
+    .filter((bookmark) => (bookmark.scope ?? "library") === "library")
+    .map(shelved)
+    .filter((book): book is ShelvedBookmark => book !== null);
 }
 
 /** The title of a book on its spine, in the reader's alphabet. */

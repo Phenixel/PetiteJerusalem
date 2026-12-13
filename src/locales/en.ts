@@ -3057,6 +3057,9 @@ const en: LocaleMessages = {
       empty: "No bookmark yet",
       emptyHint: "In a text, touch a verse, then “Bookmark”: the book will come and lie here.",
       browse: "Open the library",
+      remove: "Remove",
+      openAt: "Open here",
+      previewFailed: "The passage could not be loaded.",
     },
     halakhaWorks: {
       choulhanAroukh: {

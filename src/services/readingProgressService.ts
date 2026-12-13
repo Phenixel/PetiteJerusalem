@@ -363,6 +363,21 @@ class ReadingProgressService {
     return !exists;
   }
 
+  /**
+   * Puts back a bookmark just removed (« Annuler » on the bookmarks page),
+   * and nothing else: unlike `toggleBookmark`, the other bookmarks of its
+   * book stay. It is dated now, so that the removal's tombstone, already on
+   * its way to the account, does not take it away again at the next merge.
+   */
+  restoreBookmark(bookmark: Bookmark): void {
+    const all = [
+      { ...bookmark, at: Date.now() },
+      ...this.bookmarksAll().filter((b) => b.id !== bookmark.id),
+    ].slice(0, MAX_BOOKMARKS);
+    writeJson(BOOKMARKS_KEY, all);
+    void this.pushToCloud();
+  }
+
   // ---- Synchronisation cloud ----
 
   private scheduleCloudSave(): void {
