@@ -30,7 +30,6 @@ const hands = computed(() => {
   <svg
     class="sky-clock"
     :class="{ 'is-close': close }"
-    :data-phase="phase"
     :style="hands"
     :width="size"
     :height="size"
@@ -43,22 +42,23 @@ const hands = computed(() => {
     aria-hidden="true"
   >
     <g class="dial">
-      <g class="sky" :class="{ 'is-now': phase === 'sunrise' }">
-        <circle cx="12" cy="12" r="7" />
-        <path
-          d="M12 1.8 12 0.4M19.21 4.79 20.2 3.8M4.79 4.79 3.8 3.8M22.2 12 23.6 12M1.8 12 0.4 12M3 22.4h18"
-        />
-      </g>
-      <g class="sky" :class="{ 'is-now': phase === 'day' }">
-        <circle cx="12" cy="12" r="7" />
-        <path
-          d="M22.2 12 23.6 12M19.21 19.21 20.2 20.2M12 22.2 12 23.6M4.79 19.21 3.8 20.2M1.8 12 0.4 12M4.79 4.79 3.8 3.8M12 1.8 12 0.4M19.21 4.79 20.2 3.8"
-        />
-      </g>
-      <g class="sky" :class="{ 'is-now': phase === 'sunset' }">
-        <circle cx="12" cy="12" r="7" />
-        <path d="M1.5 18.8h4M18.5 18.8h4M7 22.6h10" />
-      </g>
+      <!-- The sun, the rim of the clock: at night the crescent takes its place. -->
+      <circle class="sky" :class="{ 'is-now': phase !== 'night' }" cx="12" cy="12" r="7" />
+      <path
+        class="sky"
+        :class="{ 'is-now': phase === 'sunrise' }"
+        d="M12 1.8 12 0.4M19.21 4.79 20.2 3.8M4.79 4.79 3.8 3.8M22.2 12 23.6 12M1.8 12 0.4 12M3 22.4h18"
+      />
+      <path
+        class="sky"
+        :class="{ 'is-now': phase === 'day' }"
+        d="M22.2 12 23.6 12M19.21 19.21 20.2 20.2M12 22.2 12 23.6M4.79 19.21 3.8 20.2M1.8 12 0.4 12M4.79 4.79 3.8 3.8M12 1.8 12 0.4M19.21 4.79 20.2 3.8"
+      />
+      <path
+        class="sky"
+        :class="{ 'is-now': phase === 'sunset' }"
+        d="M1.5 18.8h4M18.5 18.8h4M7 22.6h10"
+      />
       <g class="sky" :class="{ 'is-now': phase === 'night' }">
         <path
           d="M15.5 2.6a10 10 0 1 0 6 13 8.2 8.2 0 1 1-6-13z"

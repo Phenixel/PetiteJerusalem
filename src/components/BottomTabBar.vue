@@ -16,6 +16,7 @@ import { isSectionPath } from "../content/seoLocales";
 import { SIDOUR_PATH, STUDY_PATH, isSidourPath, isStudyPath } from "../config/navSections";
 import { HUMP_HEIGHT, HUMP_WIDTH, humpPoints } from "../composables/tabBarHump";
 import { useSideRail } from "../composables/useSideRail";
+import { prefersReducedMotion } from "../composables/useMotion";
 import { useNow } from "../composables/useNow";
 import { useZmanimLocation } from "../composables/useZmanimLocation";
 import { skyPhaseAt } from "../services/skyPhase";
@@ -179,8 +180,7 @@ function onTabClick(tab: Tab) {
     touched.value = tab.to;
     return;
   }
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
 // The times behave as an overlay (see App.vue): the round button opens them
@@ -265,7 +265,7 @@ function toggleZmanim(event: MouseEvent) {
           @click="onTabClick(tab)"
         >
           <span class="tab-icon">
-            <TabIcon :name="tab.icon" :open="isLit(tab)" :beat="beats[tab.to]" :size="24" />
+            <TabIcon :name="tab.icon" :open="isLit(tab)" :beat="beats[tab.to]" />
             <span
               v-if="tab.to === '/profile' && supportUnread > 0"
               class="tab-badge"

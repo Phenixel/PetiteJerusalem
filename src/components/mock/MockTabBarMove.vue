@@ -244,30 +244,43 @@ const MORNING = new Date(2026, 0, 1, 10, 10);
   white-space: nowrap;
 }
 
+/* What each tab is on the home page, then in Étude: lit or not, its name
+   shown and its icon raised (1) or not (0). */
 .tab-home {
-  animation: tab-home 8s ease-in-out infinite;
+  --color-at-home: var(--color-primary);
+  --color-in-study: var(--color-text-secondary);
 }
 
 .tab-study {
-  animation: tab-study 8s ease-in-out infinite;
+  --color-at-home: var(--color-text-secondary);
+  --color-in-study: var(--color-primary);
+  --at-home: 0;
+  --in-study: 1;
 }
 
-/* The name of the open tab, and the icon that makes room for it. */
+.tab-home,
+.scroll-closed {
+  --at-home: 1;
+  --in-study: 0;
+}
+
+.tab-home,
+.tab-study {
+  animation: tab-lit 8s ease-in-out infinite;
+}
+
 .tab-name {
   line-height: 1;
 }
 
-.tab-home .tab-name {
-  animation: shown-at-home 8s ease-in-out infinite;
-}
-
-.tab-study .tab-name,
+.tab-name,
+.scroll-closed,
 .scroll-open {
-  animation: shown-in-study 8s ease-in-out infinite;
+  animation: tab-shown 8s ease-in-out infinite;
 }
 
-.scroll-closed {
-  animation: shown-at-home 8s ease-in-out infinite;
+.tab-icon {
+  animation: tab-icon-rises 8s ease-in-out infinite;
 }
 
 .scroll {
@@ -276,14 +289,6 @@ const MORNING = new Date(2026, 0, 1, 10, 10);
 
 .scroll > * {
   grid-area: 1 / 1;
-}
-
-.tab-home .tab-icon {
-  animation: icon-up-at-home 8s ease-in-out infinite;
-}
-
-.tab-study .tab-icon {
-  animation: icon-up-in-study 8s ease-in-out infinite;
 }
 
 .clock {
@@ -397,87 +402,39 @@ const MORNING = new Date(2026, 0, 1, 10, 10);
   }
 }
 
-@keyframes tab-home {
+@keyframes tab-lit {
   0%,
-  14% {
-    color: var(--color-primary);
-  }
-  16%,
-  92% {
-    color: var(--color-text-secondary);
-  }
+  14%,
   100% {
-    color: var(--color-primary);
-  }
-}
-
-@keyframes tab-study {
-  0%,
-  14% {
-    color: var(--color-text-secondary);
-  }
-  16%,
-  92% {
-    color: var(--color-primary);
-  }
-  100% {
-    color: var(--color-text-secondary);
-  }
-}
-
-@keyframes shown-at-home {
-  0%,
-  14% {
-    opacity: 1;
+    color: var(--color-at-home);
   }
   17%,
   92% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
+    color: var(--color-in-study);
   }
 }
 
-@keyframes shown-in-study {
+@keyframes tab-shown {
   0%,
-  14% {
-    opacity: 0;
+  14%,
+  100% {
+    opacity: var(--at-home);
   }
   17%,
   92% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
+    opacity: var(--in-study);
   }
 }
 
-@keyframes icon-up-at-home {
+@keyframes tab-icon-rises {
   0%,
-  14% {
-    transform: none;
+  14%,
+  100% {
+    transform: translateY(calc((1 - var(--at-home)) * 0.26rem));
   }
   17%,
   92% {
-    transform: translateY(0.26rem);
-  }
-  100% {
-    transform: none;
-  }
-}
-
-@keyframes icon-up-in-study {
-  0%,
-  14% {
-    transform: translateY(0.26rem);
-  }
-  17%,
-  92% {
-    transform: none;
-  }
-  100% {
-    transform: translateY(0.26rem);
+    transform: translateY(calc((1 - var(--in-study)) * 0.26rem));
   }
 }
 
@@ -561,12 +518,12 @@ const MORNING = new Date(2026, 0, 1, 10, 10);
   .page-home {
     opacity: 0;
   }
-  .tab-home .tab-name,
+  .tab-name,
   .scroll-closed {
-    opacity: 0;
+    opacity: var(--in-study);
   }
-  .tab-home .tab-icon {
-    transform: translateY(0.26rem);
+  .tab-icon {
+    transform: translateY(calc((1 - var(--in-study)) * 0.26rem));
   }
   .page-study,
   .view-books,
