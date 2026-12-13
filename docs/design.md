@@ -1040,8 +1040,8 @@ showy.
 
 What moves, then:
 
-- the icon of a bottom-bar tab you touch (the Sidour book tilts and
-  straightens, the Study reader sways);
+- the icon of a bottom-bar tab you touch, piece by piece (the Sidour opens,
+  the scroll of Study unrolls, see "The tab icons are drawn in pieces");
 - the pill of a page's tabs, which slides to the one touched;
 - a card or a row you press, which sinks barely under the finger
   (`.press-feedback`, `main.css`);
@@ -1188,7 +1188,7 @@ what leaves does not bounce.
 
 The tokens live in the `@theme` of `main.css`. New motion takes them; a
 duration or a curve written by hand stays where a component has tuned its
-own (the tab icons, the streak lights, the shelf), and moves to the tokens
+own (the flourish of the tab icons, the streak lights, the shelf), and moves to the tokens
 when the component is next touched. The shared pieces already use them: the
 buttons, the press of a card, the modal window, the language menu, the
 select panel. Held by `src/__tests__/motionFoundations.test.ts`.
@@ -1378,7 +1378,8 @@ the middle of a chapter has not left the chapter.
 - **It comes out of the button and goes back into it.** It grows in a
   circle from the round button (420 ms), and folds back into it when closed
   (240 ms): the way out is shorter than the way in. The button shows a
-  cross while the window is open. Without the button on screen, it slides
+  cross while the times are open, as a window or as a page: touched again,
+  it closes them. Without the button on screen, it slides
   up like a sheet.
 - **Five ways to close it, one result**: the round button, the veil, the
   back gesture, Escape, or a pull down like our sheets (it follows the
@@ -3319,7 +3320,10 @@ foundation course.
   nothing checked; the dotted spot, yet to come. What is planned or chosen
   stays **flat**: a program's week is a bar chart (`WeekBars.vue`), a habit's
   week flat boxes, like the choice of days. In the middle of a page,
-  stones said "built" for what was only a plan.
+  stones said "built" for what was only a plan. One exception, asked for by
+  the owner: the house of the home tab is built in stones for a second when
+  it is touched (see "The tab icons are drawn in pieces"). They say nothing,
+  they are the wall of the app, and they are gone when the finger is.
 - **Stones are outside the theme**, like bindings: the tint of Jerusalem
   stone, in flat colors with a mineral grain (a texture, not a gradient),
   shared by the global class `.pj-stone`. Only the mortar darkens in dark
@@ -5144,6 +5148,57 @@ chiourim, sharing, linked by their pages' tabs). As on iOS and Android, touching
 you are on scrolls it back to the top (smoothly, unless the system asks for
 fewer animations); from a sub-page, it returns to the tab's page. Held by
 `src/__tests__/bottomTabBar.test.ts`.
+
+### Only the open tab shows its name
+
+The bar shows four icons and one name, that of the page you are on: the icon
+rises to make room for it. The owner found four names under four icons
+unnecessary; the open one stays, so that a touch tells what it opened. Two
+conditions come with it:
+
+- **no two icons look alike.** Sidour and Étude were two open books; Sidour
+  is now a book with its ribbon, Étude a scroll;
+- **the names stay for screen readers**, and the help center describes the
+  icons (« le rouleau à l'Étude »), since a closed tab is not named on screen.
+
+A tab lights as soon as it is touched, before its page has loaded.
+
+### The tab icons are drawn in pieces
+
+An icon of the bar is not a block that tilts or swells: each of its pieces
+moves on its own (`icons/tab/TabIcon.vue`).
+
+| Tab | Touched | Open |
+| --- | --- | --- |
+| Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
+| Sidour | the cover turns to the right, as a Hebrew book opens, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open flat |
+| Étude | the rollers part, the parchment stretches, two lines are written | the scroll, unrolled |
+| Profil | the head nods, the shoulders follow | the figure, filled |
+| Réglages (no account) | the two knobs change sides | the knobs, changed over |
+
+- **The open state stays, the flourish passes.** The first is a set of
+  transitions, which a second touch turns around halfway; the second plays at
+  each touch, the open tab included, and lasts 1.3 s at most. The page never
+  waits for it.
+- **Transforms and opacities only**, with the spring of the home stack.
+- **Not mirrored in Hebrew**: a Hebrew book opens the same way in French.
+- With less motion asked for, or on a small machine (`perf-lite`), the open
+  state shows at once.
+
+### The round button is the sky of the hour
+
+The clock of the round button tells the time, and its dial is the sky
+(`icons/tab/SkyClockIcon.vue`): rays all around by day, a horizon under it
+from dawn until 45 minutes after sunrise, the water from 45 minutes before
+sunset until the stars come out, a crescent and a star at night
+(`services/skyPhase.ts`, held by `src/__tests__/skyPhase.test.ts`).
+
+- **The hands are the phone's time, the sky is the chosen place's**: the hands
+  must agree with the clock at the top of the screen, the sun with the times
+  the button opens.
+- **The sky changes without calling the eye**: a cross-fade, never a movement.
+- Touched, the dial turns and gives way to the cross that closes the times.
+- During a holiday it sits in the holiday's shape, a little smaller.
 
 ### The top of the app has no edge
 

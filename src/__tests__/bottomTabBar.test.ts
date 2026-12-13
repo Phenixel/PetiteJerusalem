@@ -46,8 +46,7 @@ function mount() {
   app.use(router);
   app.mount(host);
 
-  const fab = () =>
-    host.querySelector('button[aria-label="Horaires du jour"]') as HTMLButtonElement;
+  const fab = () => host.querySelector(".zmanim-fab") as HTMLButtonElement;
   const profileTab = () => host.querySelector('a[href="/profile"]') as HTMLAnchorElement;
   const link = (href: string) => host.querySelector(`a[href="${href}"]`);
   const click = async (el: Element) => {
@@ -75,6 +74,9 @@ describe("BottomTabBar", () => {
     await bar.click(bar.fab());
     expect(bar.router.currentRoute.value.path).toBe("/horaires");
     expect(bar.fab().getAttribute("aria-pressed")).toBe("true");
+    // Open, it is the cross that closes them, and says so.
+    expect(bar.fab().getAttribute("aria-label")).toBe("Fermer");
+    expect(bar.fab().querySelector(".sky-clock")!.classList).toContain("is-close");
 
     // Second appui : la surcouche se referme. (Dans l'app, l'historique
     // ramène sur la page recouverte ; ici, sans entrée derrière, l'accueil.)
@@ -195,6 +197,51 @@ describe("BottomTabBar", () => {
     expect(await lit("/bibliotheque/sidourim")).toEqual([false, true]);
     // Ailleurs, ni l'un ni l'autre.
     expect(await lit("/horaires")).toEqual([false, false]);
+  });
+
+  it("keeps the four names for screen readers, and opens only the icon of the page", async () => {
+    const bar = mount();
+    await bar.router.push("/sidour");
+    await bar.router.isReady();
+    await nextTick();
+    const tabs = ["/", "/sidour", "/bibliotheque", "/profile"].map((href) => bar.link(href)!);
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      "Accueil",
+      "Sidour",
+      "Étude",
+      "Réglages",
+    ]);
+    expect(tabs.map((tab) => tab.querySelector(".is-open") !== null)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("a touched tab opens before its page has loaded, and the address has the last word", async () => {
+    const bar = mount();
+    await bar.router.push("/sidour");
+    await bar.router.isReady();
+    let allow!: (ok: boolean) => void;
+    bar.router.beforeEach(() => new Promise<boolean>((resolve) => (allow = resolve)));
+    const lit = () =>
+      ["/sidour", "/bibliotheque"].map((href) =>
+        bar.link(href)!.classList.contains("tab-item-active"),
+      );
+    const tap = async (href: string) => {
+      (bar.link(href) as HTMLElement).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    await tap("/bibliotheque");
+    expect(bar.router.currentRoute.value.path).toBe("/sidour");
+    expect(lit()).toEqual([false, true]);
+
+    // Refused: the tab of the page we are still on is lit again.
+    allow(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(lit()).toEqual([true, false]);
   });
 
   it("l'onglet de la page où l'on est la remonte en haut, sans rien changer d'autre", async () => {

@@ -132,9 +132,9 @@ export const HELP_GUIDES: HelpGuide[] = [
           he: "ארבע לשוניות, השעון באמצע",
         },
         text: {
-          fr: "Accueil, Sidour, Étude et Profil. Le rond du milieu ouvre les horaires du jour.",
-          en: "Home, Siddur, Study and Profile. The round button in the middle opens the day's times.",
-          he: "בית, סידור, לימוד ופרופיל. הכפתור העגול שבאמצע פותח את זמני היום.",
+          fr: "La maison mène à l'accueil, le livre au Sidour, le rouleau à l'Étude, le dernier au profil. Le nom s'affiche sous l'onglet ouvert. Le rond du milieu donne l'heure et ouvre les horaires du jour.",
+          en: "The house leads home, the book to the Siddur, the scroll to Study, the last one to your profile. The name shows under the open tab. The round button in the middle tells the time and opens the day's times.",
+          he: "הבית מוביל לדף הבית, הספר לסידור, המגילה ללימוד, והאחרון לפרופיל. השם מופיע מתחת ללשונית הפתוחה. הכפתור העגול שבאמצע מראה את השעה ופותח את זמני היום.",
         },
       },
       {
