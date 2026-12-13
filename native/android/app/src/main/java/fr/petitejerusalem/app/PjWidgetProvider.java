@@ -224,6 +224,20 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /**
+     * The system font size (1 by default, more for users who enlarged it).
+     * The lines written in sp grow with it; a widget that sizes its text
+     * from its frame counts them at that size.
+     */
+    protected static float fontScale(Context context) {
+        return context.getResources().getConfiguration().fontScale;
+    }
+
+    /** A size kept between two bounds: legible, and never a poster. */
+    protected static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(value, max));
+    }
+
     /** La couleur d'une ressource, jour ou nuit selon le mode de l'appareil. */
     protected static int color(Context context, int colorId) {
         return context.getResources().getColor(colorId, context.getTheme());

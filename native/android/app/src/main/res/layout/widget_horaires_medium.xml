@@ -48,11 +48,14 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <!-- L'heure mise en avant : son nom, puis l'heure à l'accent du thème. -->
+        <!-- The featured time: its name, then the time in the accent of the
+             theme, centered in the height of the column (the provider sizes
+             the time from the frame). -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="2"
+            android:gravity="center_vertical"
             android:orientation="vertical">
 
             <TextView
@@ -74,13 +77,14 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Les horaires d'après, en colonne à droite : ils occupent la
-             largeur que le format large a en trop. -->
+        <!-- The following times, in a column on the right: they take the
+             width the wide size has to spare, centered in its height. -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="12dp"
             android:layout_weight="3"
+            android:gravity="center_vertical"
             android:orientation="vertical">
             <!-- Horaire suivant 1 : son libellé à gauche, son heure à droite. -->
             <LinearLayout

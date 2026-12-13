@@ -110,11 +110,30 @@ the bottom. Since Android 12 the launcher also lists the exact sizes it may
 show the widget at (`OPTION_APPWIDGET_SIZES`): a provider that answers
 `responsive()` gets one rendering per size, gathered in a single
 `RemoteViews(Map<SizeF, RemoteViews>)`, and the launcher picks the one that
-matches without asking again. The Kriat Chéma widget is the first to use it:
-its times are sized in dp from the height and the width of the frame
-(`ShemaWidgetProvider.timeSizeDp`), and what is left over is shared above
-and below them (`pj_shema_body`, in `center_vertical`). Before Android 12 it
-keeps the single size, and the templates' own text sizes.
+matches without asking again. Four widgets use it, each filling the height
+in its own way:
+
+- **Kriat Chéma**: its two times are sized in dp from the height and the
+  width of the frame (`ShemaWidgetProvider.timeSizeDp`), and what is left
+  over is shared above and below them (`pj_shema_body`).
+- **Essential times**: the four rows share the height evenly (each weighs 1
+  in `pj_essentials_body`), the times grow with it, and a label goes onto
+  two lines once the row has the room (`EssentialsWidgetProvider.fit`). The
+  labels keep their size: grown, they would be cut before the opinion they
+  name ("Fin du Chéma (Gaon de Vilna)").
+- **Times**: in the small size, as many following times as the height holds
+  (one to three), then the next time takes what is left, up to 48dp; in the
+  wide one, the next time grows with its column, and both columns are
+  centered in the height (`HorairesWidgetProvider.fit`).
+- **Next time** (shortcut): the time is sized from the tile
+  (`ZmanimShortcutWidgetProvider.timeSizeDp`).
+
+Every computed size has the template's own as its floor, and counts the
+lines written in sp at the system font size (`fontScale`). Before Android
+12 the widgets keep the single size, and the templates' sizes. The
+"Daily reading" widget is already centered in its height, and the books,
+the shelf and the ring are bitmaps stretched to the frame: they need none
+of this.
 
 The lock screen, for its part, remains specific to iOS: Android does not
 open it to third-party apps.

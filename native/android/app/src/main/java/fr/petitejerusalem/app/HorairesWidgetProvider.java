@@ -7,6 +7,7 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.List;
@@ -27,6 +28,11 @@ import java.util.List;
  * occupent la place que le prochain laisse libre, plutôt que de la laisser
  * vide : dessous en petit format, à côté dès quatre colonnes, comme le
  * .systemMedium d'iOS.
+ *
+ * The frame's size decides the rest (`responsive`): in the small size, as
+ * many following times as the height holds (one to three), then the main
+ * time takes what is left, up to 48dp; in the wide one, the main time grows
+ * with the height of its column.
  */
 public class HorairesWidgetProvider extends PjWidgetProvider {
 
@@ -61,6 +67,51 @@ public class HorairesWidgetProvider extends PjWidgetProvider {
         return "https://petite-jerusalem.fr/horaires";
     }
 
+    /** The main time's size in the templates, 30sp and 34sp, used as floors. */
+    private static final float SMALL_TIME_DP = 30;
+    private static final float WIDE_TIME_DP = 34;
+
+    @Override
+    protected boolean responsive() {
+        return true;
+    }
+
+    /**
+     * The layout of a frame: how many following times it shows, and the size
+     * of the main time in dp (0: the template's own size).
+     */
+    static final class Fit {
+        final int following;
+        final float timeDp;
+
+        Fit(int following, float timeDp) {
+            this.following = following;
+            this.timeDp = timeDp;
+        }
+    }
+
+    static Fit fit(Size size, boolean wide, float fontScale) {
+        if (size.widthDp <= 0 || size.heightDp <= 0) return new Fit(wide ? ROWS.length : 1, 0);
+        // What every frame spends before the times: 14dp of padding on each
+        // side, the header (16sp), the label of the next time (6dp, and two
+        // 18sp lines: "Fin de la Amida (Maguen Avraham)" wraps), the paracha
+        // and the ta'hanoun at the bottom (7dp, two 15sp lines).
+        float fixed = 28 + 6 + 7 + (16 + 36 + 30) * fontScale;
+        float room = size.heightDp - fixed;
+        // A time's line, with its font padding, is about 1.35 times its size.
+        if (wide) {
+            // The left column, two fifths of the width beside a 12dp gap.
+            float byWidth = (size.widthDp - 28 - 12) * 2 / 5f / 3.1f;
+            return new Fit(ROWS.length, clamp(Math.min(room / 1.35f, byWidth), WIDE_TIME_DP, 60));
+        }
+        // A following time: a 16sp line and 4dp above it.
+        float row = 16 * fontScale + 4;
+        int following = (int) clamp((float) Math.floor((room - SMALL_TIME_DP * 1.35f) / row), 1, ROWS.length);
+        float byHeight = (room - following * row) / 1.35f;
+        float byWidth = (size.widthDp - 28) / 3.1f;
+        return new Fit(following, clamp(Math.min(byHeight, byWidth), SMALL_TIME_DP, 48));
+    }
+
     @Override
     protected Rendered render(Context context, Size size) {
         int layout = size.isWide() ? R.layout.widget_horaires_medium : R.layout.widget_horaires;
@@ -89,9 +140,13 @@ public class HorairesWidgetProvider extends PjWidgetProvider {
         views.setTextViewText(R.id.pj_horaires_label, next.label);
         views.setTextViewText(R.id.pj_horaires_time, next.time);
         views.setTextColor(R.id.pj_horaires_time, parseAccent(payload.accent));
-        // Le petit format n'a la hauteur que d'un horaire de plus ; le large a
-        // la largeur d'une colonne de trois.
-        showFollowing(views, payload.following(now, size.isWide() ? ROWS.length : 1));
+        // The small size shows the following times its height holds, below
+        // the next one; the wide one has a column of three beside it.
+        Fit fit = fit(size, size.isWide(), fontScale(context));
+        if (fit.timeDp > 0) {
+            views.setTextViewTextSize(R.id.pj_horaires_time, TypedValue.COMPLEX_UNIT_DIP, fit.timeDp);
+        }
+        showFollowing(views, payload.following(now, fit.following));
         return new Rendered(views, payload.refreshAt(now));
     }
 

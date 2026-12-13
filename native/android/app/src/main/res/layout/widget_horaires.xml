@@ -60,12 +60,12 @@
         android:textSize="30sp"
         android:textStyle="bold" />
 
-    <!-- Les horaires d'après, posés dans la place que le prochain laisse libre
-         (poids 1, alignés en bas) : la hauteur du widget se remplit au lieu de
-         finir sur du vide. Widget trop court : la zone tombe à zéro et les
-         lignes disparaissent d'elles-mêmes. Le petit format n'en montre qu'un,
-         les deux autres lignes existent pour que les deux gabarits portent les
-         mêmes identifiants. -->
+    <!-- The following times, set in the room the next one leaves (weight 1,
+         aligned at the bottom): the height of the widget fills up instead of
+         ending on empty space. The provider shows as many of them as the
+         height holds, from one to three, and sizes the time above with what
+         is left (HorairesWidgetProvider.fit). Widget too short: the area
+         drops to zero and the rows disappear on their own. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
