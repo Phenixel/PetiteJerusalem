@@ -47,6 +47,13 @@ const SLOP = 10;
 const RADIUS = 92;
 /** How close to a setting the finger must be to choose it. */
 const REACH = 36;
+/**
+ * The name of a setting leans away from the button: a little for the one
+ * level with it, more for the one above, never upright (it must stay easy
+ * to read).
+ */
+const TILT_BASE = 14;
+const TILT_SPAN = 44;
 
 const open = ref(false);
 /** The setting under the finger, or -1. */
@@ -64,6 +71,8 @@ const places = computed(() => {
     return {
       x: Math.round(Math.cos(angle) * RADIUS) * origin.value.side,
       y: -Math.round(Math.sin(angle) * RADIUS),
+      // Away from the button, so on the side the finger does not cover.
+      tilt: Math.round(TILT_BASE + (angle / (Math.PI / 2)) * TILT_SPAN) * -origin.value.side,
     };
   });
 });
@@ -192,8 +201,6 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(hide);
-
-const label = computed(() => props.settings[active.value]?.label ?? "");
 </script>
 
 <template>
@@ -202,13 +209,11 @@ const label = computed(() => props.settings[active.value]?.label ?? "");
       <div
         v-if="open"
         class="quick-settings"
+        :class="{ 'opens-right': origin.side === 1 }"
         aria-hidden="true"
         :style="{ '--qx': `${origin.x}px`, '--qy': `${origin.y}px` }"
       >
         <div class="quick-veil"></div>
-        <div class="quick-label" :class="{ 'is-shown': label }">
-          <span>{{ label }}</span>
-        </div>
         <span
           v-for="(setting, index) in settings"
           :key="setting.id"
@@ -222,9 +227,13 @@ const label = computed(() => props.settings[active.value]?.label ?? "");
           :style="{
             '--x': `${places[index].x}px`,
             '--y': `${places[index].y}px`,
+            '--tilt': `${places[index].tilt}deg`,
             '--d': `${index * 35}ms`,
           }"
         >
+          <!-- Its name comes out from behind the icon the moment the finger
+               is on it, leaning away from the button. -->
+          <span class="quick-label">{{ setting.label }}</span>
           <span class="quick-disc">
             <AppIcon v-if="setting.icon" :name="setting.icon" :size="20" />
             <span v-else class="quick-glyph">{{ setting.glyph }}</span>
@@ -279,7 +288,11 @@ const label = computed(() => props.settings[active.value]?.label ?? "");
     transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d),
     opacity var(--motion-fast) ease var(--d);
 }
+.quick-item.is-active {
+  z-index: 1;
+}
 .quick-disc {
+  position: relative;
   display: flex;
   width: 100%;
   height: 100%;
@@ -332,31 +345,48 @@ const label = computed(() => props.settings[active.value]?.label ?? "");
   opacity: 0;
 }
 
-/* The name of the setting under the finger, above the fan. */
+/* The name of a setting, behind its icon: it is held by the icon's center
+   and leans away from the button (`--tilt`), so the finger, which comes
+   from the button, never covers it. Tucked under the disc until the finger
+   is on the setting, then out at once, with the small bounce. */
 .quick-label {
   position: absolute;
-  inset-inline: 0;
-  top: calc(var(--qy) - 11.5rem);
+  top: calc(50% - 1rem);
+  right: 50%;
   display: flex;
-  justify-content: center;
-  opacity: 0;
-  transform: translateY(0.375rem);
-  transition:
-    opacity var(--motion-fast) ease,
-    transform var(--motion-mid) var(--ease-enter);
-}
-.quick-label.is-shown {
-  opacity: 1;
-  transform: none;
-}
-.quick-label span {
-  padding: 0.5rem 0.875rem;
+  height: 2rem;
+  align-items: center;
+  padding-inline: 0.875rem;
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-pop);
   color: var(--color-text-primary);
   font-size: 0.875rem;
   font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform-origin: 100% 50%;
+  transform: rotate(var(--tilt)) translateX(-0.75rem) scale(0.85);
+  transition:
+    opacity var(--motion-exit-fast) ease,
+    transform var(--motion-exit-mid) var(--ease-exit);
+}
+.is-active .quick-label {
+  opacity: 1;
+  transform: rotate(var(--tilt)) translateX(-2.5rem);
+  transition:
+    opacity var(--motion-fast) ease,
+    transform var(--motion-mid) var(--ease-bounce);
+}
+/* The fan opened toward the right (the button is on the left): mirrored. */
+.opens-right .quick-label {
+  right: auto;
+  left: 50%;
+  transform-origin: 0 50%;
+  transform: rotate(var(--tilt)) translateX(0.75rem) scale(0.85);
+}
+.opens-right .is-active .quick-label {
+  transform: rotate(var(--tilt)) translateX(2.5rem);
 }
 .quick-settings-leave-active .quick-label {
   opacity: 0;

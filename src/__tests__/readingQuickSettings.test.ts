@@ -99,7 +99,15 @@ describe("the quick settings under the finger", () => {
     pointer("pointermove", 215, 602);
     await nextTick();
     expect(items()[0].classList.contains("is-active")).toBe(true);
-    expect(document.querySelector(".quick-label")?.textContent).toContain("Fond sombre");
+    // Its name is on the setting itself, behind the icon, leaning away from
+    // the button: a little for the one level with it, more for the one above.
+    expect(items()[0].querySelector(".quick-label")?.textContent).toBe("Fond sombre");
+    expect(items().map((el) => (el as HTMLElement).style.getPropertyValue("--tilt"))).toEqual([
+      "14deg",
+      "29deg",
+      "43deg",
+      "58deg",
+    ]);
     expect(haptic).toHaveBeenCalledWith("tick");
     pointer("pointerup", 215, 602);
     button.click();

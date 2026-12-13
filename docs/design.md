@@ -1365,8 +1365,12 @@ before (`ReadingQuickSettings.vue`).
   itself offers: its translation, else its phonetic, else a smaller text.
   More than four and the finger hides them or has to search.
 - **Each one says what letting go will do**: the icon is the target (a moon
-  when the background is light), and its name appears above the fan while
-  the finger is on it ("Fond sombre", "Arrêter le défilement").
+  when the background is light), and its name comes out from behind the
+  icon the moment the finger is on it ("Fond sombre", "Arrêter le
+  défilement"). The name is held by the icon and leans away from the button
+  (from 14° for the setting level with the button to 58° for the one above
+  it): it is read where the eye already is, and the finger, which comes
+  from the button, never covers it.
 - **They bounce.** The settings leave the button one after the other and
   land with a bounce; the one under the finger grows and takes the brand's
   fill; let go on, it bursts while the others fold back, faster and without
