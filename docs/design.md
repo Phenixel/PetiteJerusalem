@@ -5171,7 +5171,7 @@ moves on its own (`icons/tab/TabIcon.vue`).
 | Tab | Touched | Open |
 | --- | --- | --- |
 | Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
-| Sidour | the cover turns to the right, as a Hebrew book opens, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open flat |
+| Sidour | the cover turns to the left, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open flat |
 | Étude | the rollers part, the parchment stretches, two lines are written | the scroll, unrolled |
 | Profil | the head nods, the shoulders follow | the figure, filled |
 | Réglages (no account) | the two knobs change sides | the knobs, changed over |
@@ -5181,9 +5181,11 @@ moves on its own (`icons/tab/TabIcon.vue`).
   each touch, the open tab included, and lasts 1.3 s at most. The page never
   waits for it.
 - **Transforms and opacities only**, with the spring of the home stack.
-- **The Sidour is a Hebrew book**: closed, its spine is on the right and the
-  edge of its pages on the left; its cover and its leaves turn to the right.
-- **Not mirrored in Hebrew**: a Hebrew book opens the same way in French.
+- **The Sidour opens to the left**, the owner's choice: closed, its spine is
+  on the left, like the book of the home page; its cover and its leaves turn
+  from the right to the left. The lines are still written from the right.
+- **Not mirrored in Hebrew**: the same book opens the same way in every
+  language.
 - With less motion asked for, or on a small machine (`perf-lite`), the open
   state shows at once.
 

@@ -102,28 +102,26 @@ onUnmounted(() => clearTimeout(timer));
       <path class="roof" d="M2.5 11.2 10.7 3.9a2 2 0 0 1 2.6 0l8.2 7.3" />
     </template>
 
-    <!-- A Hebrew book: its spine is on the right, its cover turns to the
-         right, its lines are written from the right. Never mirrored. -->
+    <!-- Closed, its spine is on the left; its cover turns to the left. The
+         same in every language, the bar never mirrors it. -->
     <g v-else-if="name === 'sidour'" class="book">
       <g class="ribbon-place"><path class="ribbon" d="M12 18.5v4" /></g>
-      <path class="page-left" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
-      <path class="page-right tint" d="M12 3h7.5a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H12z" />
+      <path class="page-right" d="M12 3h7.5a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H12z" />
+      <path class="page-left tint" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
       <path class="line" style="--wait: 700ms" pathLength="1" d="M18.4 7.6h-3.2" />
       <path class="line" style="--wait: 760ms" pathLength="1" d="M18.4 11.4h-3.2" />
       <path class="line" style="--wait: 840ms" pathLength="1" d="M8.8 7.6H5.6" />
       <path class="line" style="--wait: 900ms" pathLength="1" d="M8.8 11.4H5.6" />
-      <!-- The leaves that follow the cover, from the left to the right. -->
-      <path class="leaf" style="--wait: 200ms" d="M12 3h7.5a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H12z" />
-      <path class="leaf" style="--wait: 350ms" d="M12 3h7.5a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H12z" />
+      <!-- The leaves that follow the cover, from the right to the left. -->
+      <path class="leaf" style="--wait: 200ms" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
+      <path class="leaf" style="--wait: 350ms" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
+      <!-- The spine on the left: the cover turns around it. -->
       <g class="cover">
         <path
           class="cover-board"
-          d="M11 3H2a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h9a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z"
+          d="M13 3h9a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
         />
-        <!-- A Hebrew book seen from the front: the spine on the right, the
-             edge of the pages on the left, beside the cover. -->
-        <path class="page-edge" d="M3.4 3H2a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h1.4z" />
-        <path d="M6.6 7.2h2.4" />
+        <path d="M15.4 3v15.5M18.6 7.2H21" />
       </g>
     </g>
 
@@ -296,24 +294,24 @@ onUnmounted(() => clearTimeout(timer));
   }
 }
 
-/* ---- Sidour: closed, the cover hides the left page, narrower than it; open,
+/* ---- Sidour: closed, the cover hides the right page, narrower than it; open,
    the two pages are centered on the spine. */
 .book {
-  transform: translateX(6px);
+  transform: translateX(-6px);
 }
 .ribbon-place {
-  transform: translateX(-7px);
+  transform: translateX(7px);
 }
 .page-left,
 .page-right,
 .cover {
   transform-origin: 12px 11px;
 }
-.page-left {
+.page-right {
   transform: scaleX(1.26);
   opacity: 0;
 }
-.page-right {
+.page-left {
   transform: scaleX(0);
   opacity: 0;
 }
@@ -324,9 +322,6 @@ onUnmounted(() => clearTimeout(timer));
 }
 .cover-board {
   fill: color-mix(in srgb, currentColor 18%, var(--color-surface));
-}
-.page-edge {
-  fill: var(--color-surface);
 }
 .ribbon {
   transform-origin: 12px 18.5px;
@@ -353,7 +348,7 @@ onUnmounted(() => clearTimeout(timer));
 .is-playing .cover {
   animation: cover-turns 0.2s ease-in both;
 }
-.is-playing .page-right {
+.is-playing .page-left {
   animation: page-falls 0.44s var(--ease-spring) 0.2s both;
 }
 .is-playing .leaf {
@@ -371,13 +366,13 @@ onUnmounted(() => clearTimeout(timer));
     opacity: 1;
   }
   100% {
-    transform: scaleX(0.03) skewY(16deg);
+    transform: scaleX(0.03) skewY(-16deg);
     opacity: 0;
   }
 }
 @keyframes page-falls {
   0% {
-    transform: scaleX(0.03) skewY(-16deg);
+    transform: scaleX(0.03) skewY(16deg);
     opacity: 0;
   }
   4% {
@@ -394,7 +389,7 @@ onUnmounted(() => clearTimeout(timer));
     opacity: 1;
   }
   50% {
-    transform: scaleX(0.03) skewY(-8deg);
+    transform: scaleX(0.03) skewY(8deg);
   }
   94% {
     transform: none;
@@ -411,16 +406,16 @@ onUnmounted(() => clearTimeout(timer));
     transform: none;
   }
   20% {
-    transform: rotate(34deg);
+    transform: rotate(-34deg);
   }
   42% {
-    transform: rotate(-24deg);
+    transform: rotate(24deg);
   }
   64% {
-    transform: rotate(13deg);
+    transform: rotate(-13deg);
   }
   82% {
-    transform: rotate(-6deg);
+    transform: rotate(6deg);
   }
 }
 
