@@ -338,8 +338,10 @@ onUnmounted(() => clearTimeout(timer));
     fill-opacity var(--motion-mid) ease,
     opacity 50ms ease;
 }
+/* Kept at its full size: on the way back, the page being opened may hold the
+   phone, and the opacities then go on without the transforms (Android). A
+   cover folded to nothing left only the ribbon on screen meanwhile. */
 .is-open .cover {
-  transform: scaleX(0);
   opacity: 0;
 }
 .is-playing .cover {
