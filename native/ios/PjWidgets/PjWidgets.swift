@@ -881,10 +881,11 @@ struct ShemaWidgetView: View {
                 Spacer(minLength: 6)
                 if family == .systemMedium {
                     // The medium size has width to spare, never height: the
-                    // two times side by side, in larger type.
+                    // two times side by side, large enough to fill the frame
+                    // rather than leave a band empty under them.
                     HStack(alignment: .top, spacing: 12) {
                         ForEach(entry.limits, id: \.self) { limit in
-                            ShemaLimitView(limit: limit, accent: accent, size: 34)
+                            ShemaLimitView(limit: limit, accent: accent, size: 44)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }

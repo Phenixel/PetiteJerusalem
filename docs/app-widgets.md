@@ -103,6 +103,19 @@ templates for this, `widget_horaires.xml` and `widget_horaires_medium.xml`,
 which carry **the same identifiers**: the provider fills them with the same
 code.
 
+The dimensions the provider receives on Android are a lower bound: one
+size, that of landscape, shorter than the portrait frame actually drawn. A
+layout built on it fills the top of the frame and leaves an empty band at
+the bottom. Since Android 12 the launcher also lists the exact sizes it may
+show the widget at (`OPTION_APPWIDGET_SIZES`): a provider that answers
+`responsive()` gets one rendering per size, gathered in a single
+`RemoteViews(Map<SizeF, RemoteViews>)`, and the launcher picks the one that
+matches without asking again. The Kriat Chéma widget is the first to use it:
+its times are sized in dp from the height and the width of the frame
+(`ShemaWidgetProvider.timeSizeDp`), and what is left over is shared above
+and below them (`pj_shema_body`, in `center_vertical`). Before Android 12 it
+keeps the single size, and the templates' own text sizes.
+
 The lock screen, for its part, remains specific to iOS: Android does not
 open it to third-party apps.
 

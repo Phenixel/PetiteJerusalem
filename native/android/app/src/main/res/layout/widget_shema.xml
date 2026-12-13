@@ -51,66 +51,80 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Magen Avraham: its name, then its time, in the accent of the theme until it passes. -->
+    <!-- The times, and the message in their place: this block takes all the
+         height the header leaves, the provider sizes the times to fill it, and
+         what is left over goes above and below them. -->
     <LinearLayout
-        android:id="@+id/pj_shema_row1"
+        android:id="@+id/pj_shema_body"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
         android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/pj_shema_row1_label"
+        <!-- Magen Avraham: its name, then its time, in the accent of the
+             theme until it passes. -->
+        <LinearLayout
+            android:id="@+id/pj_shema_row1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/pj_widget_text_secondary"
-            android:textSize="11sp" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/pj_shema_row1_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/pj_shema_row1_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/pj_widget_text_secondary"
+                android:textSize="11sp" />
 
-    <!-- Vilna Gaon, likewise. -->
-    <LinearLayout
-        android:id="@+id/pj_shema_row2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical">
+            <TextView
+                android:id="@+id/pj_shema_row1_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
-        <TextView
-            android:id="@+id/pj_shema_row2_label"
+        <!-- Vilna Gaon, likewise. -->
+        <LinearLayout
+            android:id="@+id/pj_shema_row2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/pj_widget_text_secondary"
-            android:textSize="11sp" />
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
 
+            <TextView
+                android:id="@+id/pj_shema_row2_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/pj_widget_text_secondary"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/pj_shema_row2_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Window exhausted or no payload: a message in place of the times. -->
         <TextView
-            android:id="@+id/pj_shema_row2_time"
-            android:layout_width="wrap_content"
+            android:id="@+id/pj_shema_message"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:maxLines="3"
+            android:textColor="@color/pj_widget_text"
+            android:textSize="13sp"
+            android:visibility="gone" />
     </LinearLayout>
-
-    <!-- Window exhausted or no payload: a message in place of the times. -->
-    <TextView
-        android:id="@+id/pj_shema_message"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:maxLines="3"
-        android:textColor="@color/pj_widget_text"
-        android:textSize="13sp"
-        android:visibility="gone" />
 </LinearLayout>

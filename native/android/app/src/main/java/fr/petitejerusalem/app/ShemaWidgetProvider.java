@@ -1,6 +1,7 @@
 package fr.petitejerusalem.app;
 
 import android.content.Context;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -18,12 +19,35 @@ import android.widget.RemoteViews;
  * same colors. Two templates, `widget_shema.xml` (the two times one above the
  * other) and `widget_shema_medium.xml` (side by side, from four columns), with
  * the same identifiers.
+ *
+ * The two times are the whole point of the widget, so they take the room the
+ * frame has: their size is computed from the frame's height (and width, so
+ * that "10:40" never gets cut), and what is left over is shared above and
+ * below them. The launcher gets one rendering per size it may show the
+ * widget at (`responsive`).
  */
 public class ShemaWidgetProvider extends PjWidgetProvider {
 
     private static final int[] ROWS = {R.id.pj_shema_row1, R.id.pj_shema_row2};
     private static final int[] ROW_LABELS = {R.id.pj_shema_row1_label, R.id.pj_shema_row2_label};
     private static final int[] ROW_TIMES = {R.id.pj_shema_row1_time, R.id.pj_shema_row2_time};
+
+    /** Padding of the frame, both sides together (`android:padding="12dp"`). */
+    private static final float PADDING_DP = 24;
+    /**
+     * Height of the text lines around the times, in sp at the default font
+     * size: title (13sp), Hebrew date (11sp) and an opinion's name (11sp).
+     */
+    private static final float TITLE_LINE_SP = 18;
+    private static final float SMALL_LINE_SP = 15;
+    /** Height of a time's line for 1dp of text (`includeFontPadding="false"`). */
+    private static final float TIME_LINE = 1.2f;
+    /**
+     * Width of "10:40" for 1dp of text, with room to spare so that two times
+     * side by side keep some air between them: the times are always five
+     * characters (two-digit hours, 24 h, see formatZmanTime).
+     */
+    private static final float TIME_WIDTH = 3.3f;
 
     @Override
     protected String tickAction() {
@@ -43,6 +67,40 @@ public class ShemaWidgetProvider extends PjWidgetProvider {
     @Override
     protected String clickUrl() {
         return "https://petite-jerusalem.fr/horaires";
+    }
+
+    @Override
+    protected boolean responsive() {
+        return true;
+    }
+
+    /**
+     * The size of the times, in dp, for a frame: as large as the height
+     * leaves, once the title, the date and the names have their lines, and
+     * as the width allows. 0 when the launcher gave no size: the template's
+     * own size then stays.
+     */
+    static float timeSizeDp(Size size, boolean wide, float fontScale) {
+        if (size.widthDp <= 0 || size.heightDp <= 0) return 0;
+        // The lines in sp grow with the system font size; the times, sized
+        // in dp, are what gives way.
+        float header = (TITLE_LINE_SP + SMALL_LINE_SP) * fontScale;
+        float name = SMALL_LINE_SP * fontScale;
+        float byHeight;
+        float byWidth;
+        if (wide) {
+            // One line of times, under 10dp of space.
+            byHeight = (size.heightDp - PADDING_DP - header - 10 - name) / TIME_LINE;
+            // Two columns, 12dp apart.
+            byWidth = (size.widthDp - PADDING_DP - 12) / 2f / TIME_WIDTH;
+        } else {
+            // Two times one above the other, under 8dp of space, 4dp apart.
+            byHeight = (size.heightDp - PADDING_DP - header - 12 - 2 * name) / (2 * TIME_LINE);
+            byWidth = (size.widthDp - PADDING_DP) / TIME_WIDTH;
+        }
+        float fit = Math.min(byHeight, byWidth);
+        // Never smaller than a legible time, never a poster either.
+        return Math.max(16, Math.min(fit, wide ? 64 : 48));
     }
 
     @Override
@@ -79,6 +137,8 @@ public class ShemaWidgetProvider extends PjWidgetProvider {
             String[] names = {payload.shemaMga, payload.shemaGra};
             int accent = parseAccent(payload.accent);
             int passed = color(context, R.color.pj_widget_text_secondary);
+            float timeSize = timeSizeDp(size, size.isWide(),
+                context.getResources().getConfiguration().fontScale);
             long tickAt = day.until + 1000;
             for (int i = 0; i < ROWS.length; i++) {
                 ZmanimPayload.Line line = limits[i];
@@ -89,6 +149,9 @@ public class ShemaWidgetProvider extends PjWidgetProvider {
                 views.setViewVisibility(ROWS[i], View.VISIBLE);
                 views.setTextViewText(ROW_LABELS[i], names[i] != null ? names[i] : line.label);
                 views.setTextViewText(ROW_TIMES[i], line.time);
+                if (timeSize > 0) {
+                    views.setTextViewTextSize(ROW_TIMES[i], TypedValue.COMPLEX_UNIT_DIP, timeSize);
+                }
                 boolean past = line.epoch <= now;
                 views.setTextColor(ROW_TIMES[i], past ? passed : accent);
                 // Redrawn when a limit passes, to take its color away.
