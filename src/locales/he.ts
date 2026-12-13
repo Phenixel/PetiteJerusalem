@@ -2994,6 +2994,9 @@ const he: LocaleMessages = {
       empty: "אין עדיין סימניות",
       emptyHint: "בתוך טקסט, געו בפסוק ואז ב״סימנייה״: הספר יופיע כאן.",
       browse: "לפתיחת הספרייה",
+      remove: "הסרה",
+      openAt: "פתיחה במקום הזה",
+      previewFailed: "לא ניתן היה לטעון את הקטע.",
     },
     halakhaWorks: {
       choulhanAroukh: {
