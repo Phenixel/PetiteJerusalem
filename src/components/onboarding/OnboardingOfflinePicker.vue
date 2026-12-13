@@ -14,6 +14,7 @@ import { ensureManifestLoaded } from "../../services/offlineTextStore";
 import { useToast } from "../../composables/useToast";
 import { analyticsService } from "../../services/analyticsService";
 import AppIcon from "../icons/AppIcon.vue";
+import BusyIcon from "../icons/BusyIcon.vue";
 
 /**
  * Le sélecteur de téléchargement de l'introduction (app native). Le titre et
@@ -138,7 +139,7 @@ async function downloadSelection(): Promise<void> {
       <li v-for="row in rows" :key="row.corpus.key">
         <button
           type="button"
-          class="w-full card px-4 py-3 flex items-center gap-4 text-left transition-all duration-300"
+          class="w-full card px-4 py-3 flex items-center gap-4 text-left transition-[box-shadow,transform] duration-300"
           :class="[
             selected.has(row.corpus.key) ? 'ring-2 ring-primary' : 'card-hover',
             row.missing === 0 ? 'opacity-70' : '',
@@ -184,8 +185,7 @@ async function downloadSelection(): Promise<void> {
         :disabled="selectionBooks.length === 0 || downloading"
         @click="downloadSelection()"
       >
-        <AppIcon v-if="downloading" name="spinner" :size="16" class="animate-spin" />
-        <AppIcon v-else name="download" :size="16" />
+        <BusyIcon :busy="downloading" idle="download" :size="16" />
         {{
           downloading
             ? t("onboarding.library.downloading", { done, total })

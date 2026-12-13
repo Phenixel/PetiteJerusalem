@@ -465,7 +465,7 @@ watch(index, async () => {
             <span
               v-for="(s, i) in steps"
               :key="s.key"
-              class="h-1.5 rounded-full transition-all duration-300"
+              class="h-1.5 rounded-full transition-[width,background-color] duration-300"
               :class="
                 i === index ? 'w-5 bg-primary' : i < index ? 'w-2 bg-primary/50' : 'w-2 bg-line'
               "

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { HDate } from "@hebcal/core";
 import {
@@ -6,7 +7,7 @@ import {
   planZmanReminders,
   type PlannedReminder,
 } from "../services/zmanReminderService";
-import { REST_REMINDER_MINUTES } from "../composables/useZmanReminders";
+import { REST_REMINDER_MINUTES, useZmanReminders } from "../composables/useZmanReminders";
 import {
   computeZmanim,
   DEFAULT_PLACE,
@@ -211,5 +212,21 @@ describe("describeReminder", () => {
       (reminder) => !reminder.zman,
     )[0];
     expect(describeReminder(roch, DEFAULT_PLACE.tzid, "fr", t).title).toContain("Roch Hachana");
+  });
+});
+
+describe("a reminder set back after its removal was taken back", () => {
+  it("comes back with its delay, and leaves alone the delay the quick gesture takes up", () => {
+    const { setReminder, clearReminder, restoreReminder, reminderFor, lastMinutes } =
+      useZmanReminders();
+    setReminder("sunrise", 30);
+    setReminder("sunset", 10);
+    clearReminder("sunrise");
+    expect(reminderFor("sunrise")).toBeNull();
+
+    restoreReminder("sunrise", 30);
+    expect(reminderFor("sunrise")?.minutesBefore).toBe(30);
+    // Setting it by hand would have made 30 the delay of the next swipe.
+    expect(lastMinutes.value).toBe(10);
   });
 });

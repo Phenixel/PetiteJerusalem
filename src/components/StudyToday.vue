@@ -19,6 +19,7 @@ import { dafYomiLabel, dafYomiRoute } from "../services/dafYomi";
 import { analyticsService } from "../services/analyticsService";
 import { daySummary, liveObjectives } from "../services/parcours/schedule";
 import AppIcon from "./icons/AppIcon.vue";
+import RollingNumber from "./RollingNumber.vue";
 
 const { t, locale } = useI18n();
 const { cycle } = useTehilimDay();
@@ -149,7 +150,7 @@ function trackChneiMikra() {
           v-if="day.percent !== null"
           class="shrink-0 text-2xl font-bold leading-none tabular-nums text-primary"
         >
-          {{ day.percent }}<span class="text-base">%</span>
+          <RollingNumber :value="day.percent" /><span class="text-base">%</span>
         </span>
       </RouterLink>
     </div>

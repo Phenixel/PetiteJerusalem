@@ -27,6 +27,7 @@ import textStudiesJson from "../../../datas/textStudies.json";
 import GuestIdentityModal from "../../../components/GuestIdentityModal.vue";
 import ProgressBar from "../../../components/ProgressBar.vue";
 import AppIcon from "../../../components/icons/AppIcon.vue";
+import BusyIcon from "../../../components/icons/BusyIcon.vue";
 
 /**
  * A Nichmat 40 chain (docs/nichmat-40-jours.md): where the forty days
@@ -410,8 +411,7 @@ const readerName = (reservation: TextStudyReservation): string =>
         :disabled="isTaking"
         @click="takePlace"
       >
-        <AppIcon v-if="isTaking" name="spinner" :size="15" class="animate-spin" />
-        <AppIcon v-else name="plus" :size="16" />
+        <BusyIcon :busy="isTaking" idle="plus" :idle-size="16" />
         {{ t("nichmat.take") }}
       </button>
     </section>

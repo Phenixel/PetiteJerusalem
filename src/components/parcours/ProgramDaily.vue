@@ -11,7 +11,7 @@ import { useI18n } from "vue-i18n";
 import { useParcours } from "../../composables/useParcours";
 import { useParcoursViews } from "../../composables/useParcoursViews";
 import { useProgramWeek } from "../../composables/useProgramWeek";
-import { dragStyle, useSwipe } from "../../composables/useSwipe";
+import { dragStyle, MARK_SWIPE_THRESHOLD, useSwipe } from "../../composables/useSwipe";
 import { localDayFrom } from "../../services/dateService";
 import { dateTimeFormat } from "../../services/intlCache";
 import { milestoneEve, type Milestone } from "../../services/parcours/calendar";
@@ -19,7 +19,7 @@ import { addDays } from "../../services/parcours/days";
 import type { ProgramObjective } from "../../services/parcours/model";
 import { portionMinutes } from "../../services/parcours/plan";
 import { placeOf, unitLabel, unitOf } from "../../services/parcours/texts";
-import { haptic } from "../../services/haptics";
+import { useSwipedPortion } from "../../composables/useSwipedPortion";
 import ProgramTimeline from "./ProgramTimeline.vue";
 import ProgramVolume from "./ProgramVolume.vue";
 import ReadAhead from "./ReadAhead.vue";
@@ -29,6 +29,7 @@ const props = defineProps<{ program: ProgramObjective }>();
 const emit = defineEmits<{ (e: "catch-up"): void }>();
 
 const { t, locale } = useI18n();
+const markPortionDone = useSwipedPortion();
 const store = useParcours();
 const views = useParcoursViews();
 const week = useProgramWeek();
@@ -95,15 +96,13 @@ const portion = computed(() => {
 });
 
 function markDone(): void {
-  if (!task.value || done.value) return;
-  haptic("done");
-  store.setDone(task.value, today.value, true, "objective_swipe");
+  if (task.value && !done.value) markPortionDone(task.value, props.program);
 }
 
 // La portion glissée à droite : c'est fait.
 const card = useSwipe({
   x: true,
-  threshold: 110,
+  threshold: MARK_SWIPE_THRESHOLD,
   onSwipe(direction) {
     if (direction === "right") markDone();
   },

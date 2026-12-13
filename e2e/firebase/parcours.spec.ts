@@ -254,7 +254,7 @@ test.describe("Mon parcours", () => {
     await expect(page.getByText("0 sur 2 lus aujourd'hui")).toBeVisible();
 
     // Le premier texte, marqué lu : la journée le porte.
-    await page.getByRole("button", { name: "Marquer comme lu" }).first().click();
+    await page.getByRole("checkbox", { name: "Marquer comme lu" }).first().click();
     await expect(page.getByText("1 sur 2 lus aujourd'hui")).toBeVisible();
     await expect
       .poll(async () => {

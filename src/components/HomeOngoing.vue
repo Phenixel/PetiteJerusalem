@@ -7,6 +7,7 @@ import { useOccasionsDone } from "../composables/useOfficesDone";
 import { useZmanimLocation } from "../composables/useZmanimLocation";
 import { analyticsService } from "../services/analyticsService";
 import { haptic } from "../services/haptics";
+import { useToast } from "../composables/useToast";
 import { ongoingOccasions, type OngoingOccasion } from "../services/ongoingOccasions";
 import { MOMENT_TEXTS } from "../services/sidourMoment";
 import { formatHebrewDate, formatZmanTime } from "../services/zmanimService";
@@ -31,6 +32,7 @@ import CardArt from "./CardArt.vue";
  * until what time.
  */
 const { t, locale } = useI18n();
+const toast = useToast();
 const { place } = useZmanimLocation();
 // The clock shared by the home page cards (a single setInterval).
 const now = useNow();
@@ -122,13 +124,25 @@ function opened(occasion: OngoingOccasion): void {
   }
 }
 
-function markDone(occasion: OngoingOccasion): void {
+/**
+ * « Fait » takes the card off the home page: the message that says so
+ * carries « Annuler » for a few seconds, which brings it back.
+ */
+function markDone(occasion: OngoingOccasion, title: string): void {
   haptic("done");
   done.mark(occasion.key, true);
   analyticsService.capture("parcours_occasion_marked", {
     occasion: occasion.kind,
     done: true,
     source: "home_ongoing",
+  });
+  toast.undoable(t("common.doneNamed", { name: title }), () => {
+    done.mark(occasion.key, false);
+    analyticsService.capture("parcours_occasion_marked", {
+      occasion: occasion.kind,
+      done: false,
+      source: "home_ongoing_undo",
+    });
   });
 }
 </script>
@@ -162,7 +176,7 @@ function markDone(occasion: OngoingOccasion): void {
           type="button"
           class="ongoing-done"
           :aria-label="t('home.ongoing.markDone', { name: card.title })"
-          @click="markDone(card.occasion)"
+          @click="markDone(card.occasion, card.title)"
         >
           {{ t("home.ongoing.done") }}
         </button>

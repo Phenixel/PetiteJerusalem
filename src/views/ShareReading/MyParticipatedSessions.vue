@@ -14,7 +14,6 @@ import type { Session, TextStudy, TextStudyReservation } from "../../models/mode
 import type { User } from "../../services/authService";
 import { useToast } from "../../composables/useToast";
 import { analyticsService } from "../../services/analyticsService";
-import { haptic } from "../../services/haptics";
 import {
   NICHMAT_DAYS,
   dayRecordTextId,
@@ -26,6 +25,8 @@ import {
 } from "../../services/nichmatChain";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import FoldChevron from "../../components/icons/FoldChevron.vue";
+import SwipeRow from "../../components/SwipeRow.vue";
 
 const router = useRouter();
 const { t } = useI18n();
@@ -132,7 +133,6 @@ const toggleReservationCompletion = async (
   const session = props.sessions.find((s) => s.id === sessionId);
   try {
     await reservationService.markReservationAsCompleted(sessionId, reservationId, isCompleted);
-    haptic(isCompleted ? "done" : "undo");
 
     const marked = session;
     // Troisième endroit d'où l'on coche « lu » (après la page de chaîne et le
@@ -178,7 +178,6 @@ const toggleNichmatToday = async (session: Session, read: boolean) => {
   if (!mine || day === null) return;
   try {
     await reservationService.setNichmatDayRead(session.id, mine.place, day, read);
-    haptic(read ? "done" : "undo");
     analyticsService.capture("nichmat_day_marked", {
       session_id: session.id,
       day,
@@ -243,11 +242,10 @@ const goToSession = (session: Session) => {
               @click="toggleExpand(session.id)"
               :aria-expanded="expandedIds.has(session.id)"
             >
-              <AppIcon
-                name="chevron-right"
+              <FoldChevron
+                :open="expandedIds.has(session.id)"
                 :size="13"
-                class="mt-1 shrink-0 text-text-secondary/60 transition-transform duration-200 rtl:rotate-180 sm:mt-0"
-                :class="expandedIds.has(session.id) ? '!rotate-90' : ''"
+                class="mt-1 shrink-0 text-text-secondary/60 sm:mt-0"
               />
               <span class="min-w-0 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                 <!-- Sur téléphone, un nom long tient sur deux lignes plutôt
@@ -332,22 +330,18 @@ const goToSession = (session: Session) => {
             <div v-show="expandedIds.has(session.id)">
               <!-- Nichmat 40: today's reading, ticked from here. -->
               <div v-if="isNichmat(session)" class="ms-6 mb-3 space-y-1.5">
-                <label
+                <SwipeRow
                   v-if="nichmatToday(session) !== null && myNichmatPlace(session)"
-                  class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/5 dark:hover:bg-white/10"
+                  class="rounded-lg bg-black/[0.03] ps-3 dark:bg-white/5"
+                  :done="myNichmatPlace(session)!.read.has(nichmatToday(session)!)"
+                  :label="t('nichmat.todayRow', { day: nichmatToday(session) })"
+                  tap-to-toggle
+                  @toggle="(read: boolean) => toggleNichmatToday(session, read)"
                 >
                   <span class="text-sm font-medium text-text-primary">
                     {{ t("nichmat.todayRow", { day: nichmatToday(session) }) }}
                   </span>
-                  <input
-                    type="checkbox"
-                    class="w-5 h-5 rounded accent-primary cursor-pointer"
-                    :checked="myNichmatPlace(session)!.read.has(nichmatToday(session)!)"
-                    @change="
-                      toggleNichmatToday(session, ($event.target as HTMLInputElement).checked)
-                    "
-                  />
-                </label>
+                </SwipeRow>
                 <p v-else class="text-sm text-text-secondary italic py-1">
                   {{ t("nichmat.notStarted") }}
                 </p>
@@ -359,21 +353,29 @@ const goToSession = (session: Session) => {
                 >
                   {{ t("profile.noReservationFound") }}
                 </p>
-                <label
+                <!-- A reservation is swiped right once read, back to undo; the
+                     ring at its end does the same when touched (SwipeRow). -->
+                <SwipeRow
                   v-for="reservation in myReservations(session)"
                   :key="reservation.id"
-                  class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors"
+                  class="rounded-lg ps-3 transition-colors"
                   :class="
                     reservation.isCompleted
                       ? 'bg-green-600/5 dark:bg-green-500/10'
-                      : 'bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/5 dark:hover:bg-white/10'
+                      : 'bg-black/[0.03] dark:bg-white/5'
+                  "
+                  :done="reservation.isCompleted"
+                  :label="`${getTextStudyName(reservation.textStudyId)}, ${t('common.read')}`"
+                  tap-to-toggle
+                  @toggle="
+                    (read: boolean) => toggleReservationCompletion(session.id, reservation.id, read)
                   "
                 >
                   <span
-                    class="text-sm min-w-0 truncate"
+                    class="strike-drawn block truncate text-sm"
                     :class="
                       reservation.isCompleted
-                        ? 'text-text-secondary line-through decoration-green-600/40'
+                        ? 'is-struck text-text-secondary'
                         : 'text-text-primary font-medium'
                     "
                   >
@@ -382,24 +384,7 @@ const goToSession = (session: Session) => {
                       · {{ t("common.chapter") }} {{ formatNumberWithHebrew(reservation.section) }}
                     </span>
                   </span>
-                  <span class="shrink-0 flex items-center gap-1.5">
-                    <span class="text-xs font-medium text-text-secondary">{{
-                      t("common.read")
-                    }}</span>
-                    <input
-                      type="checkbox"
-                      class="w-5 h-5 rounded accent-primary cursor-pointer"
-                      :checked="reservation.isCompleted"
-                      @change="
-                        toggleReservationCompletion(
-                          session.id,
-                          reservation.id,
-                          ($event.target as HTMLInputElement).checked,
-                        )
-                      "
-                    />
-                  </span>
-                </label>
+                </SwipeRow>
               </div>
             </div>
           </CollapseTransition>

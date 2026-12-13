@@ -88,7 +88,7 @@ function goBack(): void {
     </div>
 
     <div v-if="status === 'loading'" class="space-y-4" aria-busy="true">
-      <div v-for="n in 2" :key="n" class="card h-24 animate-pulse"></div>
+      <div v-for="n in 2" :key="n" class="card h-24 skeleton"></div>
     </div>
 
     <p v-else-if="status === 'error'" class="card p-8 text-center text-text-secondary">

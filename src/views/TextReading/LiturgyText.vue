@@ -12,6 +12,7 @@ import type {
 import { rubricText, saidOn } from "../../services/textService";
 import { transliterate } from "../../services/hebrewTransliteration";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import FoldChevron from "../../components/icons/FoldChevron.vue";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import KlafViewer from "../../components/KlafViewer.vue";
 import KotelCompass from "../../components/KotelCompass.vue";
@@ -562,10 +563,9 @@ const phoneticOf = computed(() => {
         >
           {{ foldTitle(block) }}
         </span>
-        <AppIcon
-          :name="isOpen(block) ? 'chevron-up' : 'chevron-down'"
+        <FoldChevron
+          :open="isOpen(block)"
           :size="16"
-          class="flex-shrink-0"
           :class="inSeason(block) ? 'text-primary' : 'text-text-secondary'"
         />
       </button>
@@ -759,10 +759,7 @@ const phoneticOf = computed(() => {
                           others: paragraph.repeat - 1,
                         })
                   }}
-                  <AppIcon
-                    :name="unfoldedRepeats.has(line) ? 'chevron-up' : 'chevron-down'"
-                    :size="14"
-                  />
+                  <FoldChevron :open="unfoldedRepeats.has(line)" :size="14" />
                 </button>
               </div>
             </div>

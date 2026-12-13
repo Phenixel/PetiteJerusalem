@@ -15,7 +15,7 @@ import type { TextStudyJsonEntry } from "../../models/models";
 import { analyticsService } from "../../services/analyticsService";
 import { downloadBooks, missingBooksForEntries } from "../../services/offlineLibraryService";
 import { ensureManifestLoaded } from "../../services/offlineTextStore";
-import AppIcon from "../icons/AppIcon.vue";
+import BusyIcon from "../icons/BusyIcon.vue";
 
 const props = defineProps<{ entries: TextStudyJsonEntry[] }>();
 
@@ -74,8 +74,7 @@ async function download(): Promise<void> {
       :disabled="downloading || !online"
       @click="download"
     >
-      <AppIcon v-if="downloading" name="spinner" :size="14" class="animate-spin" />
-      <AppIcon v-else name="download" :size="14" />
+      <BusyIcon :busy="downloading" idle="download" :size="14" />
       {{ t("downloads.download") }}
     </button>
   </div>

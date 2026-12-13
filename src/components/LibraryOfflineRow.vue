@@ -20,6 +20,7 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
+import SwapIcon from "./icons/SwapIcon.vue";
 import { bulkDownload, useBookDownload } from "../composables/useBookDownload";
 import { useConfirm } from "../composables/useConfirm";
 import { useToast } from "../composables/useToast";
@@ -224,8 +225,7 @@ async function removeAll() {
             :aria-label="t('downloads.deleteAll')"
             @click="removeAll"
           >
-            <AppIcon v-if="removing" name="spinner" :size="16" class="animate-spin" />
-            <AppIcon v-else name="trash" :size="16" />
+            <SwapIcon :name="removing ? 'spinner' : 'trash'" :size="16" />
           </button>
         </div>
 
@@ -252,8 +252,7 @@ async function removeAll() {
             :aria-label="t('downloads.deleteAll')"
             @click="removeAll"
           >
-            <AppIcon v-if="removing" name="spinner" :size="16" class="animate-spin" />
-            <AppIcon v-else name="trash" :size="16" />
+            <SwapIcon :name="removing ? 'spinner' : 'trash'" :size="16" />
           </button>
         </div>
       </Transition>

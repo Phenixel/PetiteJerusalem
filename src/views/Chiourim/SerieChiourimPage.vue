@@ -148,7 +148,7 @@ watch(() => route.params.serieId, loadSerie);
     </button>
 
     <!-- Chargement -->
-    <div v-if="isLoading" class="animate-pulse" aria-hidden="true">
+    <div v-if="isLoading" class="skeleton" aria-hidden="true">
       <div class="flex flex-col gap-6 md:flex-row md:items-end">
         <div
           class="mx-auto h-56 w-56 rounded-card bg-black/10 md:mx-0 md:h-56 md:w-56 dark:bg-white/10"

@@ -56,7 +56,9 @@ async function ouvre() {
   app.use(i18n);
   app.mount(host);
   await nextTick();
-  return { app, host, ...useConfirmHost() };
+  // The window lives in <body> (AppModal teleports it), not in the host.
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  return { app, host: dialog, ...useConfirmHost() };
 }
 
 /** Le bouton corbeille d'une date, tel que son étiquette le nomme. */

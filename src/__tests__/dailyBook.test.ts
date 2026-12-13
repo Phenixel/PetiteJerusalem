@@ -231,6 +231,10 @@ describe("the mark at the bottom of the library's Tehilim of the day page", () =
     const host = await mountMark(idsOf("tehilim-month"));
     const button = host.querySelector("button")!;
     expect(button.textContent).toContain(fr.parcours.daily.markRead);
+    // The clock is frozen, and Vue drops an event that reaches a second
+    // listener at the very instant it was attached: the cursor has two (the
+    // swipe's, then its own). Time moves on first.
+    vi.advanceTimersByTime(1);
     button.click();
     await Promise.resolve();
     const { useParcours } = await import("../composables/useParcours");

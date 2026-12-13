@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { useLocale } from "../composables/useLocale";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
+import FoldChevron from "./icons/FoldChevron.vue";
 
 defineProps<{
   variant?: "default" | "compact";
@@ -53,12 +54,7 @@ function handleKeydown(event: KeyboardEvent) {
       <span v-if="variant !== 'compact'" class="text-sm font-medium text-text-primary">
         {{ currentLocaleOption.label }}
       </span>
-      <AppIcon
-        name="chevron-down"
-        :size="12"
-        class="text-text-secondary transition-transform duration-200"
-        :class="{ 'rotate-180': isOpen }"
-      />
+      <FoldChevron :open="isOpen" :size="12" class="text-text-secondary" />
     </button>
 
     <Transition :name="dropup ? 'dropup' : 'dropdown'">
@@ -93,20 +89,25 @@ function handleKeydown(event: KeyboardEvent) {
 </template>
 
 <style scoped>
+/* A menu: mid speed in, and a shorter way out (docs/design.md, "Three
+   speeds, and a shorter way out"). */
 .dropdown-enter-active,
-.dropdown-leave-active {
-  transition: all 0.2s ease;
+.dropup-enter-active {
+  transition:
+    opacity var(--motion-mid) var(--ease-enter),
+    transform var(--motion-mid) var(--ease-enter);
+}
+.dropdown-leave-active,
+.dropup-leave-active {
+  transition:
+    opacity var(--motion-exit-mid) var(--ease-exit),
+    transform var(--motion-exit-mid) var(--ease-exit);
 }
 
 .dropdown-enter-from,
 .dropdown-leave-to {
   opacity: 0;
   transform: translateY(-8px);
-}
-
-.dropup-enter-active,
-.dropup-leave-active {
-  transition: all 0.2s ease;
 }
 
 .dropup-enter-from,

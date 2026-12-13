@@ -89,7 +89,7 @@ function toggle(index: number): void {
       </div>
     </div>
     <p v-else class="mt-3 text-text-secondary">{{ t("parcours.daySheet.empty") }}</p>
-    <button type="button" class="btn btn-primary sheet-close" @click="emit('close')">
+    <button type="button" class="btn btn-soft sheet-close" @click="emit('close')">
       {{ t("common.close") }}
     </button>
   </BottomSheet>

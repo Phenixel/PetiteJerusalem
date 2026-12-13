@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { PrayerName, PrayerNameKind } from "../../../models/models";
 import { formatPrayerName } from "../../../services/perpetualChain";
 import AppIcon from "../../../components/icons/AppIcon.vue";
+import FoldChevron from "../../../components/icons/FoldChevron.vue";
 
 /**
  * Pour qui la chaîne perpétuelle lit : les noms, rangés en deux groupes (le
@@ -136,12 +137,7 @@ function toggle(kind: PrayerNameKind): void {
             ? t("perpetual.names.seeLess")
             : t("perpetual.names.seeMore", { n: group.hidden }, group.hidden)
         }}
-        <AppIcon
-          name="chevron-down"
-          :size="14"
-          class="transition-transform"
-          :class="group.open ? 'rotate-180' : ''"
-        />
+        <FoldChevron :open="group.open" :size="14" />
       </button>
     </div>
 

@@ -28,6 +28,7 @@ import { analyticsService } from "../../services/analyticsService";
 import { COVER_INK, playerTone } from "./cover";
 import { formatMinutes } from "./duration";
 import AppIcon from "../icons/AppIcon.vue";
+import SwapIcon from "../icons/SwapIcon.vue";
 import ChiourCover from "./ChiourCover.vue";
 import NowPlayingBars from "./NowPlayingBars.vue";
 import PlayerSeek from "./PlayerSeek.vue";
@@ -420,7 +421,7 @@ const shareUrl = computed(() =>
               :title="player.isPlaying.value ? t('audioPlayer.pause') : t('audioPlayer.play')"
               @click="player.toggle()"
             >
-              <AppIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="30" />
+              <SwapIcon :name="player.isPlaying.value ? 'pause-solid' : 'play-solid'" :size="30" />
             </button>
             <button
               type="button"

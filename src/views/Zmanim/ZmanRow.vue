@@ -23,7 +23,7 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import AppIcon from "../../components/icons/AppIcon.vue";
+import SwapIcon from "../../components/icons/SwapIcon.vue";
 import MockTouch from "../../components/mock/MockTouch.vue";
 import type { ZmanTime } from "../../services/zmanimService";
 
@@ -290,7 +290,7 @@ const transform = computed(() => `translateX(${-shift.value * direction}px)`);
       :aria-label="actionLabel"
       @click="onAction"
     >
-      <AppIcon :name="hasReminder ? 'bell-off' : 'bell'" :size="20" />
+      <SwapIcon :name="hasReminder ? 'bell-off' : 'bell'" :size="20" />
     </button>
 
     <!-- `touch-pan-y` : le défilement vertical reste au navigateur, l'axe

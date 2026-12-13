@@ -1,59 +1,62 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
 import { useToast } from "../composables/useToast";
 import { useBottomChromeHeight } from "../composables/useBottomChrome";
-import AppIcon from "./icons/AppIcon.vue";
+import ToastItem from "./ToastItem.vue";
 
-const { t } = useI18n();
 const { toasts, dismiss } = useToast();
 
-// Empile les toasts au-dessus des barres fixes du bas (bottom bar native,
-// mini-lecteur) en conservant l'écart visuel d'origine (1.5rem).
+// The stack sits above the fixed bars of the bottom (the native tab bar, the
+// mini player), with the original 1.5 rem of air.
 const bottomOffset = useBottomChromeHeight("1.5rem");
 </script>
 
 <template>
   <div
-    class="fixed inset-x-0 z-[100] flex flex-col items-center gap-2 px-4 pointer-events-none"
+    class="fixed inset-x-0 z-[100] px-4 pointer-events-none"
     :style="{ bottom: bottomOffset }"
     aria-live="polite"
   >
-    <TransitionGroup name="toast">
-      <div
-        v-for="toast in toasts"
-        :key="toast.id"
-        role="status"
-        class="pointer-events-auto flex items-center gap-3 w-full max-w-md px-4 py-3 rounded-xl bg-surface shadow-pop"
-      >
-        <p class="flex-1 text-sm font-medium text-text-primary">
-          {{ toast.message }}
-        </p>
-        <button
-          @click="dismiss(toast.id)"
-          :aria-label="t('common.close')"
-          class="w-6 h-6 shrink-0 flex items-center justify-center rounded-full text-text-secondary hover:bg-black/5 hover:text-text-primary transition-colors dark:hover:bg-white/10"
-        >
-          <AppIcon name="x" :size="14" />
-        </button>
-      </div>
-    </TransitionGroup>
+    <!-- The messages pile up on one spot (ToastItem): the stack itself has
+         no height, they hang from its bottom edge. -->
+    <div class="relative mx-auto w-full max-w-md">
+      <TransitionGroup name="toast">
+        <ToastItem
+          v-for="(toast, index) in toasts"
+          :key="toast.id"
+          :toast="toast"
+          :back="toasts.length - 1 - index"
+          @dismiss="dismiss"
+        />
+      </TransitionGroup>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.toast-enter-active,
-.toast-leave-active,
-.toast-move {
-  transition: all 0.3s ease;
-}
-
-.toast-enter-from {
+/* A message rises from under the screen's edge, and sinks back a little as
+   it fades when its time is up; faster out than in (docs/design.md, "Three
+   speeds, and a shorter way out"). The classes land on ToastItem's root,
+   whose own class is named here so these rules win over its resting state. */
+.toast-item.toast-enter-from {
   opacity: 0;
-  transform: translateY(12px);
+  translate: 0 calc(100% + 1.5rem);
 }
-
-.toast-leave-to {
+.toast-item.toast-leave-active {
+  transition:
+    translate var(--motion-exit-slow) var(--ease-exit),
+    scale var(--motion-exit-slow) var(--ease-exit),
+    opacity var(--motion-exit-slow) var(--ease-exit);
+}
+.toast-item.toast-leave-to {
   opacity: 0;
-  transform: translateY(8px) scale(0.95);
+  translate: var(--dx, 0px) 1rem;
+}
+:root.perf-lite .toast-item.toast-leave-active {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-item.toast-leave-active {
+    transition: none;
+  }
 }
 </style>

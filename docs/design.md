@@ -785,8 +785,8 @@ disc, the sky of the moment, then what matters now.
   of the walls, nothing else: no dome behind them, which would stand for a
   building that has no place in the sidour.
 - **Touched, it opens a sheet** (the bottom sheet of Mon parcours), closed
-  by the veil or by pulling it down, without a « Fermer » button at the
-  end: the title and the sky, then the cycle of the day (`ZmanArc.vue`).
+  by its cross, by the veil or by pulling it down, without a « Fermer »
+  button at the end: the title and the sky, then the cycle of the day (`ZmanArc.vue`).
   The sun's course runs over the horizon, from sunrise on the left to
   sunset on the right, and the night under it, back from sunset to
   sunrise, so that every hour has its place and now always shows: the sun
@@ -875,7 +875,9 @@ The page has three tiers (`SidourPage.vue`):
   moon or of the bedtime Chema, is swiped right to say it is done, as in the home stack (the
   « C'est fait » pill coming out from under its left edge, darkening past
   110 px). It flies off to the right and the next one rises in its place;
-  under it, « Arvit : c'est fait · Annuler » for a few seconds. A holiday
+  the message at the bottom of the screen says « Arvit : c'est fait », with
+  « Annuler » for eight seconds (see "What a gesture did without asking can
+  be taken back"). A holiday
   text is not swiped. With the « trois tefilot » habit (the « Chéma du
   coucher » habit for the bedtime Chema, counted on its evening's day even
   after midnight), the swipe checks the habit's task; without it, the
@@ -1043,6 +1045,9 @@ What moves, then:
 - the pill of a page's tabs, which slides to the one touched;
 - a card or a row you press, which sinks barely under the finger
   (`.press-feedback`, `main.css`);
+- a button you press, which sinks a little more than a card, being smaller
+  (`.btn` to 97 %, `.icon-btn` to 94 %): it goes down fast and comes back
+  more slowly, the press is the finger's and the release is ours;
 - a light of the streak you have just earned, which grows in its leaf and
   whose halo opens (the completed task lit it);
 - « Tout télécharger »: the arrow dives into its tray on touch, the books'
@@ -1128,13 +1133,486 @@ with four kinds of feedback, always the same:
   page block changing place, a unit box touched, the wall opening as you
   pinch, the Kotel compass's arrow crossing a ten-degree notch as it comes
   close; at most one beat every 60 ms;
-- **long press** (one firm beat): a card's sheet, the home page setting.
+- **long press** (one firm beat): a card's sheet, the home page setting,
+  the quick settings of a reading page (then a tick on each setting the
+  finger passes over, and the "done" beat on the one it is let go on).
+
+**Sparingly.** A phone that buzzes all the time is put on silent: touch
+answers a mark, its undoing, a threshold and a long press, and nothing
+else. A switch that flips and a short choice that changes give one light
+beat (`threshold`), sent by the shared component itself (`ToggleSwitch`,
+`SegmentedControl`, `ReadSlider`, `SwipeRow`, `CheckRing`): a page never
+adds its own, and one gesture never beats twice. The handler that writes a
+mark does not beat, even once the write has succeeded: the hand was already
+answered at the touch (held by `harmonizedControls.test.ts`). Nothing beats on a page change, a tab of
+the bottom bar, a scroll, a window that opens or closes, a hover or a
+focus.
 
 In the app, it is the phone's motor (`@capacitor/haptics`), which follows
 the system setting; on the site, the browser's vibration where it exists
 (Android), nothing on iPhone, which does not offer it to the web. Feedback
 that fails stays silent without hindering the gesture. Held by
 `src/__tests__/haptics.test.ts`.
+
+### Three speeds, and a shorter way out
+
+How long a motion lasts depends on the size of what moves, and three speeds
+are enough:
+
+| Token           | In     | Out (`--motion-exit-*`) | For                                             |
+| --------------- | ------ | ----------------------- | ----------------------------------------------- |
+| `--motion-fast` | 120 ms | 80 ms                   | what stays under the finger: a press, a tooltip |
+| `--motion-mid`  | 200 ms | 140 ms                  | a menu, a select panel, a small window          |
+| `--motion-slow` | 360 ms | 240 ms                  | a bottom sheet, a full window                   |
+
+The bigger the thing, the slower it goes: a sheet at the speed of a tooltip
+would jump, a tooltip at the speed of a sheet would drag. And what leaves
+goes faster than what arrives: you asked for it to go, there is nothing left
+to read on its way out.
+
+Three curves go with them. `--ease-enter` arrives fast and settles gently:
+it is for what comes in or follows a release. `--ease-exit` starts gently
+and leaves without a tail. `--ease-sheet` is the bottom sheets' own curve,
+the same value as `SHEET_EASING` in `sheetMotion.ts`. A color, a shadow or
+an opacity that changes in place keeps a plain `ease`: there is no path to
+shape.
+
+Two more curves go past their target, each for one kind of thing.
+`--ease-bounce` is for a small thing that lands (the pill of a segmented
+control, a check). `--ease-spring`, over `--motion-spring` (560 ms), is for
+what travels far, the cards of the home stack: a real damped spring, about
+8 % past its place, a faint return, then rest. It is written with
+`linear()`; a browser that does not know it (iOS before 17.2) keeps a
+`cubic-bezier` that goes past its place once. Neither is for a way out:
+what leaves does not bounce.
+
+The tokens live in the `@theme` of `main.css`. New motion takes them; a
+duration or a curve written by hand stays where a component has tuned its
+own (the tab icons, the streak lights, the shelf), and moves to the tokens
+when the component is next touched. The shared pieces already use them: the
+buttons, the press of a card, the modal window, the language menu, the
+select panel. Held by `src/__tests__/motionFoundations.test.ts`.
+
+### The stack moves like cards
+
+The cards of the home page are the one place where things travel far under
+the finger: a pile that opens into a wallet, a card thrown to one side.
+They move as cards do, on a spring, and each move says what was done
+(`TaskDeck.vue`).
+
+- **A card is placed by `transform` alone**, in the pile and in the wallet:
+  one property to animate, on the compositor, and one curve for every move
+  (`--ease-spring`). `top` is not animated.
+- **Opening is a cascade.** The cards leave the pile one after the other,
+  from the top of the day down (32 ms apart, the sixth and the next ones
+  together), each going a little past its place before it settles. The foot
+  of the wallet follows the last card on the same spring, and the heading
+  (« Aujourd'hui, 2 sur 6 », « Replier ») makes its room instead of pushing
+  the cards down at once.
+- **Closing is a way out**: from the bottom up, in shorter steps (16 ms),
+  over `--motion-exit-slow`, without the bounce. A card that went past its
+  place there would stick out above the pile it goes back under.
+- **A card let go before the threshold springs back**, with its tilt: the
+  gesture was heard and nothing was marked.
+- **Done**: the check lands on the card (a bounce), the card flies off to
+  the right, faster and faster, and the next one rises a little past its
+  place, with its halo. Unchanged, except that the cards under it now move
+  up on the spring.
+- **For later**: the card is tossed to the left and slows down in sight,
+  then comes back under the pile, behind the others. It stays visible until
+  it is there, even when the pile shows no card at that depth: "later" is
+  not "gone".
+- **In the wallet, a card marked stays where it is** and answers with a
+  squeeze (it shrinks by 4 %, comes back a little past its size, rests),
+  while it springs back from where the finger left it. Done, undone or set
+  for later: the same answer.
+
+A small machine (`perf-lite`) keeps the moves, plain: no spring, no cascade.
+With reduced motion, everything is in place at once. Held by
+`src/__tests__/taskDeck.test.ts`.
+
+### The text changes size in one move
+
+A− / A+, the pinch in the app and the quick settings change the size of the
+reading text by steps (`READING_SCALES`). The step is not shown as a jump:
+the text goes from one size to the next in one continuous move, and the
+line being read does not leave its place.
+
+- **The size is a number the browser animates.** `--reading-scale` is
+  declared with `@property` in `main.css`, and the elements that set it
+  carry `.reading-scaled`, which gives it a transition (`--motion-slow`, a
+  plain `ease`: the text grows in place, and `--ease-enter` would do most
+  of the change in its first frames, which reads as a jump): every
+  `font-size` computed from it follows, frame after frame. A second press
+  during the move starts from where the text is.
+- **The line being read stays where it is.** A larger text pushes down
+  everything under it. The line a third of the way down the screen is held
+  there for the time of the change: the page is scrolled by what that line
+  moved, frame after frame (`readingPlace.ts`). Not at the very top of a
+  text, which grows downward from its title, and not once a finger or the
+  wheel takes the page.
+- **The text far from the screen rests.** An animated size lays the text
+  out again at every frame, and a long text (a parasha with its Targum)
+  takes several frames' worth of time to lay out once: animated as it is,
+  it stuttered where it used to jump. For the time of the change, the
+  blocks more than half a screen away keep the height they have and
+  are left out of the layout (`content-visibility: hidden`); a box much
+  taller than the screen is opened so that its far parts rest one by one.
+  They are laid out once, at the end, at the new size, and the line is put
+  back in the same breath. Where the browser cannot rest them (iOS before
+  18), a text longer than twelve screens changes size at once
+  (`reading-size-instant`), a shorter one is animated whole.
+- **The move never drags.** What is on screen may be one long paragraph (an
+  aliya of the parasha), which cannot rest. A device that takes more than
+  50 ms per frame to follow, twice, gets the new size at once: a jump, as
+  in lite mode, rather than a stutter.
+- **The forms of the page keep their step**: the lines of the daf and of
+  the Sefer Torah are measured for one size, an in-between size would break
+  them.
+- A browser without `@property`, lite mode and reduced motion change the
+  size at once; the line is held all the same.
+
+Held by `src/__tests__/readingSizeMotion.test.ts`.
+
+### A hover is the mouse's
+
+On a touch screen, a hover style stays lit after the tap, until the next
+touch elsewhere: the row looks selected when it is not. So a hover is kept
+for pointers that hover, and the finger gets the same style for as long as
+it presses, which goes out when it lifts.
+
+No component has to remember it. A `:hover` rule is written as usual, and
+the build rewrites it (`scripts/lib/hoverForMouse.mjs`, a PostCSS plugin
+wired in `vite.config.ts`): the rule goes under `@media (hover: hover)`, and
+its twin on `:active` under `@media (hover: none)`. Two cases are left as
+written: a rule already placed under a hover media query (the bound volumes
+of the shelf, the daf's links), and a hover that styles another element
+(`.card:hover .title`), which gets no press twin, because pressing a card is
+not a reason to play what was meant for a pointer resting on it. Tailwind's
+`hover:` utilities were already kept for the mouse by Tailwind itself.
+
+Wrapping the 139 hover rules of 62 files by hand was set aside: the next
+component would have forgotten. Held by
+`src/__tests__/motionFoundations.test.ts`.
+
+### One focus ring for the keyboard
+
+On the site, Tab shows where one is with the same ring everywhere: 2 px of
+the theme's ink, 2 px away from what it circles. It is drawn once, in the
+base layer of `main.css`, for every link, button, checkbox, tab and range,
+at zero specificity (`:where()`): it used to be restated in twenty-one
+components, in two colors and as a shadow in two places, and left to the
+browser everywhere else. A control that needs the ring inside its box (a
+row of a list, a tab pressed against an edge) only restates
+`outline-offset`. Text fields say they have the focus with their border.
+
+### Only what moves is animated
+
+No `transition: all`, no `transition-all`: the properties that really
+change are named (`transition-[width,background-color]` for the dots of a
+tour, `transition-[transform,opacity]` for the bars of the menu button).
+`all` makes the browser watch every property of the element at each style
+change, which a modest Android pays for, and it animates by accident what
+was not meant to move (a color that changes with the theme). Both rules are
+held by `src/__tests__/motionFoundations.test.ts`.
+
+### A small control says what just happened
+
+A handful of controls met on every screen move a little when they are
+touched, and only then: opened already in its state, none of them moves
+(see "Motion answers a gesture"). Each is one shared piece, so the gesture
+is the same wherever the control is met. All of them stop with reduced
+motion and on a small machine (`perf-lite`): the state changes, the path is
+skipped.
+
+- **The switch stretches** (`ToggleSwitch.vue`). The edge of the thumb
+  facing where it goes leaves first, the other follows, and the thumb is
+  round again on arrival; under the finger it widens before the release
+  decides. Two insets move, not a transform: the thumb is 16 px, and a
+  shape cannot stretch and travel on one property.
+- **A row that is ticked draws its check** (`CheckMark.vue`): the gray ring
+  takes the theme color with a small bounce and the check draws itself,
+  the drawing of the `circle-check` icon. The words of a line that is done
+  are struck by a line that runs across them from where the reading starts
+  (`.strike-drawn` and `.is-struck`, `main.css`), on a row of one line.
+- **An icon that changes is cross-faded** (`icons/SwapIcon.vue`): play and
+  pause, the bell and the crossed bell, « + » and the check. The one that
+  leaves shrinks and fades while the next grows in the same cell, so the
+  button never changes size. A chevron that turns is not a swap, it
+  rotates.
+- **A number that changes rolls** (`RollingNumber.vue`): the percent of the
+  day once a reading is ticked, the days of a streak. Only the digits that
+  change move, up when the number grows, down when it shrinks. A number
+  that ticks on its own (a countdown, a download) keeps plain text: it
+  would never rest.
+- **A button that works shows it without a jump** (`icons/BusyIcon.vue`):
+  the spinner takes the place of the button's icon in a cross-fade, or,
+  where the button has none, slides in by pushing the label aside and
+  slides back out.
+- **Messages pile up, and are swiped away** (`ToastContainer.vue`,
+  `ToastItem.vue`). A message rises from the bottom; when another comes,
+  it steps back behind it, 10 px higher and 6 % smaller, and past the
+  third it hides until those in front leave. A swipe to either side sends
+  the front one away (70 px, or a flick), as a card of the home stack is
+  swiped; its cross stays, the swipe is never the only way. A column of
+  messages used to grow upward over the page and its bottom bar.
+- **A loading placeholder waits before it shows** (`.skeleton`,
+  `main.css`, in place of `animate-pulse`). For 160 ms it shows nothing,
+  then fades in over 250 ms and breathes: a page that loads fast never
+  flashes gray shapes, which read as a glitch more than as a wait.
+
+Held by `src/__tests__/smallGestures.test.ts`.
+
+### The times come as a window over the page
+
+In the app, the round button of the tab bar opens the times from anywhere.
+From home, they are a page: the circle grows out of the button and covers
+the screen, as before. From **any other page**, they are a **window laid
+over that page** (`PageSheet.vue`): whoever looks up the end of Chabbat in
+the middle of a chapter has not left the chapter.
+
+- **It stops short of the screen's edges.** The page stays in view around
+  it, under a veil, and the tab bar stays above, usable. The window has the
+  page's background, a handle at the top and the large radius of the bottom
+  sheets.
+- **It comes out of the button and goes back into it.** It grows in a
+  circle from the round button (420 ms), and folds back into it when closed
+  (240 ms): the way out is shorter than the way in. The button shows a
+  cross while the window is open. Without the button on screen, it slides
+  up like a sheet.
+- **Five ways to close it, one result**: the round button, the veil, the
+  back gesture, Escape, or a pull down like our sheets (it follows the
+  finger and keeps going down from where it is let go). All of them go back
+  to the page underneath, even after a visit to the calendar tab inside the
+  window.
+- **The page underneath is not left.** It is not reloaded, it keeps its
+  scroll, what was open in it and what it had reserved (a text drawn in a
+  chain stays drawn). The address still changes, so the back gesture closes
+  the window and stepping forward opens it again over the same page.
+- Opening another page from the window (a tab of the tab bar, a link) closes
+  it and goes there.
+
+The site is not concerned: it has no round button, and the times are a page
+there. The rules are in `src/router/pageSheet.ts`, the page kept alive by
+`RouteScope` in `App.vue`; held by `src/__tests__/pageSheet.test.ts`.
+
+### Quick settings under the finger
+
+On a reading page, a **long press on the round button** of the reading menu
+(bottom corner) fans out the few settings one changes in the middle of a
+reading. Without lifting the finger, slide to one and let go: it applies.
+Let go anywhere else and nothing changes. A short press opens the menu as
+before (`ReadingQuickSettings.vue`).
+
+- **Four at most**, in a quarter circle around the button, on the side
+  where there is room: the background (light or dark), the automatic
+  scrolling (start, or stop when it runs), a larger text, and what the text
+  itself offers: its translation, else its phonetic, else a smaller text.
+  More than four and the finger hides them or has to search.
+- **Each one says what letting go will do**: the icon is the target (a moon
+  when the background is light), and its name comes out from behind the
+  icon the moment the finger is on it ("Fond sombre", "Arrêter le
+  défilement"). The name is held by the icon and leans away from the button
+  (from 14° for the setting level with the button to 58° for the one above
+  it): it is read where the eye already is, and the finger, which comes
+  from the button, never covers it.
+- **They bounce.** The settings leave the button one after the other and
+  land with a bounce; the one under the finger grows and takes the brand's
+  fill; let go on, it bursts while the others fold back, faster and without
+  a bounce. Lite mode and reduced motion show them without the travel.
+- **It is a shortcut, never the only way.** Every setting of the fan is
+  also in the menu's settings, where the keyboard and screen readers find
+  it; the fan itself is hidden from them.
+- A setting that has nothing to do (the largest size reached) is dimmed and
+  cannot be chosen.
+
+Held by `src/__tests__/readingQuickSettings.test.ts`.
+
+### Read is marked one way: the cursor, where the reading ends
+
+The app used to mark a reading with seven different controls: a cursor
+(chnei mikra), a pill button (the daily book, a chain's psalms), a text
+button in a frame (a reserved passage, shown above the text and again under
+it), a small link above each chapter, switches in two sizes, checkboxes. One
+gesture now does it, according to where it is made:
+
+- **At the end of a text, the cursor** (`ReadSlider.vue`, the chnei mikra
+  check: a pill track with its disc, pushed to the right, touched for a
+  mouse or a keyboard). It sits **once, where the reading ends**: under each
+  text of the daily book and of « Mes Téhilim », under each chapter of a
+  text read chapter by chapter, at the bottom of the Tehilim of the day,
+  and in the frame under a reserved passage (`SessionReservationCard`,
+  `markHere`). The frame above the text only says where the reservation
+  stands. A reading is never marked before it has been read.
+- **In a list, the row itself is swiped** (`SwipeRow.vue`): to the right it
+  is done, back to the left it is not, with the pill of the home stack
+  coming out from under the edge the row leaves (« C'est fait », then
+  « Annuler »; `SwipeCue.vue`, the one drawing of that pill, shared with
+  the Sidour). The swipe goes to the right in every language, so the pill
+  keeps its physical side: mirrored in Hebrew, it was drawn off the screen.
+  The ring at the end of the row (`CheckRing.vue`, the one round button of
+  "read", also used alone where a row is not swiped) says where it stands
+  and does the same when touched; a row that does nothing else is
+  ticked by a touch anywhere (`tapToToggle`). The week's aliyot, « Je
+  participe », the chapters of a chain's text are such rows. A cursor per
+  row would be too heavy for a list.
+- **A switch is a setting, never a mark.** The hand-made switches that
+  ticked a reservation as read are rings now (the chain's page, the
+  organizer's page).
+
+Both are a `checkbox` for a screen reader, named after what they mark, and
+both answer under the finger (`tick` once the gesture would act, `done`,
+`undo`). A chapter marked read folds and keeps a small « Lu » beside its
+title, touched to open it again.
+
+Held by `src/__tests__/swipeRow.test.ts` and `aliyaCheck.test.ts`.
+
+### What a gesture did without asking can be taken back
+
+Going back used to depend on the place: a second tap here, an inline line
+for eight seconds on the Sidour, nothing at all on a program's portion or
+on an occasion of the home page, which left the screen once marked. And
+five crosses removed something at a touch with no way back.
+
+- **A mark that stays in place is undone where it was made**: the cursor
+  and the row are swiped back to the left, or touched again.
+- **What leaves the screen, or is removed at a touch, leaves a message
+  with « Annuler »** for eight seconds (`useToast().undoable`,
+  `UNDO_DURATION`): « Tehilim du jour : c'est fait », « Retiré : Tehilim 23. ». It is the message stack of the bottom of the screen, with one
+  word in the theme color; the message is swiped away like any other. It
+  serves the Sidour's swiped offices, a program's daily and weekly portion,
+  « Fait » on an occasion of the home page, and the removals that ask
+  nothing: a text of the daily book, a book of the home shelf, a text of
+  the reading table, a reminder of the times, a bookmark from the list.
+- **What cannot be taken back is still confirmed** (`ConfirmDialog`): a
+  reservation cancelled, an account deleted. The message with « Annuler »
+  is for what costs nothing to restore.
+
+Held by `src/__tests__/undoToast.test.ts`.
+
+### A book opens from its cover
+
+A volume of the shelf (`LibraryShelf`, in the library and on the home page)
+used to swap the page at a touch. The page now **grows out of the cover
+that was touched**, which grows with it and dissolves (440 ms, `--ease-sheet`);
+going back to the shelf **folds the page into the same volume** (300 ms: the
+way out is shorter). The gesture says where the page comes from and where
+it returns, as the circle of the times does from its round button.
+
+- It rests on the browser's view transitions (`router/bookOpening.ts`), with
+  no library: the page left and the page that comes are two pictures the
+  browser holds for the time of the move, so neither page stays mounted for
+  the other. Only two properties move, a clip and a transform.
+- It answers a touch on a book, and the return to that book's shelf from
+  the page it opened. A page reached any other way (a link, a search, the
+  shelf reached from elsewhere) simply shows.
+- Nothing to fold into, no fold: the volume scrolled out of the screen, or
+  the books still landing on the shelf (their monthly arrival), leave the
+  browser's plain cross-fade.
+- Reduced motion, lite mode and a WebView without view transitions change
+  the page at once, as before.
+
+Held by `src/__tests__/bookOpening.test.ts`.
+
+### A window closes the same way everywhere
+
+Every window stands on `AppModal`, and none makes its own veil. The base
+gives what must not differ from one window to the next: the teleport into
+`<body>`, the fade, the page held still behind, the keyboard kept inside,
+and four ways out: the cross, the veil, Escape, Android's back button.
+Escape reaches the window on top even when the keyboard is no longer inside
+it (the button that had it left the page).
+
+The cross is drawn once, by the base: the round-cornered `icon-btn` with the
+18 px `x`, at the end of the heading's line (`title`), or alone in the top
+corner of a window that has its own centered heading (`cross`). It mirrors
+in Hebrew. A window does not redraw it. A question that waits for an answer
+(`alertdialog`) has no cross: its buttons are the way out.
+
+A bottom sheet of Mon parcours keeps its handle and gets the same cross, in
+its top corner, level with the handle: pulling down is a gesture one has to
+know, the cross is seen.
+
+A « Fermer » at the foot of a window or a sheet is a quiet button
+(`btn-soft`): the colored button is for the action, and closing is never
+the action.
+
+A window that is saving does not close: its cross sleeps, and the veil,
+Escape and the back button do nothing until the answer is back. A window
+with a step inside (the form of a date, reached from the list) goes back
+one step on Escape and on the back button; the cross and the veil close it.
+
+Held by `src/__tests__/windowsCloseTheSameWay.test.ts`: no element carries
+`modal-overlay` or `sheet-overlay` outside the base, every `*Modal.vue`
+stands on `AppModal` and leaves the cross to it, the cross has one size, and
+each window closes by the four ways once mounted. Three surfaces keep a
+cross of their own, and are listed there (the list only shrinks): the
+commentary panel, which stands on the reading sheet, and the klaf photo and
+the tefillin mirror, whose image goes from edge to edge with the cross laid
+over it.
+
+### One drawing for short choices
+
+Two to four words to choose from are a segmented control, and there is one:
+`SegmentedControl.vue`. It has two tones. `brand` fills the pill with the
+theme's color (`--color-brand`, label in `--color-on-brand`): it is for the
+tabs at the head of a main page (`PageTabs`), which say where one is in the
+app. `quiet`, the default, is a white pill with the label in the theme's
+ink: it is for a choice inside a page, a panel or a window, which must not
+speak louder than the content. The pill slides from the choice left to the
+one taken and lands with a small bounce (`--ease-bounce` over
+`--motion-slow`, the bounce kept for small things; the cards have their own
+spring, see "The stack moves like cards"); it is
+clipped at the shell's edge, and placed at once under reduced motion and in
+lite mode. It only moves when a choice was touched. Left and right arrows
+go from one choice to its neighbor, in the reading direction. A choice that
+is more than a word (the form of the page, with its icon) draws itself in
+the `option` slot. The commentators' tabs of the study panel are not a
+short choice (a scrolling row that jumps to a section, where touching the
+tab already taken goes back to its top) and keep their own drawing. Held
+by `src/__tests__/harmonizedControls.test.ts`.
+
+### What unfolds turns its chevron
+
+A row that opens and closes carries one chevron, `FoldChevron.vue`: it
+points down when closed and turns half a turn when open, on `--motion-mid`
+and `--ease-enter`; it does not turn under reduced motion or in lite mode.
+No swap between an up and a down drawing, no quarter turn. What it commands
+unfolds with `CollapseTransition`, never from one frame to the next. Held by
+`src/__tests__/harmonizedControls.test.ts`.
+
+### A yes or a no is a switch
+
+A setting that is on or off is the shared `ToggleSwitch`, never a hand-made
+track nor a bare checkbox. The checkbox stays where several items of a list
+may be taken (the books of a session, the texts to reserve) and where a
+consent is given. Inside a window too: requiring the guests' email, blocking
+the creator of a reported session, asking for an answer by email or phone.
+A choice of one among several stays a group of radios. A switch is a
+setting, never a mark: what is read is ticked with a ring or the cursor (see
+"Read is marked one way"). Held by `harmonizedControls.test.ts`, and
+`windowsCloseTheSameWay.test.ts` refuses a bare checkbox in a `*Modal.vue`.
+
+### Waiting is shown one way
+
+A page that waits for its content shows gray shapes where the content will
+be (`.skeleton`, which waits 160 ms so a quick answer shows nothing), with
+the sentence kept for screen readers (`role="status"`, `sr-only`); no ring
+turning over a sentence. A reload over content already there pales it with a
+`.skeleton` veil instead of covering it. A button that works shows it with
+`BusyIcon` (or `SwapIcon` on an icon-only button), which turn the spinner
+themselves. Held by `src/__tests__/harmonizedControls.test.ts` and
+`src/__tests__/smallGestures.test.ts`.
+
+### One search field
+
+Every search is `CatalogSearchField.vue`: the magnifier where the text
+starts and a cross that clears at the other end, both on logical insets so
+Hebrew mirrors them; the keyboard's search key; a name for screen readers
+(the placeholder unless `label` is given). Alone on its line it is centered
+and sticky in the app; `bare` gives only the field to a page that places it,
+`raised` gives it a shadow over a scrolling list, `autofocus` gives it the
+focus in a window. Held by `src/__tests__/harmonizedControls.test.ts`.
 
 ### What is yours is filed with the rest
 
@@ -1809,12 +2287,17 @@ tikoun): neither one shows it.
 
 ### Chnei mikra is checked off aliyah by aliyah
 
-On the chnei mikra page, each aliyah carries its check twice: in place of
-its title above the text, and where it ends (`AliyaCheck.vue`). Chnei mikra
-is read over the course of the week, an aliyah or two at a time: one checks
-it off where one stops reading, and whoever read it elsewhere (at the
-synagogue, on another device) checks it at the top without scrolling down.
-Both show the same state.
+On the chnei mikra page, each aliyah carries its check where it ends
+(`AliyaCheck.vue`), and its plain title above its text. Chnei mikra is read
+over the course of the week, an aliyah or two at a time: one checks it off
+where one stops reading. Whoever read it elsewhere (at the synagogue, on
+another device) ticks it in the list of the week's aliyot, opened from the
+paracha's name (`ChneiMikraAliyotSheet.vue`), without scrolling down.
+
+The check used to sit twice, in place of the title above the text as well.
+It was taken away from there: everywhere else a reading is marked at its
+end, and a control met twice per aliyah, fourteen times in a paracha, was
+one too many.
 
 The check is a pill track up to 18 rem wide and 44 px high, with a 36 px
 disc on the left carrying a chevron and the aliyah's name in the middle, on
@@ -1824,7 +2307,7 @@ text color at 7 %) with its chevron in the secondary text color. A first
 version, a 60 px track with a border, a white disc ringed in the theme
 color with a shadow, and « Glissez à droite une fois lue » ("Swipe right
 once read") under the name, was too large and too wordy for a control met
-fourteen times in a paracha, and its borders were not the site's.
+at every aliyah of a paracha, and its borders were not the site's.
 
 The orange comes with the gesture, in motion. It is **swiped right**, as a
 card of the home stack or of the Sidour says it is done: as soon as the
@@ -1837,7 +2320,7 @@ the right and turns white, then lands with a small bounce while its check
 draws itself in the theme color, and the line says « 1re montée · Lue » in
 the color written on the brand (`on-brand`). The bounce and the drawn check
 play only on the check one has just touched, not on one that opens already
-read, nor on its twin at the other end of the aliyah. Swiped back to the
+read. Swiped back to the
 left, or tapped, the band withdraws under the disc and fades: unread again.
 With reduced motion, the states change without moving. The swipe goes right
 in every language, as everywhere in the app. A tap does the same (a mouse,
@@ -1845,17 +2328,6 @@ a screen reader, Enter or Space): the gesture is the invitation, never the
 only way. It replaces a small « Marquer comme lue » link at the end of each
 aliyah, borrowed from « Mes Téhilim », which was easy to miss and sat only
 at the bottom.
-
-**Never both checks of an aliyah on the screen at once.** An aliyah whose
-text is short enough for the check above it and the check below it to fit
-together in the window keeps only the one at its end, and its plain title
-above the text (`aliyaChecksShareScreen` in `services/parcours/aliyot.ts`).
-The same control twice in one glance was one too many, and the end one is
-where one checks off what one has just read. The test is made on the text
-alone, which the choice does not change, so the page never flips between
-the two; it runs again when the text resizes (text size, verses written
-twice, Rashi) and when the window does. Held by
-`src/__tests__/aliyaCheck.test.ts`.
 
 **No check for a single aliyah that ends with the pull.** Opened from Mon
 parcours for one aliyah (`?montees=3&objectif=`), the reading ends with the
@@ -2534,9 +3006,10 @@ like the daily reading of Mon parcours:
   before, the three verses once after.
 - **Each psalm is checked where it is read** (« Marquer comme lu »), and
   the list beside the text (at the top on a phone) checks it in one tap,
-  with where one stands (« Lus : 2 sur 5 », and its bar). What is checked
-  is the reservation itself, the switch of the chain's list: the chain
-  counts it at once.
+  with where one stands (« Lus : 2 sur 5 », and its bar). The mark under
+  each psalm is the cursor every reading is marked with (`ReadSlider`).
+  What is checked is the reservation itself, the ring of the chain's list:
+  the chain counts it at once.
 - **Nothing goes to Mon parcours**: it is the reading of one chain, for
   now, not an objective on the shelf.
 - **Two doors**: « Tout lire maintenant » ("Read them all now"), a button
@@ -3315,9 +3788,10 @@ the day of the month or of the week (`services/parcours/dailyBook.ts`).
   the day and the search add several in a row. It opens by default when the
   list is empty. Held by `e2e/firebase/parcours.spec.ts` (« plusieurs
   textes d'affilée, lus à la suite dans la lecture du jour »).
-- **Each text is checked off** (« Marquer comme lu », "Mark as read") and
-  folds; a touched title folds or reopens it. A text's chapters are checked
-  off one by one (« 3/8 »), and the last one checks the text; the last psalm
+- **Each text is checked off** (« Marquer comme lu », "Mark as read", the
+  cursor at its end, `ReadSlider`) and folds; a touched title folds or
+  reopens it. A text's chapters are checked off one by one, each at its own
+  end (« 3/8 »), and the last one checks the text; the last psalm
   of a Tehilim cycle checks the cycle. The day is stated at the top (« 1 sur
   4 lus aujourd'hui », "1 of 4 read today", and its bar), counted in texts,
   each psalm of a cycle one of them.

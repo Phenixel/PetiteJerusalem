@@ -81,7 +81,7 @@ function download(store: StoreKey): void {
 </script>
 
 <template>
-  <AppModal :open="open" labelledby="app-prompt-title" @close="later">
+  <AppModal :open="open" labelledby="app-prompt-title" cross @close="later">
     <div class="app-prompt">
       <span class="app-prompt-art" aria-hidden="true"><ArtSiddur /></span>
       <!-- The keyboard arrives on the title: no ring around a button the

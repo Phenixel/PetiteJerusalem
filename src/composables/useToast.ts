@@ -5,10 +5,17 @@ import { AppError } from "../services/appError";
 
 export type ToastType = "success" | "error" | "info";
 
+/** What a message offers to do, once: « Annuler » after a removal. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface Toast {
   id: number;
   message: string;
   type: ToastType;
+  action?: ToastAction;
 }
 
 // État module-level : une seule liste de toasts pour toute l'app,
@@ -22,11 +29,31 @@ const DEFAULT_DURATIONS: Record<ToastType, number> = {
   error: 6000,
 };
 
-function show(message: string, type: ToastType, duration = DEFAULT_DURATIONS[type]): number {
+/**
+ * The time a removal can be taken back: long enough to read the message and
+ * reach its button, short enough for it not to linger over the page.
+ */
+export const UNDO_DURATION = 8000;
+
+function show(
+  message: string,
+  type: ToastType,
+  duration = DEFAULT_DURATIONS[type],
+  action?: ToastAction,
+): number {
   const id = ++nextId;
-  toasts.value.push({ id, message, type });
+  toasts.value.push({ id, message, type, action });
   window.setTimeout(() => dismiss(id), duration);
   return id;
+}
+
+/** Runs the action of a message, once, and sends the message away. */
+export function runToastAction(id: number): void {
+  const toast = toasts.value.find((one) => one.id === id);
+  if (!toast?.action) return;
+  const { run } = toast.action;
+  dismiss(id);
+  run();
 }
 
 function dismiss(id: number): void {
@@ -49,6 +76,14 @@ export function useToast() {
   const success = (message: string) => show(message, "success");
   const error = (message: string) => show(message, "error");
   const info = (message: string) => show(message, "info");
+
+  /**
+   * What was removed without a confirmation leaves a way back: the message
+   * says what went, and carries « Annuler » for eight seconds (docs/design.md,
+   * "What a gesture did without asking can be taken back").
+   */
+  const undoable = (message: string, undo: () => void) =>
+    show(message, "info", UNDO_DURATION, { label: i18n.global.t("common.undo"), run: undo });
 
   /**
    * Toast d'erreur adapté à l'exception : une erreur métier (AppError) a son
@@ -75,5 +110,5 @@ export function useToast() {
     return error(fallbackMessage);
   };
 
-  return { toasts, success, error, info, errorFromException, dismiss };
+  return { toasts, success, error, info, undoable, errorFromException, dismiss };
 }

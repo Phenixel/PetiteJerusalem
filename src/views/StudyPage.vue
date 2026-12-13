@@ -54,6 +54,10 @@ import AccountCta from "../components/AccountCta.vue";
 import LibraryOfflineRow from "../components/LibraryOfflineRow.vue";
 import LibraryShelf, { type ShelfBook } from "../components/LibraryShelf.vue";
 import CollapseTransition from "../components/CollapseTransition.vue";
+import SegmentedControl from "../components/SegmentedControl.vue";
+import BusyIcon from "../components/icons/BusyIcon.vue";
+import FoldChevron from "../components/icons/FoldChevron.vue";
+import SwapIcon from "../components/icons/SwapIcon.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
 import { SITE_URL } from "../config/site";
 
@@ -406,6 +410,10 @@ const tehilimDivisionStore = devicePreference<TehilimDivisionChoice>(
 );
 const tehilimDivision = ref<TehilimDivisionChoice>(tehilimDivisionStore.read() ?? "book");
 
+const tehilimDivisionOptions = computed(() =>
+  TEHILIM_DIVISIONS.map((choice) => ({ id: choice, label: t(TEHILIM_DIVISION_LABELS[choice]) })),
+);
+
 function setTehilimDivision(choice: TehilimDivisionChoice): void {
   if (choice === tehilimDivision.value) return;
   tehilimDivision.value = choice;
@@ -751,13 +759,7 @@ onMounted(() => {
              une copie téléchargée par une version d'avant. -->
         <template v-if="tabBooks.length > 0">
           <button v-if="!tabAllDownloaded" class="btn btn-soft" @click="downloadAllInTab()">
-            <AppIcon
-              v-if="downloadingPaths.size > 0"
-              name="spinner"
-              :size="14"
-              class="animate-spin"
-            />
-            <AppIcon v-else name="download" :size="14" />
+            <BusyIcon :busy="downloadingPaths.size > 0" idle="download" :size="14" />
             {{ t("downloads.downloadAll") }}
           </button>
           <p v-else class="flex items-center gap-1.5 text-sm text-primary">
@@ -773,8 +775,7 @@ onMounted(() => {
           :aria-label="deleteAllLabel"
           @click="removeAllInTab()"
         >
-          <AppIcon v-if="removingAll" name="spinner" :size="15" class="animate-spin" />
-          <AppIcon v-else name="trash" :size="15" />
+          <SwapIcon :name="removingAll ? 'spinner' : 'trash'" :size="15" />
         </button>
       </span>
       <p v-if="totalDownloadedSize > 0" class="text-sm text-text-secondary">
@@ -800,25 +801,13 @@ onMounted(() => {
       <p id="tehilim-division-label" class="mb-2 text-sm font-semibold text-text-secondary">
         {{ t("study.tehilimDivision.label") }}
       </p>
-      <div
-        class="inline-flex max-w-full p-0.5 rounded-btn bg-black/5 dark:bg-white/10"
-        role="group"
-        aria-labelledby="tehilim-division-label"
-      >
-        <button
-          v-for="choice in TEHILIM_DIVISIONS"
-          :key="choice"
-          type="button"
-          class="px-3 py-1.5 rounded-segment text-sm font-semibold transition-colors"
-          :class="
-            tehilimDivision === choice ? 'bg-surface text-primary shadow-sm' : 'text-text-secondary'
-          "
-          :aria-pressed="tehilimDivision === choice"
-          @click="setTehilimDivision(choice)"
-        >
-          {{ t(TEHILIM_DIVISION_LABELS[choice]) }}
-        </button>
-      </div>
+      <SegmentedControl
+        :options="tehilimDivisionOptions"
+        :model-value="tehilimDivision"
+        labelledby="tehilim-division-label"
+        size="sm"
+        @update:model-value="setTehilimDivision($event as TehilimDivisionChoice)"
+      />
     </div>
 
     <!-- ===== Halakha : ses livres, dans les cartes de la liste des textes ===== -->
@@ -919,10 +908,10 @@ onMounted(() => {
                 </span>
                 <span class="block text-sm text-text-secondary">{{ groupHint(texts) }}</span>
               </span>
-              <AppIcon
-                :name="isGroupOpen(String(livre)) ? 'chevron-up' : 'chevron-down'"
+              <FoldChevron
+                :open="isGroupOpen(String(livre))"
                 :size="18"
-                class="shrink-0 text-text-secondary"
+                class="text-text-secondary"
               />
             </button>
             <template v-else-if="halakhaWork">
@@ -989,18 +978,17 @@ onMounted(() => {
                         : t('downloads.download')
                     "
                   >
-                    <AppIcon
-                      v-if="bookState(text) === 'downloading'"
-                      name="spinner"
+                    <SwapIcon
+                      :name="
+                        bookState(text) === 'downloading'
+                          ? 'spinner'
+                          : bookState(text) === 'downloaded'
+                            ? 'circle-check'
+                            : 'download'
+                      "
                       :size="19"
-                      class="animate-spin text-primary"
+                      :class="{ 'text-primary': bookState(text) === 'downloading' }"
                     />
-                    <AppIcon
-                      v-else-if="bookState(text) === 'downloaded'"
-                      name="circle-check"
-                      :size="19"
-                    />
-                    <AppIcon v-else name="download" :size="19" />
                   </button>
                 </router-link>
               </div>

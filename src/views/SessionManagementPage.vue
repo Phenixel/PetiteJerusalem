@@ -19,16 +19,17 @@ import type { Session, TextStudy, TextStudyReservation } from "../models/models"
 import type { User } from "../services/authService";
 import { seoService, pageTitle } from "../services/seoService";
 import { analyticsService } from "../services/analyticsService";
-import { haptic } from "../services/haptics";
 import { isNichmat } from "../services/nichmatChain";
 
 import BatchSelectionBar from "../components/BatchSelectionBar.vue";
 import EditSessionModal from "../components/EditSessionModal.vue";
+import AppModal from "../components/AppModal.vue";
 import AppSelect from "../components/AppSelect.vue";
 import AppIcon from "../components/icons/AppIcon.vue";
-import { liveValue } from "../composables/liveInput";
+import BusyIcon from "../components/icons/BusyIcon.vue";
+import CatalogSearchField from "../components/CatalogSearchField.vue";
+import CheckRing from "../components/CheckRing.vue";
 import { useConfirm } from "../composables/useConfirm";
-import { useOverlay } from "../composables/useOverlayStack";
 import {
   chaptersOf,
   parseSlotKey,
@@ -70,10 +71,6 @@ const renameTarget = ref<TextStudyReservation | null>(null);
 const renameName = ref("");
 const isRenaming = ref(false);
 const showRenameModal = computed(() => renameTarget.value !== null);
-
-// Le bouton retour d'Android ferme ces modales avant de quitter la page.
-useOverlay(showGuestForm, () => (showGuestForm.value = false));
-useOverlay(showRenameModal, () => (renameTarget.value = null));
 
 const guestForm = ref<ReservationForm>({
   name: "",
@@ -311,6 +308,13 @@ const moveSuggestion = (delta: number) => {
   showGuestSuggestions.value = true;
   const next = activeSuggestion.value + delta;
   activeSuggestion.value = next < 0 ? count - 1 : next >= count ? 0 : next;
+};
+
+// Escape folds the list of suggestions first; with none open, it goes up to
+// the window, which closes (AppModal).
+const onGuestNameEscape = (event: KeyboardEvent) => {
+  if (showGuestSuggestions.value && guestSuggestions.value.length > 0) event.stopPropagation();
+  showGuestSuggestions.value = false;
 };
 
 // Entrée valide la suggestion mise en avant à la flèche, sinon crée directement :
@@ -557,12 +561,11 @@ const toggleReservationCompletion = async (
 ) => {
   if (!session.value) return;
 
-  // Optimiste : l'interrupteur bascule tout de suite, et revient en arrière
-  // si l'écriture échoue. Relire toute la session pour une bascule
-  // redessinait la page entière.
+  // Optimistic: the ring is ticked at once (CheckRing, which answers the
+  // hand), and goes back if the write fails. Reading the whole session again
+  // for one tick redrew the entire page.
   const previous = reservation.isCompleted;
   reservation.isCompleted = isCompleted;
-  haptic(isCompleted ? "done" : "undo");
 
   try {
     await reservationService.markReservationAsCompleted(
@@ -657,12 +660,18 @@ onMounted(() => {
 
 <template>
   <main class="min-h-screen pb-20">
-    <!-- Affichage de chargement -->
-    <div v-if="isLoading" class="flex flex-col items-center justify-center text-text-secondary">
-      <div
-        class="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4"
-      ></div>
-      <p class="font-medium">{{ t("sessionManagement.loading") }}</p>
+    <!-- Loading: gray shapes where the heading and the cards of the texts
+         will be (`.skeleton` waits before it shows), the sentence kept for
+         screen readers. -->
+    <div v-if="isLoading" class="max-w-7xl mx-auto px-6 pt-8" aria-busy="true">
+      <p class="sr-only" role="status">{{ t("sessionManagement.loading") }}</p>
+      <div class="skeleton" aria-hidden="true">
+        <div class="mb-3 h-9 w-64 max-w-full rounded-lg bg-black/10 dark:bg-white/10"></div>
+        <div class="mb-8 h-5 w-40 rounded bg-black/10 dark:bg-white/10"></div>
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div v-for="n in 2" :key="n" class="h-56 rounded-card bg-black/10 dark:bg-white/10"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Contenu principal -->
@@ -768,22 +777,14 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Filtres et recherche -->
+      <!-- Filters and search -->
       <div class="flex flex-col md:flex-row gap-4 mb-8">
-        <div class="relative flex-1">
-          <AppIcon
-            name="search"
-            :size="16"
-            class="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary/70 pointer-events-none"
-          />
-          <input
-            :value="searchTerm"
-            @input="searchTerm = liveValue($event)"
-            type="text"
-            :placeholder="t('sessionManagement.searchPlaceholder')"
-            class="field !pl-11"
-          />
-        </div>
+        <CatalogSearchField
+          v-model:term="searchTerm"
+          bare
+          class="flex-1"
+          :placeholder="t('sessionManagement.searchPlaceholder')"
+        />
 
         <div class="w-full md:w-64">
           <AppSelect
@@ -910,25 +911,16 @@ onMounted(() => {
                     </div>
 
                     <div v-if="row.reservation" class="flex items-center gap-1.5">
-                      <label
-                        class="relative inline-flex items-center cursor-pointer"
+                      <!-- Read or not: the ring every list marks with
+                           (CheckRing), not a switch, which says "setting". -->
+                      <CheckRing
+                        :checked="row.reservation.isCompleted"
+                        :label="t('sessionManagement.markCompleted')"
                         :title="t('sessionManagement.markCompleted')"
-                      >
-                        <input
-                          type="checkbox"
-                          class="sr-only peer"
-                          :checked="row.reservation.isCompleted"
-                          @change="
-                            toggleReservationCompletion(
-                              row.reservation,
-                              ($event.target as HTMLInputElement).checked,
-                            )
-                          "
-                        />
-                        <div
-                          class="w-8 h-4 bg-black/15 peer-focus-visible:outline-2 peer-focus-visible:outline-primary rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[0px] after:left-[0px] after:bg-white after:rounded-full after:h-4 after:w-4 after:shadow-sm after:transition-all peer-checked:bg-green-500 dark:bg-white/20 dark:peer-checked:bg-green-600"
-                        ></div>
-                      </label>
+                        :target="36"
+                        :size="20"
+                        @toggle="toggleReservationCompletion(row.reservation, $event)"
+                      />
 
                       <!-- Seuls les invités inscrits ici sont renommables :
                            le nom d'un compte vient de son profil. -->
@@ -960,8 +952,7 @@ onMounted(() => {
           :disabled="isSubmittingBatch"
           class="btn btn-primary"
         >
-          <AppIcon v-if="isSubmittingBatch" name="spinner" :size="15" class="animate-spin" />
-          <AppIcon v-else name="check" :size="15" />
+          <BusyIcon :busy="isSubmittingBatch" idle="check" />
           {{
             isSubmittingBatch
               ? t("sessionManagement.batchLoading")
@@ -976,8 +967,7 @@ onMounted(() => {
           :disabled="isDeletingBatch"
           class="btn btn-danger"
         >
-          <AppIcon v-if="isDeletingBatch" name="spinner" :size="15" class="animate-spin" />
-          <AppIcon v-else name="trash" :size="15" />
+          <BusyIcon :busy="isDeletingBatch" idle="trash" />
           {{
             isDeletingBatch
               ? t("common.deleting")
@@ -989,182 +979,163 @@ onMounted(() => {
       </template>
     </BatchSelectionBar>
 
-    <!-- Modal pour les invités -->
-    <div
-      v-if="showGuestForm"
-      class="modal-overlay animate-[fadeIn_0.3s_ease]"
-      @click="showGuestForm = false"
+    <!-- The window for the guests. On the common base (AppModal): the cross,
+         the veil, Escape and Android's back button close it. -->
+    <AppModal
+      :open="showGuestForm"
+      :title="t('sessionManagement.reserveCountTitle', selectedItems.size)"
+      header-class="mb-6"
+      @close="showGuestForm = false"
     >
-      <div class="modal-panel animate-[scaleIn_0.3s_ease]" @click.stop>
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold text-text-primary">
-            {{ t("sessionManagement.reserveCountTitle", selectedItems.size) }}
-          </h3>
-          <button @click="showGuestForm = false" class="icon-btn" :aria-label="t('common.close')">
-            <AppIcon name="x" :size="16" />
-          </button>
-        </div>
-
-        <form @submit.prevent="createGuestReservation" class="space-y-4">
-          <div>
-            <label for="guest-name" class="block text-sm font-semibold text-text-secondary mb-2">{{
-              t("sessionManagement.guestName")
-            }}</label>
-            <div class="relative">
-              <input
-                id="guest-name"
-                ref="guestNameInput"
-                v-model="guestForm.name"
-                type="text"
-                class="field"
-                :placeholder="t('sessionManagement.guestNamePlaceholder')"
-                required
-                autocomplete="off"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="guest-suggestions"
-                :aria-expanded="showGuestSuggestions && guestSuggestions.length > 0"
-                @input="onGuestNameInput"
-                @focus="showGuestSuggestions = true"
-                @blur="showGuestSuggestions = false"
-                @keydown.down.prevent="moveSuggestion(1)"
-                @keydown.up.prevent="moveSuggestion(-1)"
-                @keydown.esc="showGuestSuggestions = false"
-                @keydown.enter.prevent="onGuestNameEnter"
-              />
-
-              <!-- Les invités de la session, proposés dès la mise au point du
-                   champ : réattribuer un chapitre à quelqu'un de déjà présent
-                   ne doit pas demander de retaper son nom à l'identique. -->
-              <ul
-                v-if="showGuestSuggestions && guestSuggestions.length > 0"
-                id="guest-suggestions"
-                role="listbox"
-                class="absolute z-10 left-0 right-0 mt-1 py-1 bg-surface rounded-xl shadow-pop max-h-56 overflow-y-auto"
-              >
-                <li
-                  v-for="(guest, index) in guestSuggestions"
-                  :key="guest.guestId"
-                  role="option"
-                  :aria-selected="index === activeSuggestion"
-                  class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm"
-                  :class="
-                    index === activeSuggestion
-                      ? 'bg-primary/10 text-text-primary'
-                      : 'hover:bg-black/[0.03] dark:hover:bg-white/5'
-                  "
-                  @mousedown.prevent="selectGuest(guest)"
-                >
-                  <span class="font-medium text-text-primary truncate">{{ guest.name }}</span>
-                  <span class="text-xs text-text-secondary shrink-0">
-                    {{ t("sessionManagement.reservationsCount", { count: guest.count }) }}
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <p
-              v-if="selectedGuestId"
-              class="flex items-center gap-2 text-xs text-text-secondary mt-2"
-            >
-              {{ t("sessionManagement.guestLinkedTo", { name: guestForm.name }) }}
-              <button
-                type="button"
-                class="font-semibold text-primary hover:underline"
-                @click="clearSelectedGuest"
-              >
-                {{ t("sessionManagement.guestLinkChange") }}
-              </button>
-            </p>
-          </div>
-
-          <!-- L'email ne sert qu'à identifier un NOUVEL invité : un invité repris
-               dans la liste a déjà son identifiant. -->
-          <div v-if="!selectedGuestId">
-            <label for="guest-email" class="block text-sm font-semibold text-text-secondary mb-2">
-              {{ t("sessionManagement.guestEmail") }}
-              <span class="font-normal text-text-secondary/70">
-                ({{ t("guestForm.optional") }})
-              </span>
-            </label>
+      <form @submit.prevent="createGuestReservation" class="space-y-4">
+        <div>
+          <label for="guest-name" class="block text-sm font-semibold text-text-secondary mb-2">{{
+            t("sessionManagement.guestName")
+          }}</label>
+          <div class="relative">
             <input
-              id="guest-email"
-              v-model="guestForm.email"
-              type="email"
-              class="field"
-              placeholder="email@example.com"
-            />
-          </div>
-
-          <div class="flex gap-3 mt-6">
-            <button type="button" @click="showGuestForm = false" class="btn btn-soft flex-1">
-              {{ t("common.cancel") }}
-            </button>
-            <button
-              type="submit"
-              class="btn btn-primary flex-1"
-              :disabled="!guestForm.name || isSubmittingBatch"
-            >
-              <AppIcon v-if="isSubmittingBatch" name="spinner" :size="15" class="animate-spin" />
-              {{
-                isSubmittingBatch ? t("sessionManagement.creating") : t("sessionManagement.create")
-              }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- Renommer un invité : le nouveau nom s'applique à toutes ses
-         réservations dans cette session. -->
-    <div
-      v-if="renameTarget"
-      class="modal-overlay animate-[fadeIn_0.3s_ease]"
-      @click="renameTarget = null"
-    >
-      <div class="modal-panel !max-w-md animate-[scaleIn_0.3s_ease]" @click.stop>
-        <div class="flex justify-between items-center mb-5">
-          <h3 class="text-xl font-bold text-text-primary">
-            {{ t("sessionManagement.renameGuest") }}
-          </h3>
-          <button @click="renameTarget = null" class="icon-btn" :aria-label="t('common.close')">
-            <AppIcon name="x" :size="16" />
-          </button>
-        </div>
-
-        <form @submit.prevent="submitRename" class="space-y-4">
-          <div>
-            <label class="block text-sm font-semibold text-text-secondary mb-2">{{
-              t("sessionManagement.guestName")
-            }}</label>
-            <input
-              v-model="renameName"
+              id="guest-name"
+              ref="guestNameInput"
+              v-model="guestForm.name"
               type="text"
               class="field"
               :placeholder="t('sessionManagement.guestNamePlaceholder')"
               required
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="guest-suggestions"
+              :aria-expanded="showGuestSuggestions && guestSuggestions.length > 0"
+              @input="onGuestNameInput"
+              @focus="showGuestSuggestions = true"
+              @blur="showGuestSuggestions = false"
+              @keydown.down.prevent="moveSuggestion(1)"
+              @keydown.up.prevent="moveSuggestion(-1)"
+              @keydown.esc="onGuestNameEscape"
+              @keydown.enter.prevent="onGuestNameEnter"
             />
-            <p class="text-xs text-text-secondary mt-2">
-              {{ t("sessionManagement.renameGuestHint") }}
-            </p>
+
+            <!-- The session's guests, offered as soon as the field takes the
+                 focus: giving a chapter to someone already there must not ask
+                 to type their name again, letter for letter. -->
+            <ul
+              v-if="showGuestSuggestions && guestSuggestions.length > 0"
+              id="guest-suggestions"
+              role="listbox"
+              class="absolute z-10 left-0 right-0 mt-1 py-1 bg-surface rounded-xl shadow-pop max-h-56 overflow-y-auto"
+            >
+              <li
+                v-for="(guest, index) in guestSuggestions"
+                :key="guest.guestId"
+                role="option"
+                :aria-selected="index === activeSuggestion"
+                class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm"
+                :class="
+                  index === activeSuggestion
+                    ? 'bg-primary/10 text-text-primary'
+                    : 'hover:bg-black/[0.03] dark:hover:bg-white/5'
+                "
+                @mousedown.prevent="selectGuest(guest)"
+              >
+                <span class="font-medium text-text-primary truncate">{{ guest.name }}</span>
+                <span class="text-xs text-text-secondary shrink-0">
+                  {{ t("sessionManagement.reservationsCount", { count: guest.count }) }}
+                </span>
+              </li>
+            </ul>
           </div>
 
-          <div class="flex gap-3 mt-6">
-            <button type="button" @click="renameTarget = null" class="btn btn-soft flex-1">
-              {{ t("common.cancel") }}
-            </button>
+          <p
+            v-if="selectedGuestId"
+            class="flex items-center gap-2 text-xs text-text-secondary mt-2"
+          >
+            {{ t("sessionManagement.guestLinkedTo", { name: guestForm.name }) }}
             <button
-              type="submit"
-              class="btn btn-primary flex-1"
-              :disabled="!renameName.trim() || isRenaming"
+              type="button"
+              class="font-semibold text-primary hover:underline"
+              @click="clearSelectedGuest"
             >
-              <AppIcon v-if="isRenaming" name="spinner" :size="15" class="animate-spin" />
-              {{ isRenaming ? t("common.saving") : t("common.save") }}
+              {{ t("sessionManagement.guestLinkChange") }}
             </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          </p>
+        </div>
+
+        <!-- The email only serves to identify a NEW guest: one picked in the
+             list already has their identifier. -->
+        <div v-if="!selectedGuestId">
+          <label for="guest-email" class="block text-sm font-semibold text-text-secondary mb-2">
+            {{ t("sessionManagement.guestEmail") }}
+            <span class="font-normal text-text-secondary/70">
+              ({{ t("guestForm.optional") }})
+            </span>
+          </label>
+          <input
+            id="guest-email"
+            v-model="guestForm.email"
+            type="email"
+            class="field"
+            placeholder="email@example.com"
+          />
+        </div>
+
+        <div class="flex gap-3 mt-6">
+          <button type="button" @click="showGuestForm = false" class="btn btn-soft flex-1">
+            {{ t("common.cancel") }}
+          </button>
+          <button
+            type="submit"
+            class="btn btn-primary flex-1"
+            :disabled="!guestForm.name || isSubmittingBatch"
+          >
+            <BusyIcon :busy="isSubmittingBatch" />
+            {{
+              isSubmittingBatch ? t("sessionManagement.creating") : t("sessionManagement.create")
+            }}
+          </button>
+        </div>
+      </form>
+    </AppModal>
+
+    <!-- Renaming a guest: the new name applies to all their reservations in
+         this session. -->
+    <AppModal
+      :open="showRenameModal"
+      :title="t('sessionManagement.renameGuest')"
+      panel-class="modal-panel !max-w-md animate-[scaleIn_0.3s_ease]"
+      @close="renameTarget = null"
+    >
+      <form @submit.prevent="submitRename" class="space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-text-secondary mb-2">{{
+            t("sessionManagement.guestName")
+          }}</label>
+          <input
+            v-model="renameName"
+            type="text"
+            class="field"
+            :placeholder="t('sessionManagement.guestNamePlaceholder')"
+            required
+          />
+          <p class="text-xs text-text-secondary mt-2">
+            {{ t("sessionManagement.renameGuestHint") }}
+          </p>
+        </div>
+
+        <div class="flex gap-3 mt-6">
+          <button type="button" @click="renameTarget = null" class="btn btn-soft flex-1">
+            {{ t("common.cancel") }}
+          </button>
+          <button
+            type="submit"
+            class="btn btn-primary flex-1"
+            :disabled="!renameName.trim() || isRenaming"
+          >
+            <BusyIcon :busy="isRenaming" />
+            {{ isRenaming ? t("common.saving") : t("common.save") }}
+          </button>
+        </div>
+      </form>
+    </AppModal>
 
     <EditSessionModal v-model:show="showEditModal" :session="session" :save="saveSessionChanges" />
   </main>
