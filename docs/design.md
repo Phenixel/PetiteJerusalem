@@ -1441,9 +1441,9 @@ gesture now does it, according to where it is made:
   mouse or a keyboard). It sits **once, where the reading ends**: under each
   text of the daily book and of « Mes Téhilim », under each chapter of a
   text read chapter by chapter, at the bottom of the Tehilim of the day,
-  and in the frame under a reserved passage (`SessionReservationCard`,
-  `markHere`). The frame above the text only says where the reservation
-  stands. A reading is never marked before it has been read.
+  and under a reserved passage (`SessionReservationCard`, `markHere`; see
+  "A shared reading's frame"). The frame above the text only says where the
+  reservation stands. A reading is never marked before it has been read.
 - **In a list, the row itself is swiped** (`SwipeRow.vue`): to the right it
   is done, back to the left it is not, with the pill of the home stack
   coming out from under the edge the row leaves (« C'est fait », then
@@ -1466,6 +1466,34 @@ both answer under the finger (`tick` once the gesture would act, `done`,
 title, touched to open it again.
 
 Held by `src/__tests__/swipeRow.test.ts` and `aliyaCheck.test.ts`.
+
+### A shared reading's frame
+
+A passage reserved in a chain is framed twice, above the text and under it
+(`SessionReservationCard`). Both frames used to be the same card: the
+session's name as a heading, a status chip, then « Un autre Téhilim » as a
+soft button beside a bare cross, and under the text the cursor as well. On
+a phone it read as three loose rows, the cross said nothing, and the
+cursor's white track vanished on the white card, leaving a gray disc and
+floating words.
+
+- **Above the text, a card that says where things stand.** A status disc
+  (amber while reserved, green once read; the user icon for someone else's
+  passage) and one line (« Vous avez réservé ce passage. »), the session
+  under it, small and secondary with a chevron: a place to go, not a
+  heading. Under a hairline, the quiet actions.
+- **Under the text, no card.** A hairline closes the reading, as at the end
+  of a day's portion (`PullToMark`); the session, small and centered; the
+  cursor on the page, exactly as under every other text; then the same
+  quiet actions. The status is not said again: the cursor says it.
+- **The quiet actions are words, not buttons**, each with a 44 px touch
+  area: « Un autre Téhilim » with its shuffle icon in the theme color (the
+  way on, only for a reading that came from a draw), then « Annuler » in
+  the secondary color, red under the pointer, named « Annuler la
+  réservation » for a screen reader and confirmed before it acts. Above,
+  they stand at the two ends of the row; under the text, centered.
+
+Held by `src/__tests__/sessionReservationCard.test.ts`.
 
 ### What a gesture did without asking can be taken back
 

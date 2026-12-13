@@ -11,6 +11,9 @@ import SessionReservationCard from "../views/TextReading/SessionReservationCard.
  * only shows in the frame under the text (`markHere`): placed as a sibling
  * of the three states, it once took the two others' `v-else` away, and the
  * frame above the text showed "reserve" under one's own reservation.
+ *
+ * Mine, both frames carry the same quiet actions (draw another when the
+ * reading came from a draw, cancel), as words with a full accessible name.
  */
 
 let app: App | null = null;
@@ -54,14 +57,30 @@ describe("the frame of a shared reading", () => {
     expect(host.textContent).toContain(fr.textReading.reservedByYou);
     expect(cursor(host)).toBeNull();
     expect(reserve(host)).toBeNull();
-    expect(host.querySelectorAll(".chip")).toHaveLength(1);
+    expect(host.querySelector(".status-disc")).not.toBeNull();
   });
 
   it("under the text, carries the cursor that marks my reading", () => {
     const host = mountCard({ isMine: true, markHere: true });
     expect(cursor(host)).not.toBeNull();
     expect(reserve(host)).toBeNull();
-    expect(host.querySelectorAll(".chip")).toHaveLength(1);
+    // Under the text, no card: the cursor sits on the page, as under every
+    // other text, and the status is not said a second time.
+    expect(host.querySelector(".card")).toBeNull();
+    expect(host.querySelector(".status-disc")).toBeNull();
+  });
+
+  it("offers drawing another only after a draw, and names the cancel in full", () => {
+    const plain = mountCard({ isMine: true });
+    expect(plain.textContent).not.toContain(fr.textReading.drawAnother);
+    expect(
+      plain.querySelector(`button[aria-label="${fr.textReading.cancel}"]`)?.textContent?.trim(),
+    ).toBe(fr.common.cancel);
+    app?.unmount();
+    document.body.innerHTML = "";
+
+    const drawn = mountCard({ isMine: true, markHere: true, canDrawAnother: true });
+    expect(drawn.textContent).toContain(fr.textReading.drawAnother);
   });
 
   it("shows whose passage it is, without a cursor or a reservation", () => {
