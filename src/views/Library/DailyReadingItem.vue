@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, onMounted, onUnmounted, watch } from "vue";
+import { ref, shallowRef, computed, onMounted, onUnmounted, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { TextStudyJsonEntry } from "../../models/models";
 import {
@@ -179,12 +179,14 @@ function toggleBookmarkAt(sectionIndex: number, line: number) {
   toggleBookmark(storeSection(sectionIndex), line);
 }
 
-// --- Le passage choisi (voir useReadingSelection) ---
+// --- The passage picked (see useReadingSelection) ---
 //
-// Le même geste que dans le lecteur de la bibliothèque : un appui sur un
-// verset le choisit, la bulle de commandes se pose dessus. La lecture du jour
-// pose plusieurs textes sur une page, d'où l'identifiant du texte dans la clé
-// du passage : un seul est choisi à la fois, quel que soit le livre.
+// The same gesture as in the library reader: a tap on a verse picks it, the
+// command bubble sits on it. The daily reading puts several texts on a page,
+// sometimes the same one twice (a psalm one chose that the day gives too),
+// hence the reader's own id in the passage key: only one is picked at a time,
+// whatever the book.
+const readerId = useId();
 
 // L'appui long ouvre la bulle comme l'appui bref (écouteurs comptés : la page
 // pose un lecteur par texte, ils ne sont posés qu'une fois).
@@ -192,7 +194,7 @@ usePassageLongPress();
 
 /** Ce qui distingue ce verset de tous les autres de la page. */
 function passageKey(sectionIndex: number, line: number): string {
-  return `daily:${props.entry.id}#${verseKey(sectionIndex, line)}`;
+  return `daily:${readerId}#${verseKey(sectionIndex, line)}`;
 }
 
 function isVerseSelected(sectionIndex: number, line: number): boolean {
@@ -507,9 +509,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   observer?.disconnect();
-  // Un passage de CE texte ne survit pas à son retrait de la page (un chapitre
-  // marqué lu se replie) ; celui d'un texte voisin, si.
-  if (selectedPassageKey.value?.startsWith(`daily:${props.entry.id}#`)) clearPassage();
+  // A passage of THIS reader does not outlive it on the page (a chapter marked
+  // read folds away); a neighbor's does.
+  if (selectedPassageKey.value?.startsWith(`daily:${readerId}#`)) clearPassage();
 });
 </script>
 

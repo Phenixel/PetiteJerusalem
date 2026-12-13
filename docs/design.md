@@ -3798,20 +3798,26 @@ the page of the « Lecture du jour » volume and of the card of the same name,
 and it holds everything read every day: the daily texts and the Tehilim of
 the day of the month or of the week (`services/parcours/dailyBook.ts`).
 
-- **In sections: the day's psalms, then one's own texts.** Each Tehilim
-  cycle followed has its section, under its name and its day (« Tehilim du
-  jour », « 3 Heshvan 5787 · Tehilim 18 à 22 »; « Tehilim de la semaine »,
-  « Mercredi · Tehilim 73 à 89 »), then « Mes textes » (« Mes psaumes » when
-  one chose only psalms, with their count) holds the texts taken one by one,
-  its psalms first, then the rest in catalog order. Readers asked for it:
-  in a single list in the order of the book (Tehilim 18 to 22, then 23 taken
-  alone, then 73 to 89), nothing said which psalms the day gave and which
-  they had chosen. The headings show only when there are two sections to
-  tell apart. A psalm both taken and given by a cycle that day is read once,
-  in the cycle's section, and its kicker says so (« Sefer 5 · aussi dans mes
-  textes »); marking it marks it for both. Every psalm stays together (the
-  cycles' then one's own), so what is said before and after (the Yehi ratson
-  of the Tehilim) is placed once, before the first psalm and after the last.
+- **In sections: one's own texts, then the day's psalms.** « Mes textes »
+  (« Mes psaumes » when one chose only psalms, with their count) holds the
+  texts taken one by one, in catalog order; then each Tehilim cycle followed
+  has its section, under its name and its day (« Tehilim du jour »,
+  « 3 Heshvan 5787 · Tehilim 18 à 22 »; « Tehilim de la semaine »,
+  « Mercredi · Tehilim 73 à 89 »). What one chose comes first (the owner's
+  choice, December 2026; it used to close the page). Readers asked for
+  sections: in a single list in the order of the book (Tehilim 18 to 22, then
+  23 taken alone, then 73 to 89), nothing said which psalms the day gave and
+  which they had chosen. The headings show only when there are two sections
+  to tell apart. A psalm both taken and given by a cycle that day shows in
+  both sections, and a line above its name says so in each (« Affiché dans
+  « Mes textes » et « Tehilim du jour » »). Each has its own mark and counts in
+  the day: some read it twice. Once one is read, the other stays open and
+  unmarked, and says under its name, with a check, « Déjà lu dans « Mes
+  textes » »; the reader marks it, or reads it again (marking both at once
+  was tried, and set aside by the owner). Every psalm stays together (one's
+  own close « Mes textes » when a cycle follows), so what is said before and
+  after (the Yehi ratson of the Tehilim) is placed once, before the first
+  psalm and after the last.
   The paracha and the Daf Yomi are not there: they are studied, not read
   again every day, and keep their volume and page.
 - **The list is composed on the page**: « Modifier ma liste » ("Edit my

@@ -4,6 +4,7 @@ import {
   onScopeDispose,
   ref,
   toValue,
+  watch,
   type MaybeRefOrGetter,
   type Ref,
 } from "vue";
@@ -39,6 +40,13 @@ export interface VerseBookmarksOptions<K> {
   source?: string;
 }
 
+/**
+ * Bumped by every bookmark set or removed: the readers on screen read the
+ * list again. The daily book can show the same psalm twice, and a bookmark
+ * set in one is the other's too.
+ */
+const changes = ref(0);
+
 export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
   const scope = options.scope ?? "library";
   const bookmarks = ref<Bookmark[]>([]) as Ref<Bookmark[]>;
@@ -48,6 +56,7 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
   function refresh() {
     bookmarks.value = readingProgressService.getBookmarks(toValue(options.textId), scope);
   }
+  watch(changes, refresh, { flush: "sync" });
 
   // La lecture du jour pose des marque-pages sans passer par la bibliothèque :
   // le compte doit être suivi d'ici aussi, pour qu'ils le rejoignent et que
@@ -89,7 +98,7 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
       label: options.labelFor(section),
       scope,
     });
-    refresh();
+    changes.value++;
     selected.value = null;
     trackToggle(added);
     return added;
@@ -105,7 +114,7 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
       label: bookmark.label,
       scope,
     });
-    refresh();
+    changes.value++;
     trackToggle(false);
   }
 
@@ -120,7 +129,7 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
       label: bookmark.label,
       scope,
     });
-    refresh();
+    changes.value++;
     trackToggle(true);
   }
 

@@ -96,6 +96,15 @@ describe("encadrements des lectures", () => {
     expect(bounds.get("331")?.after).toBeDefined();
   });
 
+  it("keeps both places of a psalm that opens and closes the list", () => {
+    // The daily book shows psalm 1 twice: chosen, then given by the day.
+    const bounds = encadrementBounds([TEHILIM_1, TEHILIM_2, TEHILIM_1], (_entry, i) => `${i}`);
+    expect([...bounds.keys()]).toEqual(["0", "2"]);
+    expect(bounds.get("0")?.after).toBeUndefined();
+    expect(bounds.get("2")?.before).toBeUndefined();
+    expect(bounds.get("2")?.after).toBeDefined();
+  });
+
   it("encadre un psaume seul des deux côtés", () => {
     const bounds = encadrementBounds([TEHILIM_1]);
     expect(bounds.get("103")?.before).toBeDefined();
