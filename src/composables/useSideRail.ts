@@ -2,17 +2,18 @@ import { computed, ref, watch, type ComputedRef } from "vue";
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { appPlatform, isNativeApp } from "@/config/platform";
 import { i18n } from "@/i18n";
-import { sideBySide } from "./useSideBySide";
+import { screenOrientation, sideBySide } from "./useSideBySide";
 
 /**
  * The side rail: the tabs standing along one side of the screen instead of
  * lying at the bottom. Two reasons for it, in the app only.
  *
- * 1. The system keeps a vertical bar there. On a foldable iPhone, in most poses, iOS stands the camera, the clock and
- * the status icons in a bar along one side of the screen instead of across
- * the top, and native apps move their tab bar into it. The app does the
- * same: the tabs leave the bottom of the screen and stand in that column
- * (BottomTabBar.vue, docs/design.md "The side rail").
+ * 1. The system keeps a vertical bar there. On a foldable iPhone, in most
+ * poses, iOS stands the camera, the clock and the status icons in a bar along
+ * one side of the screen instead of across the top, and native apps move
+ * their tab bar into it. The app does the same: the tabs leave the bottom of
+ * the screen and stand in that column (BottomTabBar.vue, docs/design.md "The
+ * side rail").
  *
  * The width of the column is a safe area inset the page reads by itself
  * (`--safe-left`, `--safe-right`). What the page cannot know is what an inset
@@ -20,12 +21,15 @@ import { sideBySide } from "./useSideBySide";
  * rail: the native side says which side holds a bar, or none
  * (native/ios/App/PjLayoutPlugin.swift).
  *
- * 2. The screen is large and held in landscape: an open foldable, a tablet.
- * Its height is what it lacks, and a bar stretched across the bottom takes
- * some of it. The tabs stand where a line of the interface starts: on the
- * left, on the right in Hebrew. In portrait they stay at the bottom, and so
- * they do on a phone turned on its side, closed foldable included: its short
- * side is under 600 px.
+ * 2. The screen is held in landscape. Height is what it lacks, and a bar
+ * stretched across the bottom takes some of it. In portrait the tabs stay at
+ * the bottom. On which side they stand depends on the screen:
+ *
+ * - a large one (an open foldable, a tablet): where a line of the interface
+ *   starts, on the left, on the right in Hebrew;
+ * - a phone turned on its side, a closed foldable included: away from the
+ *   camera, whose end of the screen changes with the way it was turned. On
+ *   the right, then, or on the left when it is the camera that is there.
  *
  * The system's bar wins over the second reason.
  */
@@ -50,6 +54,8 @@ const systemRail = ref<SideRail | null>(null);
  */
 const ownRailAllowed = ref(false);
 const largeScreen = ref(false);
+/** The phone was turned so that its camera is at the right end of the screen. */
+const cameraOnRight = ref(false);
 let started = false;
 
 /** The width of the window at the last measure. */
@@ -74,6 +80,9 @@ function measureScreen(): void {
   const sameWidth = window.innerWidth === measuredWidth;
   measuredWidth = window.innerWidth;
   largeScreen.value = short >= LARGE_SCREEN_SHORT_SIDE || (sameWidth && largeScreen.value);
+  // Both webviews count the same way: "primary" is the top of the phone, and
+  // its camera, on the left.
+  cameraOnRight.value = screenOrientation()?.type === "landscape-secondary";
 }
 
 /**
@@ -82,28 +91,44 @@ function measureScreen(): void {
  */
 export const largeLandscape = computed(() => largeScreen.value && sideBySide.value);
 
+/**
+ * The app on a screen held in landscape that is not a large one: a phone
+ * turned on its side, some 400 px high. Never true on the site.
+ */
+export const lowLandscape = computed(() => isNativeApp && sideBySide.value && !largeScreen.value);
+
+/** The side of the screen where a line of the interface starts. */
+export const lineStart = computed<SideRail>(() =>
+  (i18n.global.locale as unknown as { value: string }).value === "he" ? "right" : "left",
+);
+
 const ownRail = computed<SideRail | null>(() => {
-  if (!ownRailAllowed.value || !largeLandscape.value) return null;
-  return (i18n.global.locale as unknown as { value: string }).value === "he" ? "right" : "left";
+  if (!ownRailAllowed.value || !sideBySide.value) return null;
+  if (largeScreen.value) return lineStart.value;
+  return cameraOnRight.value ? "left" : "right";
 });
 
 const sideRail = computed(() => systemRail.value ?? ownRail.value);
 const onSystemBar = computed(() => systemRail.value !== null);
 
-/**
- * The side is published on the document, where the style sheet reads it
- * (`:root[data-side-rail]` in main.css reserves the column and frees the
- * bottom of the screen).
- */
-watch(
-  sideRail,
-  (side) => {
-    if (typeof document === "undefined") return;
-    if (side) document.documentElement.dataset.sideRail = side;
-    else delete document.documentElement.dataset.sideRail;
-  },
-  { flush: "sync" },
-);
+/** Keeps a side written on the document, where the style sheet reads it. */
+export function publishSide(
+  name: "sideRail" | "studyVolet",
+  source: ComputedRef<SideRail | null>,
+): void {
+  watch(
+    source,
+    (side) => {
+      if (typeof document === "undefined") return;
+      if (side) document.documentElement.dataset[name] = side;
+      else delete document.documentElement.dataset[name];
+    },
+    { flush: "sync" },
+  );
+}
+// `:root[data-side-rail]` in main.css reserves the column and frees the
+// bottom of the screen.
+publishSide("sideRail", sideRail);
 
 /** What the native side answered, as the page keeps it. */
 export function sideRailFrom(edge: unknown): SideRail | null {
@@ -126,6 +151,8 @@ export function startSideRail(): void {
   started = true;
   measureScreen();
   window.addEventListener("resize", measureScreen);
+  // Turned over, from one landscape to the other, the window keeps its size.
+  screenOrientation()?.addEventListener?.("change", measureScreen);
   if (appPlatform !== "ios") {
     ownRailAllowed.value = true;
     return;

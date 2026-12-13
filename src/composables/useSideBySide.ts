@@ -1,8 +1,8 @@
 import { readonly, ref } from "vue";
 
 /**
- * Is the screen wide enough to read side by side? The text on the left, its
- * commentaries on the right (CommentaryPanel.vue), and the commands of a
+ * Is the screen wide enough to read side by side? The text, its commentaries
+ * in a column next to it (CommentaryPanel.vue), and the commands of a
  * passage in a bubble next to it (ReadingSelectionMenu.vue). Otherwise, as
  * on a phone, they rise from the bottom of the screen in a bottom sheet, app
  * and site alike.
@@ -37,7 +37,8 @@ const canMatch = typeof window !== "undefined" && typeof window.matchMedia === "
 const widthQuery = canMatch ? window.matchMedia(SIDE_BY_SIDE_QUERY) : null;
 const portraitQuery = canMatch ? window.matchMedia(PORTRAIT_QUERY) : null;
 
-function screenOrientation(): ScreenOrientation | undefined {
+/** How the screen is turned, where the browser gives it. */
+export function screenOrientation(): ScreenOrientation | undefined {
   return typeof screen !== "undefined" ? screen.orientation : undefined;
 }
 

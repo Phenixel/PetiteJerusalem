@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import { createApp, h, type App } from "vue";
 import PanelResizer from "../components/PanelResizer.vue";
 import {
-  clampStudyWidth,
   DESK_MIN,
   STUDY_MIN,
   TEXT_ROOM,
@@ -11,55 +12,68 @@ import {
 } from "../composables/useStudyWidth";
 
 /**
- * La colonne des commentaires se règle en tirant son bord (CommentaryPanel.vue) :
- * la largeur choisie reste dans ce que l'écran permet, se garde sur
- * l'appareil, et se rend à main.css d'un double appui.
+ * What stands next to the text is set by pulling its edge (PanelResizer.vue):
+ * the width chosen is kept on the device, within what the screen allows, and
+ * handed back to main.css by two taps.
  */
-describe("la largeur de la colonne des commentaires", () => {
+const css = readFileSync(join(import.meta.dirname, "../assets/main.css"), "utf8");
+
+describe("the width of the commentaries' column", () => {
   beforeEach(() => {
     localStorage.clear();
     useStudyWidth().reset();
   });
 
-  it("ne descend pas sous 17 rem et laisse toujours 20 rem au texte", () => {
-    expect(clampStudyWidth(100, 1280)).toBe(STUDY_MIN);
-    expect(clampStudyWidth(2000, 1280)).toBe(1280 - TEXT_ROOM);
-    expect(clampStudyWidth(500.4, 1280)).toBe(500);
-    // Un écran trop étroit pour les deux bornes garde la colonne lisible.
-    expect(clampStudyWidth(400, 600)).toBe(STUDY_MIN);
-  });
-
-  it("écrit la largeur choisie sur la racine et la garde sur l'appareil", () => {
+  it("writes the chosen width on the root and keeps it on the device", () => {
     const width = useStudyWidth();
     width.preview(400);
     width.commit();
-    expect(document.documentElement.style.getPropertyValue("--study-width")).toBe("400px");
+    expect(document.documentElement.style.getPropertyValue("--study-width-chosen")).toBe("400px");
     expect(localStorage.getItem("pj-study-width")).toBe("400");
   });
 
-  it("rend la main à main.css quand on la rétablit", async () => {
+  it("hands back to main.css when it is restored", async () => {
     const width = useStudyWidth();
     width.preview(400);
     width.commit();
     width.reset();
     await Promise.resolve();
-    expect(document.documentElement.style.getPropertyValue("--study-width")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--study-width-chosen")).toBe("");
     expect(localStorage.getItem("pj-study-width")).toBeNull();
   });
 });
 
 describe("the width of the study desk's volet", () => {
-  it("is kept apart from the column's, and never narrower than its tabs", () => {
+  it("is kept apart from the column's", () => {
     localStorage.clear();
     const desk = useDeskWidth();
-    desk.preview(100);
+    desk.preview(400.4);
     desk.commit();
     const style = document.documentElement.style;
-    expect(style.getPropertyValue("--desk-width-chosen")).toBe(`${DESK_MIN}px`);
-    expect(localStorage.getItem("pj-desk-width")).toBe(String(DESK_MIN));
+    expect(style.getPropertyValue("--desk-width-chosen")).toBe("400px");
+    expect(localStorage.getItem("pj-desk-width")).toBe("400");
     expect(localStorage.getItem("pj-study-width")).toBeNull();
     desk.reset();
     expect(style.getPropertyValue("--desk-width-chosen")).toBe("");
+  });
+});
+
+describe("the bounds, which the style sheet holds", () => {
+  // The same numbers on both sides: what the handle offers, what is drawn.
+  const rem = (px: number): string => `${px / 16}rem`;
+
+  it("never takes the column under what can be read, nor the text under its room", () => {
+    const rule = css.slice(css.indexOf("--study-width: max("));
+    expect(rule.slice(0, rule.indexOf(";")).replace(/\s+/g, " ")).toBe(
+      `--study-width: max( ${rem(STUDY_MIN)}, min( var(--study-width-chosen, clamp(17rem, calc(100vw - 52rem), 32rem)), calc(100vw - var(--edge-left) - var(--edge-right) - ${rem(TEXT_ROOM)}) ) )`,
+    );
+  });
+
+  it("holds the volet the same way", () => {
+    const rule = css.slice(css.indexOf("--desk-width: clamp("));
+    const value = rule.slice(0, rule.indexOf(";")).replace(/\s+/g, " ");
+    expect(value).toContain(`clamp( ${rem(DESK_MIN)}, var(--desk-width-chosen,`);
+    expect(value).toContain(`- ${rem(TEXT_ROOM)}) )`);
   });
 });
 

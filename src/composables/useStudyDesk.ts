@@ -1,7 +1,6 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
-import { i18n } from "../i18n";
+import { computed, ref, type ComputedRef, type Ref } from "vue";
 import { devicePreference } from "../services/devicePreference";
-import { largeLandscape, useSideRail, type SideRail } from "./useSideRail";
+import { largeLandscape, lineStart, publishSide, useSideRail, type SideRail } from "./useSideRail";
 
 /**
  * The study desk: a text being read on a large screen held in landscape (an
@@ -41,7 +40,8 @@ const tab = ref<DeskTab>("chapters");
 /** The book of the table read in the volet, next to the one being read. */
 const besideKey = ref<string | null>(null);
 
-const onDesk = computed(() => reading.value && largeLandscape.value);
+/** The text is read on the desk: its volet replaces the sheets and the table's bar. */
+export const onDesk = computed(() => reading.value && largeLandscape.value);
 const voletOpen = computed(() => onDesk.value && unfolded.value);
 
 /**
@@ -51,23 +51,11 @@ const voletOpen = computed(() => onDesk.value && unfolded.value);
  * iPhone, whose own column is on the right.
  */
 const { sideRail } = useSideRail();
-const deskSide = computed<SideRail>(
-  () =>
-    sideRail.value ??
-    ((i18n.global.locale as unknown as { value: string }).value === "he" ? "right" : "left"),
-);
+const deskSide = computed(() => sideRail.value ?? lineStart.value);
 const voletSide = computed<SideRail | null>(() => (voletOpen.value ? deskSide.value : null));
 
 /** Published on the document: main.css keeps that half from the page. */
-watch(
-  voletSide,
-  (side) => {
-    if (typeof document === "undefined") return;
-    if (side) document.documentElement.dataset.studyVolet = side;
-    else delete document.documentElement.dataset.studyVolet;
-  },
-  { flush: "sync" },
-);
+publishSide("studyVolet", voletSide);
 
 /** The reading page says whether it holds a text to study. */
 export function setDeskReading(on: boolean): void {
@@ -96,9 +84,6 @@ export function showDeskTab(next: DeskTab): void {
 export function readBeside(key: string | null): void {
   besideKey.value = key;
 }
-
-/** The text is read on the desk: its volet replaces the sheets and the table's bar. */
-export const deskShown = onDesk;
 
 export function useStudyDesk(): {
   onDesk: ComputedRef<boolean>;

@@ -1,19 +1,55 @@
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { analyticsService } from "../services/analyticsService";
 import { useConfirm } from "./useConfirm";
-import { clearTable, removeFromTable, restoreOnTable, useReadingTable } from "./useReadingTable";
+import {
+  clearTable,
+  openFromTable,
+  removeFromTable,
+  restoreOnTable,
+  useReadingTable,
+} from "./useReadingTable";
 import type { TableText } from "./useReadingTable";
 import { useToast } from "./useToast";
 
+export const LIBRARY_PATH = "/bibliotheque";
+
+/** Where a book was touched, and on the desk, the side it opens on. */
+type OpenedFrom = { from: "bar" | "table" } | { from: "desk"; side: "text" | "volet" };
+
 /**
  * What one does to the books set aside, the same from the table's sheet
- * (ReadingTableSheet) and from the tab of the study desk (StudyTable).
+ * (ReadingTableSheet) and from the tab of the study desk (StudyTable); the
+ * bar (ReadingTableBar) opens them too.
  */
 export function useTableActions() {
   const { t } = useI18n();
   const toast = useToast();
   const { confirm } = useConfirm();
-  const { texts } = useReadingTable();
+  const router = useRouter();
+  const { texts, openKey } = useReadingTable();
+
+  function captureOpened(text: TableText, where: OpenedFrom): void {
+    analyticsService.capture("reading_table_text_opened", {
+      text_id: text.key,
+      corpus: text.corpus,
+      texts_count: texts.value.length,
+      was_open: text.key === openKey.value,
+      ...where,
+    });
+  }
+
+  /** Opens a book in the reader, at the page it was left at. */
+  function open(text: TableText, where: OpenedFrom): void {
+    captureOpened(text, where);
+    openFromTable(text.key, router);
+  }
+
+  /** To the library, to look for another text. */
+  function goToLibrary(): void {
+    analyticsService.capture("reading_table_library_opened", { texts_count: texts.value.length });
+    void router.push(LIBRARY_PATH);
+  }
 
   /**
    * Taken off at a touch, without asking: the message that says so carries
@@ -43,5 +79,5 @@ export function useTableActions() {
     clearTable();
   }
 
-  return { remove, clearAll };
+  return { open, captureOpened, remove, clearAll, goToLibrary };
 }

@@ -56,7 +56,7 @@ watch(
         @click="emit('pick', item.id)"
       >
         <span class="desk-chapter-name">{{ item.label }}</span>
-        <span v-if="item.excerpt" dir="rtl" class="desk-chapter-words font-hebrew">{{
+        <span v-if="item.excerpt" dir="rtl" class="desk-chapter-words truncate font-hebrew">{{
           item.excerpt
         }}</span>
       </button>
@@ -96,12 +96,9 @@ watch(
 .desk-chapter-words {
   min-width: 3rem;
   flex: 1 1 0;
-  overflow: hidden;
   color: var(--color-text-secondary);
   font-size: 1.1rem;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* At the end of the line, across from the name: on the right, where Hebrew
    starts, and on the left when the whole interface is in Hebrew. */

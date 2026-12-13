@@ -4795,7 +4795,9 @@ screen for a long Tossafot. As soon as the screen has room for two columns
 `useSideBySide`), a **column on the right**, under the banner and at full
 height: the text on the left, the explanations on the right. The column
 takes the room the text leaves free (`--study-width`: the screen minus 48
-rem of text and 4 rem of margins, between 17 and 32 rem). The text, for its
+rem of text and 4 rem of margins, between 17 and 32 rem). In the app it stands
+against the tabs when they are on a side, on the left with them if need be (see
+"The side rail"). The text, for its
 part, **moves only if it must**: it keeps its ordinary width (48 rem) as long
 as it fits to the left of the panel, and only shrinks below that; it stays
 centered on the screen as long as it does not touch the panel there (a large
@@ -4860,7 +4862,8 @@ fades out while the panel is open (it occupies its place); the cross, Escape,
 the back button or the sheet pushed down close it, and give the passages
 back their commands.
 
-**The column is resized by dragging its left edge** (`useStudyWidth`): a
+**The column is resized by dragging its edge on the text's side**
+(`PanelResizer.vue`, `useStudyWidth`): a
 14 px strip straddling the edge, the resize arrow on hover, a vertical
 stroke in the middle of its height (a sheet's handle, laid on its side), and
 the whole edge in the theme color while dragging. The text follows without
@@ -5235,25 +5238,42 @@ which is enough.
 ### The side rail
 
 In the app, the tabs stand **along one side of the screen** instead of lying
-at the bottom in two cases: on a large screen held in landscape, and where the
-system keeps a column of its own, on a foldable iPhone.
+at the bottom when the screen is held in landscape, and where the system keeps
+a column of its own, on a foldable iPhone. Height is what a screen in landscape
+lacks, and a bar stretched over its whole width takes some of it away. **In
+portrait the bar stays at the bottom** (the owner's choice: the rail is for
+landscape only), and so it does on half of a shared screen: the window must be
+at least 640 px wide. The column is 4.5 rem wide, the tabs gathered in the
+middle of its height.
 
 **A large screen in landscape** (an open foldable, a tablet: the short side of
-the screen at least 600 px, the window at least 640 px wide). Height is what
-such a screen lacks, and a bar stretched over its whole width takes some of it
-away. The tabs stand on the left, 4.5 rem wide, gathered in the middle of the
-height; on the right in Hebrew, where a line starts. **In portrait the bar
-stays at the bottom** (the owner's choice: the rail is for landscape only),
-and so it does on a phone turned on its side, closed foldable included, and on
-half of a shared screen. The keyboard does not move the tabs: the screen is
+the screen at least 600 px). The tabs stand on the left, on the right in
+Hebrew, where a line starts. The keyboard does not move them: the screen is
 measured, not the window it shrinks. One exception: an open foldable iPhone
 goes on giving the size of its outer screen, and its window, which is larger,
 is then the one that counts.
 
+**A phone turned on its side**, closed foldable included. The side depends on
+the way it was turned (the owner's choice): **away from the camera**, on the
+right when the camera is at the left end, on the left when it is at the right
+one. The page keeps clear of the camera at the other end. Where Android stands
+its own three buttons on the rail's side, the tabs stand next to them. Some
+400 px of height are left, so the screens that can save some do:
+
+- **The head of a text holds on one line**: back, the name of the book, the
+  chapter, the arrows as icons, "Mettre de côté". It goes by with the text.
+  Under 40 rem of width, the Hebrew name of the book goes, the chapter stays
+  whole.
+  The first line stands at 116 px from the top instead of 380.
+- **The commentaries' column stands against the tabs**, on either side, as the
+  volet of the study desk does. The text then keeps half the width: its head is
+  down to back, the book and the icon of "Mettre de côté"; the column says the
+  place, the arrows are at the end of the chapter.
+
 **The column of the system.** On a foldable iPhone (iPhone Duo), in most
-poses, the system no longer keeps a status bar across the top: the camera, the clock and the status icons
-stand in a column along one side of the screen, and that column is taken
-from the app over its whole height. The app does what native apps do there:
+poses, the system no longer keeps a status bar across the top: the camera, the
+clock and the status icons stand in a column along one side of the screen, and
+that column is taken from the app over its whole height. The app does what native apps do there:
 **its tabs leave the bottom of the screen and stand in that column**, under
 the system's items. The page keeps a phone's width when the phone is
 closed, and gains the height the bottom bar took.
@@ -5265,7 +5285,7 @@ closed, and gains the height the bottom bar took.
 | Open | 951 × 669 | a column on the right, 84 | in the column |
 | Open, turned | 669 × 951 | a bar across the top, 82 | at the bottom, as on any phone |
 
-In both cases:
+In every case:
 
 - **Same tabs, same order**, read from top to bottom, the round button of
   the times in their middle as it is at the bottom. The bar's bump has no
@@ -5282,16 +5302,17 @@ In both cases:
 - **Nothing pinned to a side goes under the column**: bars and sheets stop
   at `--edge-left` and `--edge-right` (the utility `edge-x`), veils and full
   screen pages go on to the glass and keep their content clear of the rail
-  (`edge-pad`, from `--rail-left` and `--rail-right`). All these measures are
-  zero without a rail: a plain inset (a notch in landscape) moves nothing, as
-  before.
+  (`edge-pad`, from `--rail-left` and `--rail-right`). With a rail, the other
+  side keeps the system's inset, where the camera of a turned phone is. All
+  these measures are zero without a rail.
 
 The width of the column is the system's inset, read as it is. What an inset
 is for, the page cannot know (a landscape notch and an Android cutout give
 one too): the native side says which side holds a bar (`useSideRail.ts`,
 `native/ios/App/PjLayoutPlugin.swift`), and the system's column wins over the
-rail of the app. The half open phone reads as the open one: the page is not told where the hinge
-is, so nothing is laid out around it.
+rail of the app. On a turned phone, `screen.orientation` says where the camera
+is (`landscape-primary`: at the left end). The half open phone reads as the open
+one: the page is not told where the hinge is, so nothing is laid out around it.
 
 ### The study desk
 

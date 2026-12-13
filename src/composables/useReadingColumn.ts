@@ -1,14 +1,14 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from "vue";
 
 /**
- * La colonne de lecture et la place libre autour d'elle, pour la loupe de la
- * forme de la page (pageZoom.ts). Mesurées sur un repère sans hauteur, posé
- * par le composant en tête de son contenu : `ruler`.
+ * The reading column and the free room around it, for the magnifier of the
+ * form of the page (pageZoom.ts). Measured on a mark without height, which
+ * the component lays at the head of its content: `ruler`.
  *
- * La colonne peut changer de place sans changer de largeur (le volet des
- * commentaires la pousse vers la gauche, on règle sa largeur en tirant son
- * bord) : on la remesure donc aussi quand la page de lecture change de classe
- * et quand la largeur du volet change (`--study-width`, sur la racine).
+ * The column can move without changing width (the commentaries' column pushes
+ * it aside, the volet of the study desk is pulled by its edge): it is measured
+ * again when the reading page changes class, and when the root says that a
+ * side or a chosen width has changed.
  */
 
 /** L'écart gardé entre la page agrandie et le bord de l'écran, ou le volet. */
@@ -26,8 +26,8 @@ export function useReadingColumn(): {
   function measure(): void {
     const rect = ruler.value?.getBoundingClientRect();
     if (!rect?.width) return;
-    // The commentaries' column, on the right of a wide screen, bounds the
-    // room; so does the volet of the study desk, on either side.
+    // The commentaries' column of a wide screen bounds the room, and so does
+    // the volet of the study desk, each on either side.
     let start = 0;
     let end = document.documentElement.clientWidth;
     for (const el of document.querySelectorAll(".commentary-panel.sheet-docked, .study-volet")) {
@@ -61,7 +61,7 @@ export function useReadingColumn(): {
       if (page) moves.observe(page, { attributes: true, attributeFilter: ["class"] });
       moves.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ["style", "data-study-volet"],
+        attributeFilter: ["style", "data-study-volet", "data-side-rail"],
       });
     }
   });

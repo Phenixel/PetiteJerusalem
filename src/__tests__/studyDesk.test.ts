@@ -16,11 +16,15 @@ const { capture, large, rail } = vi.hoisted(() => ({
   rail: { value: null as unknown as { value: "left" | "right" | null } },
 }));
 vi.mock("../services/analyticsService", () => ({ analyticsService: { capture } }));
-vi.mock("../composables/useSideRail", async () => {
+vi.mock("../composables/useSideRail", async (original) => {
   const { ref: make } = await import("vue");
   large.value = make(true);
   rail.value = make<"left" | "right" | null>(null);
-  return { largeLandscape: large.value, useSideRail: () => ({ sideRail: rail.value }) };
+  return {
+    ...(await original<typeof import("../composables/useSideRail")>()),
+    largeLandscape: large.value,
+    useSideRail: () => ({ sideRail: rail.value }),
+  };
 });
 
 import fr from "../locales/fr";

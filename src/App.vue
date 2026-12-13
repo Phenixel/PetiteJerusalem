@@ -214,8 +214,8 @@ const showOfflineNotice = computed(() => !online.value && !pageRoute.value.meta.
 // La barre système prend la couleur et le style du fond de l'app (no-op sur le web).
 useNativeStatusBar(fullPage);
 
-// On a large screen in landscape, and on a foldable iPhone, the tabs of the
-// app stand along one side (nothing happens on the site).
+// In landscape, and on a foldable iPhone, the tabs of the app stand along one
+// side (nothing happens on the site).
 startSideRail();
 
 // Le clavier logiciel couvre le bas de la fenêtre : les fenêtres modales se

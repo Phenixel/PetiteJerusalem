@@ -5,8 +5,10 @@ import textStudiesJson from "../../datas/textStudies.json";
 import type { TextStudiesJson } from "../../models/models";
 import { sectionPath } from "../../content/etudeTexts";
 import {
+  linesByDaf,
   loadText,
   loadTranslation,
+  numbersVerses,
   translationLangs,
   verseNumber,
   type TextBlock,
@@ -20,7 +22,7 @@ import {
 } from "../../composables/useTranslation";
 import { usePlaceLabel } from "../../composables/usePlaceLabel";
 import { useReadingSize } from "../../composables/useReadingSize";
-import { refreshOnTable, type TableText } from "../../composables/useReadingTable";
+import { refreshOnTable, tableExcerpt, type TableText } from "../../composables/useReadingTable";
 import { useTextLabels } from "../../composables/useTextLabels";
 import { readingHeaderOffset } from "../../composables/useReadingNav";
 import AppIcon from "../icons/AppIcon.vue";
@@ -59,14 +61,7 @@ const section = computed(() => content.value?.sections[rank.value] ?? null);
 const single = computed(() => content.value?.sections.length === 1);
 const isTalmud = computed(() => content.value?.type === "Talmud Bavli");
 
-/** As in the reader: a psalm's verses carry no number. */
-const numbered = computed(
-  () =>
-    String(entry?.type) !== "Tehilim" &&
-    ((entry?.totalSections ?? 1) > 1 ||
-      String(entry?.type) === "Halakha" ||
-      (section.value?.blocks?.length ?? 0) > 0),
-);
+const numbered = computed(() => !!entry && numbersVerses(entry, section.value));
 const blocks = computed<TextBlock[]>(() => {
   const open = section.value;
   if (!open) return [];
@@ -116,16 +111,7 @@ watch(
 const trLines = computed<string[]>(
   () => (section.value && translation.value?.sections.get(section.value.index)) ?? [],
 );
-const trByDaf = computed<Map<string, string[]> | null>(() => {
-  if (!trLines.value.length) return null;
-  const byDaf = new Map<string, string[]>();
-  let offset = 0;
-  for (const block of section.value?.dafBlocks ?? []) {
-    byDaf.set(block.daf, trLines.value.slice(offset, offset + block.lines.length));
-    offset += block.lines.length;
-  }
-  return byDaf;
-});
+const trByDaf = computed(() => linesByDaf(section.value, trLines.value));
 
 // --- Its page, found again and kept ---
 const box = ref<HTMLElement | null>(null);
@@ -159,7 +145,7 @@ function remember(): void {
     ...props.text,
     path: single.value ? props.text.path : sectionPath(entry, read.index),
     place: placeLabel(entry, content.value, single.value ? null : read.index, line),
-    excerpt: (read.he[line] ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+    excerpt: tableExcerpt(read.he[line] ?? ""),
     line,
     offset: readingHeaderOffset() + (verse ? verse.getBoundingClientRect().top - top : 0),
     at: Date.now(),
@@ -202,9 +188,11 @@ const next = computed(() => content.value?.sections[rank.value + 1] ?? null);
 <template>
   <div class="beside-head">
     <div class="min-w-0 flex-1">
-      <p dir="auto" class="beside-title">{{ text.title }}</p>
-      <p v-if="section && !single" class="beside-place">{{ sectionLabel(section) }}</p>
-      <p v-else-if="text.book && text.book !== text.title" class="beside-place">{{ text.book }}</p>
+      <p dir="auto" class="beside-title truncate">{{ text.title }}</p>
+      <p v-if="section && !single" class="beside-place truncate">{{ sectionLabel(section) }}</p>
+      <p v-else-if="text.book && text.book !== text.title" class="beside-place truncate">
+        {{ text.book }}
+      </p>
     </div>
     <button
       type="button"
@@ -284,21 +272,15 @@ const next = computed(() => content.value?.sections[rank.value + 1] ?? null);
   padding: 0 1.25rem 0.6rem 0.75rem;
 }
 .beside-title {
-  overflow: hidden;
   font-family: var(--font-display);
   font-size: 1.2rem;
   font-weight: 700;
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .beside-place {
-  overflow: hidden;
   color: var(--color-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* The measures of the reader (TextReadingPage): the same book, next door. */

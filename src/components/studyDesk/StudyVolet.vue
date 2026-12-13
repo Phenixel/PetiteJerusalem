@@ -11,10 +11,10 @@ import type { SideRail } from "../../composables/useSideRail";
 /**
  * The volet of the study desk (useStudyDesk, docs/design.md "The study
  * desk"): against the tabs, on a large screen in landscape, up to the fold
- * or to where its edge was pulled, next to the text being read. Its head holds the only "back" of the screen, which
- * leads to the shelf of the book, and the button that folds it away. Under
- * it, the tabs: the chapters, the commentaries, the table; one at a time,
- * the page filling the one shown.
+ * or to where its edge was pulled, next to the text being read. Its head
+ * holds the only "back" of the screen, which leads to the shelf of the book,
+ * and the button that folds it away. Under it, the tabs: the chapters, the
+ * commentaries, the table; one at a time, the page filling the one shown.
  *
  * Laid out on the body, next to the page and not inside it: the page looks
  * for its own verses, and must not find those of the book read in here.

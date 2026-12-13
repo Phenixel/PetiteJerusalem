@@ -8,6 +8,7 @@ import TranslationAiNotice from "./TranslationAiNotice.vue";
 import TranslationCredit from "./TranslationCredit.vue";
 import TranslationText from "./TranslationText.vue";
 import { sideBySide } from "../composables/useSideBySide";
+import { useSideRail } from "../composables/useSideRail";
 import { useOverlay } from "../composables/useOverlayStack";
 import { STUDY_MIN, useStudyWidth } from "../composables/useStudyWidth";
 import { analyticsService } from "../services/analyticsService";
@@ -30,16 +31,14 @@ import type { TranslationSource } from "../services/textService";
  * reads to the end). When the screen has room for two columns and is held
  * in landscape (tablet, open foldable, phone in landscape, computer: see
  * useSideBySide), it is a column on the right of the text, which moves to
- * its left.
+ * its left; in the app, against the tabs, on the left when they stand there.
  * Il se ferme aussi d'une croix, d'Échap ou du bouton retour.
  *
  * On the study desk (useStudyDesk) it is the content of a tab of the volet
  * (`embedded`): it has no frame of its own to close, to pull or to resize.
  *
- * La colonne se tire par son bord gauche pour lui donner plus ou moins de
- * place (useStudyWidth) ; le texte à sa gauche suit. Au clavier, les flèches
- * gauche et droite la font grandir et rétrécir ; un double appui sur le bord
- * lui rend sa largeur d'origine.
+ * The column is pulled by its edge on the text's side to give it more or
+ * less room (PanelResizer, useStudyWidth); the text next to it follows.
  *
  * With the translation on, a translated commentary (Rashi on the Torah) has
  * its translation under each comment, the AI notice above when it is the
@@ -149,9 +148,10 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && !props.embedded) emit("close");
 }
 
-// ---- The width of the column, pulled by its left edge (PanelResizer) -------
+// ---- The width of the column, pulled by its edge (PanelResizer) ------------
 
 const studyWidth = useStudyWidth();
+const { sideRail } = useSideRail();
 
 function captureResize(): void {
   analyticsService.capture("commentaries_resized", {
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
     <template #header>
       <PanelResizer
         v-if="sideBySide && !embedded"
-        edge="left"
+        :edge="sideRail === 'left' ? 'right' : 'left'"
         :min="STUDY_MIN"
         :label="t('textReading.commentaries.resize')"
         :hint="t('textReading.commentaries.resizeHint')"
@@ -293,9 +293,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Écran large : le volet devient une colonne à droite, sous le bandeau, sur
-   toute la hauteur (la page se range à sa gauche, voir TextReadingPage), de
-   la largeur `--study-width` (main.css). */
+/* A wide screen: the panel becomes a column on the right, under the header,
+   over the whole height (the page stands on its left, see TextReadingPage),
+   `--study-width` wide (main.css). */
 .commentary-panel.sheet-docked {
   inset: calc(var(--safe-top, 0px) + var(--navbar-height, 4rem)) var(--edge-right) 0 auto;
   z-index: 46;
@@ -311,12 +311,17 @@ onBeforeUnmount(() => {
   bottom: calc(var(--tab-bar-height) + var(--safe-bottom, 0px));
   border-radius: var(--radius-xl) 0 0 var(--radius-xl);
 }
-/* With the side rail (a foldable iPhone), no bar under the column: it goes
-   down to the edge of the screen, next to the rail. */
+/* With the side rail, no bar under the column: it goes down to the edge of
+   the screen, against the rail, on whichever side it stands. */
 :global(.native-app[data-side-rail] .commentary-panel.sheet-docked) {
   bottom: 0;
   max-height: none;
   border-radius: var(--radius-xl) 0 0 0;
+}
+:global(.native-app[data-side-rail="left"] .commentary-panel.sheet-docked) {
+  right: auto;
+  left: var(--edge-left);
+  border-radius: 0 var(--radius-xl) 0 0;
 }
 
 /* In the volet of the study desk: no place nor surface of its own, it fills

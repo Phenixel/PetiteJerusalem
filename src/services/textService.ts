@@ -462,6 +462,33 @@ function spansChapters(section: TextSection): boolean {
 }
 
 /**
+ * Do the lines of a chapter carry a number? Not those of a psalm, nor of a
+ * text that holds on one page without divisions.
+ */
+export function numbersVerses(entry: TextStudyJsonEntry, section: TextSection | null): boolean {
+  const type = String(entry.type);
+  return (
+    type !== "Tehilim" &&
+    ((entry.totalSections ?? 1) > 1 || type === "Halakha" || (section?.blocks?.length ?? 0) > 0)
+  );
+}
+
+/** The lines of a translation, cut daf by daf like those of the Gemara; null without any. */
+export function linesByDaf(
+  section: TextSection | null,
+  lines: readonly string[],
+): Map<string, string[]> | null {
+  if (!lines.length) return null;
+  const byDaf = new Map<string, string[]>();
+  let offset = 0;
+  for (const block of section?.dafBlocks ?? []) {
+    byDaf.set(block.daf, lines.slice(offset, offset + block.lines.length));
+    offset += block.lines.length;
+  }
+  return byDaf;
+}
+
+/**
  * The number written before a line. A text whose blocks cut through its
  * chapters (the aliyot of a parasha, the stanzas of psalm 119) gives each
  * line its own verse number, never its rank in the block; over several

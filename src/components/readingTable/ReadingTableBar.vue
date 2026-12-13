@@ -10,12 +10,12 @@ import { isNativeApp } from "../../composables/useNativeApp";
 import { prefersLessMotion } from "../../composables/useMotion";
 import {
   endFlight,
-  openFromTable,
   openTableSheet,
   tableBarVisible,
   useReadingTable,
   type TableText,
 } from "../../composables/useReadingTable";
+import { useTableActions } from "../../composables/useTableActions";
 import { analyticsService } from "../../services/analyticsService";
 
 /**
@@ -46,6 +46,7 @@ const ReadingTableSheet = defineAsyncComponent(loadSheet);
 const { t } = useI18n();
 const router = useRouter();
 const { texts, sheetOpen, flight, openKey } = useReadingTable();
+const { open } = useTableActions();
 
 // Au-dessus de la barre de l'app et du lecteur audio, sous ce qu'elle porte.
 const bottom = useBottomChromeHeight("0.5rem", { table: false });
@@ -67,14 +68,7 @@ function onBook(text: TableText) {
     openSheet();
     return;
   }
-  analyticsService.capture("reading_table_text_opened", {
-    text_id: text.key,
-    corpus: text.corpus,
-    texts_count: texts.value.length,
-    was_open: false,
-    from: "bar",
-  });
-  openFromTable(text.key, router);
+  open(text, { from: "bar" });
 }
 
 // Téléphone : un glissement vers le haut sur la barre l'ouvre aussi. Un

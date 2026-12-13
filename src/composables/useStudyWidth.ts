@@ -7,14 +7,14 @@ import { devicePreference } from "../services/devicePreference";
  * (`useStudyWidth`, CommentaryPanel.vue) and the volet of the study desk
  * (`useDeskWidth`, StudyVolet.vue).
  *
- * Without a choice, main.css gives the width: what the text leaves free for
- * the column, half of the screen for the volet. A choice writes a variable on
- * the root, in pixels; the text, laid out from the same variable, follows.
+ * A choice writes a variable on the root, in pixels; main.css makes a width
+ * of it (`--study-width`, `--desk-width`), or of what the screen allows when
+ * nothing was chosen, and the text, laid out from the same measure, follows.
+ * The bounds are there too, so that a width chosen on a large screen still
+ * leaves the text its room on a small one.
  *
  * The width is kept on the device (devicePreference), like the size of the
- * text: the screen decides. It is brought back, at each reading, to what the
- * screen of the moment allows: neither narrower than what can be read, nor
- * wide enough to leave the text less than 20 rem.
+ * text: the screen decides.
  */
 
 /** The narrowest column: enough to read a Tossafot (17 rem). */
@@ -24,55 +24,34 @@ export const DESK_MIN = 352;
 /** What is always left to the text: 20 rem, and the 2 rem that set it apart. */
 export const TEXT_ROOM = 352;
 
-/** A wanted width, brought back to what the screen allows. */
-export function clampStudyWidth(width: number, viewport: number, min = STUDY_MIN): number {
-  const max = Math.max(min, viewport - TEXT_ROOM);
-  return Math.round(Math.min(max, Math.max(min, width)));
-}
-
-function viewport(): number {
-  return typeof window !== "undefined" ? window.innerWidth : 0;
-}
-
 /** A width kept under `key`, written on the root as `variable`. */
-function chosenWidth(key: string, variable: string, min: number) {
+function chosenWidth(key: string, variable: string) {
   const store = devicePreference(
     key,
     (raw) => {
       const n = Number(raw);
       return raw && Number.isFinite(n) && n > 0 ? n : null;
     },
-    (width: number) => String(Math.round(width)),
+    (width: number) => String(width),
   );
-  const chosen = ref<number | null>(store.read());
-  let restored = chosen.value !== null;
-  const root = typeof document !== "undefined" ? document.documentElement : null;
+  const chosen = ref<number | null>(null);
+  let restored = false;
 
-  /** Writes the chosen width on the root, or hands back to main.css. */
-  function apply(): void {
-    if (!root) return;
-    if (chosen.value === null) root.style.removeProperty(variable);
-    else root.style.setProperty(variable, `${clampStudyWidth(chosen.value, viewport(), min)}px`);
+  function choose(width: number | null): void {
+    chosen.value = width === null ? null : Math.round(width);
+    if (typeof document === "undefined") return;
+    // At once, not at the next render: the text follows the finger.
+    const { style } = document.documentElement;
+    if (chosen.value === null) style.removeProperty(variable);
+    else style.setProperty(variable, `${chosen.value}px`);
   }
-
-  apply();
-  if (typeof window !== "undefined") window.addEventListener("resize", apply);
+  choose(store.read());
 
   async function restoreFromDevice(): Promise<void> {
-    if (restored) return;
+    if (restored || chosen.value !== null) return;
     restored = true;
     const saved = await store.restore();
-    if (saved !== null && chosen.value === null) {
-      chosen.value = saved;
-      apply();
-    }
-  }
-
-  /** During the gesture: the width follows the finger, nothing is kept yet. */
-  function preview(width: number): void {
-    chosen.value = clampStudyWidth(width, viewport(), min);
-    // At once, not at the next render: the text follows the finger.
-    apply();
+    if (saved !== null && chosen.value === null) choose(saved);
   }
 
   /** The gesture over: the width reached becomes the device's. */
@@ -82,18 +61,18 @@ function chosenWidth(key: string, variable: string, min: number) {
 
   /** Back to the original width, main.css's. */
   function reset(): void {
-    chosen.value = null;
-    apply();
+    choose(null);
     store.clear();
   }
 
   return () => {
     void restoreFromDevice();
-    return { chosen: readonly(chosen), preview, commit, reset };
+    // `preview`: during the gesture, nothing is kept yet.
+    return { chosen: readonly(chosen), preview: choose, commit, reset };
   };
 }
 
 /** The commentaries' column. */
-export const useStudyWidth = chosenWidth("pj-study-width", "--study-width", STUDY_MIN);
+export const useStudyWidth = chosenWidth("pj-study-width", "--study-width-chosen");
 /** The volet of the study desk, without the tabs' rail next to it. */
-export const useDeskWidth = chosenWidth("pj-desk-width", "--desk-width-chosen", DESK_MIN);
+export const useDeskWidth = chosenWidth("pj-desk-width", "--desk-width-chosen");

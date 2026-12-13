@@ -28,30 +28,17 @@ const { t } = useI18n();
 const router = useRouter();
 const { texts, openKey } = useReadingTable();
 const { besideKey } = useStudyDesk();
-const { remove, clearAll } = useTableActions();
+const { open, captureOpened, remove, clearAll, goToLibrary } = useTableActions();
 
 /** The book read in here, as long as it is on the table. */
 const beside = computed(() => texts.value.find((text) => text.key === besideKey.value) ?? null);
 
-function capture(text: TableText, side: "text" | "volet"): void {
-  analyticsService.capture("reading_table_text_opened", {
-    text_id: text.key,
-    corpus: text.corpus,
-    texts_count: texts.value.length,
-    was_open: text.key === openKey.value,
-    from: "desk",
-    side,
-  });
-}
-
 function openInText(text: TableText): void {
-  if (text.key === openKey.value) return;
-  capture(text, "text");
-  openFromTable(text.key, router);
+  if (text.key !== openKey.value) open(text, { from: "desk", side: "text" });
 }
 
 function openHere(text: TableText): void {
-  capture(text, "volet");
+  captureOpened(text, { from: "desk", side: "volet" });
   readBeside(text.key);
 }
 
@@ -65,12 +52,6 @@ function swap(text: TableText): void {
   analyticsService.capture("reading_table_swapped", { texts_count: texts.value.length });
   openFromTable(text.key, router);
   readBeside(read !== null && isOnTable(read) ? read : null);
-}
-
-const LIBRARY_PATH = "/bibliotheque";
-function goToLibrary(): void {
-  analyticsService.capture("reading_table_library_opened", { texts_count: texts.value.length });
-  void router.push(LIBRARY_PATH);
 }
 </script>
 

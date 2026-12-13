@@ -80,12 +80,14 @@ describe("the bridge that says which side holds the system's bar", () => {
   });
 });
 
-describe("the rail of the app itself, on a large screen held in landscape", () => {
+describe("the rail of the app itself, on a screen held in landscape", () => {
   /** A device in a pose: its screen, its window, the way it is held. */
   interface Pose {
     screen: [number, number];
     window?: [number, number];
     held: "landscape" | "portrait";
+    /** Turned the other way round: the camera at the right end. */
+    over?: boolean;
   }
   let pose: Pose;
   const listeners = new Set<() => void>();
@@ -124,14 +126,15 @@ describe("the rail of the app itself, on a large screen held in landscape", () =
     Object.defineProperty(screen, "orientation", {
       configurable: true,
       get: () => ({
-        type: `${pose.held}-primary`,
+        type: `${pose.held}-${pose.over ? "secondary" : "primary"}`,
         addEventListener: (_: string, listener: () => void) => listeners.add(listener),
       }),
     });
     const module = await import("../composables/useSideRail");
     module.startSideRail();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    return { ...module.useSideRail(), largeLandscape: module.largeLandscape };
+    const { largeLandscape, lowLandscape } = module;
+    return { ...module.useSideRail(), largeLandscape, lowLandscape };
   }
   function become(next: Pose): void {
     pose = next;
@@ -168,11 +171,29 @@ describe("the rail of the app itself, on a large screen held in landscape", () =
     expect((await open(OPEN_LANDSCAPE, { locale: "he" })).sideRail.value).toBe("right");
   });
 
-  it("stays at the bottom on a phone turned on its side, a closed foldable too", async () => {
-    const { sideRail } = await open({ screen: [915, 412], held: "landscape" });
-    expect(sideRail.value).toBeNull();
+  it("stands away from the camera on a phone turned on its side, a closed foldable too", async () => {
+    const phone: Pose = { screen: [915, 412], held: "landscape" };
+    const { sideRail, lowLandscape, largeLandscape } = await open(phone);
+    expect(sideRail.value).toBe("right");
+    expect([lowLandscape.value, largeLandscape.value]).toEqual([true, false]);
+    // Turned over: the window keeps its size, only the orientation tells.
+    pose = { ...phone, over: true };
+    for (const listener of listeners) listener();
+    expect(sideRail.value).toBe("left");
     become({ screen: [751, 475], held: "landscape" });
+    expect(sideRail.value).toBe("right");
+    become({ screen: [412, 915], held: "portrait" });
     expect(sideRail.value).toBeNull();
+    expect(lowLandscape.value).toBe(false);
+  });
+
+  it("follows the camera, not the language, on a phone", async () => {
+    const phone: Pose = { screen: [874, 402], held: "landscape", over: true };
+    expect((await open(phone, { locale: "he" })).sideRail.value).toBe("left");
+  });
+
+  it("follows the language, not the camera, on a large screen", async () => {
+    expect((await open({ ...OPEN_LANDSCAPE, over: true })).sideRail.value).toBe("left");
   });
 
   it("stays at the bottom on half of a shared screen", async () => {
@@ -217,6 +238,8 @@ describe("the rail of the app itself, on a large screen held in landscape", () =
 
   it("never on the site", async () => {
     expect((await open(OPEN_LANDSCAPE, { platform: "web" })).sideRail.value).toBeNull();
+    const phone = await open({ screen: [915, 412], held: "landscape" }, { platform: "web" });
+    expect([phone.sideRail.value, phone.lowLandscape.value]).toEqual([null, false]);
   });
 });
 
@@ -229,12 +252,12 @@ describe("the measures everything else reads", () => {
     expect(css).toMatch(/:root\.native-app\[data-side-rail\]\s*\{\s*--tab-bar-height:\s*0px;/);
   });
 
-  it("widens the side that holds the rail, and only that one", () => {
+  it("widens the side that holds the rail, and keeps the other clear of the camera", () => {
     expect(css).toMatch(
-      /\[data-side-rail="left"\]\s*\{\s*--rail-left:\s*max\(var\(--safe-left\), 4\.5rem\);\s*\}/,
+      /\[data-side-rail="left"\]\s*\{\s*--rail-left:\s*max\(var\(--safe-left\), 4\.5rem\);\s*--edge-right:\s*var\(--safe-right\);\s*\}/,
     );
     expect(css).toMatch(
-      /\[data-side-rail="right"\]\s*\{\s*--rail-right:\s*max\(var\(--safe-right\), 4\.5rem\);\s*\}/,
+      /\[data-side-rail="right"\]\s*\{\s*--rail-right:\s*max\(var\(--safe-right\), 4\.5rem\);\s*--edge-left:\s*var\(--safe-left\);\s*\}/,
     );
   });
 

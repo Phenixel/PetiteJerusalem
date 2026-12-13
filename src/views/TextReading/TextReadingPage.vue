@@ -27,6 +27,8 @@ import {
   calendarDay,
   loadText,
   loadTranslation,
+  linesByDaf,
+  numbersVerses,
   translationLangs,
   MissingTextFileError,
   occasionsForDay,
@@ -123,6 +125,7 @@ import {
   type CommentaryLangPicker,
 } from "../../composables/usePassageCommentaries";
 import { sideBySide } from "../../composables/useSideBySide";
+import { lineStart, lowLandscape } from "../../composables/useSideRail";
 import type { CommentarySummary } from "../../composables/useReadingSelection";
 import CommentaryPanel from "../../components/CommentaryPanel.vue";
 import MarkedText from "../../components/MarkedText.vue";
@@ -182,6 +185,7 @@ import {
   registerTableReader,
   setAside,
   takeTableRestore,
+  tableExcerpt,
   useReadingTable,
   type TableText,
 } from "../../composables/useReadingTable";
@@ -520,11 +524,9 @@ function blockLabelClass(index: number): string {
 // Melamdim) garde ses numéros : ce sont ceux de ses séifim.
 const showVerseNumbers = computed(
   () =>
-    !(textEntry.value && isLiturgy(textEntry.value)) &&
-    String(textEntry.value?.type) !== "Tehilim" &&
-    ((textEntry.value?.totalSections ?? 1) > 1 ||
-      String(textEntry.value?.type) === "Halakha" ||
-      (currentSection.value?.blocks?.length ?? 0) > 0),
+    !!textEntry.value &&
+    !isLiturgy(textEntry.value) &&
+    numbersVerses(textEntry.value, currentSection.value),
 );
 
 const showSectionList = computed(() => !isSingleSection.value && sectionParam.value === undefined);
@@ -587,17 +589,8 @@ const trLines = computed<string[]>(() => {
   return tr.sections.get(section.index) ?? [];
 });
 
-/** Talmud : les lignes traduites de chaque daf, découpées comme ses lignes. */
-const translationByDaf = computed<Map<string, string[]> | null>(() => {
-  if (!trLines.value.length) return null;
-  const byDaf = new Map<string, string[]>();
-  let offset = 0;
-  for (const block of currentSection.value?.dafBlocks ?? []) {
-    byDaf.set(block.daf, trLines.value.slice(offset, offset + block.lines.length));
-    offset += block.lines.length;
-  }
-  return byDaf;
-});
+/** Talmud: the translated lines of each daf, cut like its own. */
+const translationByDaf = computed(() => linesByDaf(currentSection.value, trLines.value));
 
 /**
  * Le texte n'est pas traduit dans la langue du lecteur : on le dit, avant de
@@ -1502,7 +1495,7 @@ function tableSnapshot(refresh = false): TableText | null {
     title: entry.type === "Mishna" ? `Michna ${latinName(entry)}` : latinName(entry),
     place,
     book: (livre.match(/\(([^)]+)\)\s*$/)?.[1] ?? livre).trim(),
-    excerpt: excerpt.replace(/\s+/g, " ").trim().slice(0, 160),
+    excerpt: tableExcerpt(excerpt),
     corpus: isEtudeRoute.value ? String(route.params.corpus) : (corpusOf(entry) ?? ""),
     line,
     offset,
@@ -1513,7 +1506,9 @@ function tableSnapshot(refresh = false): TableText | null {
   };
 }
 
-const onTable = computed(() => tableTexts.value.some((one) => one.key === textId.value));
+const onTable = computed(
+  () => onDesk.value && tableTexts.value.some((one) => one.key === textId.value),
+);
 
 /**
  * Mettre de côté : le texte rejoint la table (ou y retient sa page), la page
@@ -1983,14 +1978,15 @@ watch(textId, (id) => {
 
 // The title of the book stays at the top of the text, over what scrolls: what
 // has to come to rest under it must know its height.
-const deskHead = ref<HTMLElement | null>(null);
+const head = ref<HTMLElement | null>(null);
 let headSizes: ResizeObserver | null = null;
 watch(
-  deskHead,
-  (el) => {
+  [head, onDesk],
+  ([el, desk]) => {
     headSizes?.disconnect();
     headSizes = null;
-    if (!el) {
+    // Elsewhere than on the desk, it goes by with the text.
+    if (!el || !desk) {
       setReadingHeader(null);
       return;
     }
@@ -2011,20 +2007,20 @@ onBeforeUnmount(() => {
 });
 
 /**
- * The names of the catalog are written twice, "ברכות (Berakhot)": on the
- * desk, the one of the interface's language first, the Hebrew after it.
+ * The names of the catalog are written twice, "ברכות (Berakhot)": on one
+ * line, the one of the interface's language first, the Hebrew after it.
  */
 function bothNames(name: string): { main: string; hebrew: string } {
   const both = name.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
   if (!both) return { main: name, hebrew: "" };
   return locale.value === "he" ? { main: both[1], hebrew: "" } : { main: both[2], hebrew: both[1] };
 }
-const deskTitle = computed(() => bothNames(textEntry.value?.name ?? ""));
+const lineTitle = computed(() => bothNames(textEntry.value?.name ?? ""));
 /** The chapter; for a text that holds on one page, its book, unless it bears the same name. */
-const deskPlace = computed(() => {
+const linePlace = computed(() => {
   if (!isSingleSection.value) return currentSection.value ? sectionLabel(currentSection.value) : "";
   const book = bothNames(String(textEntry.value?.livre ?? "")).main;
-  return book === deskTitle.value.main ? "" : book;
+  return book === lineTitle.value.main ? "" : book;
 });
 // Relâché d'ailleurs (un appui hors du texte, Échap, le bouton retour) : le
 // surlignage suit.
@@ -2899,6 +2895,21 @@ const siblingNavProps = computed(() => ({
   onPrev: () => prevText.value && goToText(prevText.value),
   onNext: () => nextText.value && goToText(nextText.value),
 }));
+/** In landscape in the app, the head of the text holds on one line. */
+const oneLineHead = computed(() => onDesk.value || lowLandscape.value);
+/**
+ * On a phone turned on its side with the commentaries open, the text keeps
+ * half the width: its head is down to the book and its two commands. The
+ * column says the place, the arrows are at the end of the chapter.
+ */
+const besideColumn = computed(() => lowLandscape.value && studyLine.value !== null);
+/** The arrows over the text: its chapters, or its neighbors when it has only one. */
+const topNavProps = computed(() =>
+  isSingleSection.value ? siblingNavProps.value : sectionNavProps.value,
+);
+const backLabel = computed(() =>
+  t(sessionSlug.value ? "textReading.backToSession" : "textReading.back"),
+);
 const reservationCardProps = computed(() => ({
   sessionSlug: sessionSlug.value ?? "",
   sessionName: session.value?.name ?? "",
@@ -2938,33 +2949,66 @@ watch(textId, (_, previousTextId) => {
   <main
     ref="readingRoot"
     class="mx-auto px-6 max-w-3xl w-full"
-    :class="[onDesk ? 'pb-12' : 'py-12', { 'study-open': studyLine !== null && !onDesk }]"
+    :class="[
+      onDesk ? 'pb-12' : lowLandscape ? 'pt-3 pb-12' : 'py-12',
+      { 'study-open': studyLine !== null && !onDesk },
+    ]"
   >
-    <!-- On the study desk, one line that stays over the text: the book, where
-         one is in it, and what puts it on the table. "Back" is at the head of
-         the volet; folded away, the button that brings the volet back stands
-         here, on the side it comes from. -->
-    <div v-if="onDesk" ref="deskHead" class="desk-head">
-      <button
-        v-if="!voletOpen"
-        type="button"
-        class="icon-btn flex-shrink-0"
-        :class="(deskSide === 'right') === (locale === 'he') ? '-ms-2' : 'order-last -me-2'"
-        :aria-label="t('studyDesk.unfold')"
-        :title="t('studyDesk.unfold')"
-        @click="toggleVolet(true)"
-      >
-        <AppIcon name="panel-open" :size="20" :class="{ '-scale-x-100': deskSide === 'right' }" />
+    <!-- In landscape in the app, one line over the text: the book, where one is
+         in it, and what puts it on the table. On the study desk, "back" is at
+         the head of the volet; folded away, the button that brings the volet
+         back stands here, on the side it comes from. A phone turned on its
+         side has no volet: "back" and the arrows are on the line. -->
+    <div
+      ref="head"
+      :class="
+        oneLineHead
+          ? ['line-head', { 'is-desk': onDesk }]
+          : 'mb-8 flex items-center justify-between gap-3'
+      "
+    >
+      <button v-if="!oneLineHead" @click="exitReading" class="back-link">
+        <AppIcon name="chevron-left" :size="14" />
+        {{ backLabel }}
       </button>
-      <div class="min-w-0 flex-1">
-        <h1 class="desk-title">
-          {{ deskTitle.main }}
-          <span v-if="deskTitle.hebrew" dir="rtl" class="desk-title-he font-hebrew">{{
-            deskTitle.hebrew
-          }}</span>
-        </h1>
-        <p v-if="deskPlace" class="desk-place">{{ deskPlace }}</p>
-      </div>
+      <template v-else>
+        <button
+          v-if="lowLandscape"
+          type="button"
+          class="icon-btn -ms-2 flex-shrink-0"
+          :aria-label="backLabel"
+          @click="exitReading"
+        >
+          <AppIcon name="chevron-left" :size="18" />
+        </button>
+        <button
+          v-else-if="!voletOpen"
+          type="button"
+          class="icon-btn flex-shrink-0"
+          :class="deskSide === lineStart ? '-ms-2' : 'order-last -me-2'"
+          :aria-label="t('studyDesk.unfold')"
+          :title="t('studyDesk.unfold')"
+          @click="toggleVolet(true)"
+        >
+          <AppIcon name="panel-open" :size="20" :class="{ '-scale-x-100': deskSide === 'right' }" />
+        </button>
+        <div class="line-head-names min-w-0 flex-1">
+          <h1 class="line-title truncate">
+            {{ lineTitle.main }}
+            <span v-if="lineTitle.hebrew" dir="rtl" class="line-title-he font-hebrew">{{
+              lineTitle.hebrew
+            }}</span>
+          </h1>
+          <p v-if="linePlace && !besideColumn" class="line-place truncate">{{ linePlace }}</p>
+        </div>
+        <ReadingNav
+          v-if="lowLandscape && currentSection && !besideColumn"
+          v-bind="topNavProps"
+          compact
+          class="flex-shrink-0"
+        />
+      </template>
+      <!-- The study table: this text is put down to open another one. -->
       <button
         v-if="canSetAside"
         type="button"
@@ -2973,23 +3017,9 @@ watch(textId, (_, previousTextId) => {
         @click="setTextAside('header')"
       >
         <AppIcon :name="onTable ? 'check' : 'books'" :size="15" class="text-primary" />
-        {{ onTable ? t("readingTable.title") : t("readingTable.setAside") }}
-      </button>
-    </div>
-    <div v-else class="mb-8 flex items-center justify-between gap-3">
-      <button @click="exitReading" class="back-link">
-        <AppIcon name="chevron-left" :size="14" />
-        {{ sessionSlug ? t("textReading.backToSession") : t("textReading.back") }}
-      </button>
-      <!-- La table d'étude : on pose ce texte pour en ouvrir un autre. -->
-      <button
-        v-if="canSetAside"
-        type="button"
-        class="btn btn-soft !px-3 !py-1.5 text-sm"
-        @click="setTextAside('header')"
-      >
-        <AppIcon name="books" :size="15" class="text-primary" />
-        {{ t("readingTable.setAside") }}
+        <span :class="{ 'sr-only': besideColumn }">{{
+          onTable ? t("readingTable.title") : t("readingTable.setAside")
+        }}</span>
       </button>
     </div>
 
@@ -3031,7 +3061,7 @@ watch(textId, (_, previousTextId) => {
     </div>
 
     <template v-else-if="content">
-      <header v-if="!onDesk" class="mb-8 min-w-0">
+      <header v-if="!oneLineHead" class="mb-8 min-w-0">
         <p class="text-sm font-semibold text-primary mb-1">
           {{ textEntry.livre }}
         </p>
@@ -3136,10 +3166,11 @@ watch(textId, (_, previousTextId) => {
         </SessionReservationCard>
 
         <!-- Top navigation -->
-        <template v-if="!onDesk">
-          <ReadingNav v-if="!isSingleSection" v-bind="sectionNavProps" class="mb-8" />
-          <ReadingNav v-else-if="prevText || nextText" v-bind="siblingNavProps" class="mb-8" />
-        </template>
+        <ReadingNav
+          v-if="!oneLineHead && (!isSingleSection || prevText || nextText)"
+          v-bind="topNavProps"
+          class="mb-8"
+        />
 
         <!-- Reading toolbar: marque-pages, taille, voyelles du tikoun,
              traduction, puis la bascule hébreu / forme / phonétique, toujours
@@ -3666,49 +3697,77 @@ watch(textId, (_, previousTextId) => {
     calc((100% - var(--study-text)) / 2),
     calc(var(--study-room) - var(--study-text))
   );
-  margin-right: 0;
+  /* The rest goes to the right: with both margins set, a page in Hebrew would
+     hold to the right one, and slip under the column. */
+  margin-right: auto;
+}
+/* The column on the left, against the tabs: the same, the other way. */
+:global([data-side-rail="left"].side-by-side .study-open) {
+  margin-left: max(
+    calc((100% - var(--study-text)) / 2),
+    calc(var(--study-width) + var(--study-gap))
+  );
 }
 
-/* The head of the text on the study desk: it stays at the top while the text
-   goes by, under the system area, on the page's own background and over the
-   whole width of the column. */
-.desk-head {
-  position: sticky;
-  top: var(--safe-top);
-  z-index: 30;
+/* The head of the text on one line, in landscape in the app: the book, where
+   one is in it, its commands. */
+.line-head {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+/* On the study desk it stays at the top while the text goes by, under the
+   system area, on the page's own background and over the whole width of the
+   column. A phone turned on its side has no height to spare: there it goes by
+   with the text, the title and the chapter next to each other. */
+.line-head.is-desk {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 30;
   margin-inline: -1.5rem;
   margin-bottom: 1rem;
   padding: 0.75rem 1.5rem 0.65rem;
   border-bottom: 1px solid var(--color-line);
   background-color: var(--color-bg-beige);
 }
-:global(:root.dark .desk-head) {
+:global(:root.dark .line-head.is-desk) {
   background-color: #111827; /* gray-900, the dark background of the body */
 }
-.desk-title {
-  overflow: hidden;
+.line-head:not(.is-desk) {
+  margin-bottom: 0.75rem;
+  container-type: inline-size;
+}
+.line-head:not(.is-desk) .line-head-names {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.line-title {
   font-size: 1.4rem;
   font-weight: 700;
   line-height: 1.2;
   color: var(--color-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.desk-title-he {
+.line-title-he {
   margin-inline-start: 0.25rem;
   font-size: 1.2rem;
   font-weight: 400;
 }
-.desk-place {
-  overflow: hidden;
+.line-place {
   font-size: 0.875rem;
   line-height: 1.35;
   color: var(--color-text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+/* On the smallest phones the line cannot hold the two names of the book and
+   the chapter: the Hebrew name goes, the chapter stays whole. */
+.line-head:not(.is-desk) .line-place {
+  max-width: 60%;
+  flex-shrink: 0;
+}
+@container (max-width: 40rem) {
+  .line-head:not(.is-desk) .line-title-he {
+    display: none;
+  }
 }
 
 /* Le texte glisse en place quand le panneau s'ouvre ou se ferme, au lieu de

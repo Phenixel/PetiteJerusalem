@@ -432,18 +432,30 @@ body {
 :root.native-app {
   --tab-bar-height: 3.5rem;
 }
-/* The side rail (useSideRail, docs/design.md "The side rail"): the tabs stand
-   along one side of the screen (BottomTabBar). 4.5rem wide on a large screen
-   in landscape; on a foldable iPhone, where the system stands its clock and
-   status icons in that column, as wide as the system's inset. */
+/* The side rail (useSideRail, docs/design.md "The side rail"): in landscape
+   the tabs stand along one side of the screen (BottomTabBar), in a column of
+   4.5rem, or as wide as the system's own on a foldable iPhone. On the other
+   side, the page keeps clear of the system's inset: on a phone turned on its
+   side, it is where the camera is. */
 :root.native-app[data-side-rail] {
   --tab-bar-height: 0px;
 }
 :root.native-app[data-side-rail="left"] {
   --rail-left: max(var(--safe-left), 4.5rem);
+  --edge-right: var(--safe-right);
 }
 :root.native-app[data-side-rail="right"] {
   --rail-right: max(var(--safe-right), 4.5rem);
+  --edge-left: var(--safe-left);
+}
+/* On a phone turned on its side, Android stands its three buttons on the side
+   away from the camera, the rail's: the tabs stand next to them. An iPhone
+   counts an inset there too, but keeps nothing in it. */
+:root.native-android[data-side-rail="left"] {
+  --rail-left: calc(var(--safe-left) + 4.5rem);
+}
+:root.native-android[data-side-rail="right"] {
+  --rail-right: calc(var(--safe-right) + 4.5rem);
 }
 /* The study desk (useStudyDesk, docs/design.md "The study desk"): its volet
    stands against the rail and goes up to the middle of the screen, which is
@@ -474,9 +486,8 @@ body {
   --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   /* What each side of the screen keeps from the page: nothing, except where
      the tabs stand in a side rail (below), which takes the system's inset on
-     its side. Everything pinned to the sides of the screen reads these two.
-     A plain inset (a notch in landscape) is not taken: the page was never
-     laid out around it, and that is left as it was. */
+     its side, and the inset of the other side with it. Everything pinned to
+     the sides of the screen reads these two. */
   --edge-left: var(--rail-left);
   --edge-right: var(--rail-right);
   /* Of which, the side rail alone: the width of the tabs' column. */
@@ -494,13 +505,20 @@ body {
      that the reading column (48 rem) and its margins (4 rem) leave free,
      from 17 rem (enough to read a Tossafot on a foldable in landscape) to
      32 rem (beyond that, the lines would grow too long): a large screen
-     gives it air without taking anything from the text, a small one shares. */
-  --study-width: clamp(17rem, calc(100vw - 52rem), 32rem);
+     gives it air without taking anything from the text, a small one shares.
+     Or the width its edge was pulled to (useStudyWidth). Either way, it never
+     leaves the text less than 22rem, unless it is down to its own 17. */
+  --study-width: max(
+    17rem,
+    min(
+      var(--study-width-chosen, clamp(17rem, calc(100vw - 52rem), 32rem)),
+      calc(100vw - var(--edge-left) - var(--edge-right) - 22rem)
+    )
+  );
 }
 
 /* The edge of a panel next to the text is being pulled (PanelResizer.vue):
-   the resize arrow everywhere, and no text selected under the finger. A
-   chosen width is written on the root, in pixels (useStudyWidth). */
+   the resize arrow everywhere, and no text selected under the finger. */
 .study-resizing {
   cursor: col-resize;
   user-select: none;

@@ -24,9 +24,9 @@ import { skyPhaseAt } from "../services/skyPhase";
 const { t } = useI18n();
 
 // The tabs stand along one side of the screen instead of lying at the bottom
-// on a large screen held in landscape, and where the system keeps a column
-// of its own, on a foldable iPhone (see useSideRail, and the rail's styles
-// further down).
+// on a screen held in landscape, and where the system keeps a column of its
+// own, on a foldable iPhone (see useSideRail, and the rail's styles further
+// down).
 const { sideRail, onSystemBar } = useSideRail();
 
 /** The bump of the bar over the round button: its fill, and its edge. */
@@ -216,7 +216,7 @@ function toggleZmanim(event: MouseEvent) {
 
 <!-- The navigation bar of the native app (it replaces the site's hamburger
      menu). Pinned at the bottom, above the gesture area (safe area), or
-     standing in the side rail (a large screen in landscape, a foldable
+     standing in the side rail (a screen held in landscape, a foldable
      iPhone): same tabs, same order, read from top to bottom.
      In the middle, a round button for the times of the day: it is what
      people come to check most often, and always in a hurry. -->
@@ -420,6 +420,13 @@ function toggleZmanim(event: MouseEvent) {
 }
 .tab-rail[data-rail="left"] {
   width: var(--rail-left);
+}
+/* Next to the buttons of Android, where it stands them on that side. */
+:global(.native-android .tab-rail[data-rail="left"]) {
+  padding-left: var(--safe-left);
+}
+:global(.native-android .tab-rail[data-rail="right"]) {
+  padding-right: var(--safe-right);
 }
 .tab-rail .tab-list {
   flex-direction: column;

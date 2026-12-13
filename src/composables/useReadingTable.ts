@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef } from "vue";
 import type { Router } from "vue-router";
 import { markReadingEntry } from "../services/readingEntry";
-import { deskShown } from "./useStudyDesk";
+import { onDesk } from "./useStudyDesk";
 
 /**
  * La table d'étude : les textes qu'on a mis de côté pour y revenir, comme
@@ -329,12 +329,17 @@ export function closeTableSheet(): void {
   sheetOpen.value = false;
 }
 
+/** The first words of the page a text is left at, as the table shows them. */
+export function tableExcerpt(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
 /**
  * The bar at the bottom is there as soon as a text is set aside (see
  * useBottomChrome). Not on the study desk: the "Table" tab of its volet
  * takes its place (useStudyDesk).
  */
-export const tableBarVisible = computed(() => texts.value.length > 0 && !deskShown.value);
+export const tableBarVisible = computed(() => texts.value.length > 0 && !onDesk.value);
 
 export function useReadingTable() {
   return {
