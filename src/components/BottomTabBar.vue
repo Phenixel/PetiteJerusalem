@@ -158,7 +158,13 @@ const stopTouched = router.afterEach((to, _from, failure) => {
   if (failure && to.path !== touched.value) return;
   touched.value = null;
 });
-onUnmounted(stopTouched);
+// A page whose code could not be fetched (offline) ends in an error, which
+// never reaches `afterEach`: we have not moved, so neither has the lit tab.
+const stopTouchedError = router.onError(() => (touched.value = null));
+onUnmounted(() => {
+  stopTouched();
+  stopTouchedError();
+});
 
 /**
  * Toucher l'onglet de la page où l'on est déjà la remonte en haut, comme sur

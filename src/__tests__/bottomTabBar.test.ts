@@ -224,7 +224,10 @@ describe("BottomTabBar", () => {
     await bar.router.push("/sidour");
     await bar.router.isReady();
     let allow!: (ok: boolean) => void;
-    bar.router.beforeEach(() => new Promise<boolean>((resolve) => (allow = resolve)));
+    let fail!: (error: Error) => void;
+    bar.router.beforeEach(
+      () => new Promise<boolean>((resolve, reject) => ((allow = resolve), (fail = reject))),
+    );
     const lit = () =>
       ["/sidour", "/bibliotheque"].map((href) =>
         bar.link(href)!.classList.contains("tab-item-active"),
@@ -240,6 +243,13 @@ describe("BottomTabBar", () => {
 
     // Refused: the tab of the page we are still on is lit again.
     allow(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(lit()).toEqual([true, false]);
+
+    // Offline, the page's code cannot be fetched: same thing.
+    await tap("/bibliotheque");
+    expect(lit()).toEqual([false, true]);
+    fail(new Error("Failed to fetch dynamically imported module"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(lit()).toEqual([true, false]);
   });
