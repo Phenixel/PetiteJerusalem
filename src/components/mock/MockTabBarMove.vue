@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import AppIcon from "../icons/AppIcon.vue";
+import SkyClockIcon from "../icons/tab/SkyClockIcon.vue";
+import TabIcon from "../icons/tab/TabIcon.vue";
 import MockScreen from "./MockScreen.vue";
 import MockTouch from "./MockTouch.vue";
 
@@ -11,6 +12,9 @@ import MockTouch from "./MockTouch.vue";
  * together (Bibliothèque, Chiourim, Partage), the pill sliding from one to
  * the next as each is touched (PageTabs.vue).
  *
+ * As in the app, only the open tab shows its name: Accueil, then Étude whose
+ * scroll unrolls.
+ *
  * Three fingers, each visible for its own touch: one loop, three taps. In
  * Hebrew the bar and the tabs run from the right, as in the app (`--way`).
  */
@@ -18,6 +22,8 @@ import MockTouch from "./MockTouch.vue";
 const { t, locale } = useI18n();
 /** 1 from the left, -1 from the right (Hebrew). */
 const way = computed(() => (locale.value === "he" ? -1 : 1));
+/** Ten past ten: the hands of a clock in a picture, well apart. */
+const MORNING = new Date(2026, 0, 1, 10, 10);
 </script>
 
 <template>
@@ -55,13 +61,20 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
 
     <!-- The bottom bar: four tabs and the times circle in the middle. -->
     <nav class="bar">
-      <span class="tab tab-home"> <AppIcon name="home" :size="11" />{{ t("common.home") }} </span>
-      <span class="tab"> <AppIcon name="book-open" :size="11" />{{ t("common.sidour") }} </span>
-      <span class="clock"><AppIcon name="clock" :size="12" /></span>
-      <span class="tab tab-study">
-        <AppIcon name="book-reader" :size="11" />{{ t("common.study") }}
+      <span class="tab tab-home">
+        <TabIcon class="tab-icon" name="home" :size="13" />
+        <span class="tab-name">{{ t("common.home") }}</span>
       </span>
-      <span class="tab"> <AppIcon name="user" :size="11" />{{ t("common.profile") }} </span>
+      <span class="tab"><TabIcon name="sidour" :size="13" /></span>
+      <span class="clock"><SkyClockIcon phase="day" :time="MORNING" :size="17" /></span>
+      <span class="tab tab-study">
+        <span class="tab-icon scroll">
+          <TabIcon class="scroll-closed" name="study" :size="13" />
+          <TabIcon class="scroll-open" name="study" open :size="13" />
+        </span>
+        <span class="tab-name">{{ t("common.study") }}</span>
+      </span>
+      <span class="tab"><TabIcon name="profile" :size="13" /></span>
     </nav>
 
     <MockTouch class="finger finger-study" duration="8s" delay="1.1s" />
@@ -239,6 +252,40 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
   animation: tab-study 8s ease-in-out infinite;
 }
 
+/* The name of the open tab, and the icon that makes room for it. */
+.tab-name {
+  line-height: 1;
+}
+
+.tab-home .tab-name {
+  animation: shown-at-home 8s ease-in-out infinite;
+}
+
+.tab-study .tab-name,
+.scroll-open {
+  animation: shown-in-study 8s ease-in-out infinite;
+}
+
+.scroll-closed {
+  animation: shown-at-home 8s ease-in-out infinite;
+}
+
+.scroll {
+  display: grid;
+}
+
+.scroll > * {
+  grid-area: 1 / 1;
+}
+
+.tab-home .tab-icon {
+  animation: icon-up-at-home 8s ease-in-out infinite;
+}
+
+.tab-study .tab-icon {
+  animation: icon-up-in-study 8s ease-in-out infinite;
+}
+
 .clock {
   display: grid;
   width: 1.9rem;
@@ -378,6 +425,62 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
   }
 }
 
+@keyframes shown-at-home {
+  0%,
+  14% {
+    opacity: 1;
+  }
+  17%,
+  92% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes shown-in-study {
+  0%,
+  14% {
+    opacity: 0;
+  }
+  17%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes icon-up-at-home {
+  0%,
+  14% {
+    transform: none;
+  }
+  17%,
+  92% {
+    transform: translateY(0.26rem);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes icon-up-in-study {
+  0%,
+  14% {
+    transform: translateY(0.26rem);
+  }
+  17%,
+  92% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(0.26rem);
+  }
+}
+
 @keyframes pill {
   0%,
   43% {
@@ -447,12 +550,23 @@ const way = computed(() => (locale.value === "he" ? -1 : 1));
   .pill,
   .tab-home,
   .tab-study,
+  .tab-name,
+  .tab-icon,
+  .scroll-closed,
+  .scroll-open,
   .finger {
     animation: none;
   }
   /* Étude, open on its library, the finger on its tab. */
   .page-home {
     opacity: 0;
+  }
+  .tab-home .tab-name,
+  .scroll-closed {
+    opacity: 0;
+  }
+  .tab-home .tab-icon {
+    transform: translateY(0.26rem);
   }
   .page-study,
   .view-books,
