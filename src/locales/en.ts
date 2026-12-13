@@ -297,7 +297,7 @@ const en: LocaleMessages = {
     home: {
       settings: {
         title: "Make it yours",
-        text: "The bottom-right tab sets the look: colour theme, text font, dark mode and reading size.",
+        text: "This tab sets the look: colour theme, text font, dark mode and reading size.",
       },
       account: {
         title: "An account, if you like",
@@ -1670,6 +1670,25 @@ const en: LocaleMessages = {
     clearTitle: "Put all texts away?",
     clearMessage: "They leave the table; your bookmarks and reading position stay.",
     clearConfirm: "Put all away",
+  },
+  studyDesk: {
+    title: "The study panel",
+    chapters: "Chapters",
+    psalms: "Psalms",
+    contents: "Contents",
+    table: "Table",
+    resize: "Panel width",
+    fold: "Fold the panel away",
+    unfold: "Open the panel",
+    reading: "Reading",
+    openHere: "Open here",
+    openHereNamed: "Open “{title}” here, next to the text",
+    tableHint:
+      "Tap a book to read it in place of the text, or open it here to have the two side by side.",
+    tableEmpty: "Set a text aside: it will wait for you here, at the page where you left it.",
+    findBook: "Find another book",
+    swap: "Swap the two books",
+    closeBeside: "Close this book",
   },
   audioPlayer: {
     play: "Play",

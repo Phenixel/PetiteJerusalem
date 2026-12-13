@@ -165,10 +165,11 @@ const SHEET_MS = { enter: 420, leave: 240 };
   z-index: 48;
   top: calc(var(--safe-top) + 1.75rem);
   bottom: calc(var(--tab-bar-height) + var(--safe-bottom) + 0.625rem);
-  /* Centered in what the side rail leaves, where there is one. */
-  --sheet-gutter: max(0.5rem, calc((100% - var(--edge-left) - var(--edge-right) - 40rem) / 2));
-  left: calc(var(--edge-left) + var(--sheet-gutter));
-  right: calc(var(--edge-right) + var(--sheet-gutter));
+  /* Centered in what the side rail leaves, where there is one: over the
+     text and the volet of the study desk alike. */
+  --sheet-gutter: max(0.5rem, calc((100% - var(--rail-left) - var(--rail-right) - 40rem) / 2));
+  left: calc(var(--rail-left) + var(--sheet-gutter));
+  right: calc(var(--rail-right) + var(--sheet-gutter));
   display: flex;
   flex-direction: column;
   overflow-y: auto;

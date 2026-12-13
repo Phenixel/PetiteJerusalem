@@ -23,10 +23,11 @@ import { skyPhaseAt } from "../services/skyPhase";
 
 const { t } = useI18n();
 
-// On a foldable iPhone the system keeps a column along one side of the
-// screen, and the tabs stand in it instead of lying at the bottom (see
-// useSideRail, and the rail's styles further down).
-const { sideRail } = useSideRail();
+// The tabs stand along one side of the screen instead of lying at the bottom
+// on a screen held in landscape, and where the system keeps a column of its
+// own, on a foldable iPhone (see useSideRail, and the rail's styles further
+// down).
+const { sideRail, onSystemBar } = useSideRail();
 
 /** The bump of the bar over the round button: its fill, and its edge. */
 const hump = (() => {
@@ -215,7 +216,7 @@ function toggleZmanim(event: MouseEvent) {
 
 <!-- The navigation bar of the native app (it replaces the site's hamburger
      menu). Pinned at the bottom, above the gesture area (safe area), or
-     standing in the side rail where the system keeps one (a foldable
+     standing in the side rail (a screen held in landscape, a foldable
      iPhone): same tabs, same order, read from top to bottom.
      In the middle, a round button for the times of the day: it is what
      people come to check most often, and always in a hurry. -->
@@ -224,7 +225,11 @@ function toggleZmanim(event: MouseEvent) {
     class="fixed z-50 bg-surface border-black/5 dark:border-white/10 pb-[var(--safe-bottom)]"
     :class="
       sideRail
-        ? ['tab-rail inset-y-0', sideRail === 'left' ? 'left-0 border-r' : 'right-0 border-l']
+        ? [
+            'tab-rail inset-y-0',
+            onSystemBar ? 'tab-rail-system' : '',
+            sideRail === 'left' ? 'left-0 border-r' : 'right-0 border-l',
+          ]
         : 'bottom-0 edge-x border-t'
     "
     :data-rail="sideRail ?? undefined"
@@ -407,24 +412,34 @@ function toggleZmanim(event: MouseEvent) {
     0 6px 18px color-mix(in srgb, var(--color-primary) 45%, transparent),
     0 0 0 3px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
-/* The side rail: the bar stands in the column the system keeps along one
-   side of a foldable iPhone, as wide as that column (`--edge-*`, main.css).
-   The system's own items (camera, clock, status icons) hold the top of the
-   column, so the tabs gather in what is left under them, the round button
-   in their middle as it is at the bottom. The system gives the width of its
-   column, not the height of what it puts there: the clearance is ours,
-   measured on the tallest case (the closed phone, camera included). */
+/* The side rail: the bar stands along one side of the screen, as wide as the
+   page leaves it (`--rail-*`, main.css), the tabs gathered in the middle of
+   its height, the round button in their middle as it is at the bottom. */
 .tab-rail {
-  width: var(--edge-right);
+  width: var(--rail-right);
 }
 .tab-rail[data-rail="left"] {
-  width: var(--edge-left);
+  width: var(--rail-left);
+}
+/* Next to the buttons of Android, where it stands them on that side. */
+:global(.native-android .tab-rail[data-rail="left"]) {
+  padding-left: var(--safe-left);
+}
+:global(.native-android .tab-rail[data-rail="right"]) {
+  padding-right: var(--safe-right);
 }
 .tab-rail .tab-list {
   flex-direction: column;
   justify-content: center;
   gap: 0.625rem;
   height: 100%;
+}
+/* In the column the system keeps on a foldable iPhone, its own items (camera,
+   clock, status icons) hold the top: the tabs gather in what is left under
+   them. The system gives the width of its column, not the height of what it
+   puts there: the clearance is ours, measured on the tallest case (the closed
+   phone, camera included). */
+.tab-rail-system .tab-list {
   padding-top: 9.5rem;
 }
 .tab-rail .tab-item {

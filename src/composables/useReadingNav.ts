@@ -84,8 +84,21 @@ export function removeReadingMenu(): void {
 /** Un menu de lecture est à l'écran : il tient lieu de bouton de remontée. */
 export const readingNavActive = computed(() => mounted.value > 0);
 
-/** La hauteur de l'en-tête : le titre d'un bloc vient se poser juste dessous. */
+/** The height of the header: a block's title comes to rest just under it. */
 const HEADER_OFFSET = 84;
+
+/**
+ * What stays at the top of the screen over the text, in px: the header of
+ * the site, or the title of the book on the study desk, which follows the
+ * reading (TextReadingPage measures it and says so).
+ */
+const headerOffset = ref(HEADER_OFFSET);
+export function setReadingHeader(height: number | null): void {
+  headerOffset.value = Math.max(HEADER_OFFSET, height ?? 0);
+}
+export function readingHeaderOffset(): number {
+  return headerOffset.value;
+}
 
 /**
  * Descend jusqu'au bloc qui porte ce repère (`data-block-anchor`), son titre
@@ -96,7 +109,7 @@ export function scrollToBlockAnchor(anchor: string, behavior: ScrollBehavior = "
   const el = document.querySelector(`[data-block-anchor="${CSS.escape(anchor)}"]`);
   if (!(el instanceof HTMLElement)) return false;
   window.scrollTo({
-    top: window.scrollY + el.getBoundingClientRect().top - HEADER_OFFSET,
+    top: window.scrollY + el.getBoundingClientRect().top - headerOffset.value,
     behavior,
   });
   return true;
@@ -120,7 +133,7 @@ export const readingScrubbing = ref(false);
  * `scrollToBlockAnchor` lays a block's title. A section is the current one
  * once its title has reached it.
  */
-export const READING_LINE = HEADER_OFFSET + 1;
+export const readingLine = (): number => headerOffset.value + 1;
 
 /**
  * The position of each landmark in the document (its top, in pixels from the
@@ -188,7 +201,7 @@ export function useSectionPosition(sections: () => readonly ReadingNavSection[])
   const position = computed(() =>
     sectionPosition(
       measured.value.map((m) => m.top),
-      frame.value.scrollY + READING_LINE,
+      frame.value.scrollY + readingLine(),
     ),
   );
   const current = computed<ReadingNavSection | null>(() => {

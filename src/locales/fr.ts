@@ -303,7 +303,7 @@ const fr = {
     home: {
       settings: {
         title: "À votre goût",
-        text: "L'onglet en bas à droite règle l'apparence : le thème de couleurs, la police des textes, le mode sombre et la taille de lecture.",
+        text: "Cet onglet règle l'apparence : le thème de couleurs, la police des textes, le mode sombre et la taille de lecture.",
       },
       account: {
         title: "Un compte, si vous voulez",
@@ -1721,6 +1721,25 @@ const fr = {
     clearTitle: "Ranger tous les textes ?",
     clearMessage: "Ils quittent la table ; vos marque-pages et votre reprise de lecture restent.",
     clearConfirm: "Tout ranger",
+  },
+  studyDesk: {
+    title: "Le volet d'étude",
+    chapters: "Chapitres",
+    psalms: "Psaumes",
+    contents: "Sommaire",
+    table: "Table",
+    resize: "Largeur du volet",
+    fold: "Replier le volet",
+    unfold: "Ouvrir le volet",
+    reading: "En lecture",
+    openHere: "Ouvrir ici",
+    openHereNamed: "Ouvrir « {title} » ici, à côté du texte",
+    tableHint:
+      "Touchez un livre pour le lire à la place du texte, ou ouvrez-le ici pour avoir les deux côte à côte.",
+    tableEmpty: "Mettez un texte de côté : il vous attendra ici, à la page où vous l'aurez laissé.",
+    findBook: "Chercher un autre livre",
+    swap: "Échanger les deux livres",
+    closeBeside: "Refermer ce livre",
   },
   audioPlayer: {
     play: "Lecture",

@@ -798,13 +798,13 @@ textes mis de côté, sur la table »). All **new**.
 
 A text placed on the table.
 
-| Property           | Values                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `text_id`          | the text's identifier in the catalog                                                                                                |
-| `corpus`           | its shelf (`tanakh`, `talmud`, `moussar`, `halakha`...); never a Sidour text, which cannot be placed on the table                   |
-| `texts_count`      | the number of texts on the table once this one is placed                                                                            |
-| `from`             | `header` (the button at the top of the text), `menu` (the reading menu), `table` (« Poser aussi », "Set aside too", from the panel) |
-| `already_on_table` | the text was already there, it only saved its page (absent for `from: table`)                                                       |
+| Property           | Values                                                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text_id`          | the text's identifier in the catalog                                                                                                                                          |
+| `corpus`           | its shelf (`tanakh`, `talmud`, `moussar`, `halakha`...); never a Sidour text, which cannot be placed on the table                                                             |
+| `texts_count`      | the number of texts on the table once this one is placed                                                                                                                      |
+| `from`             | `header` (the button at the top of the text), `desk` (the same one, on the study desk), `menu` (the reading menu), `table` (« Poser aussi », "Set aside too", from the panel) |
+| `already_on_table` | the text was already there, it only saved its page (absent for `from: table`)                                                                                                 |
 
 #### `reading_table_opened`
 
@@ -816,13 +816,14 @@ read, an upward swipe). `texts_count`: the texts placed.
 A text reopened from the table: a book in the bar, or a row in the panel.
 The `text_opened` that follows carries `entry: table`.
 
-| Property      | Values                                                    |
-| ------------- | --------------------------------------------------------- |
-| `text_id`     | the text's identifier                                     |
-| `corpus`      | its shelf                                                 |
-| `texts_count` | the texts placed                                          |
-| `was_open`    | it was the text already on screen (the panel just closes) |
-| `from`        | `bar` (a book in the bar), `table` (a row in the panel)   |
+| Property      | Values                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `text_id`     | the text's identifier                                                                       |
+| `corpus`      | its shelf                                                                                   |
+| `texts_count` | the texts placed                                                                            |
+| `was_open`    | it was the text already on screen (the panel just closes)                                   |
+| `from`        | `bar` (a book in the bar), `table` (a row in the panel), `desk` (the tab of the study desk) |
+| `side`        | `from: desk` only: `text` (in place of the text) or `volet` ("Ouvrir ici", next to it)      |
 
 #### `reading_table_text_removed`
 
@@ -838,6 +839,24 @@ the table. `texts_count`: the texts placed.
 
 « Tout ranger » ("Put everything away"), confirmed. `texts_count`: the texts
 put away.
+
+#### `reading_table_swapped`
+
+On the study desk, the book read in the volet and the one in the text change
+sides. `texts_count`: the texts placed.
+
+### Reading: the study desk (new)
+
+On a large screen held in landscape, in the app (see `docs/design.md`, « The
+study desk »). They tell which tab earns its place, and whether the volet is
+kept open.
+
+| Event                   | Property         | Values                                                                       |
+| ----------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| `study_desk_tab_opened` | `tab`            | `chapters`, `comments`, `table`: the tab opened by hand                      |
+| `study_volet_toggled`   | `open`           | the volet brought back (`true`) or folded away (`false`)                     |
+| `study_volet_resized`   | `width`          | the width its edge was pulled to, in pixels; `null` when two taps restore it |
+| `study_volet_resized`   | `viewport_width` | the window width, in pixels                                                  |
 
 ### Search
 

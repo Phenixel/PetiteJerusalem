@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import AppIcon from "../icons/AppIcon.vue";
-import { useConfirm } from "../../composables/useConfirm";
-import { useToast } from "../../composables/useToast";
+import { LIBRARY_PATH, useTableActions } from "../../composables/useTableActions";
 import { useOverlay } from "../../composables/useOverlayStack";
 import { lockPageScroll } from "../../composables/usePageScrollLock";
 import {
-  clearTable,
   closeTableSheet,
-  openFromTable,
   placeOnTable,
-  removeFromTable,
-  restoreOnTable,
   useReadingTable,
   type TableText,
 } from "../../composables/useReadingTable";
@@ -38,10 +33,8 @@ import { analyticsService } from "../../services/analyticsService";
 const emit = defineEmits<{ closed: [] }>();
 
 const { t } = useI18n();
-const toast = useToast();
-const router = useRouter();
 const route = useRoute();
-const { confirm } = useConfirm();
+const { open, remove, clearAll, goToLibrary } = useTableActions();
 const { texts, sheetOpen, openKey, reader } = useReadingTable();
 
 /** Le texte à l'écran, s'il n'est pas déjà sur la table : on peut l'y poser. */
@@ -71,34 +64,6 @@ function close() {
   closeTableSheet();
 }
 
-function openText(text: TableText) {
-  analyticsService.capture("reading_table_text_opened", {
-    text_id: text.key,
-    corpus: text.corpus,
-    texts_count: texts.value.length,
-    was_open: text.key === openKey.value,
-    from: "table",
-  });
-  openFromTable(text.key, router);
-}
-
-/**
- * Taken off at a touch, without asking: the message that says so carries
- * « Annuler » for a few seconds, which puts the text back at its place.
- */
-function remove(text: TableText) {
-  const index = texts.value.findIndex((one) => one.key === text.key);
-  analyticsService.capture("reading_table_text_removed", {
-    text_id: text.key,
-    texts_count: texts.value.length - 1,
-  });
-  removeFromTable(text.key);
-  toast.undoable(t("common.removedNamed", { name: text.title }), () => {
-    restoreOnTable(text, index);
-    analyticsService.capture("removal_undone", { what: "reading_table_text" });
-  });
-}
-
 function placeCurrent() {
   const text = unplaced.value;
   if (!text) return;
@@ -117,23 +82,10 @@ function placeCurrent() {
  * referme, et le texte qu'on quitte retient sa page (la garde de route du
  * lecteur). Inutile depuis la bibliothèque même.
  */
-const LIBRARY_PATH = "/bibliotheque";
 const onLibrary = computed(() => route.path === LIBRARY_PATH);
-function goToLibrary() {
-  analyticsService.capture("reading_table_library_opened", { texts_count: texts.value.length });
+function leaveForLibrary() {
   close();
-  void router.push(LIBRARY_PATH);
-}
-
-async function clearAll() {
-  const accepted = await confirm({
-    title: t("readingTable.clearTitle"),
-    message: t("readingTable.clearMessage"),
-    confirmLabel: t("readingTable.clearConfirm"),
-  });
-  if (!accepted) return;
-  analyticsService.capture("reading_table_cleared", { texts_count: texts.value.length });
-  clearTable();
+  goToLibrary();
 }
 
 // --- Fermeture : Échap, retour Android, navigation ---
@@ -275,7 +227,7 @@ const panelStyle = computed(() =>
               type="button"
               class="table-page group min-w-0 flex-1 text-start"
               :aria-current="text.key === openKey ? 'true' : undefined"
-              @click="openText(text)"
+              @click="open(text, { from: 'table' })"
             >
               <span v-if="headOf(text)" class="block truncate text-xs font-semibold text-primary">
                 {{ headOf(text) }}
@@ -327,7 +279,7 @@ const panelStyle = computed(() =>
               v-if="!onLibrary"
               type="button"
               class="btn btn-soft !px-3 !py-1.5 text-sm"
-              @click="goToLibrary"
+              @click="leaveForLibrary"
             >
               <AppIcon name="chevron-left" :size="15" class="rtl:rotate-180" />
               {{ t("readingTable.backToLibrary") }}

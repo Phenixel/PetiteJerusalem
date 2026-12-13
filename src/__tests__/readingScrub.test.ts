@@ -316,7 +316,7 @@ describe("the menu button", () => {
     const host = await mount(ReadingMenu, { sections: SECTIONS });
     scrollTo({ top: 1600 });
     await frames();
-    const fabs = host.querySelector<HTMLElement>(".fixed.z-50")!;
+    const fabs = host.querySelector<HTMLElement>(".fixed.z-\\[46\\]")!;
     expect(fabs.style.display).not.toBe("none");
     readingScrubbing.value = true;
     await frames();

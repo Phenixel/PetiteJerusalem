@@ -1,14 +1,14 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from "vue";
 
 /**
- * La colonne de lecture et la place libre autour d'elle, pour la loupe de la
- * forme de la page (pageZoom.ts). Mesurées sur un repère sans hauteur, posé
- * par le composant en tête de son contenu : `ruler`.
+ * The reading column and the free room around it, for the magnifier of the
+ * form of the page (pageZoom.ts). Measured on a mark without height, which
+ * the component lays at the head of its content: `ruler`.
  *
- * La colonne peut changer de place sans changer de largeur (le volet des
- * commentaires la pousse vers la gauche, on règle sa largeur en tirant son
- * bord) : on la remesure donc aussi quand la page de lecture change de classe
- * et quand la largeur du volet change (`--study-width`, sur la racine).
+ * The column can move without changing width (the commentaries' column pushes
+ * it aside, the volet of the study desk is pulled by its edge): it is measured
+ * again when the reading page changes class, and when the root says that a
+ * side or a chosen width has changed.
  */
 
 /** L'écart gardé entre la page agrandie et le bord de l'écran, ou le volet. */
@@ -26,12 +26,18 @@ export function useReadingColumn(): {
   function measure(): void {
     const rect = ruler.value?.getBoundingClientRect();
     if (!rect?.width) return;
-    // Le volet des commentaires, rangé à droite sur un écran large, borne la place.
-    const panel = document.querySelector(".commentary-panel.sheet-docked")?.getBoundingClientRect();
-    const edge =
-      panel?.width && panel.left >= rect.right ? panel.left : document.documentElement.clientWidth;
+    // The commentaries' column of a wide screen bounds the room, and so does
+    // the volet of the study desk, each on either side.
+    let start = 0;
+    let end = document.documentElement.clientWidth;
+    for (const el of document.querySelectorAll(".commentary-panel.sheet-docked, .study-volet")) {
+      const panel = el.getBoundingClientRect();
+      if (!panel.width) continue;
+      if (panel.left >= rect.right) end = Math.min(end, panel.left);
+      else if (panel.right <= rect.left) start = Math.max(start, panel.right);
+    }
     column.value = rect.width;
-    free.value = { left: rect.left - GUTTER, right: edge - rect.right - GUTTER };
+    free.value = { left: rect.left - start - GUTTER, right: end - rect.right - GUTTER };
   }
 
   let frame = 0;
@@ -53,7 +59,10 @@ export function useReadingColumn(): {
       moves = new MutationObserver(remeasure);
       const page = ruler.value?.closest("main");
       if (page) moves.observe(page, { attributes: true, attributeFilter: ["class"] });
-      moves.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+      moves.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["style", "data-study-volet", "data-side-rail"],
+      });
     }
   });
 

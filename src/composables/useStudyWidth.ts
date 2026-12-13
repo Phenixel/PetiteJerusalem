@@ -2,93 +2,77 @@ import { readonly, ref } from "vue";
 import { devicePreference } from "../services/devicePreference";
 
 /**
- * La largeur de la colonne des commentaires sur un écran large
- * (CommentaryPanel.vue), quand on l'a choisie en tirant son bord gauche.
+ * The width of what stands next to the text, when it was chosen by pulling
+ * its edge (PanelResizer.vue): the commentaries' column of a wide screen
+ * (`useStudyWidth`, CommentaryPanel.vue) and the volet of the study desk
+ * (`useDeskWidth`, StudyVolet.vue).
  *
- * Sans choix, la colonne prend la largeur que lui donne `--study-width`
- * (main.css) : la place que le texte laisse libre. Un choix écrit la même
- * variable sur la racine, en pixels ; la colonne de lecture, qui se range à
- * sa gauche (TextReadingPage.vue), suit d'elle-même : elle rétrécit quand la
- * colonne s'élargit, et reprend sa largeur ordinaire (48 rem au plus) quand
- * elle se resserre.
+ * A choice writes a variable on the root, in pixels; main.css makes a width
+ * of it (`--study-width`, `--desk-width`), or of what the screen allows when
+ * nothing was chosen, and the text, laid out from the same measure, follows.
+ * The bounds are there too, so that a width chosen on a large screen still
+ * leaves the text its room on a small one.
  *
- * La largeur se garde sur l'appareil (devicePreference), comme la taille du
- * texte : c'est l'écran qui décide. Elle se borne à chaque lecture à l'écran
- * du moment : ni plus étroite que 17 rem, ni assez large pour ne laisser au
- * texte moins de 20 rem (et l'écart de 2 rem qui le sépare de la colonne).
+ * The width is kept on the device (devicePreference), like the size of the
+ * text: the screen decides.
  */
-const STORAGE_KEY = "pj-study-width";
 
-/** La colonne la plus étroite : de quoi lire un Tossafot (17 rem). */
+/** The narrowest column: enough to read a Tossafot (17 rem). */
 export const STUDY_MIN = 272;
-/** Ce que la colonne laisse toujours au texte : 20 rem, plus l'écart de 2 rem. */
+/** The narrowest volet: its three tabs on one line (22 rem). */
+export const DESK_MIN = 352;
+/** What is always left to the text: 20 rem, and the 2 rem that set it apart. */
 export const TEXT_ROOM = 352;
 
-/** Une largeur voulue, ramenée dans ce que l'écran permet. */
-export function clampStudyWidth(width: number, viewport: number): number {
-  const max = Math.max(STUDY_MIN, viewport - TEXT_ROOM);
-  return Math.round(Math.min(max, Math.max(STUDY_MIN, width)));
-}
+/** A width kept under `key`, written on the root as `variable`. */
+function chosenWidth(key: string, variable: string) {
+  const store = devicePreference(
+    key,
+    (raw) => {
+      const n = Number(raw);
+      return raw && Number.isFinite(n) && n > 0 ? n : null;
+    },
+    (width: number) => String(width),
+  );
+  const chosen = ref<number | null>(null);
+  let restored = false;
 
-const store = devicePreference(
-  STORAGE_KEY,
-  (raw) => {
-    const n = Number(raw);
-    return raw && Number.isFinite(n) && n > 0 ? n : null;
-  },
-  (width: number) => String(Math.round(width)),
-);
-
-const chosen = ref<number | null>(store.read());
-let restored = chosen.value !== null;
-
-const root = typeof document !== "undefined" ? document.documentElement : null;
-
-function viewport(): number {
-  return typeof window !== "undefined" ? window.innerWidth : 0;
-}
-
-/** Écrit la largeur choisie sur la racine, ou rend la main à main.css. */
-function apply(): void {
-  if (!root) return;
-  if (chosen.value === null) root.style.removeProperty("--study-width");
-  else root.style.setProperty("--study-width", `${clampStudyWidth(chosen.value, viewport())}px`);
-}
-
-apply();
-if (typeof window !== "undefined") window.addEventListener("resize", apply);
-
-async function restoreFromDevice(): Promise<void> {
-  if (restored) return;
-  restored = true;
-  const saved = await store.restore();
-  if (saved !== null && chosen.value === null) {
-    chosen.value = saved;
-    apply();
+  function choose(width: number | null): void {
+    chosen.value = width === null ? null : Math.round(width);
+    if (typeof document === "undefined") return;
+    // At once, not at the next render: the text follows the finger.
+    const { style } = document.documentElement;
+    if (chosen.value === null) style.removeProperty(variable);
+    else style.setProperty(variable, `${chosen.value}px`);
   }
-}
+  choose(store.read());
 
-export function useStudyWidth() {
-  void restoreFromDevice();
-
-  /** Pendant le geste : la largeur suit le doigt, sans s'enregistrer. */
-  function preview(width: number): void {
-    chosen.value = clampStudyWidth(width, viewport());
-    // Tout de suite, pas au prochain rendu : le texte suit le doigt.
-    apply();
+  async function restoreFromDevice(): Promise<void> {
+    if (restored || chosen.value !== null) return;
+    restored = true;
+    const saved = await store.restore();
+    if (saved !== null && chosen.value === null) choose(saved);
   }
 
-  /** Le geste fini : la largeur atteinte devient celle de l'appareil. */
+  /** The gesture over: the width reached becomes the device's. */
   function commit(): void {
     if (chosen.value !== null) store.write(chosen.value);
   }
 
-  /** Retour à la largeur d'origine, celle de main.css. */
+  /** Back to the original width, main.css's. */
   function reset(): void {
-    chosen.value = null;
-    apply();
+    choose(null);
     store.clear();
   }
 
-  return { chosen: readonly(chosen), preview, commit, reset };
+  return () => {
+    void restoreFromDevice();
+    // `preview`: during the gesture, nothing is kept yet.
+    return { chosen: readonly(chosen), preview: choose, commit, reset };
+  };
 }
+
+/** The commentaries' column. */
+export const useStudyWidth = chosenWidth("pj-study-width", "--study-width-chosen");
+/** The volet of the study desk, without the tabs' rail next to it. */
+export const useDeskWidth = chosenWidth("pj-desk-width", "--desk-width-chosen");

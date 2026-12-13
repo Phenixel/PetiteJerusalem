@@ -432,19 +432,48 @@ body {
 :root.native-app {
   --tab-bar-height: 3.5rem;
 }
-/* The side rail (useSideRail, docs/design.md "The side rail"): on a foldable
-   iPhone the system stands its clock and status icons in a column along one
-   side, and the tabs go and stand under them (BottomTabBar). The column is
-   as wide as the system's inset on that side; the floor is there for the
-   instant the system has named the side and not yet given its width. */
+/* The side rail (useSideRail, docs/design.md "The side rail"): in landscape
+   the tabs stand along one side of the screen (BottomTabBar), in a column of
+   4.5rem, or as wide as the system's own on a foldable iPhone. On the other
+   side, the page keeps clear of the system's inset: on a phone turned on its
+   side, it is where the camera is. */
 :root.native-app[data-side-rail] {
   --tab-bar-height: 0px;
 }
 :root.native-app[data-side-rail="left"] {
-  --edge-left: max(var(--safe-left), 4.5rem);
+  --rail-left: max(var(--safe-left), 4.5rem);
+  --edge-right: var(--safe-right);
 }
 :root.native-app[data-side-rail="right"] {
-  --edge-right: max(var(--safe-right), 4.5rem);
+  --rail-right: max(var(--safe-right), 4.5rem);
+  --edge-left: var(--safe-left);
+}
+/* On a phone turned on its side, Android stands its three buttons on the side
+   away from the camera, the rail's: the tabs stand next to them. An iPhone
+   counts an inset there too, but keeps nothing in it. */
+:root.native-android[data-side-rail="left"] {
+  --rail-left: calc(var(--safe-left) + 4.5rem);
+}
+:root.native-android[data-side-rail="right"] {
+  --rail-right: calc(var(--safe-right) + 4.5rem);
+}
+/* The study desk (useStudyDesk, docs/design.md "The study desk"): its volet
+   stands against the rail and goes up to the middle of the screen, which is
+   the fold of a foldable, or to where its edge was pulled (useDeskWidth). It
+   leaves at least 22rem to the text. Rail and volet are kept from the page,
+   so that the text, and everything pinned around it, stands next to them. */
+:root.native-app[data-study-volet] {
+  --desk-width: clamp(
+    22rem,
+    var(--desk-width-chosen, calc(50vw - var(--rail-left) - var(--rail-right))),
+    calc(100vw - var(--rail-left) - var(--rail-right) - 22rem)
+  );
+}
+:root.native-app[data-study-volet="left"] {
+  --edge-left: calc(var(--rail-left) + var(--desk-width));
+}
+:root.native-app[data-study-volet="right"] {
+  --edge-right: calc(var(--rail-right) + var(--desk-width));
 }
 
 /* Safe-areas : env() est fourni par les WebViews récentes (viewport-fit=cover),
@@ -457,11 +486,13 @@ body {
   --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   /* What each side of the screen keeps from the page: nothing, except where
      the tabs stand in a side rail (below), which takes the system's inset on
-     its side. Everything pinned to the sides of the screen reads these two.
-     A plain inset (a notch in landscape) is not taken: the page was never
-     laid out around it, and that is left as it was. */
-  --edge-left: 0px;
-  --edge-right: 0px;
+     its side, and the inset of the other side with it. Everything pinned to
+     the sides of the screen reads these two. */
+  --edge-left: var(--rail-left);
+  --edge-right: var(--rail-right);
+  /* Of which, the side rail alone: the width of the tabs' column. */
+  --rail-left: 0px;
+  --rail-right: 0px;
   /* The room the tab bar takes at the bottom of the screen: none on the
      site, its height in the app, none again when the tabs stand in the side
      rail. Everything that sits on the tab bar adds this, never a number. */
@@ -474,14 +505,20 @@ body {
      that the reading column (48 rem) and its margins (4 rem) leave free,
      from 17 rem (enough to read a Tossafot on a foldable in landscape) to
      32 rem (beyond that, the lines would grow too long): a large screen
-     gives it air without taking anything from the text, a small one shares. */
-  --study-width: clamp(17rem, calc(100vw - 52rem), 32rem);
+     gives it air without taking anything from the text, a small one shares.
+     Or the width its edge was pulled to (useStudyWidth). Either way, it never
+     leaves the text less than 22rem, unless it is down to its own 17. */
+  --study-width: max(
+    17rem,
+    min(
+      var(--study-width-chosen, clamp(17rem, calc(100vw - 52rem), 32rem)),
+      calc(100vw - var(--edge-left) - var(--edge-right) - 22rem)
+    )
+  );
 }
 
-/* On tire le bord de la colonne des commentaires (CommentaryPanel.vue) : la
-   flèche de redimensionnement partout, et pas de texte sélectionné au
-   passage du doigt. Une largeur choisie s'écrit sur la racine, en pixels,
-   par-dessus `--study-width` (useStudyWidth). */
+/* The edge of a panel next to the text is being pulled (PanelResizer.vue):
+   the resize arrow everywhere, and no text selected under the finger. */
 .study-resizing {
   cursor: col-resize;
   user-select: none;
@@ -555,16 +592,17 @@ button,
 /* The sides of the screen, for what is pinned to them. `edge-x` stops a bar
    or a sheet at what each side keeps (the side rail, where there is one);
    `edge-pad` is for a veil or a full screen page, whose background goes on
-   to the glass while its content stops there: transparent borders, so that
-   the element's own padding is left alone. Both are nothing on the site,
-   where the two measures are zero. */
+   to the glass while its content stops at the side rail: transparent borders,
+   so that the element's own padding is left alone. It covers the volet of the
+   study desk, which is part of the page under it. Both are nothing on the
+   site, where the measures are zero. */
 @utility edge-x {
   left: var(--edge-left);
   right: var(--edge-right);
 }
 @utility edge-pad {
-  border-left: var(--edge-left) solid transparent;
-  border-right: var(--edge-right) solid transparent;
+  border-left: var(--rail-left) solid transparent;
+  border-right: var(--rail-right) solid transparent;
 }
 
 @layer components {
@@ -863,8 +901,8 @@ button,
     inset-inline: 0;
     /* The veil goes on to the glass, the frame stops at what the sides keep
        (`edge-pad`, above). */
-    border-left: var(--edge-left) solid transparent;
-    border-right: var(--edge-right) solid transparent;
+    border-left: var(--rail-left) solid transparent;
+    border-right: var(--rail-right) solid transparent;
     /* La fenêtre modale se pose sur ce qui est VISIBLE, et non sur la page :
        un clavier logiciel ne rétrécit pas la fenêtre, il la couvre par le bas
        (voir composables/useModalKeyboard.ts, qui pose les deux mesures). Sans
@@ -951,8 +989,8 @@ button,
   .sheet-overlay {
     position: fixed;
     inset-inline: 0;
-    border-left: var(--edge-left) solid transparent;
-    border-right: var(--edge-right) solid transparent;
+    border-left: var(--rail-left) solid transparent;
+    border-right: var(--rail-right) solid transparent;
     top: var(--modal-viewport-top, 0px);
     height: var(--modal-viewport-height, 100%);
     z-index: 60;
