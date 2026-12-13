@@ -209,7 +209,7 @@ test.describe("chaînes de lecture", () => {
     await expect(page.getByText("Lus\u00a0: 0 sur 2")).toBeVisible();
 
     // The list beside the text checks the reservation itself.
-    await page.getByRole("button", { name: /^Tehilim 1.*marquer comme lu$/ }).click();
+    await page.getByRole("checkbox", { name: /^Tehilim 1.*marquer comme lu$/ }).click();
     await expect
       .poll(
         async () =>

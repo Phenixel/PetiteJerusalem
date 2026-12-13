@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, defineAsyncComponent, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter, type RouteLocationRaw } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { sessionService } from "../../services/sessionService";
 import { reservationService, ReservationGoneError } from "../../services/reservationService";
@@ -870,6 +870,16 @@ function openInstructions(): void {
   showInstructionsModal.value = true;
 }
 
+/**
+ * Rewrites the address of this page and waits until it is done. A navigation
+ * that fails leaves the address as it was: nothing to wait for either.
+ */
+const addressCleaned = (to: RouteLocationRaw): Promise<void> =>
+  router.replace(to).then(
+    () => undefined,
+    () => undefined,
+  );
+
 const openShareModal = (afterCreate = false) => {
   // Le site de l'environnement plutôt que window.location.href : ce dernier vaut
   // localhost (ou capacitor://localhost) en dev et dans l'app native, ce qui
@@ -985,25 +995,28 @@ onMounted(async () => {
   const justCreated = route.query.partager === "1";
   await loadSessionData();
   await loadPrayerNames();
-  // Arrivée depuis la création d'une session (« Proposer son nom ») : la
-  // fenêtre s'ouvre d'elle-même, une fois l'adresse nettoyée.
+  // Arriving from the creation of a session ("Proposer son nom", then
+  // `?partager=1`, see NewSession): the window opens by itself, once the
+  // address is cleaned. The cleaning is waited for: a window closes when the
+  // address changes under it (AppModal), so one opened while the cleaning is
+  // still on its way would be closed by it.
   if (isPerpetual.value && route.query.proposer === "1") {
-    void router.replace({ query: { ...route.query, proposer: undefined } });
+    await addressCleaned({ query: { ...route.query, proposer: undefined } });
     openPrayerNameForm("new_session", null);
   }
   if (justCreated && session.value) {
-    // Retiré de l'adresse : un rechargement ne rouvrirait pas la fenêtre. Le
-    // chemin est donné en entier : la redirection vers le slug, partie avec
-    // la requête, est peut-être encore en route, et celle-ci la remplace.
+    // Taken out of the address: a reload would not open the window again.
+    // The path is given whole: the redirect to the slug, which left with the
+    // query, may still be on its way, and this one replaces it.
     const query = { ...route.query };
     delete query.partager;
-    void router.replace({
+    await addressCleaned({
       path: `/share-reading/session/${session.value.slug || session.value.id}`,
       query,
     });
-    // Une chaîne que personne ne voit reste vide : en septembre 2026, les
-    // chaînes remplies avaient eu de 6 à 24 visiteurs, les vides jamais plus
-    // de deux. Le partage se propose donc tout de suite, avec la raison.
+    // A chain nobody sees stays empty: in September 2026, the chains that
+    // filled had had 6 to 24 visitors, the empty ones never more than two.
+    // Sharing is offered at once, with the reason.
     openShareModal(true);
   }
 
