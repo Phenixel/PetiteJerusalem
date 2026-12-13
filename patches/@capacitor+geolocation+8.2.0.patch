@@ -1,0 +1,35 @@
+diff --git a/node_modules/@capacitor/geolocation/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt b/node_modules/@capacitor/geolocation/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt
+index 8b8c1a5..01754c9 100644
+--- a/node_modules/@capacitor/geolocation/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt
++++ b/node_modules/@capacitor/geolocation/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt
+@@ -1,7 +1,6 @@
+ package com.capacitorjs.plugins.geolocation
+ 
+ import android.Manifest
+-import android.os.Build
+ import androidx.activity.result.contract.ActivityResultContracts
+ import com.getcapacitor.JSObject
+ import com.getcapacitor.PermissionState
+@@ -183,14 +182,14 @@ class GeolocationPlugin : Plugin() {
+      * @return String with correct alias
+      */
+     private fun getAlias(call: PluginCall): String {
+-        var alias = LOCATION_ALIAS
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+-            val enableHighAccuracy = call.getBoolean("enableHighAccuracy") ?: false
+-            if (!enableHighAccuracy) {
+-                alias = COARSE_LOCATION_ALIAS
+-            }
+-        }
+-        return alias
++        // Petite Jerusalem: the original only asks for the coarse alias from
++        // Android 12 on. Below, it asks for `location`, which needs
++        // ACCESS_FINE_LOCATION; the app does not declare it (Google Play wants
++        // a justification for precise location), and Capacitor then rejects
++        // every position request. Coarse permission alone has always been
++        // enough for a low accuracy request, on every version.
++        val enableHighAccuracy = call.getBoolean("enableHighAccuracy") ?: false
++        return if (enableHighAccuracy) LOCATION_ALIAS else COARSE_LOCATION_ALIAS
+     }
+ 
+     /**

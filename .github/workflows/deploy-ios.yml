@@ -7,14 +7,13 @@ name: Deploy iOS
 # exactement le projet natif local (Info.plist, entitlements, manifeste de
 # confidentialité, AppDelegate, icônes, schéma Xcode…).
 #
-# Le build est signé « dans le nuage » : aucun certificat ni profil de
-# provisionnement n'est stocké dans le repo. scripts/ios-signing.mjs en
-# fabrique un jeu avec la clé d'API App Store Connect au début du run et fait
-# le ménage à la fin ; la même clé sert à l'envoi de l'IPA et à la
-# synchronisation de la fiche. Le profil est toujours détruit ; le certificat
-# survit au run quand un binaire signé avec lui est parti chez Apple, et le
-# quota de trois certificats de distribution est tenu en révoquant, au run
-# suivant, ceux dont plus aucun binaire ne dépend.
+# The build is signed "in the cloud": no certificate and no provisioning
+# profile is stored in the repository. scripts/ios-signing.mjs makes a set with
+# the App Store Connect API key at the start of the run and cleans up at the
+# end; the same key sends the IPA and updates the listing. The profile is
+# always destroyed; the certificate outlives the run when a binary signed with
+# it went to Apple, and the quota of distribution certificates is kept by
+# revoking, at the next run, the ones no binary depends on anymore.
 #
 # La signature est MANUELLE, pas automatique : `xcodebuild archive` en mode
 # automatique réclame un profil de *développement*, lequel exige au moins un
@@ -91,12 +90,12 @@ on:
 
 jobs:
   ios:
-    # Un run de signature Apple à la fois, production et staging confondus :
-    # chacun crée un certificat de distribution sur un quota de trois, et
-    # révoque en début de run ceux qu'il juge libres (scripts/ios-signing.mjs).
-    # Deux runs entrelacés pourraient se retirer le certificat l'un de
-    # l'autre. Les runners macOS consomment aussi les minutes 10× plus vite
-    # que Linux : un plafond de temps pour ne pas partir à la dérive.
+    # One Apple signing run at a time, production and staging together: each
+    # creates a distribution certificate against a very small quota, and
+    # revokes at its start the ones it finds free (scripts/ios-signing.mjs).
+    # Two interleaved runs could take each other's certificate away. The macOS
+    # runners also use up the minutes 10 times faster than Linux: hence a time
+    # limit, so that a run never drifts.
     concurrency:
       group: apple-signing
       cancel-in-progress: false
@@ -467,11 +466,11 @@ jobs:
             echo "::error::altool a signalé un échec d'envoi, voir le journal ci-dessus"
             exit 1
           fi
-          # À partir d'ici, le certificat de ce run signe un binaire dont
-          # Apple vérifiera la signature au traitement, puis à l'examen
-          # (staging compris pour le traitement) : le nettoyage doit le garder.
-          # Sans cette marque, elle le révoque, et le quota de trois
-          # certificats de distribution ne se remplit plus pour rien.
+          # From here on, the certificate of this run signs a binary whose
+          # signature Apple will check during processing, then at review
+          # (processing concerns staging too): the cleanup must keep it.
+          # Without this mark it revokes it, so that a run that sent nothing
+          # does not fill the quota of distribution certificates.
           echo "IOS_BUILD_UPLOADED=1" >> "$GITHUB_ENV"
 
       # Fiche App Store (nom, sous-titre, description, mots-clés, nouveautés)
@@ -509,7 +508,7 @@ jobs:
       # signature d'origine étant re-validée à la mise en file d'examen. Le
       # build 3.7.3 (3070300) est passé par TestFlight le 17 août 2026 puis a
       # été rejeté là, « ITMS-90035: Invalid Signature », son certificat ayant
-      # été révoqué juste après l'envoi. Le quota de trois certificats est
+      # été révoqué juste après l'envoi. Le quota de certificats est
       # tenu à l'autre bout, par --setup.
       - name: Nettoyer la signature du run
         if: always()

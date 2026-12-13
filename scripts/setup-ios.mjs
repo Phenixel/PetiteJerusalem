@@ -21,6 +21,8 @@
  * - project.pbxproj : bundle id, équipe de signature, entitlements, versions,
  *   familles d'appareils (iPhone + iPad), et enregistrement des deux
  *   ressources ci-dessus
+ * - Languages (fr, en, he): one InfoPlist.strings each, so that the system
+ *   prompts speak the language of the phone (scripts/lib/ios-languages.mjs)
  * - Widgets d'écran d'accueil : le plugin dans la cible App, et la cible
  *   d'extension « PjWidgets » fabriquée de toutes pièces dans le pbxproj
  *   (sources de native/ios/, voir docs/app-widgets.md)
@@ -52,6 +54,13 @@ import { join } from "node:path";
 import { APP_LINK_DOMAIN } from "./lib/app-links.mjs";
 import { ENV, ENVIRONMENTS } from "./lib/environments.mjs";
 import { IOS_ICON_FILES, iosAppIconContents } from "./lib/app-icon.mjs";
+import {
+  addInfoPlistLanguages,
+  infoPlistStrings,
+  IOS_LANGUAGES,
+  PURPOSE_KEYS,
+  PURPOSES,
+} from "./lib/ios-languages.mjs";
 import {
   addAppSource,
   addWidgetExtension,
@@ -208,40 +217,23 @@ infoPlist = infoPlist.replace("<string>armv7</string>", "<string>arm64</string>"
 
 addEntry(
   "CFBundleLocalizations",
-  "\t<array>\n\t\t<string>fr</string>\n\t\t<string>en</string>\n\t\t<string>he</string>\n\t</array>",
+  `\t<array>\n${IOS_LANGUAGES.map((language) => `\t\t<string>${language}</string>\n`).join("")}\t</array>`,
   "langues (fr/en/he)",
 );
 
-// Sans cette clé, iOS **ferme l'app** à la première demande de position
-// (page Horaires : les zmanim sont calculés localement pour la position).
-const LOCATION_PURPOSE =
-  "Votre position sert à calculer les horaires du jour (zmanim) sur votre appareil. Elle n’est envoyée nulle part.";
-addEntry(
-  "NSLocationWhenInUseUsageDescription",
-  `\t<string>${LOCATION_PURPOSE}</string>`,
-  "NSLocationWhenInUseUsageDescription",
-);
-
-// L'app ne demande QUE l'autorisation « quand l'app est utilisée », mais
-// @capacitor/geolocation s'appuie sur ion-ios-geolocation, dont le code
-// référence l'API « always », il n'en faut pas plus pour qu'Apple exige la
-// chaîne correspondante (ITMS-90683 sur le build 3.7.0 : « Missing purpose
-// string in Info.plist »). L'invite ne sera jamais montrée à l'utilisateur,
-// d'où le même texte que ci-dessus, comme le recommande le plugin.
-addEntry(
-  "NSLocationAlwaysAndWhenInUseUsageDescription",
-  `\t<string>${LOCATION_PURPOSE}</string>`,
-  "NSLocationAlwaysAndWhenInUseUsageDescription",
-);
-
-// Le miroir des téfilines (caméra frontale, dans la page de Cha'harit). Même
-// règle que la position : sans chaîne d'usage, iOS ferme l'app à la première
-// demande.
-addEntry(
-  "NSCameraUsageDescription",
-  "\t<string>La caméra frontale sert de miroir pour placer les téfilines de la tête. L’image reste sur votre appareil, rien n’est enregistré ni envoyé.</string>",
-  "NSCameraUsageDescription",
-);
+// Why the app asks for the position (Horaires page: the zmanim are computed
+// on the device) and for the camera (the tefillin mirror, in Cha'harit).
+// Without these keys, iOS **closes the app** at the first request. The text in
+// Info.plist is the French one, the fallback; each language has its own in its
+// InfoPlist.strings (scripts/lib/ios-languages.mjs).
+for (const [key, purpose] of Object.entries(PURPOSE_KEYS)) {
+  addEntry(key, `\t<string>${PURPOSES.fr[purpose]}</string>`);
+}
+for (const language of IOS_LANGUAGES) {
+  const folder = join(appDir, `${language}.lproj`);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "InfoPlist.strings"), infoPlistStrings(language));
+}
 
 // Modes d'arrière-plan :
 // - remote-notification : réception des notifications push app en arrière-plan ;
@@ -761,6 +753,20 @@ for (const configId of targetConfigurationIds("App")) {
 if (configsPatched !== 2) {
   console.error(
     `setup-ios: ${configsPatched} configuration(s) de build trouvée(s) au lieu de 2, le template Xcode de Capacitor a changé.`,
+  );
+  process.exit(1);
+}
+
+// The languages, while the app's Resources phase is still the first one.
+try {
+  pbxproj = addInfoPlistLanguages(pbxproj);
+  console.log(`setup-ios: langues ${IOS_LANGUAGES.join(", ")} enregistrées dans le projet Xcode`);
+} catch (error) {
+  console.error(
+    `setup-ios: languages not registered, ${error.message}\n` +
+      "  Capacitor's Xcode template has changed: compare with\n" +
+      "  node_modules/@capacitor/cli/assets/ios-spm-template.tar.gz and update\n" +
+      "  scripts/lib/ios-languages.mjs.",
   );
   process.exit(1);
 }

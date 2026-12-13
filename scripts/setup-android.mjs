@@ -4,13 +4,14 @@
  * (le dossier android/ est git-ignoré, ce script rend le scaffold reproductible).
  *
  * - android/local.properties : chemin du SDK Android
- * - AndroidManifest.xml : permissions POST_NOTIFICATIONS (rappel de lecture,
- *   Android 13+), ACCESS_COARSE/FINE_LOCATION (horaires calculés pour la
- *   position de l'appareil), READ/WRITE_EXTERNAL_STORAGE (téléchargement
- *   d'un livre hors ligne sous Android 11) et FOREGROUND_SERVICE_MEDIA_PLAYBACK
- *   (écoute des cours en arrière-plan, Android 14+) : ces plugins livrent un
- *   manifest incomplet, l'app doit donc les déclarer elle-même. Et la petite icône des
- *   notifications push
+ * - AndroidManifest.xml: the POST_NOTIFICATIONS permission (reading reminder,
+ *   Android 13+), ACCESS_COARSE_LOCATION (times computed for the device's
+ *   position, approximate only), READ/WRITE_EXTERNAL_STORAGE (downloading a
+ *   book for offline use below Android 11) and
+ *   FOREGROUND_SERVICE_MEDIA_PLAYBACK (listening to a chiour in the
+ *   background, Android 14+): these plugins ship an incomplete manifest, so
+ *   the app has to declare them itself. And the small icon of the push
+ *   notifications
  * - android/app/google-services.json : copié depuis la racine s'il s'y trouve
  *   (fichier téléchargé depuis la console Firebase, git-ignoré)
  * - android/app/build.gradle : signingConfigs.release (lit android/keystore.properties,
@@ -67,13 +68,18 @@ if (!existsSync(localProps)) {
   console.log(`setup-android: local.properties créé (sdk.dir=${sdkDir})`);
 }
 
-// 2. Permissions du manifest.
-//    Le manifest d'un plugin Capacitor est fusionné dans celui de l'app, mais
-//    celui de @capacitor/geolocation est vide : sans les deux lignes
-//    ACCESS_*_LOCATION ci-dessous, requestPermissions() est refusé d'office et
-//    la page Horaires reste bloquée sur Paris. @capacitor/file-transfer livre
-//    le même manifest vide, avec la même conséquence sur les deux permissions
-//    de stockage : c'est à l'app de déclarer ce dont ses plugins ont besoin.
+// 2. Manifest permissions.
+//    The manifest of a Capacitor plugin is merged into the app's, but the one
+//    of @capacitor/geolocation is empty: without the ACCESS_COARSE_LOCATION
+//    line below, requestPermissions() is refused outright and the Horaires
+//    page stays on Paris. @capacitor/file-transfer ships the same empty
+//    manifest, with the same consequence on the two storage permissions: it is
+//    up to the app to declare what its plugins need.
+//    ACCESS_FINE_LOCATION is left out on purpose. The zmanim need no more than
+//    the neighbourhood, and Google Play asks every app that declares it to
+//    justify precise location in the console. Never ask for the `location`
+//    alias of the plugin, which needs it: only `coarseLocation`.
+//    See src/__tests__/androidLocationPermission.test.ts
 const manifestPath = join(androidDir, "app/src/main/AndroidManifest.xml");
 let manifest = readFileSync(manifestPath, "utf8");
 const PERMISSIONS = [
@@ -88,9 +94,8 @@ const PERMISSIONS = [
   },
   {
     name: "android.permission.ACCESS_COARSE_LOCATION",
-    comment: "Horaires (zmanim) calculés pour la position de l'appareil",
+    comment: "Times of day (zmanim) computed for the device's approximate position",
   },
-  { name: "android.permission.ACCESS_FINE_LOCATION" },
   {
     name: "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     comment:
