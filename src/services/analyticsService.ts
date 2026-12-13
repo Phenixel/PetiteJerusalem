@@ -23,9 +23,18 @@ import type { User } from "../models/models";
  *   partent jamais.
  */
 
-// Clé publique du projet PostHog (project settings → Project API key).
+// Public key of the PostHog project (project settings, Project API key).
 const POSTHOG_KEY = "phc_qV5GtjgB46gGmPGpXq8edRXRK94jmgGkiNLdFA6tyRSW";
-const POSTHOG_HOST = "https://eu.i.posthog.com";
+/**
+ * PostHog's managed reverse proxy, on our own domain: many ad blockers drop
+ * every request to `*.posthog.com`, even from someone who accepted the
+ * audience measurement. It serves the events, the flags and the scripts the
+ * SDK loads on demand (session replay, web vitals...). The DNS record and how
+ * to check it are in docs/tracking-plan.md ("The proxy").
+ */
+export const POSTHOG_HOST = "https://e.petite-jerusalem.fr";
+/** PostHog's own interface: the SDK can no longer guess it from the host. */
+export const POSTHOG_UI_HOST = "https://eu.posthog.com";
 
 /**
  * Hôtes web considérés comme de la production. Tout le reste (localhost,
@@ -290,6 +299,7 @@ class AnalyticsService {
       const { default: posthog } = await import("posthog-js");
       posthog.init(POSTHOG_KEY, {
         api_host: POSTHOG_HOST,
+        ui_host: POSTHOG_UI_HOST,
         // Active les comportements par défaut récents du SDK, dont la capture
         // automatique des pageviews SPA au changement d'historique (vue-router).
         defaults: "2026-05-30",
