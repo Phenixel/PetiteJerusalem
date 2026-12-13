@@ -6,11 +6,13 @@
  * holds the daily texts (a psalm, a page one loves) and the Tehilim of the
  * day of the month or of the week (services/parcours/dailyBook.ts):
  *
- *  - one list in sections: the psalms of each Tehilim cycle under its name
- *    and its day, then the texts one chose (« Mes textes »), each in the
+ *  - one list in sections: the texts one chose (« Mes textes »), then the
+ *    psalms of each Tehilim cycle under its name and its day, each in the
  *    order of the catalog. Readers could not tell, in a single list, which
- *    psalms the day gave and which they had taken. A psalm given twice is
- *    read once, with the cycle, and says it is also one of one's texts;
+ *    psalms the day gave and which they had taken. A psalm both chosen and
+ *    given by the day shows in both sections, and says so above its name.
+ *    Each is marked on its own (some read it twice): once one is read, the
+ *    other says « Déjà lu dans « Mes textes » », and waits for its reader;
  *  - what is said before and after (the Yehi ratson of the Tehilim), once for
  *    everything read from the same corpus (encadrementBounds);
  *  - each text is marked read, and folds away; its chapters too, one by one,
@@ -97,7 +99,7 @@ const daily = computed<Reading[]>(() =>
     title: appendHebrewNumeral(reading.entry.name),
   })),
 );
-/** The day's readings in their sections: each Tehilim cycle, then one's texts. */
+/** The day's readings in their sections: one's texts, then each Tehilim cycle. */
 const bookSections = computed(() => dailySections(daily.value));
 /** A heading above each section, once there are two to tell apart. */
 const showSectionHeads = computed(() => bookSections.value.length > 1);
@@ -108,30 +110,57 @@ const textsArePsalms = computed(() =>
     .every((reading) => corpusOf(reading.entry) === "tehilim"),
 );
 
+function sectionTitle(id: DailySectionId): string {
+  if (id !== "texts") return t(`parcours.cycles.${id}.title`);
+  return textsArePsalms.value
+    ? t("parcours.daily.sectionPsalms")
+    : t("parcours.daily.sectionTexts");
+}
+
 /** The name of a section, and what it reads today. */
 function sectionHead(id: DailySectionId, readings: Reading[]): { title: string; sub: string } {
   if (id === "texts") {
     return {
-      title: textsArePsalms.value
-        ? t("parcours.daily.sectionPsalms")
-        : t("parcours.daily.sectionTexts"),
+      title: sectionTitle(id),
       sub: textsArePsalms.value
         ? t("parcours.units.psalm", { n: readings.length }, readings.length)
         : t("parcours.daily.texts", { n: readings.length }, readings.length),
     };
   }
   return {
-    title: t(`parcours.cycles.${id}.title`),
+    title: sectionTitle(id),
     sub: `${views.tehilimCycleDay(id, today.value)} · ${views.cycleReading(id, today.value)}`,
   };
+}
+
+/** Above a psalm both chosen and given by the day: the two sections that show it. */
+function shownTwice(reading: Reading): string | null {
+  if (!reading.twin) return null;
+  const cycle = reading.section === "texts" ? reading.twin : reading.section;
+  return t("parcours.daily.shownTwice", {
+    first: sectionTitle("texts"),
+    second: sectionTitle(cycle),
+  });
+}
+
+/** Under its name, while it is still to mark here: the section where it was already read today. */
+function alreadyRead(reading: Reading): string | null {
+  if (!reading.twin || !reading.doneElsewhere || reading.done) return null;
+  return t("parcours.daily.alreadyRead", { section: sectionTitle(reading.twin) });
 }
 
 /** The texts' translation: its setting in the reading menu. */
 const translation = useEntriesTranslation(() => daily.value.map((reading) => reading.entry));
 
 // The Yehi ratson and the like: once for everything read from the same
-// corpus, the list being in the order of the catalog, which keeps them together.
-const textBounds = computed(() => encadrementBounds(daily.value.map((r) => r.entry)));
+// corpus, the sections keeping every psalm of the page in a row (dailySections).
+const textBounds = computed(() => {
+  const shown = bookSections.value.flatMap((section) => section.readings);
+  return encadrementBounds(
+    shown.map((reading) => reading.entry),
+    (_entry, i) => shown[i].key,
+  );
+});
 
 const doneCount = computed(() => book.doneCount.value);
 const allDone = computed(() => daily.value.length > 0 && doneCount.value === daily.value.length);
@@ -218,7 +247,7 @@ useKeepAwake(() => hasReading.value);
 /** What the device needs to read all of it offline. */
 const offlineEntries = computed(() => daily.value.map((reading) => reading.entry));
 
-// --- Replier un texte : un titre touché, ou une lecture cochée. ---
+// --- Folding a text: a title touched, or a reading marked. ---
 const collapsed = ref<Set<string>>(new Set());
 const articles = new Map<string, HTMLElement>();
 function setArticle(key: string, el: unknown): void {
@@ -273,7 +302,7 @@ function toggleSection(reading: Reading, index: number): void {
     read: { ...sectionsToday.value, [reading.key]: [...current] },
   };
   sectionsStore.write(sections.value);
-  // Le dernier chapitre coché coche le texte, comme « Marquer comme lu ».
+  // The last chapter ticked ticks the text, like « Marquer comme lu ».
   const all = sectionIndexes.get(reading.key) ?? [];
   if (!reading.done && all.length > 0 && all.every((i) => current.has(i))) toggleDone(reading);
 }
@@ -376,8 +405,8 @@ seoService.setMeta({
         </template>
       </div>
 
-      <!-- The sections: each Tehilim cycle under its name and its day, then
-           the texts one chose. -->
+      <!-- The sections: the texts one chose, then each Tehilim cycle under
+           its name and its day. -->
       <div class="mt-10 space-y-16">
         <section
           v-for="section in bookSections"
@@ -394,10 +423,10 @@ seoService.setMeta({
             </p>
           </header>
           <template v-for="reading in section.readings" :key="reading.key">
-            <!-- Ce qui se dit avant : une fois, au premier texte du corpus. -->
+            <!-- What is said before: once, at the first text of the corpus. -->
             <ReadingEncadrement
-              v-if="textBounds.get(String(reading.entry.id))?.before"
-              :blocks="textBounds.get(String(reading.entry.id))!.before!"
+              v-if="textBounds.get(reading.key)?.before"
+              :blocks="textBounds.get(reading.key)!.before!"
               :title="t('encadrement.before')"
             />
 
@@ -418,17 +447,12 @@ seoService.setMeta({
                     class="mt-1.5 text-text-secondary/60"
                   />
                   <span class="min-w-0">
+                    <!-- A psalm one chose that the day gives too: it shows in both sections. -->
+                    <span v-if="shownTwice(reading)" class="mb-1 block text-xs text-text-secondary">
+                      {{ shownTwice(reading) }}
+                    </span>
                     <span class="block text-xs font-semibold text-primary">
                       {{ reading.kicker }}
-                      <!-- A psalm the day gives and one also chose: read once, here. -->
-                      <template v-if="reading.textTask && reading.cycleTasks.length">
-                        ·
-                        {{
-                          textsArePsalms
-                            ? t("parcours.daily.alsoPsalms")
-                            : t("parcours.daily.alsoTexts")
-                        }}
-                      </template>
                     </span>
                     <span
                       class="flex items-center gap-2 text-lg font-bold group-hover:text-primary"
@@ -449,6 +473,14 @@ seoService.setMeta({
                       >
                         {{ sectionsRead(reading) }}/{{ reading.entry.totalSections }}
                       </span>
+                    </span>
+                    <!-- Read in the other section: said here, and left to the reader to mark. -->
+                    <span
+                      v-if="alreadyRead(reading)"
+                      class="mt-1 flex items-center gap-1.5 text-sm font-semibold text-primary"
+                    >
+                      <AppIcon name="check" :size="13" class="flex-none" />
+                      {{ alreadyRead(reading) }}
                     </span>
                   </span>
                 </button>
@@ -475,10 +507,10 @@ seoService.setMeta({
               </CollapseTransition>
             </article>
 
-            <!-- Ce qui se dit après : une fois, au dernier texte du corpus. -->
+            <!-- What is said after: once, at the last text of the corpus. -->
             <ReadingEncadrement
-              v-if="textBounds.get(String(reading.entry.id))?.after"
-              :blocks="textBounds.get(String(reading.entry.id))!.after!"
+              v-if="textBounds.get(reading.key)?.after"
+              :blocks="textBounds.get(reading.key)!.after!"
               :title="t('encadrement.after')"
             />
           </template>
