@@ -35,6 +35,7 @@ import {
   saidOn,
   tractateFromLink,
   tractateSlug,
+  verseNumber,
 } from "../../services/textService";
 import type {
   TextBlock,
@@ -299,6 +300,12 @@ const isSingleSection = computed(() => content.value?.sections.length === 1);
 // Single-section texts read as one continuous flow, with a visual marker at
 // each chapter / montée (same pattern as the Talmud daf markers). Texts
 // without blocks render as one unlabelled group.
+/** The number before a line: a parasha's own verse number, else its rank in the block. */
+function lineNumber(line: number, blockOffset: number): string {
+  const section = currentSection.value;
+  return section ? verseNumber(section, line, blockOffset) : String(line - blockOffset + 1);
+}
+
 const verseBlocks = computed<TextBlock[]>(() => {
   const section = currentSection.value;
   if (!section) return [];
@@ -3001,14 +3008,18 @@ watch(textId, (_, previousTextId) => {
                     dir="rtl"
                     class="font-hebrew text-text-primary reading-he"
                   >
-                    <span v-if="showVerseNumbers" class="verse-num">{{ index + 1 }}</span
+                    <span v-if="showVerseNumbers" class="verse-num">{{
+                      lineNumber(block.offset + index, block.offset)
+                    }}</span
                     ><MarkedText
                       :text="line"
                       :leads="studyLeads?.line === block.offset + index ? studyLeads.leads : null"
                     />
                   </p>
                   <p v-else dir="ltr" class="leading-relaxed italic text-text-secondary reading-tl">
-                    <span v-if="showVerseNumbers" class="verse-num">{{ index + 1 }}</span
+                    <span v-if="showVerseNumbers" class="verse-num">{{
+                      lineNumber(block.offset + index, block.offset)
+                    }}</span
                     >{{ phoneticLines[block.offset + index] }}
                   </p>
                   <!-- La traduction du verset, sous lui, dans la police de
