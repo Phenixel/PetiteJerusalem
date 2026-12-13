@@ -5181,6 +5181,8 @@ moves on its own (`icons/tab/TabIcon.vue`).
   each touch, the open tab included, and lasts 1.3 s at most. The page never
   waits for it.
 - **Transforms and opacities only**, with the spring of the home stack.
+- **The Sidour is a Hebrew book**: closed, its spine is on the right and the
+  edge of its pages on the left; its cover and its leaves turn to the right.
 - **Not mirrored in Hebrew**: a Hebrew book opens the same way in French.
 - With less motion asked for, or on a small machine (`perf-lite`), the open
   state shows at once.

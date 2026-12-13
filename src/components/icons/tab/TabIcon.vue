@@ -120,7 +120,10 @@ onUnmounted(() => clearTimeout(timer));
           class="cover-board"
           d="M11 3H2a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h9a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z"
         />
-        <path d="M8.6 3v15.5M3 7.2h2.6" />
+        <!-- A Hebrew book seen from the front: the spine on the right, the
+             edge of the pages on the left, beside the cover. -->
+        <path class="page-edge" d="M3.4 3H2a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h1.4z" />
+        <path d="M6.6 7.2h2.4" />
       </g>
     </g>
 
@@ -321,6 +324,9 @@ onUnmounted(() => clearTimeout(timer));
 }
 .cover-board {
   fill: color-mix(in srgb, currentColor 18%, var(--color-surface));
+}
+.page-edge {
+  fill: var(--color-surface);
 }
 .ribbon {
   transform-origin: 12px 18.5px;
