@@ -4431,6 +4431,43 @@ simanim), and a book's list opens separately,
 book. One more book gets its card (`HALAKHA_WORKS` in
 `content/etudeTexts.ts`).
 
+### Your bookmarks, a wheel of books
+
+A bookmark showed only on the page of the text that held it: one had to
+remember where it was to find it again. The library leads to all of them: a
+small soft button, « Voir mes marque-pages », right under the reading resume.
+Without a bookmark there is no button: it would open on nothing.
+
+The page (`BookmarksPage.vue`, `/bibliotheque/marque-pages`) takes the whole
+screen, over the site's header and the app's bar (`meta.fullPage`), on a warm
+near-black (`#16120e`), in both modes: the books are what is lit. They are seen
+by the spine, set like the spokes of a wheel whose circle is guessed and never
+drawn. One is in front, level and large; turning the wheel brings another.
+Under it, the place of its bookmark, and the day it was placed. The latest
+bookmark is in front on arrival.
+
+- **All the books are the same size**; only the one in front is larger. Each
+  has the binding of its section on the shelf, outside the theme like the
+  volumes, in solid tints, and lets its red ribbon hang.
+- **The wheel has no end**: from three books on, the last one comes right above
+  the first, so that there are books on both sides wherever it stops.
+- **No book covers another, and none is cut**: the angle between two spokes is
+  the one their sizes ask for, and a book goes out before it reaches the title
+  or the foot of the page (`services/bookWheel.ts`, held by
+  `bookWheel.test.ts`).
+- **The scrolling is the browser's**, with its inertia and its snapping; the
+  books only follow it. No animation library, and no transition on a spine: it
+  would trail behind the finger.
+- **Touching a book opens it at its verse**, from its spine (see « A book
+  opens from its cover »), the ones on the sides too; coming back finds the
+  same book in front. In the form of the Vilna page, whose lines are not
+  marked, it opens on the page of the daf that holds the passage.
+- **The daily reading's bookmarks are there too**, and open in the library:
+  the daily page changes from one day to the next. A verse marked on both
+  sides is one book. Held by `bookmarkShelf.test.ts`.
+- In Hebrew, the hub is on the right. With reduced motion, the wheel does not
+  roll: it goes from one book to the next.
+
 ### The Tehilim by book, by day of the month or by day of the week
 
 The Tehilim page of the library lists the psalms under their five books, or

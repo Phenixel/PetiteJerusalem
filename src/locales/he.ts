@@ -2968,6 +2968,14 @@ const he: LocaleMessages = {
     searchAllPlaceholder: "חיפוש בכל הטקסטים…",
     noResults: "לא נמצא טקסט תואם.",
     sections: "{count} פרקים",
+    bookmarks: {
+      open: "הסימניות שלי",
+      title: "הסימניות שלי",
+      placedOn: "הונחה ב-{date}",
+      empty: "אין עדיין סימניות",
+      emptyHint: "בתוך טקסט, געו בפסוק ואז ב״סימנייה״: הספר יופיע כאן.",
+      browse: "לפתיחת הספרייה",
+    },
     halakhaWorks: {
       choulhanAroukh: {
         name: "שולחן ערוך",

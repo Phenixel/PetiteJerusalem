@@ -3129,6 +3129,17 @@ const fr = {
     searchAllPlaceholder: "Rechercher dans tous les textes…",
     noResults: "Aucun texte ne correspond à votre recherche.",
     sections: "{count} sections",
+    // The page of the bookmarks (BookmarksPage) and its button, under the
+    // reading resume.
+    bookmarks: {
+      open: "Voir mes marque-pages",
+      title: "Mes marque-pages",
+      placedOn: "Posé le {date}",
+      empty: "Aucun marque-page pour l'instant",
+      emptyHint:
+        "Dans un texte, touchez un verset puis « Marque-page » : le livre viendra se ranger ici.",
+      browse: "Ouvrir la bibliothèque",
+    },
     // Les livres du rayon Halakha, une carte chacun sur sa page (StudyPage).
     halakhaWorks: {
       choulhanAroukh: {

@@ -27,6 +27,7 @@ describe("l'entrée d'une lecture, d'après la page précédente", () => {
     ["/parcours/objectif/abc", "parcours"],
     ["/bibliotheque/chnei-mikra", "chnei_mikra"],
     ["/bibliotheque/tehilim-du-jour", "tehilim_day"],
+    ["/bibliotheque/marque-pages", "bookmarks"],
     ["/bibliotheque/tehilim/23", "reading"],
     ["/bibliotheque/sidour/minha?verset=4", "reading"],
     ["/lire/123", "reading"],

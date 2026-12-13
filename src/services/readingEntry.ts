@@ -36,6 +36,7 @@ export type ReadingEntry =
   | "parcours"
   | "chnei_mikra"
   | "tehilim_day"
+  | "bookmarks"
   | "reading"
   | "zmanim"
   | "calendar"
@@ -80,6 +81,7 @@ export function readingEntryFromPath(backPath: string | null | undefined): Readi
   if (second === "lecture-du-jour") return "daily_reading";
   if (second === "chnei-mikra") return "chnei_mikra";
   if (second === "tehilim-du-jour") return "tehilim_day";
+  if (second === "marque-pages") return "bookmarks";
   // L'étagère ou la liste d'un rayon : la bibliothèque. Un chemin plus long
   // est un texte, d'où l'on passe à un autre (psaume suivant, office suivant).
   return third === undefined ? "library" : "reading";

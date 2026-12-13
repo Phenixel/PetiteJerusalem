@@ -38,6 +38,7 @@ import {
 } from "../services/offlineLibraryService";
 import { ensureManifestLoaded } from "../services/offlineTextStore";
 import { readingProgressService, type ReadingPosition } from "../services/readingProgressService";
+import { bookmarkShelf } from "../services/bookmarkShelf";
 import { useToast } from "../composables/useToast";
 import { useConfirm } from "../composables/useConfirm";
 import { useSearchMode } from "../composables/useSearchMode";
@@ -473,6 +474,16 @@ function dismissResume() {
   });
 }
 
+// The bookmarks, all books together: the button only exists once one is placed.
+const bookmarkedBooks = ref(0);
+
+function trackBookmarksOpened() {
+  analyticsService.capture("bookmarks_opened", {
+    source: "library",
+    books_count: bookmarkedBooks.value,
+  });
+}
+
 function trackCorpusOpened(corpus: string) {
   analyticsService.capture("library_corpus_opened", { corpus });
 }
@@ -655,15 +666,17 @@ function applySeoMeta() {
 // arrivent par import dynamique, parfois après le montage (voir ParashaPage).
 watch([currentCorpus, locale, localeMessagesReady], applySeoMeta);
 
+function readProgress() {
+  bookmarkCounts.value = readingProgressService.getBookmarkCounts();
+  bookmarkedBooks.value = bookmarkShelf().length;
+  lastReading.value = readingProgressService.getResumePosition();
+}
+
 onMounted(() => {
   trackLibraryViewed();
-  bookmarkCounts.value = readingProgressService.getBookmarkCounts();
-  // Position locale tout de suite, affinée quand la synchro du compte aboutit.
-  lastReading.value = readingProgressService.getResumePosition();
-  void readingProgressService.ensureSynced().then(() => {
-    bookmarkCounts.value = readingProgressService.getBookmarkCounts();
-    lastReading.value = readingProgressService.getResumePosition();
-  });
+  // What the device knows right away, refined once the account has synced.
+  readProgress();
+  void readingProgressService.ensureSynced().then(readProgress);
   if (isNativeApp) {
     void ensureManifestLoaded();
   }
@@ -855,6 +868,19 @@ onMounted(() => {
         >
           <AppIcon name="x" :size="12" />
         </button>
+      </div>
+
+      <!-- The bookmarks, right under: they used to show only on the page of
+           the text that held them. No bookmark, no button. -->
+      <div v-if="bookmarkedBooks" class="flex justify-center -mt-2 mb-6 animate-[fadeIn_0.5s_ease]">
+        <RouterLink
+          to="/bibliotheque/marque-pages"
+          class="btn btn-soft btn-sm"
+          @click="trackBookmarksOpened()"
+        >
+          <AppIcon name="bookmark" :size="14" class="text-primary" />
+          {{ t("study.bookmarks.open") }}
+        </RouterLink>
       </div>
 
       <!-- Les grandes sections : on est dans la bibliothèque, les livres sont

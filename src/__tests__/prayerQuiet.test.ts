@@ -658,7 +658,10 @@ describe("the panel, from the top of the screen", () => {
   it("the app below is not held while it is open: it scrolls and takes touches", () => {
     const app = readFileSync(join(root, "src/App.vue"), "utf8");
     const template = app.slice(app.indexOf("<template>"));
-    expect(template).not.toMatch(/inert/);
+    // One thing may be inert, and the panel has no part in it: the bars at the
+    // bottom, while a page covers the whole screen (meta.fullPage).
+    const inert = [...template.matchAll(/:?inert(="[^"]*")?/g)].map(([found]) => found);
+    expect(inert).toEqual([':inert="fullPage"']);
     expect(app).toMatch(/paddingTop: `\$\{appDrop\.offset\}px`/);
   });
 

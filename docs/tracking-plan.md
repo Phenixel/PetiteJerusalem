@@ -629,10 +629,10 @@ unreachable). See `composables/useBookDownload.ts` and
 
 ### Reading: `text_opened` (existing)
 
-| Property | Values                                                                                                                                                                            | Status                                                   |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `source` | `library`, `session`                                                                                                                                                              | existing, kept                                           |
-| `entry`  | `search`, `resume`, `push`, `home`, `library`, `sidour`, `daily_reading`, `parcours`, `chnei_mikra`, `tehilim_day`, `reading`, `zmanim`, `calendar`, `session`, `direct`, `other` | **new**; `parcours` (from a Mon parcours page) **added** |
+| Property | Values                                                                                                                                                                                         | Status                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `source` | `library`, `session`                                                                                                                                                                           | existing, kept                                                                                     |
+| `entry`  | `search`, `resume`, `push`, `home`, `library`, `sidour`, `daily_reading`, `parcours`, `chnei_mikra`, `tehilim_day`, `bookmarks`, `reading`, `zmanim`, `calendar`, `session`, `direct`, `other` | **new**; `parcours` (from a Mon parcours page) and `bookmarks` (from the bookmarks page) **added** |
 
 `entry` tells where the reader comes from (`services/readingEntry.ts`): a hint
 left just before navigation when the URL cannot tell (a search result,
@@ -640,6 +640,23 @@ left just before navigation when the URL cannot tell (a search result,
 from the study table, `table`, **new value**), otherwise the previous page.
 `reading`: from another text (next psalm, next service); `direct`: without a
 previous page (widget, shared link, search engine, reloaded page).
+
+### Library: `bookmarks_opened`, `bookmark_opened` (new)
+
+The bookmarks page (`/bibliotheque/marque-pages`, see `docs/design.md`,
+« Your bookmarks, a wheel of books »): `bookmarks_opened` is sent when its
+button is used on the library, `bookmark_opened` when a book is opened from the
+wheel. The `text_opened` that follows carries `entry: bookmarks`. They tell
+whether bookmarks are found again.
+
+| Event              | Property      | Values                                            | Status  |
+| ------------------ | ------------- | ------------------------------------------------- | ------- |
+| `bookmarks_opened` | `source`      | `library` (the only entry point, as of now)       | **new** |
+| `bookmarks_opened` | `books_count` | number of books on the wheel                      | **new** |
+| `bookmark_opened`  | `text_id`     | the text's id in the catalog (`textStudies.json`) | **new** |
+| `bookmark_opened`  | `corpus`      | `tehilim`, `michna`, `talmud`, `tanakh`...        | **new** |
+| `bookmark_opened`  | `rank`        | its place on the wheel, 1 being the latest marked | **new** |
+| `bookmark_opened`  | `books_count` | number of books on the wheel                      | **new** |
 
 ### Reading: `page_form_toggled` (new)
 
