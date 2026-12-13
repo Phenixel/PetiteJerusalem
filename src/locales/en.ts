@@ -297,7 +297,7 @@ const en: LocaleMessages = {
     home: {
       settings: {
         title: "Make it yours",
-        text: "The bottom-right tab sets the look: colour theme, text font, dark mode and reading size.",
+        text: "This tab sets the look: colour theme, text font, dark mode and reading size.",
       },
       account: {
         title: "An account, if you like",

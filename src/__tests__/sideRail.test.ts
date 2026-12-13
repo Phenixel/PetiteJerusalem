@@ -1,13 +1,15 @@
 /**
- * The side rail: on a foldable iPhone the system keeps a column along one
- * side of the screen, and the tabs stand in it (docs/design.md "The side
- * rail"). What is held here: what the page keeps of the native answer, the
- * wiring of the bridge on both sides, and the two rules that keep the rest of
- * the app out of the column and off a bottom bar that is not there.
+ * The side rail: the tabs stand along one side of the screen on a foldable
+ * iPhone, where the system keeps a column, and on a large screen held in
+ * landscape (docs/design.md "The side rail"). What is held here: what the
+ * page keeps of the native answer, the wiring of the bridge on both sides,
+ * the poses in which the app stands its own rail, and the two rules that keep
+ * the rest of the app out of the column and off a bottom bar that is not
+ * there.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { applySideRail, sideRailFrom, useSideRail } from "../composables/useSideRail";
 
 const root = join(import.meta.dirname, "../..");
@@ -75,6 +77,130 @@ describe("the bridge that says which side holds the system's bar", () => {
 
   it("is asked on iOS only: no inset turns into a rail by itself", () => {
     expect(page).toContain('appPlatform !== "ios"');
+  });
+});
+
+describe("the rail of the app itself, on a large screen held in landscape", () => {
+  /** A device in a pose: its screen, its window, the way it is held. */
+  interface Pose {
+    screen: [number, number];
+    window?: [number, number];
+    held: "landscape" | "portrait";
+  }
+  let pose: Pose;
+  const listeners = new Set<() => void>();
+  const windowSize = (): [number, number] => pose.window ?? pose.screen;
+
+  async function open(
+    first: Pose,
+    { platform = "android", locale = "fr", edge }: Record<string, string | undefined> = {},
+  ) {
+    pose = first;
+    listeners.clear();
+    vi.resetModules();
+    vi.doMock("@/config/platform", () => ({
+      isNativeApp: platform !== "web",
+      appPlatform: platform,
+    }));
+    vi.doMock("@capacitor/core", () => ({
+      registerPlugin: () => ({
+        addListener: () => Promise.resolve({}),
+        getVerticalBarEdge: () =>
+          edge ? Promise.resolve({ edge }) : Promise.reject(new Error("no bridge")),
+      }),
+    }));
+    vi.doMock("@/i18n", () => ({ i18n: { global: { locale: { value: locale } } } }));
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return query.includes("min-width") ? windowSize()[0] >= 640 : pose.held === "portrait";
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    vi.spyOn(screen, "width", "get").mockImplementation(() => pose.screen[0]);
+    vi.spyOn(screen, "height", "get").mockImplementation(() => pose.screen[1]);
+    Object.defineProperty(screen, "orientation", {
+      configurable: true,
+      get: () => ({
+        type: `${pose.held}-primary`,
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      }),
+    });
+    const module = await import("../composables/useSideRail");
+    module.startSideRail();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return module.useSideRail();
+  }
+  function become(next: Pose): void {
+    pose = next;
+    for (const listener of listeners) listener();
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  afterEach(() => {
+    vi.doUnmock("@/config/platform");
+    vi.doUnmock("@capacitor/core");
+    vi.doUnmock("@/i18n");
+    vi.restoreAllMocks();
+    vi.resetModules();
+    delete document.documentElement.dataset.sideRail;
+  });
+
+  // Sizes read on the phones of readers (Galaxy Fold 6 and 8).
+  const OPEN_LANDSCAPE: Pose = { screen: [932, 704], held: "landscape" };
+  const OPEN_PORTRAIT: Pose = { screen: [704, 932], held: "portrait" };
+
+  it("stands on the left, and goes back to the bottom in portrait", async () => {
+    const { sideRail, onSystemBar } = await open(OPEN_LANDSCAPE);
+    expect(sideRail.value).toBe("left");
+    expect(onSystemBar.value).toBe(false);
+    expect(document.documentElement.dataset.sideRail).toBe("left");
+    become(OPEN_PORTRAIT);
+    expect(sideRail.value).toBeNull();
+    expect("sideRail" in document.documentElement.dataset).toBe(false);
+    become({ screen: [829, 690], held: "landscape" });
+    expect(sideRail.value).toBe("left");
+  });
+
+  it("stands on the right in Hebrew, where the lines start", async () => {
+    expect((await open(OPEN_LANDSCAPE, { locale: "he" })).sideRail.value).toBe("right");
+  });
+
+  it("stays at the bottom on a phone turned on its side, a closed foldable too", async () => {
+    const { sideRail } = await open({ screen: [915, 412], held: "landscape" });
+    expect(sideRail.value).toBeNull();
+    become({ screen: [751, 475], held: "landscape" });
+    expect(sideRail.value).toBeNull();
+  });
+
+  it("stays at the bottom on half of a shared screen", async () => {
+    const { sideRail } = await open({ ...OPEN_LANDSCAPE, window: [466, 704] });
+    expect(sideRail.value).toBeNull();
+  });
+
+  it("does not leave the side while the keyboard shrinks the window", async () => {
+    const { sideRail } = await open(OPEN_LANDSCAPE);
+    become({ ...OPEN_LANDSCAPE, window: [932, 330] });
+    expect(sideRail.value).toBe("left");
+  });
+
+  it("gives way to the bar of the system, whatever the pose", async () => {
+    const { sideRail, onSystemBar } = await open(
+      { screen: [951, 669], held: "landscape" },
+      { platform: "ios", edge: "right" },
+    );
+    expect(sideRail.value).toBe("right");
+    expect(onSystemBar.value).toBe(true);
+  });
+
+  it("stands on a tablet of Apple, which keeps no bar of its own", async () => {
+    const ipad: Pose = { screen: [1180, 820], held: "landscape" };
+    expect((await open(ipad, { platform: "ios", edge: "none" })).sideRail.value).toBe("left");
+    expect((await open(ipad, { platform: "ios" })).sideRail.value).toBe("left");
+  });
+
+  it("never on the site", async () => {
+    expect((await open(OPEN_LANDSCAPE, { platform: "web" })).sideRail.value).toBeNull();
   });
 });
 

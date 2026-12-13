@@ -432,11 +432,10 @@ body {
 :root.native-app {
   --tab-bar-height: 3.5rem;
 }
-/* The side rail (useSideRail, docs/design.md "The side rail"): on a foldable
-   iPhone the system stands its clock and status icons in a column along one
-   side, and the tabs go and stand under them (BottomTabBar). The column is
-   as wide as the system's inset on that side; the floor is there for the
-   instant the system has named the side and not yet given its width. */
+/* The side rail (useSideRail, docs/design.md "The side rail"): the tabs stand
+   along one side of the screen (BottomTabBar). 4.5rem wide on a large screen
+   in landscape; on a foldable iPhone, where the system stands its clock and
+   status icons in that column, as wide as the system's inset. */
 :root.native-app[data-side-rail] {
   --tab-bar-height: 0px;
 }

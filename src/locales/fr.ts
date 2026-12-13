@@ -303,7 +303,7 @@ const fr = {
     home: {
       settings: {
         title: "À votre goût",
-        text: "L'onglet en bas à droite règle l'apparence : le thème de couleurs, la police des textes, le mode sombre et la taille de lecture.",
+        text: "Cet onglet règle l'apparence : le thème de couleurs, la police des textes, le mode sombre et la taille de lecture.",
       },
       account: {
         title: "Un compte, si vous voulez",
