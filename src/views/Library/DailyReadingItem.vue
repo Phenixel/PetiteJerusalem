@@ -10,6 +10,7 @@ import {
   placeLabel,
   translationLangs,
   translationLangsOfPath,
+  verseNumber,
 } from "../../services/textService";
 import type {
   RashiComment,
@@ -114,9 +115,14 @@ const notDownloaded = ref(false);
 // shallowRef: a whole parsed text, always replaced as a whole (see TextReadingPage).
 const content = shallowRef<TextContent | null>(null);
 
-// Reference texts (more than one section) get verse numbers; texts read as a
-// whole (Tehilim, a full parasha) don't need them.
+// Reference texts (more than one section) get verse numbers, and so do texts
+// cut into titled blocks (the aliyot of a parasha). Tehilim never do, as in
+// the library reader, not even psalm 119 with its titled stanzas.
+const isTehilim = computed(() => String(props.entry.type) === "Tehilim");
 const showVerseNumbers = computed(() => (props.entry.totalSections ?? 1) > 1);
+function numbersShown(block: TextBlock): boolean {
+  return !isTehilim.value && (showVerseNumbers.value || Boolean(block.label));
+}
 const isMultiSection = computed(() => (content.value?.sections.length ?? 0) > 1);
 
 const readSet = computed(() => new Set(props.readSections ?? []));
@@ -634,10 +640,10 @@ onUnmounted(() => {
                       }"
                     >
                       <span
-                        v-if="showVerseNumbers || block.label"
+                        v-if="numbersShown(block)"
                         class="text-xs align-super text-primary/60 select-none"
                       >
-                        {{ index + 1 }}&#8201;</span
+                        {{ verseNumber(section, block.offset + index, block.offset) }}&#8201;</span
                       >{{ line }}</span
                     >
                     <!-- Chnayim mikra : le verset se lit deux fois, on l'écrit deux fois -->

@@ -1160,6 +1160,10 @@ if (shouldRun('moussar')) {
 // (<i data-commentator="Magen Avraham" data-order="3">, ou data-label="ג"
 // pour la Michna Broura) : c'est ce numéro qui range le commentaire sous son
 // séif. Un commentaire que le texte ne marque pas n'est pas repris.
+// That number is also the comment's own (the seif katan of the Mishna
+// Berura, « (ג) »): `numbers` keeps it, one grid per commentator aligned on
+// its comments ({ mishnaBerura: siman × séif × number }). It is an object,
+// not a grid, so that a version of the app that does not read it skips it.
 // `--only=halakha` pour ne régénérer que ce rayon.
 
 /** Les commentateurs de chaque partie : clé du fichier, nom dans les marques du texte, dossier Sefaria. */
@@ -1323,13 +1327,16 @@ if (shouldRun('halakha')) {
           if (!chunks.has(t)) chunks.set(t, { title: entry.name, simanim: [] });
           chunks.get(t).simanim.push(siman.n);
         }
-        for (const commentator of meforshim) for (const chunk of chunks.values()) chunk[commentator.key] = [];
+        for (const chunk of chunks.values()) {
+          for (const commentator of meforshim) chunk[commentator.key] = [];
+          chunk.numbers = Object.fromEntries(meforshim.map(({ key }) => [key, []]));
+        }
         for (const { n, marks } of kept) {
           const chunk = chunks.get(Math.floor(n / HALAKHA_MEFORSHIM_CHUNK));
           for (const commentator of meforshim) {
             const comments = Array.isArray(commentator.text[n - 1]) ? commentator.text[n - 1] : [];
             const seen = new Set();
-            chunk[commentator.key].push(marks.map(seifMarksList => seifMarksList
+            const seifim = marks.map(seifMarksList => seifMarksList
               .filter(([name]) => name === commentator.name)
               .flatMap(([, k]) => {
                 // Un commentaire appelé deux fois ne se lit qu'au premier appel.
@@ -1338,8 +1345,10 @@ if (shouldRun('halakha')) {
                 commentator.total++;
                 const comment = k > 0 ? halakhaComment(comments[k - 1]) : '';
                 if (!comment) commentator.missing++;
-                return comment ? [comment] : [];
-              })));
+                return comment ? [[comment, k]] : [];
+              }));
+            chunk[commentator.key].push(seifim.map(seif => seif.map(([comment]) => comment)));
+            chunk.numbers[commentator.key].push(seifim.map(seif => seif.map(([, k]) => k)));
           }
         }
         mkdirSync(`${OUT}/halakha-meforshim/${entry.id}`, { recursive: true });
