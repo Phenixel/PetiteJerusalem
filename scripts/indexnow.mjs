@@ -32,12 +32,32 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 
 /** Les `<loc>` d'un fichier sitemap (urlset ou index). */
 function locsOf(file) {
-  const xml = readFileSync(file, "utf-8");
+  return locsOfXml(readFileSync(file, "utf-8"));
+}
+
+/** The `<loc>` of a sitemap's XML text. */
+function locsOfXml(xml) {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 }
 
+/**
+ * A sitemap the build does not write, served live by a function (the
+ * classes', /sitemap-chiourim.xml): read from the site. A failure only
+ * leaves those URLs out of this submission.
+ */
+async function remoteLocs(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return locsOfXml(await res.text());
+  } catch (err) {
+    console.warn(`[indexnow] ${url} unreadable (${err.message}), skipped.`);
+    return [];
+  }
+}
+
 /** Toutes les URL de pages : l'index renvoie aux sitemaps, qui listent les pages. */
-function collectUrls() {
+async function collectUrls() {
   const index = join(dist, "sitemap.xml");
   if (!existsSync(index)) {
     throw new Error(`${index} introuvable : lancer npm run build d'abord.`);
@@ -47,7 +67,8 @@ function collectUrls() {
     // Un index pointe vers des fichiers sitemap-*.xml ; un urlset liste des pages.
     if (loc.endsWith(".xml")) {
       const file = join(dist, loc.replace(`${SITE_URL}/`, ""));
-      if (existsSync(file)) for (const u of locsOf(file)) urls.add(u);
+      const locs = existsSync(file) ? locsOf(file) : await remoteLocs(loc);
+      for (const u of locs) urls.add(u);
     } else {
       urls.add(loc);
     }
@@ -57,7 +78,7 @@ function collectUrls() {
 
 async function main() {
   const host = new URL(SITE_URL).host;
-  const urlList = collectUrls();
+  const urlList = await collectUrls();
   if (urlList.length > MAX_URLS) {
     console.warn(`[indexnow] ${urlList.length} URL(s), only the first ${MAX_URLS} are submitted.`);
     urlList.length = MAX_URLS;

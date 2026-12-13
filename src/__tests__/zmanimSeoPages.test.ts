@@ -20,7 +20,7 @@ import citiesJson from "../datas/cities.json";
  */
 const NOW = new Date("2026-08-21T10:00:00Z");
 
-const { pages, sitemapEntries } = buildZmanimSeoPages(NOW);
+const { pages, sitemapEntries, upcomingHtml } = buildZmanimSeoPages(NOW);
 const horaires = pages.find((p) => p.path === "/horaires")!;
 const calendrier = pages.find((p) => p.path === "/calendrier")!;
 
@@ -107,6 +107,28 @@ describe("zmanimSeoPages sitemap + maillage", () => {
   it("le pied de page statique lie vers les deux pages", () => {
     expect(staticFooterHtml).toContain('href="/horaires"');
     expect(staticFooterHtml).toContain('href="/calendrier"');
+  });
+});
+
+describe("zmanimSeoPages: the home page's next holidays", () => {
+  const links = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+
+  it("links the next four holidays in date order, then the calendar", () => {
+    // 21 August 2026: Tishri is three weeks away.
+    expect(links(upcomingHtml.fr)).toEqual([
+      "/calendrier/roch-hachana",
+      "/calendrier/jeune-guedalia",
+      "/calendrier/yom-kippour",
+      "/calendrier/souccot",
+      "/calendrier",
+    ]);
+    expect(upcomingHtml.fr).toContain("Les prochaines fêtes");
+    expect(upcomingHtml.fr).toMatch(/Roch Hachana<\/a>\u00a0: [^<]*2026/);
+  });
+
+  it("follows each language's addresses", () => {
+    expect(links(upcomingHtml.en)[0]).toBe("/en/holidays/rosh-hashanah");
+    expect(links(upcomingHtml.he)[0]).toBe("/he/chagim/rosh-hashana");
   });
 });
 

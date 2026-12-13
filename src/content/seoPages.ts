@@ -80,6 +80,15 @@ export type SeoPage = {
    * n'a aucun moyen de savoir que la version anglaise existe.
    */
   alternates?: Alternates;
+  /**
+   * Served by the `socialPreview` function, not by a static file: the page
+   * lists data that only exists at runtime (the chiourim, in Firestore). The
+   * build writes no file for it, so the hosting rewrite reaches the function
+   * (a static file would win over it); the page stays in the sitemap, and
+   * its title and description here are the ones the function serves
+   * (functions/src/chiourimSeo.ts, a test checks they match).
+   */
+  servedByFunction?: true;
 };
 
 // ---- Shared HTML building blocks ---------------------------------------
@@ -571,6 +580,7 @@ export const appPages: SeoPage[] = [
   {
     file: "chiourim.html",
     path: "/chiourim",
+    servedByFunction: true,
     title: "Chiourim : cours et leçons de Torah à écouter | Petite Jérusalem",
     description:
       "Écoutez des chiourim : cours et leçons de Torah partagés par la communauté. Trouvez un cours par thème ou par rav et apprenez à votre rythme, gratuitement.",

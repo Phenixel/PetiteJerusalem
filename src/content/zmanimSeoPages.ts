@@ -1267,9 +1267,53 @@ ${section(
   };
 }
 
+/** How many holidays the home page announces. */
+const UPCOMING_COUNT = 4;
+
+/**
+ * The next holidays, each linked to its page, for the home page: the site's
+ * most linked page passes some of its weight to the holiday pages weeks
+ * before people search for them (the Hanukkah page, linked from nowhere but
+ * the calendar, drew 6 visits from search in December 2026, Yom Kippur 152
+ * in September). Rebuilt with the site, twice a week (refresh-seo.yml).
+ */
+function upcomingFestivalsHtml(years: YearEntries[], today: number, locale: SeoLocale): string {
+  const s = ZMANIM_STRINGS[locale];
+  const next = SEO_FESTIVALS.flatMap((def) => {
+    for (const year of years) {
+      const blocks = blocksOf(year.entries, def, locale);
+      if (!blocks.length || blocks[blocks.length - 1].last.abs() < today) continue;
+      const full = fullSpanOf(blocks, def, locale);
+      return full ? [{ def, full }] : [];
+    }
+    return [];
+  })
+    .sort((a, b) => a.full.first.abs() - b.full.first.abs())
+    .slice(0, UPCOMING_COUNT);
+  if (!next.length) return "";
+  const items = next
+    .map(
+      ({ def, full }) =>
+        `<li><a href="${sectionPath("calendrier", locale, def.slugs[locale])}">${def.labels[locale]}</a>${locale === "fr" ? "\u00a0: " : ": "}${entryRange(full, s)}</li>`,
+    )
+    .join("\n        ");
+  return section(
+    s.upcomingTitle,
+    `<ul>
+        ${items}
+      </ul>
+      <p><a href="${sectionPath("calendrier", locale)}">${s.upcomingAllLink}</a></p>`,
+  );
+}
+
 // ---- Assemblage ----------------------------------------------------------
 
-export type ZmanimSeoBuild = { pages: SeoPage[]; sitemapEntries: SitemapEntry[] };
+export type ZmanimSeoBuild = {
+  pages: SeoPage[];
+  sitemapEntries: SitemapEntry[];
+  /** The home page's « next holidays » section, per language (see prerender-seo.mjs). */
+  upcomingHtml: Record<SeoLocale, string>;
+};
 
 /**
  * Toutes les pages (hub des horaires, une page par ville, calendrier, une
@@ -1312,8 +1356,20 @@ export function buildZmanimSeoPages(now: Date = new Date()): ZmanimSeoBuild {
     ];
   });
 
+  const upcomingHtml = Object.fromEntries(
+    SEO_LOCALES.map((locale) => [
+      locale,
+      upcomingFestivalsHtml(
+        yearsByLocale[locale],
+        hebrewDayOf(CALENDAR_PLACE[locale], now).abs(),
+        locale,
+      ),
+    ]),
+  ) as Record<SeoLocale, string>;
+
   return {
     pages,
+    upcomingHtml,
     sitemapEntries: pages.map((page) => {
       const s = page.sitemap || { priority: 0.5, changefreq: "weekly" };
       return {

@@ -19,6 +19,21 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import type { OgCardOptions } from "./ogCard";
 import { slugOwnerIndex } from "./sessionSlug";
+import {
+  type Catalog,
+  type CatalogChiour,
+  type CatalogSerie,
+  type ChiourimPage,
+  type TexteIndex,
+  auteurPage,
+  chiourPage,
+  chiourimSitemap,
+  clamp,
+  findAuteurName,
+  hubPage,
+  podcastFeed,
+  seriePage,
+} from "./chiourimSeo";
 
 initializeApp();
 const db = getFirestore();
@@ -58,6 +73,8 @@ export { onPerpetualSessionUpdated } from "./perpetualChain";
 export { mcp } from "./mcp";
 // Authors' Telegram bot: drop off a lesson through a chat (docs/telegram.md).
 export { telegramWebhook, onTelegramSubmission } from "./telegram";
+// A class just published: tell IndexNow (Bing, ChatGPT search) its page.
+export { onChiourPublished } from "./chiourIndexNow";
 
 // Le site de l'environnement : la production par défaut, celui de staging
 // sur le projet petite-jerusalem-staging (functions/.env.petite-jerusalem-staging,
@@ -85,6 +102,8 @@ type Meta = {
    * avaient aucune, un chiour n'était donc jamais reconnu comme un audio.
    */
   jsonLd?: Record<string, unknown>[];
+  /** A full crawlable body (the chiourim pages); the default one otherwise. */
+  body?: string;
 };
 
 /** Escape a value so it is safe inside a double-quoted HTML attribute. */
@@ -94,13 +113,6 @@ function escapeAttr(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-/** Trim a description to a clean length for previews. */
-function clamp(text: string, max = 200): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  return `${clean.slice(0, max - 1).trimEnd()}…`;
 }
 
 function setTitle(html: string, title: string): string {
@@ -126,6 +138,7 @@ function setCanonical(html: string, href: string): string {
 
 /** Build a small crawlable body so non-JS bots see real content, not an empty SPA shell. */
 function bodyFor(meta: Meta): string {
+  if (meta.body) return meta.body;
   return (
     `<main class="seo-article">` +
     `<h1>${escapeAttr(meta.title.split(" | ")[0])}</h1>` +
@@ -234,65 +247,102 @@ async function getShell(): Promise<string | null> {
 
 // ---- Chiourim (Firestore, cached) ----
 
-type ChiourPreview = {
-  name: string;
-  description: string;
-  auteur: string | null;
-  /** L'URL de l'audio et sa durée (secondes), pour les données structurées. */
-  mediaUrl?: string | null;
-  duration?: number | null;
-  /** The class's series: its title no longer repeats it, the preview says it. */
-  serieId?: string | null;
-};
+let catalogCache: { data: Catalog; ts: number } | null = null;
+const CATALOG_TTL = 10 * 60 * 1000;
 
-/**
- * A class's title followed by its series, unless it already contains it:
- * « Chapitre 3 (2/7) · Shaar Habitahon ». Copy of `titleWithSerie`
- * (src/composables/useChiourPlayback.ts), so the preview of a shared link
- * says what the page's tab says.
- */
-function titleWithSerie(title: string, serieName: string | null | undefined): string {
-  const fold = (value: string) =>
-    value
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-  if (!serieName || fold(title).includes(fold(serieName))) return title;
-  return `${title} · ${serieName}`;
+const toDate = (value: unknown): Date | null =>
+  value && typeof (value as { toDate?: unknown }).toDate === "function"
+    ? (value as { toDate: () => Date }).toDate()
+    : null;
+
+const toNumber = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/** A Firestore class document, as the SEO pages read it; null for a draft. */
+function chiourOf(id: string, x: FirebaseFirestore.DocumentData): CatalogChiour | null {
+  // Drafts are left out: no page, no preview, no feed for an unpublished class.
+  if (x.published === false || !x.name) return null;
+  return {
+    slug: (x.slug as string) || id,
+    name: x.name as string,
+    description: (x.description as string) ?? "",
+    auteur: (x.auteur as string | null) ?? null,
+    serieId: (x.serieId as string | null) ?? null,
+    episode: toNumber(x.episode),
+    categories: Array.isArray(x.categories) ? (x.categories as string[]) : [],
+    mediaUrl: (x.mediaUrl as string | null) || null,
+    duration: toNumber(x.duration),
+    fileSize: toNumber(x.fileSize),
+    texteId: toNumber(x.texteId),
+    texteChapitre: toNumber(x.texteChapitre),
+    createdAt: toDate(x.createdAt),
+    updatedAt: toDate(x.updatedAt),
+  };
 }
 
-let chiourimCache: { data: ChiourPreview[]; ts: number } | null = null;
-const CHIOURIM_TTL = 10 * 60 * 1000;
-
-function chiourSlug(name: string): string {
-  return name
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[/'"""''`?#]/g, "");
-}
-
-async function getChiourim(): Promise<ChiourPreview[]> {
-  if (chiourimCache && Date.now() - chiourimCache.ts < CHIOURIM_TTL) {
-    return chiourimCache.data;
+/** The published catalog: classes, series and authors, read together. */
+async function getCatalog(): Promise<Catalog> {
+  if (catalogCache && Date.now() - catalogCache.ts < CATALOG_TTL) {
+    return catalogCache.data;
   }
-  const snap = await db.collection("chiourim").get();
-  const data: ChiourPreview[] = snap.docs
-    // Brouillons exclus : pas d'aperçu social pour un chiour non publié.
-    .filter((d) => d.data().published !== false)
-    .map((d) => {
-      const x = d.data();
-      return {
-        name: (x.name as string) ?? "",
-        description: (x.description as string) ?? "",
-        auteur: (x.auteur as string | null) ?? null,
-        mediaUrl: (x.mediaUrl as string | null) ?? null,
-        duration: (x.duration as number | null) ?? null,
-        serieId: (x.serieId as string | null) ?? null,
-      };
+  const [chiourimSnap, seriesSnap, auteursSnap] = await Promise.all([
+    db.collection("chiourim").get(),
+    db.collection("series").get(),
+    db.collection("auteurs").get(),
+  ]);
+  const chiourim = chiourimSnap.docs
+    .map((d) => chiourOf(d.id, d.data()))
+    .filter((c): c is CatalogChiour => !!c);
+  const series = new Map<string, CatalogSerie>();
+  for (const d of seriesSnap.docs) {
+    const x = d.data();
+    if (!x.name) continue;
+    series.set(d.id, {
+      id: d.id,
+      name: x.name as string,
+      description: (x.description as string) ?? "",
+      updatedAt: toDate(x.updatedAt),
     });
-  chiourimCache = { data, ts: Date.now() };
+  }
+  const auteurs = new Map<string, { name: string; bio: string }>();
+  for (const d of auteursSnap.docs) {
+    const x = d.data();
+    if (x.name)
+      auteurs.set(x.name as string, { name: x.name as string, bio: (x.bio as string) ?? "" });
+  }
+  const data: Catalog = { chiourim, series, auteurs };
+  catalogCache = { data, ts: Date.now() };
   return data;
 }
+
+// The library texts a class can study, written by the build next to the site
+// (dist/chiour-textes.json): the functions cannot import the catalog.
+let texteIndexCache: { data: TexteIndex | null; ts: number } | null = null;
+const TEXTE_INDEX_TTL = 60 * 60 * 1000;
+
+async function getTexteIndex(): Promise<TexteIndex | null> {
+  if (texteIndexCache && Date.now() - texteIndexCache.ts < TEXTE_INDEX_TTL) {
+    return texteIndexCache.data;
+  }
+  try {
+    const res = await fetch(`${SITE_URL}/chiour-textes.json`, {
+      headers: { "User-Agent": "PetiteJerusalem-SocialPreview" },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    texteIndexCache = { data: (await res.json()) as TexteIndex, ts: Date.now() };
+  } catch (err) {
+    // No link to the text rather than no page: retry in a minute.
+    console.error("[socialPreview] chiour-textes.json:", err);
+    texteIndexCache = {
+      data: texteIndexCache?.data ?? null,
+      ts: Date.now() - TEXTE_INDEX_TTL + 60_000,
+    };
+  }
+  return texteIndexCache.data;
+}
+
+const asMeta = (page: ChiourimPage): Meta => page;
 
 // ---- Metadata resolution per route ----
 
@@ -369,116 +419,40 @@ async function resolveSessionCard(slug: string): Promise<OgCardOptions | null> {
 }
 
 async function resolveChiourMeta(slug: string): Promise<Meta | null> {
-  // L'id du document EST le slug (comme côté client) : un seul doc suffit dans
-  // le cas courant. Le scan du catalogue ne reste qu'en filet de sécurité pour
-  // d'éventuels documents hérités dont l'id ne suit pas cette convention.
-  let found: ChiourPreview | null = null;
-  const direct = await db.collection("chiourim").doc(slug).get();
-  const directData = direct.exists ? direct.data() : undefined;
-  if (directData && directData.published !== false && directData.name) {
-    found = {
-      name: (directData.name as string) ?? "",
-      description: (directData.description as string) ?? "",
-      auteur: (directData.auteur as string | null) ?? null,
-      mediaUrl: (directData.mediaUrl as string | null) ?? null,
-      duration: (directData.duration as number | null) ?? null,
-      serieId: (directData.serieId as string | null) ?? null,
-    };
-  } else {
-    const chiourim = await getChiourim();
-    found = chiourim.find((c) => chiourSlug(c.name) === slug) ?? null;
+  const catalog = await getCatalog();
+  let found = catalog.chiourim.find((c) => c.slug === slug) ?? null;
+  if (!found) {
+    // Published since the catalog was cached: the document id is the slug
+    // (as on the client), one read is enough.
+    const direct = await db.collection("chiourim").doc(slug).get();
+    found = direct.exists ? chiourOf(direct.id, direct.data()!) : null;
   }
   if (!found) return null;
-
-  const serie = found.serieId
-    ? await db
-        .collection("series")
-        .doc(found.serieId)
-        .get()
-        .catch(() => null)
-    : null;
-  const name = titleWithSerie(found.name, serie?.data()?.name as string | undefined);
-
-  const description = found.description
-    ? clamp(found.description)
-    : "Écoutez ce chiour : cours et leçons de Torah sur Petite Jérusalem.";
-
-  const author = found.auteur ? ` par ${found.auteur}` : "";
-  const url = `${SITE_URL}/chiourim/${slug}`;
-
-  // Un chiour est un enregistrement audio : le dire à schema.org (AudioObject)
-  // permet aux moteurs de le classer comme tel, avec sa durée et son auteur.
-  const audio: Record<string, unknown> = {
-    "@context": "https://schema.org",
-    "@type": "AudioObject",
-    name,
-    description,
-    url,
-    inLanguage: "fr",
-    isAccessibleForFree: true,
-    publisher: { "@type": "Organization", name: "Petite Jérusalem", url: `${SITE_URL}/` },
-  };
-  if (found.auteur) audio.author = { "@type": "Person", name: found.auteur };
-  if (found.mediaUrl) audio.contentUrl = found.mediaUrl;
-  if (found.duration) audio.duration = isoDuration(found.duration);
-
-  return {
-    title: `${name}${author} | Chiour | Petite Jérusalem`,
-    description,
-    url,
-    type: "article",
-    jsonLd: [
-      breadcrumb([
-        { name: "Accueil", path: "/" },
-        { name: "Chiourim", path: "/chiourim" },
-        { name, path: `/chiourim/${slug}` },
-      ]),
-      audio,
-    ],
-  };
+  return asMeta(chiourPage(found, catalog, await getTexteIndex(), SITE_URL));
 }
 
-/** 754 secondes → « PT12M34S », la durée telle que schema.org l'attend. */
-function isoDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s || (!h && !m) ? `${s}S` : ""}`;
-}
-
-/** /chiourim/serie/:id : un seul document, pas le catalogue entier. */
 async function resolveSerieMeta(serieId: string): Promise<Meta | null> {
-  const snap = await db.collection("series").doc(serieId).get();
-  const data = snap.exists ? snap.data() : undefined;
-  if (!data?.name) return null;
-  const name = data.name as string;
-  const description = data.description
-    ? clamp(data.description as string)
-    : `Tous les épisodes de la série « ${name} » : cours et leçons de Torah à écouter sur Petite Jérusalem.`;
-  return {
-    title: `${name} | Série de chiourim | Petite Jérusalem`,
-    description,
-    url: `${SITE_URL}/chiourim/serie/${serieId}`,
-    type: "website",
-  };
+  const catalog = await getCatalog();
+  let serie = catalog.series.get(serieId) ?? null;
+  if (!serie) {
+    const snap = await db.collection("series").doc(serieId).get();
+    const x = snap.exists ? snap.data() : undefined;
+    serie = x?.name
+      ? {
+          id: serieId,
+          name: x.name as string,
+          description: (x.description as string) ?? "",
+          updatedAt: null,
+        }
+      : null;
+  }
+  return serie ? asMeta(seriePage(serie, catalog, SITE_URL)) : null;
 }
 
 async function resolveAuteurMeta(slug: string): Promise<Meta | null> {
-  const chiourim = await getChiourim();
-  const author = chiourim
-    .map((c) => c.auteur)
-    .find((a): a is string => !!a && chiourSlug(a) === slug);
-  if (!author) return null;
-
-  const count = chiourim.filter((c) => c.auteur === author).length;
-
-  return {
-    title: `${author} | Chiourim | Petite Jérusalem`,
-    description: `Tous les chiourim de ${author} sur Petite Jérusalem : ${count} cours et leçons de Torah à écouter.`,
-    url: `${SITE_URL}/chiourim/auteur/${slug}`,
-    type: "website",
-  };
+  const catalog = await getCatalog();
+  const name = findAuteurName(catalog, slug);
+  return name ? asMeta(auteurPage(name, catalog, SITE_URL)) : null;
 }
 
 async function resolveMeta(pathname: string): Promise<Meta | null> {
@@ -487,6 +461,12 @@ async function resolveMeta(pathname: string): Promise<Meta | null> {
   // /share-reading/session/:slug
   if (segments[0] === "share-reading" && segments[1] === "session" && segments[2]) {
     return resolveSessionMeta(segments[2]);
+  }
+
+  // /chiourim: the hub, with the whole catalog as links (served here, not
+  // prerendered, since the classes live in Firestore).
+  if (segments[0] === "chiourim" && segments.length === 1) {
+    return asMeta(hubPage(await getCatalog(), SITE_URL));
   }
 
   // /chiourim/auteur/:slug
@@ -512,6 +492,28 @@ async function resolveMeta(pathname: string): Promise<Meta | null> {
 // qu'un lien qui circule (diffusion WhatsApp) ne mette pas les visiteurs en
 // file d'attente derrière les callables studio et le rappel quotidien.
 export const socialPreview = onRequest({ maxInstances: 10 }, async (req, res) => {
+  // The classes' sitemap and podcast feed: XML, built from the same catalog.
+  if (req.path === "/sitemap-chiourim.xml" || req.path === "/chiourim/podcast.xml") {
+    try {
+      const catalog = await getCatalog();
+      const sitemap = req.path === "/sitemap-chiourim.xml";
+      const xml = sitemap
+        ? chiourimSitemap(catalog, SITE_URL, new Date())
+        : podcastFeed(catalog, SITE_URL, new Date());
+      res.set("Cache-Control", "public, max-age=600, s-maxage=3600");
+      res.set(
+        "Content-Type",
+        sitemap ? "application/xml; charset=utf-8" : "application/rss+xml; charset=utf-8",
+      );
+      res.status(200).send(xml);
+    } catch (err) {
+      console.error(`[socialPreview] ${req.path} failed:`, err);
+      res.set("Cache-Control", "no-store");
+      res.status(503).send("");
+    }
+    return;
+  }
+
   const shell = await getShell();
   if (!shell) {
     // Origine injoignable et aucun shell en cache : on renvoie le visiteur

@@ -186,7 +186,9 @@ Node). Instead:
   (`sitemap-pages.xml`, `sitemap-bibliotheque.xml`, `sitemap-horaires.xml`,
   `sitemap-calendrier.xml`), `robots.txt`, `llms.txt`, `llms-full.txt`,
   the share banners (`og/`), the IndexNow key (`7928be0e14242cf92e167550affa3215.txt`),
-  `texts/manifest.json`, `app-version.json` and the `.well-known/` folder,
+  `texts/manifest.json`, `app-version.json`, the `.well-known/` folder,
+  the library index the chiourim pages read (`chiour-textes.json`) and the
+  podcast artwork (`podcast/`),
   and replaces its `index.html` entry with the bare shell (`app.html`), so
   the app never flashes SEO text on launch. Navigation in the app is fully
   client-side and never loads these files anyway; removing them also saves
@@ -212,12 +214,13 @@ Node). Instead:
   `/confidentialite`, `/a-propos`, `/mentions-legales`) from the same
   `bodyHtml`: a human and a crawler receive identical content.
 - `functions/src/index.ts` (`socialPreview`) injects a per-page `<head>`
-  and a small `<body>` for the **dynamic** routes (individual sessions,
-  chiourim, authors) that cannot be known at build time.
+  and a `<body>` for the **dynamic** routes that cannot be known at build
+  time: individual sessions, and the whole chiourim section (see
+  "Chiourim" below).
 
 Prerendered and indexable pages (~2025 in total, all listed in the
 generated sitemaps): the static pages declared in `seoPages.ts`, `/`,
-`/share-reading`, `/bibliotheque`, `/chiourim`, the landing and legal pages
+`/share-reading`, `/bibliotheque`, the landing and legal pages
 above, `/zmanim`, `/paracha`, the Tehilim-by-intention hub and its
 intention pages, `/horaires` and its 242 city pages, `/calendrier` and its
 15 holiday pages (from `zmanimSeoPages.ts`, each in three languages), plus
@@ -241,9 +244,77 @@ training crawlers such as `GPTBot`, `ClaudeBot`, `Google-Extended`,
 `CCBot`); which index each assistant actually queries, and how to check
 that the site appears there, is in `docs/audit-seo-2026-09.md`, section 5.
 
-The dynamic pages served by `socialPreview` also carry JSON-LD: a chiour
-is an `AudioObject` (author, ISO 8601 duration, `contentUrl`, free),
-sessions and chiourim have a `BreadcrumbList`.
+The dynamic pages served by `socialPreview` also carry JSON-LD: a session
+has a `BreadcrumbList`; the chiourim pages are described below.
+
+The prerendered home page (`/`, `/en`, `/he`) ends with **the next four
+holidays**, each linked to its `/calendrier` page with its date
+(`upcomingFestivalsHtml` in `zmanimSeoPages.ts`, injected by
+`prerender-seo.mjs`). The site's most linked page thus points at a holiday
+page weeks before people search for it: in December 2026 the Hanukkah page,
+linked from the calendar alone, drew 6 visits from search, against 152 for
+Yom Kippur in September. The block is dated by the build, which the
+twice-weekly refresh keeps current.
+
+## Chiourim
+
+The audio classes live in Firestore, so the build cannot prerender them.
+Until December 2026 no search engine could reach one: the static `/chiourim`
+page had three paragraphs and no link, the rows of every list were
+`<button>`s (search engines only follow `<a href>`), and no sitemap named
+them. PostHog showed it: over 150 days, not one session from a search
+engine started on a class page, while the catalog drew 1,082 list views
+and 308 plays in the app.
+
+What serves them now (`functions/src/chiourimSeo.ts`, pure and tested from
+`src/__tests__/chiourimSeo.test.ts`; the Firestore reads stay in
+`functions/src/index.ts`, with the published catalog cached ten minutes):
+
+- **`/chiourim`** is served by `socialPreview` with every author, series
+  and class as a link (newest first per author) and an `ItemList`. Its entry
+  in `seoPages.ts` carries `servedByFunction: true`: the build writes no
+  `chiourim.html` (a static file would win over the rewrite), the page stays
+  in `sitemap-pages.xml`, and its title and description are the ones the
+  function serves (the test checks they match).
+- **A class page** (`/chiourim/:slug`) carries the description in its
+  paragraphs, the author, the series and episode, the duration, the date it
+  went online, its themes, a link to **the library text it studies** (to the
+  chapter), the other episodes of its series and the other classes of its
+  rav, all as links. JSON-LD: `AudioObject` (author, ISO 8601 duration,
+  `contentUrl`, `uploadDate`, `isPartOf` its series, `about` its text, free)
+  and a `BreadcrumbList`. The library index the function needs to link a
+  text is written by the build (`dist/chiour-textes.json`, from
+  `buildTexteLinkIndex` in `src/services/chiourTexte.ts`) and read from the
+  site, since the functions cannot import the catalog.
+- **An author page** lists their series and classes, with their bio
+  (`ProfilePage` / `Person`); **a series page** lists its episodes in order
+  (`CreativeWorkSeries`).
+- **In the app**, a class row (`ChiourTrackRow.vue`) is an `<a href>` to its
+  page with the button role: a plain click still plays, a click with a
+  modifier opens the page, and Google, which renders the app, finds a link
+  to every class from the hub, the author, series and class pages, and the
+  library pages that list their classes.
+- **`/sitemap-chiourim.xml`**, served by the function and named by the
+  sitemap index the build writes: every class, author and series, dated by
+  its last change. `npm run indexnow` reads it from the site, since it is
+  not in `dist/`.
+- **IndexNow on publish**: `onChiourPublished`
+  (`functions/src/chiourIndexNow.ts`) submits the class, its author, its
+  series and the hub as soon as a class becomes visible (created published,
+  or a draft published), production only. Bing learns of it without
+  waiting for a deployment; Google reads the sitemap.
+- **A podcast feed**, `/chiourim/podcast.xml` (RSS 2.0 with the iTunes
+  tags: artwork `public/podcast/chiourim.jpg` at 1400 px, category Religion
+  & Spirituality / Judaism, owner contact@phenixel.fr). It has to be
+  submitted once by the owner to Apple Podcasts Connect, Spotify for
+  Creators and YouTube Music; each class published then reaches those apps
+  on its own.
+
+Left for later: a transcript or a written summary of each class on its page
+(Google does not listen to the audio; a 40-minute class only counts for its
+title and description). It needs a speech-to-text service, hence a cost and
+a choice of provider: the page and the feed would carry it with no other
+change.
 
 `index.html` also redirects the technical Firebase hosts
 (`petite-jerusalem-dev.web.app`, `.firebaseapp.com`) to the canonical
