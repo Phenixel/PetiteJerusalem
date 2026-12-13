@@ -35,6 +35,37 @@ What the app and the website send to PostHog, and why. The project is
   URLs it sends (`withoutPersonalParams`, enforced by
   `src/__tests__/analyticsPersonalParams.test.ts`).
 
+## The proxy
+
+The SDK does not talk to `eu.i.posthog.com` but to
+`https://e.petite-jerusalem.fr` (`POSTHOG_HOST`), because many ad blockers
+drop every request to PostHog, including for people who accepted the audience
+measurement. It changes nothing to consent: without it, the SDK is not even
+loaded, and no request goes to this address.
+
+- **What it is**: PostHog's managed reverse proxy, run on Cloudflare (PostHog,
+  project settings, "Reverse proxy"). PostHog issues and renews the
+  certificate; there is nothing to host.
+- **What holds it**: one DNS record, `e.petite-jerusalem.fr CNAME
+  31fe093e82ab45f01c93.cf-prod-eu-proxy.europehog.com.`, in the
+  `petite-jerusalem-zone` zone of Cloud DNS (project `phenixel-infra`).
+  Published apps only know this address: deleting the record, or the proxy,
+  silences every installed version.
+- **The name says nothing on purpose**: `analytics.` or `posthog.` would be
+  on the blockers' lists. Those that follow the CNAME (uBlock Origin on
+  Firefox, some DNS filters) still see through it.
+- **`ui_host`** keeps the links the SDK builds pointing at
+  `eu.posthog.com`.
+- **To check it**, without sending an event: both hosts must answer 200 with
+  the same body.
+
+  ```bash
+  curl -s https://e.petite-jerusalem.fr/array/<project key>/config
+  curl -s https://eu.i.posthog.com/array/<project key>/config
+  ```
+
+Enforced by `src/__tests__/analyticsProxy.test.ts`.
+
 ## Properties carried by every event
 
 Set by `register()` and by `before_send`, including on the automatic
