@@ -134,12 +134,17 @@ let removeOverlay: (() => void) | null = null;
 /** The shared page lock taken while the tip is on screen (usePageScrollLock). */
 let releaseScroll: (() => void) | null = null;
 
-/** Le projecteur suit la commande : mesurée à nouveau à chaque mouvement. */
+/**
+ * The spotlight follows the control: measured again at every move. The
+ * window is read even for a step with nothing to light: a phone turned, or a
+ * foldable one opened, changes its size under the tip, and the veil and the
+ * bubble kept the old one.
+ */
 function measure(): void {
+  viewport.value = { width: window.innerWidth, height: window.innerHeight };
   if (!target) return;
   const rect = target.getBoundingClientRect();
   const padding = step.value?.padding ?? PADDING;
-  viewport.value = { width: window.innerWidth, height: window.innerHeight };
   hole.value = {
     top: rect.top - padding,
     left: rect.left - padding,
