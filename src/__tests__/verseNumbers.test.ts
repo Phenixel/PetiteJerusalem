@@ -5,10 +5,11 @@ import textStudiesJson from "../datas/textStudies.json";
 import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
 
 /**
- * A verse of the parasha keeps its own number: in the chnei mikra and in the
- * library reader, the verses of an aliyah are numbered by chapter and verse
- * of their book (Exodus 10:12, 13...), not counted again from 1 in each
- * aliyah. The numbers come from the range of the parasha file and the length
+ * A verse keeps its own number wherever blocks cut through a chapter: in the
+ * chnei mikra and in the library reader, the verses of an aliyah are
+ * numbered by chapter and verse of their book (Exodus 10:12, 13...), not
+ * counted again from 1 in each aliyah; the stanzas of psalm 119 run from 1
+ * to 176. A parasha's numbers come from the range of its file and the length
  * of the book's chapters (src/content/torahChapters.ts).
  */
 
@@ -82,6 +83,20 @@ describe("parasha verse numbers", () => {
     const second = content.sections[0]!.blocks![1]!;
     expect(placeLabel(content.sections, 1, second.offset + 2, (n) => `verset ${n}`)).toBe(
       "2e montée · Chapitre 10 (י) · verset 14",
+    );
+  });
+
+  it("numbers psalm 119 through its stanzas, from 1 to 176", async () => {
+    const { loadText, verseNumber, placeLabel } = await import("../services/textService");
+    const psalm = entries.find((e) => e.id === 221)!;
+    const content = await loadText(psalm);
+    const section = content.sections[0]!;
+    const beth = section.blocks![1]!;
+    const tav = section.blocks![21]!;
+    expect(verseNumber(section, beth.offset, beth.offset)).toBe("9");
+    expect(verseNumber(section, tav.offset + 7, tav.offset)).toBe("176");
+    expect(placeLabel(content.sections, 1, beth.offset, (n) => `verset ${n}`)).toBe(
+      "ב · Beth · verset 9",
     );
   });
 

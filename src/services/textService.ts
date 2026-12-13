@@ -438,9 +438,11 @@ export interface TextSection {
    */
   scrollMarks?: ParashaMark[];
   /**
-   * Parachiot: the chapter and verse of each line of `he` in its book
-   * (Exodus 10:1...), so that a verse keeps its own number rather than its
-   * rank in the aliyah. Absent where the file does not say where it starts.
+   * The chapter and verse of each line of `he`, where blocks cut through the
+   * chapters: a parasha in its book (Exodus 10:1...), psalm 119 in its
+   * stanzas. A verse then keeps its own number rather than its rank in the
+   * block. Absent elsewhere, and where a parasha file does not say where it
+   * starts.
    */
   verses?: VerseRef[];
   /** Tefila : les jours entre lesquels le texte change (voir TextDay). */
@@ -453,16 +455,25 @@ export interface VerseRef {
   verse: number;
 }
 
+/** Whether the section's verses run over more than one chapter (a parasha). */
+function spansChapters(section: TextSection): boolean {
+  const verses = section.verses ?? [];
+  return verses.length > 0 && verses[0]!.chapter !== verses[verses.length - 1]!.chapter;
+}
+
 /**
- * The number written before a line. A parasha gives its verse number, with
- * the chapter where the reader needs it: at the top of an aliyah and on the
- * first verse of a new chapter (`10:1`, `2`, `3`...). Other texts count the
- * lines of their block from 1.
+ * The number written before a line. A text whose blocks cut through its
+ * chapters (the aliyot of a parasha, the stanzas of psalm 119) gives each
+ * line its own verse number, never its rank in the block; over several
+ * chapters, with the chapter where the reader needs it: at the top of a
+ * block and on the first verse of a new chapter (`10:1`, `2`, `3`...).
+ * Other texts, whose blocks are whole chapters, count the lines of their
+ * block from 1.
  */
 export function verseNumber(section: TextSection, line: number, blockOffset: number): string {
   const ref = section.verses?.[line];
   if (!ref) return String(line - blockOffset + 1);
-  return line === blockOffset || ref.verse === 1
+  return spansChapters(section) && (line === blockOffset || ref.verse === 1)
     ? `${ref.chapter}:${ref.verse}`
     : String(ref.verse);
 }
@@ -547,15 +558,17 @@ export function placeLabel(
     : undefined;
   // Tefila : les blocs du fil principal n'ont pas de titre, rien à décrire.
   if (block?.label) parts.push(headingOf(block.heading, block.label));
-  // A parasha: the verse's own chapter and verse, not its rank in the aliyah.
+  // The verse's own number, not its rank in the aliyah or the stanza; the
+  // chapter too when the text runs over several (a parasha).
   const ref = section?.verses?.[line];
-  if (ref) {
-    parts.push(
-      headingOf(
-        { kind: "chapter", n: ref.chapter },
-        `Chapitre ${formatNumberWithHebrew(ref.chapter)}`,
-      ),
-    );
+  if (section && ref) {
+    if (spansChapters(section))
+      parts.push(
+        headingOf(
+          { kind: "chapter", n: ref.chapter },
+          `Chapitre ${formatNumberWithHebrew(ref.chapter)}`,
+        ),
+      );
     parts.push(verseN(ref.verse));
     return parts.join(" · ");
   }
@@ -805,7 +818,12 @@ function loadTehilim(
   const section = buildSection(1, textStudy.name, normalizeLines(psalm.he));
   if (tr) section.tr = alignTranslation(psalm.he, tr[psalmNum]);
   const blocks = psalmNum === "119" ? acrosticheBlocks(section.he) : undefined;
-  if (blocks) section.blocks = blocks;
+  if (blocks) {
+    section.blocks = blocks;
+    // The stanzas cut the psalm eight verses at a time: its verses keep
+    // their number in the psalm (9 opens Beth), not their rank in the stanza.
+    section.verses = section.he.map((_, i) => ({ chapter: 119, verse: i + 1 }));
+  }
   return { title: textStudy.name, type: "Tehilim", sections: [section] };
 }
 
