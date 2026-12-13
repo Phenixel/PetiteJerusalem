@@ -278,7 +278,6 @@ onBeforeUnmount(() => {
       </div>
       <header class="commentary-head" :class="{ 'has-nav': showNav }">
         <div class="min-w-0">
-          <p class="commentary-title">{{ t("textReading.commentaries.title") }}</p>
           <p class="commentary-place">{{ place }}</p>
         </div>
         <button
@@ -333,7 +332,6 @@ onBeforeUnmount(() => {
         >
           <h3 class="commentary-source">
             {{ t(COMMENTARY_LABELS[group.source]) }}
-            <span class="commentary-count">{{ group.comments.length }}</span>
           </h3>
           <div v-for="(comment, i) in group.comments" :key="i" class="commentary-item">
             <p dir="rtl" class="commentary-text font-hebrew">
@@ -435,14 +433,8 @@ onBeforeUnmount(() => {
   padding-top: 0.9rem;
 }
 
-/* A group label, in lowercase (docs/design.md, « What we do not use »); the
-   place, what the panel is open on, comes first in the eye. */
-.commentary-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-primary);
-}
-
+/* The place, what the panel is open on, is the head's only line: the sheet
+   needs no "Comments" above it (its accessible label keeps the word). */
 .commentary-place {
   margin-top: 0.1rem;
   font-size: 1rem;
@@ -542,13 +534,6 @@ onBeforeUnmount(() => {
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--color-text-primary);
-}
-
-.commentary-count {
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
 }
 
 /* One comment (a dibbour hamat'hil and what follows), then a fine rule

@@ -4260,14 +4260,20 @@ studied. Its Hebrew stands one step below the verse of the reader (1.25 rem
 against 1.5, both following the text size), and its translation, when the
 setting is on, sits under each comment like the translation under a verse.
 **The panel is divided like a page of commentaries**: each commentator
-opens with its name at the size of a card title and, next to it, how many
-comments it has on the passage (« Rachi 3 »), with a full-width rule
+opens with its name at the size of a card title, with a full-width rule
 (`--color-line-strong`) above it from the second one on; within a
 commentator, a fine rule (`--color-line`) separates one dibbour hamat'hil
 from the next, so that a long Rachi no longer reads as a single block. The
 dibbour hamat'hil, the words of the text being commented, is in bold and in
 the theme color, like the verse numbers: it is what the eye looks for first.
-The panel's label (« Commentaires ») is in lowercase, as every group label.
+A commentary that numbers its comments (the Mishna Berura, the Magen
+Avraham, the Shakh... on the Choulhan Aroukh, by seif katan) opens each one
+with its number, in the small figure of a verse number in the reader.
+
+The head of the panel is the place alone, without a « Commentaires » label
+above it: the sheet says what it is by what it holds (its accessible name
+keeps the word). How many comments a commentator has is said once, in its
+tab; its name in the body carries no count, which only repeated the tab.
 
 **Several commentators, one tab each.** When the passage has more than one
 commentator (Bartenura and Tossefot Yom Tov, Rashi and Tossafot), a row of
