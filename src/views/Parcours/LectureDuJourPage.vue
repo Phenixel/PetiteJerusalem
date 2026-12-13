@@ -110,6 +110,7 @@ const textsArePsalms = computed(() =>
     .every((reading) => corpusOf(reading.entry) === "tehilim"),
 );
 
+/** The name of a section. */
 function sectionTitle(id: DailySectionId): string {
   if (id !== "texts") return t(`parcours.cycles.${id}.title`);
   return textsArePsalms.value
@@ -117,20 +118,14 @@ function sectionTitle(id: DailySectionId): string {
     : t("parcours.daily.sectionTexts");
 }
 
-/** The name of a section, and what it reads today. */
-function sectionHead(id: DailySectionId, readings: Reading[]): { title: string; sub: string } {
-  if (id === "texts") {
-    return {
-      title: sectionTitle(id),
-      sub: textsArePsalms.value
-        ? t("parcours.units.psalm", { n: readings.length }, readings.length)
-        : t("parcours.daily.texts", { n: readings.length }, readings.length),
-    };
+/** Under its name, what a section reads today. */
+function sectionSub(id: DailySectionId, readings: Reading[]): string {
+  if (id !== "texts") {
+    return `${views.tehilimCycleDay(id, today.value)} · ${views.cycleReading(id, today.value)}`;
   }
-  return {
-    title: sectionTitle(id),
-    sub: `${views.tehilimCycleDay(id, today.value)} · ${views.cycleReading(id, today.value)}`,
-  };
+  return textsArePsalms.value
+    ? t("parcours.units.psalm", { n: readings.length }, readings.length)
+    : t("parcours.daily.texts", { n: readings.length }, readings.length);
 }
 
 /** Above a psalm both chosen and given by the day: the two sections that show it. */
@@ -416,10 +411,10 @@ seoService.setMeta({
         >
           <header v-if="showSectionHeads">
             <h2 :id="`daily-section-${section.id}`" class="font-display text-2xl font-bold">
-              {{ sectionHead(section.id, section.readings).title }}
+              {{ sectionTitle(section.id) }}
             </h2>
             <p class="mt-1 text-sm text-text-secondary">
-              {{ sectionHead(section.id, section.readings).sub }}
+              {{ sectionSub(section.id, section.readings) }}
             </p>
           </header>
           <template v-for="reading in section.readings" :key="reading.key">

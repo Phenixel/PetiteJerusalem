@@ -8,12 +8,12 @@
  *
  * It marks every psalm of the page in the daily book (useDailyBook), in the
  * section of the day: a psalm also taken as a daily text keeps its own mark
- * there, and says it was read here. It marks only when the
- * page gives the same psalms as Mon parcours: after sunset the library
- * already reads the next Hebrew day, while the day of Mon parcours turns at
- * dawn, and marking would then mark psalms that were not read. Then it says
- * so, with the psalms of the day of Mon parcours, and leads to the daily
- * book where they are marked: the page never ends without a way to mark.
+ * there, and says it was read here. It marks only when the page gives the
+ * same psalms as Mon parcours: after sunset the library already reads the
+ * next Hebrew day, while the day of Mon parcours turns at dawn, and marking
+ * would then mark psalms that were not read. Then it says so, with the
+ * psalms of the day of Mon parcours, and leads to the daily book where they
+ * are marked: the page never ends without a way to mark.
  *
  * Loaded on demand (see TehilimDayPage): who never opens Mon parcours loads
  * nothing more.

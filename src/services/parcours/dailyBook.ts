@@ -23,9 +23,9 @@ import type { Task } from "./schedule";
  * A psalm both taken as a text and given by a cycle that day is two readings,
  * one in each section, each marked on its own: some read it twice. Once one
  * is read, the other says so (`doneElsewhere`, useDailyBook), and it is the
- * reader who marks it or reads it again. The last psalm of a cycle marked marks the
- * cycle's task; the psalms marked stay on the device for the day (what
- * Mon parcours keeps and syncs is the task, done or not).
+ * reader who marks it or reads it again. The last psalm of a cycle marked
+ * marks the cycle's task; the psalms marked stay on the device for the day
+ * (what Mon parcours keeps and syncs is the task, done or not).
  */
 
 export type TehilimCycleObjective = CycleObjective & { cycle: TehilimCycleId };
@@ -58,9 +58,6 @@ export interface DailyReading {
 /** A section of the daily book: a Tehilim cycle, or the texts one chose. */
 export type DailySectionId = TehilimCycleId | "texts";
 
-/** The Tehilim cycles in the order of the page: the month's psalms, then the week's. */
-const CYCLE_ORDER: readonly TehilimCycleId[] = ["tehilim-month", "tehilim-week"];
-
 /** The readings of one section, one after the other. */
 export interface DailySection<R extends DailyReading = DailyReading> {
   id: DailySectionId;
@@ -90,9 +87,6 @@ export function dailyEntries(objective: DailyObjective, day: DayKey): TextStudyJ
 
 const isPsalm = (entry: TextStudyJsonEntry): boolean => String(entry.type) === "Tehilim";
 
-const byCatalog = (a: DailyReading, b: DailyReading): number =>
-  rankOf(Number(a.entry.id)) - rankOf(Number(b.entry.id));
-
 /**
  * The day's readings, from the day's tasks, in the order of the catalog: the
  * texts one chose, and the psalms of the cycles (a psalm the month and the
@@ -104,45 +98,42 @@ export function dailyReadings(
   objectives: Record<string, Objective>,
   day: DayKey,
 ): DailyReading[] {
-  const texts = new Map<string, DailyReading>();
-  const psalms = new Map<string, DailyReading>();
+  const byKey = new Map<string, DailyReading>();
   for (const task of tasks) {
     const objective = objectives[task.objectiveId];
     if (!inDailyBook(objective)) continue;
     for (const entry of dailyEntries(objective, day)) {
-      const id = String(entry.id);
-      if (objective.kind === "text") {
-        texts.set(id, {
-          key: task.id,
-          entry,
-          textTask: task,
-          cycleTasks: [],
-          section: "texts",
-          twin: null,
-        });
-        continue;
-      }
-      const held = psalms.get(id);
-      const sections = held ? [held.section, objective.cycle] : [objective.cycle];
-      psalms.set(id, {
-        key: `psalm:${id}`,
+      const key = objective.kind === "text" ? task.id : `psalm:${entry.id}`;
+      const section = objective.kind === "text" ? "texts" : objective.cycle;
+      const reading = byKey.get(key) ?? {
+        key,
         entry,
         textTask: null,
-        cycleTasks: [...(held?.cycleTasks ?? []), task],
-        section: CYCLE_ORDER.find((cycle) => sections.includes(cycle)) ?? objective.cycle,
+        cycleTasks: [],
+        section,
         twin: null,
-      });
+      };
+      if (section === "texts") reading.textTask = task;
+      else reading.cycleTasks.push(task);
+      // Given by both cycles, a psalm is read with the month's.
+      if (section === "tehilim-month") reading.section = section;
+      byKey.set(key, reading);
     }
   }
-  return [
-    ...[...texts].map(([id, text]) => ({ ...text, twin: psalms.get(id)?.section ?? null })),
-    ...[...psalms].map(([id, psalm]) => ({ ...psalm, twin: texts.get(id)?.section ?? null })),
-  ].sort(byCatalog);
+  const readings = [...byKey.values()].sort(
+    (a, b) => rankOf(Number(a.entry.id)) - rankOf(Number(b.entry.id)),
+  );
+  for (const reading of readings) {
+    const twin = readings.find((one) => one !== reading && one.entry.id === reading.entry.id);
+    reading.twin = twin?.section ?? null;
+  }
+  return readings;
 }
 
 /**
- * The day's readings in their sections: the texts one chose, then the psalms
- * of each Tehilim cycle, each in the order of the catalog.
+ * The day's readings in their sections, each in the order given (the
+ * catalog's, see dailyReadings): the texts one chose, then the psalms of the
+ * month, then those of the week.
  *
  * Among one's texts the psalms stay together, and close the section when the
  * psalms of a cycle follow: every psalm of the page is then in a row, for the
@@ -150,16 +141,14 @@ export function dailyReadings(
  */
 export function dailySections<R extends DailyReading>(readings: readonly R[]): DailySection<R>[] {
   const psalmsLast = readings.some((reading) => reading.cycleTasks.length > 0);
-  const inOrder = [...readings].sort(byCatalog);
-  const texts = inOrder.filter((reading) => reading.section === "texts");
+  const of = (id: DailySectionId) => readings.filter((reading) => reading.section === id);
+  const texts = of("texts");
   const psalms = texts.filter((reading) => isPsalm(reading.entry));
   const others = texts.filter((reading) => !isPsalm(reading.entry));
   const sections: DailySection<R>[] = [
     { id: "texts", readings: psalmsLast ? [...others, ...psalms] : [...psalms, ...others] },
-    ...CYCLE_ORDER.map((id) => ({
-      id,
-      readings: inOrder.filter((reading) => reading.section === id),
-    })),
+    { id: "tehilim-month", readings: of("tehilim-month") },
+    { id: "tehilim-week", readings: of("tehilim-week") },
   ];
   return sections.filter((section) => section.readings.length > 0);
 }
