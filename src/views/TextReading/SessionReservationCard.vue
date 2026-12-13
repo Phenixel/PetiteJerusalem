@@ -1,42 +1,48 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import type { IconName } from "../../components/icons/registry";
 import GuestForm from "../../components/GuestForm.vue";
 import ReadSlider from "../../components/ReadSlider.vue";
 
 /**
  * The frame of a shared reading: the session, whom the section is reserved
- * for, and the gestures that go with it (reserve, mark as read, cancel).
- * Purely presentational: the state and the actions stay with the reading
- * page, which shows it twice, above the text and under it.
+ * for, and the gestures that go with it (reserve, mark as read, draw another,
+ * cancel). Purely presentational: the state and the actions stay with the
+ * reading page, which shows it twice, above the text and under it.
  *
- * The reading is marked in one place only, where it ends, with the cursor
- * every reading is marked with (ReadSlider, `markHere`): the frame above the
- * text says where the reservation stands, the one under it carries the mark.
+ * Above the text, a card: where the reservation stands (a status disc and
+ * one line), the session it belongs to, then the quiet actions on a row of
+ * their own. Under the text, where the reading ends (`markHere`), no card:
+ * the session, the cursor every reading is marked with (ReadSlider), on the
+ * page as it is under every other text, then the same quiet actions. The
+ * reading is marked in that one place only (docs/design.md, "A shared
+ * reading's frame").
  */
 
 const { t } = useI18n();
 
-defineProps<{
+const props = defineProps<{
   sessionSlug: string;
   sessionName: string;
-  /** La réservation courante est celle du lecteur. */
+  /** The current reservation is the reader's own. */
   isMine: boolean;
   isCompleted: boolean;
-  /** Section réservée par quelqu'un d'autre. */
+  /** Section reserved by someone else. */
   isReserved: boolean;
   reservedBy?: string | null;
   isReserving: boolean;
-  /** Lecteur sans compte : le formulaire invité accompagne la réservation. */
+  /** Reader without an account: the guest form comes with the reservation. */
   isGuest: boolean;
   guestIntroText: string;
   guestEmailRequired: boolean;
   reservationForm: { name: string; email: string };
   /** The frame under the text: it carries the cursor that marks the reading. */
   markHere?: boolean;
-  /** Distingue les `id` des champs quand l'encadré apparaît deux fois. */
+  /** Tells the fields' `id` apart when the frame shows twice. */
   guestFormIdPrefix?: string;
-  /** Lecture arrivée par tirage : on peut en repiocher un autre. */
+  /** Reading reached by a draw: another one can be drawn. */
   canDrawAnother?: boolean;
   isDrawing?: boolean;
 }>();
@@ -49,58 +55,54 @@ defineEmits<{
   (e: "drawAnother"): void;
   (e: "guestFirstInput", field: "name" | "email"): void;
 }>();
+
+/** Where the reservation stands, or nothing for a free passage. */
+const status = computed<{ icon: IconName; tone: string; text: string } | null>(() => {
+  if (!props.isMine && !props.isReserved) return null;
+  const name = props.reservedBy || t("textReading.someone");
+  if (props.isCompleted) {
+    return {
+      icon: "circle-check",
+      tone: "bg-green-600/10 text-green-700 dark:text-green-300",
+      text: props.isMine ? t("textReading.readByYou") : t("textReading.readBy", { name }),
+    };
+  }
+  return {
+    icon: props.isMine ? "user-clock" : "user",
+    tone: "bg-amber-500/10 text-amber-700 dark:text-amber-200",
+    text: props.isMine ? t("textReading.reservedByYou") : t("textReading.reservedBy", { name }),
+  };
+});
 </script>
 
 <template>
-  <div class="p-4 card">
-    <!-- Current session -->
+  <section class="reservation" :class="markHere ? 'is-end' : 'is-top card'">
+    <!-- Above the text: where the reservation stands, then the session. -->
+    <div v-if="!markHere" class="flex items-center gap-3">
+      <span v-if="status" class="status-disc" :class="status.tone" aria-hidden="true">
+        <AppIcon :name="status.icon" :size="18" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <p v-if="status" class="status-text">{{ status.text }}</p>
+        <router-link :to="`/share-reading/session/${sessionSlug}`" class="session-link">
+          <span class="truncate">{{ sessionName }}</span>
+          <AppIcon name="chevron-right" :size="14" class="flex-shrink-0 rtl:rotate-180" />
+        </router-link>
+      </div>
+    </div>
+
+    <!-- Under the text: the session, small, over the end of the reading. -->
     <router-link
+      v-else
       :to="`/share-reading/session/${sessionSlug}`"
-      class="flex items-center gap-2 mb-3 text-sm font-semibold text-text-primary hover:text-primary transition-colors"
+      class="session-link justify-center"
     >
       <span class="truncate">{{ sessionName }}</span>
+      <AppIcon name="chevron-right" :size="14" class="flex-shrink-0 rtl:rotate-180" />
     </router-link>
 
-    <!-- Reserved by me. One branch with the two cases below: the cursor is
-         inside it, a sibling `v-if` would take their `v-else-if` away. -->
+    <!-- Reserved by me. -->
     <template v-if="isMine">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <span
-          class="chip !text-sm w-fit"
-          :class="
-            isCompleted
-              ? 'bg-green-600/10 text-green-700 dark:text-green-300'
-              : 'bg-amber-500/10 text-amber-700 dark:text-amber-200'
-          "
-        >
-          <AppIcon :name="isCompleted ? 'circle-check' : 'user-clock'" :size="14" />
-          {{ isCompleted ? t("textReading.readByYou") : t("textReading.reservedByYou") }}
-        </span>
-        <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
-          <button
-            v-if="canDrawAnother"
-            @click="$emit('drawAnother')"
-            :disabled="isReserving || isDrawing"
-            :aria-busy="isDrawing"
-            class="btn btn-soft !px-3 !py-1.5 text-sm"
-          >
-            <AppIcon
-              :name="isDrawing ? 'spinner' : 'shuffle'"
-              :size="13"
-              :class="{ 'animate-spin': isDrawing }"
-            />
-            {{ t("textReading.drawAnother") }}
-          </button>
-          <button
-            @click="$emit('cancel')"
-            :disabled="isReserving"
-            class="icon-btn hover:!text-red-600 disabled:opacity-50"
-            :title="t('textReading.cancel')"
-          >
-            <AppIcon name="x" :size="16" />
-          </button>
-        </div>
-      </div>
       <ReadSlider
         v-if="markHere"
         class="mt-4"
@@ -110,30 +112,43 @@ defineEmits<{
         :disabled="isReserving"
         @toggle="$emit('toggleRead')"
       />
+      <div class="actions" :class="markHere ? 'mt-3 justify-center' : 'mt-3 pt-1 justify-between'">
+        <button
+          v-if="canDrawAnother"
+          type="button"
+          class="action text-primary"
+          :disabled="isReserving || isDrawing"
+          :aria-busy="isDrawing"
+          @click="$emit('drawAnother')"
+        >
+          <AppIcon
+            :name="isDrawing ? 'spinner' : 'shuffle'"
+            :size="15"
+            :class="{ 'animate-spin': isDrawing }"
+          />
+          {{ t("textReading.drawAnother") }}
+        </button>
+        <button
+          type="button"
+          class="action action-cancel"
+          :class="{ 'ms-auto': !canDrawAnother && !markHere }"
+          :disabled="isReserving"
+          :aria-label="t('textReading.cancel')"
+          @click="$emit('cancel')"
+        >
+          {{ t("common.cancel") }}
+        </button>
+      </div>
     </template>
 
-    <!-- Reserved by someone else -->
-    <div v-else-if="isReserved" class="flex items-center gap-2">
-      <span
-        class="chip !text-sm w-fit"
-        :class="
-          isCompleted
-            ? 'bg-green-600/10 text-green-700 dark:text-green-300'
-            : 'bg-amber-500/10 text-amber-700 dark:text-amber-200'
-        "
-      >
-        <AppIcon :name="isCompleted ? 'circle-check' : 'user'" :size="14" />
-        {{
-          isCompleted
-            ? t("textReading.readBy", { name: reservedBy || t("textReading.someone") })
-            : t("textReading.reservedBy", { name: reservedBy || t("textReading.someone") })
-        }}
-      </span>
-    </div>
+    <!-- Reserved by someone else: under the text, the same line, centered. -->
+    <p v-else-if="isReserved && markHere" class="mt-2 text-center text-sm text-text-secondary">
+      {{ status?.text }}
+    </p>
 
     <!-- Available -->
-    <div v-else>
-      <div v-if="isGuest" class="mb-4">
+    <div v-else-if="!isReserved" :class="markHere ? 'mt-4 text-center' : 'mt-4'">
+      <div v-if="isGuest" class="mb-4 text-start">
         <p class="text-sm text-text-secondary mb-3">
           {{ guestIntroText }}
         </p>
@@ -151,8 +166,95 @@ defineEmits<{
       </button>
     </div>
 
-    <!-- Ce que la chaîne ajoute sous sa réservation (les noms de la chaîne
-         perpétuelle, voir PrayerNamesLine). -->
+    <!-- What the chain adds under its reservation (the names of the
+         perpetual chain, see PrayerNamesLine). -->
     <slot />
-  </div>
+  </section>
 </template>
+
+<style scoped>
+/* Above the text: a card, its content laid out from the start edge. */
+.reservation.is-top {
+  padding: 16px;
+}
+/* Under the text: no card. A hairline closes the reading, as at the end of
+   a day's portion (PullToMark), and the cursor sits on the page like the
+   one under every other text. */
+.reservation.is-end {
+  padding-top: 20px;
+  border-top: 1px solid var(--color-line);
+}
+
+/* The state, said by a disc and one line rather than a chip: amber while
+   reserved, green once read (the tones of the chain's page, given by the
+   template). */
+.status-disc {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+}
+.status-text {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+}
+
+/* The session: a place to go, small and quiet, never the heading. */
+.session-link {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  transition: color var(--motion-fast) ease;
+}
+.session-link:hover {
+  color: var(--color-primary);
+}
+.is-top .session-link {
+  margin-top: 2px;
+}
+
+/* The quiet actions: words, not buttons, each with a finger-sized area.
+   Drawing another is the way on (theme color); cancelling is set back
+   (secondary, red under the pointer) and asks before it acts. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+/* Above, a hairline under the status; the row's touch area runs into the
+   card's padding so the card does not end on an empty band. */
+.is-top .actions {
+  margin-bottom: -10px;
+  border-top: 1px solid var(--color-line);
+}
+.action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: color var(--motion-fast) ease;
+}
+.action:disabled {
+  opacity: 0.5;
+}
+.action-cancel {
+  color: var(--color-text-secondary);
+}
+.action-cancel:not(:disabled):hover {
+  color: var(--color-danger);
+}
+</style>
