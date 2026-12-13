@@ -291,9 +291,16 @@ On iOS, `scripts/setup-ios.mjs` sets the `aps-environment` entitlement
 background mode and the three APNs hooks in `AppDelegate.swift`; the APNs key
 must be imported into the Firebase console (see `docs/ios-release-plan.md`).
 
-Two reminders, set from the bell on the **Lecture du jour** ("Daily
-reading") page and sent as long as the daily reading isn't finished: at the
-chosen fixed time, and 20 minutes before chkia
+**Since 4.0.0 the app no longer turns this reminder on.** The reminders of
+Mon parcours are local notifications (`docs/parcours.md`, "Reminders"), and
+`parcoursReminderService.migrateServerReminder` carries the server's one over
+to the phone, then erases `pushReminderPlace`. No version since then sends a
+position. What follows still runs for the accounts whose phone has not been
+updated.
+
+Two reminders, set until 3.10 from the bell on the **Lecture du jour**
+("Daily reading") page and sent as long as the daily reading isn't finished:
+at the chosen fixed time, and 20 minutes before chkia
 (`pushSunsetReminderEnabled`). The second needs a location, since the Cloud
 Function cannot query a sleeping phone: `pushReminderPlace` receives the
 position rounded to a tenth of a degree (see `coarsePlace`) and the time
@@ -478,13 +485,32 @@ The **Horaires** page computes the zmanim for the device's position when the
 user shares it (falling back to Paris otherwise). Nothing leaves the device:
 the computation is local, the coordinates stay in `localStorage`.
 
-- **Android**: `scripts/setup-android.mjs` adds `ACCESS_COARSE_LOCATION` and
-  `ACCESS_FINE_LOCATION` to the manifest. This is essential: the manifest
-  shipped by `@capacitor/geolocation` is **empty**, so without these lines
+- **Android**: `scripts/setup-android.mjs` adds `ACCESS_COARSE_LOCATION` to
+  the manifest. This is essential: the manifest shipped by
+  `@capacitor/geolocation` is **empty**, so without this line
   `requestPermissions()` is refused outright and the page stays on Paris.
+  `ACCESS_FINE_LOCATION` is left out on purpose: the neighbourhood is enough
+  for the zmanim, and Google Play asks every app that declares it to justify
+  precise location. What follows from it:
+  - the app asks for the plugin's `coarseLocation` alias, never `location`:
+    Capacitor rejects a request for a permission missing from the manifest;
+  - below Android 12 the plugin asks for `location` on its own in
+    `getCurrentPosition()`, whatever the accuracy wanted.
+    `patches/@capacitor+geolocation+8.2.0.patch` makes it ask for the
+    approximate position there too. **To redo at each update of the plugin**:
+    without it, no phone on Android 11 or below can share its position.
+  - one case is lost: below Android 12 **without Google Play services**, the
+    plugin falls back on the GPS provider, which requires the precise
+    permission. The page stays on the chosen city.
+
+  Enforced by `src/__tests__/androidLocationPermission.test.ts` and
+  `src/__tests__/zmanimNativeLocation.test.ts`.
 - **iOS**: `scripts/setup-ios.mjs` adds `NSLocationWhenInUseUsageDescription`
   to `ios/App/App/Info.plist`. This is essential: without this key, iOS
-  **closes the app** on the first location request.
+  **closes the app** on the first location request. The sentence shown in the
+  prompt (and the camera's) lives in `scripts/lib/ios-languages.mjs`, in the
+  three languages: each has its `InfoPlist.strings`, and iOS picks the one of
+  the phone. Enforced by `src/__tests__/iosLanguages.test.ts`.
 
 ## Haptic feedback
 

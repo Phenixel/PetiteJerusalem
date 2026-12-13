@@ -9,18 +9,17 @@ import {
 import { isNativeApp } from "./useNativeApp";
 
 /**
- * Lieu de calcul des horaires : Paris par défaut, une ville choisie dans la
- * liste, ou la position de l'appareil si l'utilisateur la partage.
+ * Where the times of day are computed: Paris by default, a city picked from
+ * the list, or the device's position when the user shares it.
  *
- * La position n'est jamais envoyée nulle part : elle sert au calcul local des
- * zmanim et reste dans le localStorage de l'appareil, pour ne pas redemander
- * la permission à chaque visite et pour que le lieu soit connu même sans
- * réseau.
+ * The position is never sent anywhere: it feeds the local computation of the
+ * zmanim and stays in the device's localStorage, so that the permission is not
+ * asked again on every visit and the place is known without a network.
  *
- * Web et app native ne demandent pas la position de la même façon : le
- * navigateur a `navigator.geolocation`, l'app passe par le plugin Capacitor
- * (qui déclenche la demande de permission système). Le plugin est chargé à la
- * demande pour rester hors du bundle du site.
+ * The website and the native app do not ask the same way: the browser has
+ * `navigator.geolocation`, the app goes through the Capacitor plugin (which
+ * opens the system permission prompt). The plugin is loaded on demand to stay
+ * out of the site's bundle.
  */
 
 const STORAGE_KEY = "pj_zmanim_place";
@@ -140,13 +139,19 @@ function browserPosition(): Promise<GeolocationPosition> {
 class PermissionDeniedError extends Error {}
 
 /**
- * Position via le plugin Capacitor (app native) : demande la permission
- * système au besoin.
+ * Position through the Capacitor plugin (native app): asks for the system
+ * permission when needed.
  *
- * Seul un refus franc interrompt la démarche. Le reste (API de permissions
- * absente, `requestPermissions` non implémenté, c'est le cas de la
- * plateforme web du plugin) ne prouve rien : `getCurrentPosition` sait aussi
- * déclencher la demande, on le laisse essayer plutôt que d'abandonner.
+ * Only the approximate position is asked for, and only its answer is read.
+ * The app no longer declares ACCESS_FINE_LOCATION, so on Android the plugin's
+ * `location` alias can never be granted, nor requested: Capacitor rejects a
+ * request for a permission missing from the manifest. On iOS both answers are
+ * always the same.
+ *
+ * Only a real refusal stops here. Anything else (no permission API,
+ * `requestPermissions` not implemented, as on the plugin's web platform)
+ * proves nothing: `getCurrentPosition` can open the prompt too, so it gets a
+ * try rather than giving up.
  */
 async function nativePosition(): Promise<{ latitude: number; longitude: number }> {
   const { Geolocation } = await import("@capacitor/geolocation");
@@ -154,14 +159,16 @@ async function nativePosition(): Promise<{ latitude: number; longitude: number }
   let granted = false;
   try {
     const current = await Geolocation.checkPermissions();
-    granted = current.location === "granted" || current.coarseLocation === "granted";
+    granted = current.coarseLocation === "granted";
   } catch {
-    // Statut inconnu : on demandera quand même.
+    // Unknown status: ask anyway.
   }
   if (!granted) {
     try {
-      const asked = await Geolocation.requestPermissions();
-      if (asked.location === "denied" && asked.coarseLocation === "denied") {
+      const asked = await Geolocation.requestPermissions({ permissions: ["coarseLocation"] });
+      // Android answers "prompt-with-rationale" to a first refusal: going on
+      // would open the prompt a second time right after the user said no.
+      if (asked.coarseLocation === "denied" || asked.coarseLocation === "prompt-with-rationale") {
         throw new PermissionDeniedError();
       }
     } catch (error) {
@@ -169,20 +176,44 @@ async function nativePosition(): Promise<{ latitude: number; longitude: number }
     }
   }
 
-  const position = await Geolocation.getCurrentPosition({
-    enableHighAccuracy: false,
-    timeout: 10_000,
-  });
+  const position = await withinDeadline(
+    Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 10_000 }),
+  );
   return { latitude: position.coords.latitude, longitude: position.coords.longitude };
 }
 
 /**
- * La position de l'appareil, par le chemin le plus sûr de la plateforme.
+ * The plugin hands its timeout over to Google Play services, and an old
+ * version of them never answers: the button then stayed on "Locating…" for
+ * good. Seen on Android 11 with Play services 20.18, in 4.1.0 too.
+ */
+const NATIVE_DEADLINE_MS = 15_000;
+
+function withinDeadline<T>(position: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("no native position in time")), NATIVE_DEADLINE_MS);
+  });
+  return Promise.race([position, deadline]).finally(() => clearTimeout(timer));
+}
+
+/** The plugin's code for a refused permission, on Android and on iOS. */
+const PLUGIN_PERMISSION_DENIED = "OS-PLUG-GLOC-0003";
+
+const errorCode = (error: unknown): unknown =>
+  typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+
+/**
+ * The device's position, by the safest way the platform has.
  *
- * Dans l'app native, le plugin d'abord : lui seul sait ouvrir la demande de
- * permission système. S'il échoue pour une raison technique, la webview reste
- * capable de géolocaliser dès que l'app détient la permission, autant s'en
- * servir plutôt que de renvoyer l'utilisateur sur Paris.
+ * In the native app the plugin comes first: it alone can open the system
+ * permission prompt. When it fails for a technical reason, the webview can
+ * still locate the device once the app holds the permission, which beats
+ * sending the user back to Paris.
+ *
+ * Not below Android 12, where Capacitor's webview also wants the precise
+ * position and answers "denied" without asking anyone. The user did accept,
+ * so the plugin's failure is the one to report.
  */
 async function devicePosition(): Promise<{ latitude: number; longitude: number }> {
   if (!isNativeApp) return (await browserPosition()).coords;
@@ -190,7 +221,12 @@ async function devicePosition(): Promise<{ latitude: number; longitude: number }
     return await nativePosition();
   } catch (error) {
     if (error instanceof PermissionDeniedError) throw error;
-    return (await browserPosition()).coords;
+    if (errorCode(error) === PLUGIN_PERMISSION_DENIED) throw new PermissionDeniedError();
+    try {
+      return (await browserPosition()).coords;
+    } catch {
+      throw error;
+    }
   }
 }
 
@@ -248,15 +284,10 @@ export function useZmanimLocation() {
       await ensureNearby();
       return true;
     } catch (error) {
-      // PERMISSION_DENIED (code 1) côté navigateur, PermissionDeniedError côté
-      // plugin : dans les deux cas l'utilisateur a dit non, le message doit le
-      // dire plutôt que d'évoquer une panne.
-      const denied =
-        error instanceof PermissionDeniedError ||
-        (typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          (error as GeolocationPositionError).code === 1);
+      // PERMISSION_DENIED (code 1) from the browser, PermissionDeniedError from
+      // the plugin: the user said no in both cases, and the message must say so
+      // rather than talk of a failure.
+      const denied = error instanceof PermissionDeniedError || errorCode(error) === 1;
       if (denied) persistDenied(true);
       status.value = denied ? "denied" : "unavailable";
       return false;
