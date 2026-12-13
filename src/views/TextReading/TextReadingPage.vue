@@ -1169,10 +1169,50 @@ function scrollToLine(line: number) {
     // lignes repérées, sa reprise vaut toujours 0) : le chapitre s'ouvre en
     // haut. Le routeur ne remonte plus pour une arrivée sur un verset, et la
     // page restait à la hauteur où l'on avait laissé la liste des chapitres.
-    if (!verse) scrollTopProgrammatic();
+    // La page de Vilna non plus n'a pas de lignes repérées : c'est la page du
+    // daf qui porte le passage qu'on amène.
+    if (!verse && !scrollToDafPage(line)) scrollTopProgrammatic();
     return verse;
   });
 }
+
+/** How long the page of a daf is held in place while the chapter is drawn. */
+const DAF_HOLD_MS = 6000;
+let releaseDafPage: (() => void) | null = null;
+
+/**
+ * In the form of the Vilna page, brings the page of the daf that holds this
+ * line under the header; false when there is none to go to (another form, or
+ * the first page of the chapter: its top will do). The printed lines of the
+ * pages above and the commentaries arrive after the page is shown, and push
+ * it down: it is put back in place each time, until the reader takes over.
+ */
+function scrollToDafPage(line: number): boolean {
+  releaseDafPage?.();
+  if (!showPageForm.value || pageFormKind.value !== "daf") return false;
+  const page = dafOffsets.value.filter(({ offset }) => offset <= line).pop();
+  if (!page || page.offset === 0) return false;
+  const place = () => {
+    markProgrammaticScroll();
+    return scrollToBlockAnchor(String(page.offset));
+  };
+  if (!place()) return false;
+  const root = readingRoot.value;
+  if (!root || typeof ResizeObserver === "undefined") return true;
+  const observer = new ResizeObserver(() => {
+    if (awaitingReaderGesture) place();
+    else releaseDafPage?.();
+  });
+  const timer = window.setTimeout(() => releaseDafPage?.(), DAF_HOLD_MS);
+  releaseDafPage = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    releaseDafPage = null;
+  };
+  observer.observe(root);
+  return true;
+}
+onBeforeUnmount(() => releaseDafPage?.());
 
 // Arrivée avec ?verset=N (reprise, marque-page, lien partagé) : on scrolle au
 // verset dès que le contenu correspondant est rendu.
