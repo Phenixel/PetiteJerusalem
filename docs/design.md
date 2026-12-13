@@ -1188,10 +1188,10 @@ what leaves does not bounce.
 
 The tokens live in the `@theme` of `main.css`. New motion takes them; a
 duration or a curve written by hand stays where a component has tuned its
-own (the flourish of the tab icons, the streak lights, the shelf), and moves to the tokens
-when the component is next touched. The shared pieces already use them: the
-buttons, the press of a card, the modal window, the language menu, the
-select panel. Held by `src/__tests__/motionFoundations.test.ts`.
+own (the flourish of the tab icons, the streak lights, the shelf), and moves
+to the tokens when the component is next touched. The shared pieces already
+use them: the buttons, the press of a card, the modal window, the language
+menu, the select panel. Held by `src/__tests__/motionFoundations.test.ts`.
 
 ### The stack moves like cards
 
@@ -1379,8 +1379,7 @@ the middle of a chapter has not left the chapter.
   circle from the round button (420 ms), and folds back into it when closed
   (240 ms): the way out is shorter than the way in. The button shows a
   cross while the times are open, as a window or as a page: touched again,
-  it closes them. Without the button on screen, it slides
-  up like a sheet.
+  it closes them. Without the button on screen, it slides up like a sheet.
 - **Five ways to close it, one result**: the round button, the veil, the
   back gesture, Escape, or a pull down like our sheets (it follows the
   finger and keeps going down from where it is let go). All of them go back
@@ -3323,7 +3322,7 @@ foundation course.
   stones said "built" for what was only a plan. One exception, asked for by
   the owner: the house of the home tab is built in stones for a second when
   it is touched (see "The tab icons are drawn in pieces"). They say nothing,
-  they are the wall of the app, and they are gone when the finger is.
+  they are the wall of the app, and they are gone a second later.
 - **Stones are outside the theme**, like bindings: the tint of Jerusalem
   stone, in flat colors with a mineral grain (a texture, not a gradient),
   shared by the global class `.pj-stone`. Only the mortar darkens in dark
@@ -5180,7 +5179,8 @@ moves on its own (`icons/tab/TabIcon.vue`).
   transitions, which a second touch turns around halfway; the second plays at
   each touch, the open tab included, and lasts 1.3 s at most. The page never
   waits for it.
-- **Transforms and opacities only**, with the spring of the home stack.
+- **Transforms and opacities**, with the spring of the home stack; the lines
+  of text are the one stroke that gets drawn.
 - **The Sidour opens to the left**, the owner's choice: closed, its spine is
   on the left, like the book of the home page; its cover and its leaves turn
   from the right to the left. The lines are still written from the right.

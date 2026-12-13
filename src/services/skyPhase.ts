@@ -1,3 +1,4 @@
+import { dateTimeFormat } from "./intlCache";
 import { computeZmanim, type ZmanimPlace } from "./zmanimService";
 
 /** What the sky looks like at an hour: the dial of the times button (SkyClockIcon). */
@@ -24,7 +25,7 @@ export function skyPhaseAt(place: ZmanimPlace, now: Date): SkyPhase {
   const sunset = at("sunset");
   if (sunrise === undefined || sunset === undefined) {
     const hour = Number(
-      new Intl.DateTimeFormat("en-GB", {
+      dateTimeFormat("en-GB", {
         hour: "2-digit",
         hourCycle: "h23",
         timeZone: place.tzid,

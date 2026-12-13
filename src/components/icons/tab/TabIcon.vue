@@ -41,6 +41,9 @@ const STONES = [
   [15.2, 10.4, 4.6],
 ] as const;
 
+/** The left page of the Sidour, and the shape of the leaves that fall on it. */
+const LEFT_PAGE = "M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z";
+
 /** Longer than the longest flourish (the last line of the Sidour, 1.26 s). */
 const FLOURISH_MS = 1400;
 
@@ -107,15 +110,14 @@ onUnmounted(() => clearTimeout(timer));
     <g v-else-if="name === 'sidour'" class="book">
       <g class="ribbon-place"><path class="ribbon" d="M12 18.5v4" /></g>
       <path class="page-right" d="M12 3h7.5a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H12z" />
-      <path class="page-left tint" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
+      <path class="page-left tint" :d="LEFT_PAGE" />
       <path class="line" style="--wait: 700ms" pathLength="1" d="M18.4 7.6h-3.2" />
       <path class="line" style="--wait: 760ms" pathLength="1" d="M18.4 11.4h-3.2" />
       <path class="line" style="--wait: 840ms" pathLength="1" d="M8.8 7.6H5.6" />
       <path class="line" style="--wait: 900ms" pathLength="1" d="M8.8 11.4H5.6" />
       <!-- The leaves that follow the cover, from the right to the left. -->
-      <path class="leaf" style="--wait: 200ms" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
-      <path class="leaf" style="--wait: 350ms" d="M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z" />
-      <!-- The spine on the left: the cover turns around it. -->
+      <path class="leaf" style="--wait: 200ms" :d="LEFT_PAGE" />
+      <path class="leaf" style="--wait: 350ms" :d="LEFT_PAGE" />
       <g class="cover">
         <path
           class="cover-board"
@@ -304,6 +306,7 @@ onUnmounted(() => clearTimeout(timer));
 }
 .page-left,
 .page-right,
+.leaf,
 .cover {
   transform-origin: 12px 11px;
 }
@@ -318,7 +321,6 @@ onUnmounted(() => clearTimeout(timer));
 .leaf {
   fill: var(--color-surface);
   opacity: 0;
-  transform-origin: 12px 11px;
 }
 .cover-board {
   fill: color-mix(in srgb, currentColor 18%, var(--color-surface));

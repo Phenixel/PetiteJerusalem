@@ -232,9 +232,10 @@ describe("BottomTabBar", () => {
       ["/sidour", "/bibliotheque"].map((href) =>
         bar.link(href)!.classList.contains("tab-item-active"),
       );
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     const tap = async (href: string) => {
       (bar.link(href) as HTMLElement).click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await settle();
     };
 
     await tap("/bibliotheque");
@@ -243,14 +244,14 @@ describe("BottomTabBar", () => {
 
     // Refused: the tab of the page we are still on is lit again.
     allow(false);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle();
     expect(lit()).toEqual([true, false]);
 
     // Offline, the page's code cannot be fetched: same thing.
     await tap("/bibliotheque");
     expect(lit()).toEqual([false, true]);
     fail(new Error("Failed to fetch dynamically imported module"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle();
     expect(lit()).toEqual([true, false]);
   });
 
