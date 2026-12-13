@@ -10,6 +10,7 @@ import {
   placeLabel,
   translationLangs,
   translationLangsOfPath,
+  verseNumber,
 } from "../../services/textService";
 import type {
   RashiComment,
@@ -693,7 +694,7 @@ onUnmounted(() => {
                         v-if="showVerseNumbers || block.label"
                         class="text-xs align-super text-primary/60 select-none"
                       >
-                        {{ index + 1 }}&#8201;</span
+                        {{ verseNumber(section, block.offset + index, block.offset) }}&#8201;</span
                       >{{ line }}</span
                     >
                     <!-- Chnayim mikra : le verset se lit deux fois, on l'écrit deux fois -->

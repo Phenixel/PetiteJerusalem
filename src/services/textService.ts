@@ -1,3 +1,4 @@
+import { TORAH_VERSES_PER_CHAPTER } from "../content/torahChapters";
 import type { TextStudyJsonEntry } from "../models/models";
 import { formatNumberWithHebrew } from "./hebrewNumerals";
 import { fetchTextResponse } from "./offlineTextStore";
@@ -436,8 +437,63 @@ export interface TextSection {
    * (voir pageForm.ts) : seuls les fichiers de la Torah la portent.
    */
   scrollMarks?: ParashaMark[];
+  /**
+   * Parachiot: the chapter and verse of each line of `he` in its book
+   * (Exodus 10:1...), so that a verse keeps its own number rather than its
+   * rank in the aliyah. Absent where the file does not say where it starts.
+   */
+  verses?: VerseRef[];
   /** Tefila : les jours entre lesquels le texte change (voir TextDay). */
   days?: TextDay[];
+}
+
+/** A verse's place in its book: chapter and verse, both from 1. */
+export interface VerseRef {
+  chapter: number;
+  verse: number;
+}
+
+/**
+ * The number written before a line. A parasha gives its verse number, with
+ * the chapter where the reader needs it: at the top of an aliyah and on the
+ * first verse of a new chapter (`10:1`, `2`, `3`...). Other texts count the
+ * lines of their block from 1.
+ */
+export function verseNumber(section: TextSection, line: number, blockOffset: number): string {
+  const ref = section.verses?.[line];
+  if (!ref) return String(line - blockOffset + 1);
+  return line === blockOffset || ref.verse === 1
+    ? `${ref.chapter}:${ref.verse}`
+    : String(ref.verse);
+}
+
+/**
+ * The chapter and verse of each verse of a parasha, in order, from its range
+ * (`10:1-13:16`) and the length of the book's chapters. Null when the book
+ * or the range is unknown.
+ */
+export function torahVerseRefs(
+  book: string | undefined,
+  range: string | undefined,
+): VerseRef[] | null {
+  const lengths = book ? TORAH_VERSES_PER_CHAPTER[book] : undefined;
+  const match = range?.match(/^(\d+):(\d+)-(\d+):(\d+)$/);
+  if (!lengths || !match) return null;
+  const [c1, v1, c2, v2] = match.slice(1).map(Number) as [number, number, number, number];
+  if (v2 > (lengths[c2 - 1] ?? 0)) return null;
+  const refs: VerseRef[] = [];
+  let chapter = c1;
+  let verse = v1;
+  while (chapter < c2 || (chapter === c2 && verse <= v2)) {
+    const length = lengths[chapter - 1];
+    if (!length || verse > length) return null;
+    refs.push({ chapter, verse });
+    if (verse === length) {
+      chapter += 1;
+      verse = 1;
+    } else verse += 1;
+  }
+  return refs;
 }
 
 export interface TextContent {
@@ -491,6 +547,18 @@ export function placeLabel(
     : undefined;
   // Tefila : les blocs du fil principal n'ont pas de titre, rien à décrire.
   if (block?.label) parts.push(headingOf(block.heading, block.label));
+  // A parasha: the verse's own chapter and verse, not its rank in the aliyah.
+  const ref = section?.verses?.[line];
+  if (ref) {
+    parts.push(
+      headingOf(
+        { kind: "chapter", n: ref.chapter },
+        `Chapitre ${formatNumberWithHebrew(ref.chapter)}`,
+      ),
+    );
+    parts.push(verseN(ref.verse));
+    return parts.join(" · ");
+  }
   const verse = block ? line - block.offset + 1 : line + 1;
   parts.push(verseN(verse));
   return parts.join(" · ");
@@ -834,6 +902,7 @@ function loadTanakh(
     blockLabels?: string[];
     chapters?: string;
     fromBook?: string;
+    range?: string;
   },
   tr?: unknown[],
 ): TextContent {
@@ -855,6 +924,17 @@ function loadTanakh(
     let hasTargum = false;
     // Les marques de paracha, que cleanText retire du texte lu.
     const marks: ParashaMark[] = [];
+    // A parasha: the chapter and verse of each raw verse, walked alongside the
+    // file's verses; a mismatch anywhere drops them all rather than misnumber.
+    const allRefs = torahVerseRefs(data.fromBook, data.range);
+    const rawCount = heChapters.reduce<number>(
+      (sum, group) => sum + (Array.isArray(group) ? group.length : 1),
+      0,
+    );
+    const refs = allRefs?.length === rawCount ? allRefs : null;
+    const verseRefs: VerseRef[] = [];
+    let versesAligned = refs !== null;
+    let rawIndex = 0;
     let offset = 0;
     heChapters.forEach((group, i) => {
       const targumGroup = Array.isArray(data.targum?.[i]) ? (data.targum[i] as unknown[]) : null;
@@ -865,8 +945,10 @@ function loadTanakh(
         (group as unknown[]).forEach((verse, j) => {
           const heLine =
             typeof verse === "string" ? cleanHebrew(verse) : normalizeLines(verse).join(" ");
+          const ref = refs?.[rawIndex + j];
           if (!heLine) return;
           lines.push(heLine);
+          if (ref) verseRefs.push(ref);
           const trVerse = trGroup?.[j];
           trAll.push(
             typeof verse === "string"
@@ -891,7 +973,14 @@ function loadTanakh(
           // Même marche que normalizeLines : un verset brut par ligne gardée.
           marks.push(verses.length === lines.length ? parashaMark(String(verses[k])) : null);
         });
+        // Without the verse-by-verse walk, the numbers hold only if no
+        // verse of the group was dropped.
+        const groupSize = Array.isArray(group) ? group.length : 1;
+        if (refs && lines.length === groupSize) {
+          verseRefs.push(...refs.slice(rawIndex, rawIndex + groupSize));
+        } else versesAligned = false;
       }
+      rawIndex += Array.isArray(group) ? group.length : 1;
       if (lines.length === 0) return;
       const named = data.blockLabels?.[i];
       const block: TextBlock = {
@@ -909,6 +998,7 @@ function loadTanakh(
     if (hasTargum) section.targum = targumAll;
     if (tr) section.tr = trAll;
     if (data.fromBook && TORAH_BOOKS.has(data.fromBook)) section.scrollMarks = marks;
+    if (versesAligned && verseRefs.length === allLines.length) section.verses = verseRefs;
     return { title, type: "Tanakh", sections: [section] };
   }
 
