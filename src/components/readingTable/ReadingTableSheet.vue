@@ -359,12 +359,14 @@ const panelStyle = computed(() =>
    de ce qu'il porte, sans jamais dépasser les trois quarts de l'écran. */
 .table-sheet {
   position: fixed;
-  inset-inline: 0;
+  /* Between what the sides keep, and no wider than its own measure: the
+     automatic margins center it in that room. */
+  left: var(--edge-left);
+  right: var(--edge-right);
   bottom: 0;
   z-index: 56;
   display: flex;
   flex-direction: column;
-  width: 100%;
   max-width: 36rem;
   max-height: min(75vh, 40rem);
   margin-inline: auto;

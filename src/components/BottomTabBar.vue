@@ -16,8 +16,14 @@ import { useLocalePath } from "../composables/useLocalePath";
 import { isSectionPath } from "../content/seoLocales";
 import { SIDOUR_PATH, STUDY_PATH, isSidourPath, isStudyPath } from "../config/navSections";
 import { HUMP_HEIGHT, HUMP_WIDTH, humpPoints } from "../composables/tabBarHump";
+import { useSideRail } from "../composables/useSideRail";
 
 const { t } = useI18n();
+
+// On a foldable iPhone the system keeps a column along one side of the
+// screen, and the tabs stand in it instead of lying at the bottom (see
+// useSideRail, and the rail's styles further down).
+const { sideRail } = useSideRail();
 
 /** The bump of the bar over the round button: its fill, and its edge. */
 const hump = (() => {
@@ -191,19 +197,28 @@ function toggleZmanim(event: MouseEvent) {
 }
 </script>
 
-<!-- Barre de navigation basse de l'app native (remplace le menu hamburger du
-     site). Fixée au-dessus de la barre de gestes Android (safe-area).
-     Au centre, un bouton rond en accès rapide aux horaires du jour : c'est ce
-     qu'on vient vérifier le plus souvent, et toujours en vitesse. -->
+<!-- The navigation bar of the native app (it replaces the site's hamburger
+     menu). Pinned at the bottom, above the gesture area (safe area), or
+     standing in the side rail where the system keeps one (a foldable
+     iPhone): same tabs, same order, read from top to bottom.
+     In the middle, a round button for the times of the day: it is what
+     people come to check most often, and always in a hurry. -->
 <template>
   <nav
-    class="fixed bottom-0 inset-x-0 z-50 bg-surface border-t border-black/5 dark:border-white/10 pb-[var(--safe-bottom)]"
+    class="fixed z-50 bg-surface border-black/5 dark:border-white/10 pb-[var(--safe-bottom)]"
+    :class="
+      sideRail
+        ? ['tab-rail inset-y-0', sideRail === 'left' ? 'left-0 border-r' : 'right-0 border-l']
+        : 'bottom-0 edge-x border-t'
+    "
+    :data-rail="sideRail ?? undefined"
     :aria-label="t('navbar.mainMenu')"
   >
     <!-- The white of the bar rises over the round button rather than the
          button sticking out of it; the reading progress line rides over the
          same bump (tabBarHump). -->
     <svg
+      v-if="!sideRail"
       class="tab-hump"
       :width="HUMP_WIDTH"
       :height="HUMP_HEIGHT + 3"
@@ -213,14 +228,21 @@ function toggleZmanim(event: MouseEvent) {
       <path :d="hump.fill" class="fill-surface" />
       <path :d="hump.edge" class="tab-hump-edge stroke-black/5 dark:stroke-white/10" />
     </svg>
-    <div class="relative flex items-stretch h-14">
+    <div class="tab-list relative flex items-stretch" :class="{ 'h-14': !sideRail }">
       <template v-for="(tab, index) in tabs" :key="tab.to">
-        <!-- Place réservée au bouton rond, à mi-parcours des onglets -->
-        <span v-if="index === tabs.length / 2" class="w-16 shrink-0" aria-hidden="true"></span>
+        <!-- The room kept for the round button, halfway through the tabs -->
+        <span
+          v-if="!sideRail && index === tabs.length / 2"
+          class="w-16 shrink-0"
+          aria-hidden="true"
+        ></span>
         <RouterLink
           :to="tab.to"
           class="tab-item"
-          :class="tab.isActive(route.path) ? 'tab-item-active' : ''"
+          :class="[
+            tab.isActive(route.path) ? 'tab-item-active' : '',
+            index >= tabs.length / 2 ? 'tab-item-after' : '',
+          ]"
           :aria-current="tab.isActive(route.path) ? 'page' : undefined"
           exact-active-class="tab-item-noop"
           active-class="tab-item-noop"
@@ -240,7 +262,7 @@ function toggleZmanim(event: MouseEvent) {
               {{ supportUnread > 9 ? "9+" : supportUnread }}
             </span>
           </span>
-          <span class="text-[11px] font-medium leading-none">{{ t(tab.labelKey) }}</span>
+          <span class="tab-label text-[11px] font-medium leading-none">{{ t(tab.labelKey) }}</span>
         </RouterLink>
       </template>
 
@@ -354,6 +376,67 @@ function toggleZmanim(event: MouseEvent) {
     0 6px 18px color-mix(in srgb, var(--color-primary) 45%, transparent),
     0 0 0 3px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
+/* The side rail: the bar stands in the column the system keeps along one
+   side of a foldable iPhone, as wide as that column (`--edge-*`, main.css).
+   The system's own items (camera, clock, status icons) hold the top of the
+   column, so the tabs gather in what is left under them, the round button
+   in their middle as it is at the bottom. The system gives the width of its
+   column, not the height of what it puts there: the clearance is ours,
+   measured on the tallest case (the closed phone, camera included). */
+.tab-rail {
+  width: var(--edge-right);
+}
+.tab-rail[data-rail="left"] {
+  width: var(--edge-left);
+}
+.tab-rail .tab-list {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.625rem;
+  height: 100%;
+  padding-top: 9.5rem;
+}
+.tab-rail .tab-item {
+  flex: 0 0 3.625rem;
+}
+.tab-rail .tab-item-after {
+  order: 2;
+}
+.tab-rail .zmanim-fab {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  order: 1;
+  flex: none;
+  align-self: center;
+  margin-block: 0.125rem;
+  transform: none;
+}
+.tab-rail .zmanim-fab:active {
+  transform: scale(0.92);
+}
+/* A low screen (the closed phone held on its side): no room for the names,
+   and the tabs gather in the middle of the column. The camera sits at one
+   end of it, the top or the bottom depending on which way the phone was
+   turned, and nothing says which: the middle is clear of both. The icons
+   keep a 44 px target. */
+@media (max-height: 520px) {
+  .tab-rail .tab-list {
+    gap: 0.125rem;
+    padding-top: 0;
+  }
+  .tab-rail .tab-item {
+    flex-basis: 2.75rem;
+  }
+  .tab-rail .tab-label {
+    display: none;
+  }
+  .tab-rail .zmanim-fab {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
 /* Le temps d'une fête, le rond s'efface derrière la forme de l'objet
    (HolidayFabShape), qui porte l'ombre à sa place ; l'état ouvert se lit
    alors par un halo autour de la forme, l'anneau du rond n'ayant plus de

@@ -369,7 +369,7 @@ onBeforeUnmount(() => {
    toute la hauteur (la page se range à sa gauche, voir TextReadingPage), de
    la largeur `--study-width` (main.css). */
 .commentary-panel.sheet-docked {
-  inset: calc(var(--safe-top, 0px) + var(--navbar-height, 4rem)) 0 0 auto;
+  inset: calc(var(--safe-top, 0px) + var(--navbar-height, 4rem)) var(--edge-right) 0 auto;
   z-index: 46;
   width: var(--study-width);
   max-height: none;
@@ -377,11 +377,18 @@ onBeforeUnmount(() => {
   animation: none;
 }
 
-/* Dans l'app, sur une tablette : la colonne s'arrête au-dessus de la barre
-   d'onglets (3,5 rem, plus la zone des gestes). */
+/* In the app, on a tablet: the column stops above the tab bar (its height,
+   plus the gesture area). */
 :global(.native-app .commentary-panel.sheet-docked) {
-  bottom: calc(3.5rem + var(--safe-bottom, 0px));
+  bottom: calc(var(--tab-bar-height) + var(--safe-bottom, 0px));
   border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+}
+/* With the side rail (a foldable iPhone), no bar under the column: it goes
+   down to the edge of the screen, next to the rail. */
+:global(.native-app[data-side-rail] .commentary-panel.sheet-docked) {
+  bottom: 0;
+  max-height: none;
+  border-radius: var(--radius-xl) 0 0 0;
 }
 
 /* Le bord gauche de la colonne, qu'on tire pour la régler : une bande de

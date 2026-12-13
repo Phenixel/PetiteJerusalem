@@ -213,7 +213,7 @@ const ghostStyle = computed(() => {
   <Transition :name="flight ? '' : 'table-bar'">
     <div
       v-if="texts.length"
-      class="pointer-events-none fixed inset-x-0 z-40 px-2"
+      class="pointer-events-none fixed edge-x z-40 px-2"
       :class="{ invisible: sheetMounted, 'md:mb-3': aboveWidePlayer }"
       :style="{ bottom }"
     >

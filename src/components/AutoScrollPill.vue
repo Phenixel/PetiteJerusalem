@@ -117,7 +117,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
     <!-- Touching the pill does not close the passage's sheet it sits on. -->
     <div
       v-if="isAutoScrolling"
-      class="fixed left-1/2 z-50 -translate-x-1/2"
+      class="fixed left-[calc(var(--edge-left)+(100%-var(--edge-left)-var(--edge-right))/2)] z-50 -translate-x-1/2"
       :style="{ bottom }"
       role="status"
       data-keep-passage

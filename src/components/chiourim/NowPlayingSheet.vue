@@ -316,7 +316,7 @@ const shareUrl = computed(() =>
 <template>
   <div
     ref="root"
-    class="player-sheet fixed inset-0 z-[58] overflow-y-auto overscroll-contain"
+    class="player-sheet fixed inset-0 edge-pad z-[58] overflow-y-auto overscroll-contain"
     :class="{ 'pointer-events-none': closing }"
     :style="{ backgroundColor: tone, color: COVER_INK }"
     role="dialog"

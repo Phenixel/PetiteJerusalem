@@ -25,7 +25,7 @@ defineEmits<{
 <template>
   <div
     v-if="count > 0"
-    class="fixed left-0 right-0 p-4 z-50 animate-[fadeIn_0.3s_ease]"
+    class="fixed edge-x p-4 z-50 animate-[fadeIn_0.3s_ease]"
     :style="{ bottom: bottomOffset }"
   >
     <div
