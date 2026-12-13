@@ -834,7 +834,10 @@ function buildLegal(path: string, s: LegalStrings): LandingLocaleContent {
 // reached through PostHog's managed proxy on e.petite-jerusalem.fr (Cloudflare,
 // see POSTHOG_HOST); no ad tracker anywhere. Since 4.0.0 every reminder is a
 // local notification: no version sends a position anymore, and what older ones
-// left in userPreferences is erased by parcoursReminderService.
+// left in userPreferences is erased by parcoursReminderService. PostHog still
+// infers an approximate city from the connection (GeoIP), and discards the IP.
+// The store forms and the iOS privacy manifest (scripts/setup-ios.mjs) declare
+// the same list: see "App privacy" in docs/ios-release-plan.md.
 
 const PRIVACY_FR: LegalStrings = {
   lang: "fr-FR",
@@ -860,6 +863,7 @@ const PRIVACY_FR: LegalStrings = {
         <li><strong>Si vous créez un compte</strong> : adresse email et nom affiché, fournis par vous ou par Google/Apple lors de la connexion.</li>
         <li><strong>Préférences et progression</strong> : thème, polices choisies, liste et progression de vos lectures quotidiennes.</li>
         <li><strong>Notifications</strong> : si vous les acceptez, un identifiant technique (jeton) de votre appareil, pour les informations de l'équipe et les réponses à vos messages. Les rappels (lecture, horaires, Chabbat) sont programmés sur votre téléphone, sans passer par un serveur. Avant la version 4.0 de l'application, le rappel de lecture était envoyé par notre serveur : il enregistrait les heures choisies, la langue et, pour le rappel d'avant-chkia, votre position arrondie au dixième de degré (environ 11 km) et votre fuseau horaire. Cette position est effacée du serveur quand le rappel passe sur votre téléphone, à l'ouverture d'une version récente.</li>
+        <li><strong>Messages à l'équipe</strong> : ce que vous nous écrivez depuis le site ou l'application, la page et la version d'où vous écrivez et, si vous le laissez, un email ou un numéro de téléphone pour vous répondre.</li>
         <li><strong>Partage de lecture</strong> : si vous créez ou rejoignez une session partagée (Talmud, Tehilim…), le nom que vous indiquez (et votre email si vous participez sans créer de compte) est visible par toute personne disposant du lien de la session.</li>
         <li><strong>Horaires (zmanim)</strong> : si vous demandez les horaires de votre position, vos coordonnées sont enregistrées dans le stockage local de votre appareil pour le calcul, qui se fait entièrement hors ligne. Elles ne sont envoyées nulle part ; choisir une ville dans la liste les remplace.</li>
       </ul>
@@ -867,7 +871,7 @@ const PRIVACY_FR: LegalStrings = {
     },
     {
       heading: "Mesure d'audience et cookies",
-      html: `<p>Avec votre accord (bannière affichée à la première visite), nous utilisons PostHog pour comprendre comment l'application est utilisée et corriger ses bugs : pages vues, interactions, erreurs techniques, et enregistrements de session dans lesquels tout ce que vous tapez est masqué. Ces données passent par une adresse de notre domaine (e.petite-jerusalem.fr), que Cloudflare relaie vers PostHog, et sont hébergées dans l'Union européenne.</p>
+      html: `<p>Avec votre accord (bannière affichée à la première visite), nous utilisons PostHog pour comprendre comment l'application est utilisée et corriger ses bugs : pages vues, interactions, erreurs techniques, et enregistrements de session dans lesquels tout ce que vous tapez est masqué. Ces données passent par une adresse de notre domaine (e.petite-jerusalem.fr), que Cloudflare relaie vers PostHog, et sont hébergées dans l'Union européenne. PostHog déduit de votre connexion une ville approximative, sans conserver l'adresse IP. Si vous êtes connecté à votre compte, ces données y sont rattachées.</p>
       <p>Tant que vous n'avez pas accepté, aucun cookie ni traceur de mesure d'audience n'est déposé. Vous pouvez retirer ou donner votre accord à tout moment via le lien « Gérer les cookies » en bas de page (ou, dans l'application, depuis l'onglet Profil, qui s'appelle Réglages sans compte).</p>`,
     },
     {
@@ -937,6 +941,7 @@ const PRIVACY_EN: LegalStrings = {
         <li><strong>If you create an account</strong>: your email address and display name, provided by you or by Google/Apple when you sign in.</li>
         <li><strong>Preferences and progress</strong>: theme, chosen fonts, your daily reading list and progress.</li>
         <li><strong>Notifications</strong>: if you accept them, a technical device token, for the team's announcements and the replies to your messages. Reminders (reading, zmanim, Shabbat) are scheduled on your phone, without going through a server. Before version 4.0 of the app, the reading reminder was sent by our server: it stored the times you chose, the language and, for the before-shkia reminder, your location rounded to a tenth of a degree (about 11 km) and your time zone. That location is erased from the server when the reminder moves to your phone, as you open a recent version.</li>
+        <li><strong>Messages to the team</strong>: what you write to us from the site or the app, the page and version you write from and, if you leave one, an email or a phone number to reply to you.</li>
         <li><strong>Shared reading</strong>: if you create or join a shared session (Talmud, Tehilim…), the name you provide (and your email if you take part without an account) is visible to anyone with the session link.</li>
         <li><strong>Zmanim</strong>: if you ask for the times of your location, your coordinates are saved in your device's local storage for the computation, which happens entirely offline. They are never sent anywhere; picking a city from the list replaces them.</li>
       </ul>
@@ -944,7 +949,7 @@ const PRIVACY_EN: LegalStrings = {
     },
     {
       heading: "Analytics and cookies",
-      html: `<p>With your consent (a banner is shown on your first visit), we use PostHog to understand how the app is used and fix its bugs: page views, interactions, technical errors, and session recordings in which everything you type is masked. This data goes through an address of our own domain (e.petite-jerusalem.fr), which Cloudflare relays to PostHog, and is hosted in the European Union.</p>
+      html: `<p>With your consent (a banner is shown on your first visit), we use PostHog to understand how the app is used and fix its bugs: page views, interactions, technical errors, and session recordings in which everything you type is masked. This data goes through an address of our own domain (e.petite-jerusalem.fr), which Cloudflare relays to PostHog, and is hosted in the European Union. PostHog infers an approximate city from your connection, without keeping the IP address. If you are signed in, this data is tied to your account.</p>
       <p>Until you accept, no analytics cookie or tracker is set. You can withdraw or give your consent at any time via the "Manage cookies" link at the bottom of the page (or, in the app, from the Profile tab, called Settings without an account).</p>`,
     },
     {
@@ -1013,6 +1018,7 @@ const PRIVACY_HE: LegalStrings = {
         <li><strong>אם אתם יוצרים חשבון</strong>: כתובת האימייל והשם המוצג שלכם, שסופקו על ידכם או על ידי Google/Apple בעת ההתחברות.</li>
         <li><strong>העדפות והתקדמות</strong>: ערכת נושא, גופנים שנבחרו, רשימת הקריאה היומית וההתקדמות בה.</li>
         <li><strong>התראות</strong>: אם תאשרו אותן, אסימון מכשיר טכני, עבור עדכוני הצוות והתשובות להודעות שלכם. התזכורות (קריאה, זמני היום, שבת) נקבעות בטלפון שלכם, בלי לעבור דרך שרת. לפני גרסה 4.0 של האפליקציה נשלחה תזכורת הקריאה מהשרת שלנו: הוא שמר את השעות שבחרתם, את השפה, ובתזכורת טרום-השקיעה גם את מיקומכם מעוגל לעשירית מעלה (כ-11 ק״מ) ואת אזור הזמן שלכם. מיקום זה נמחק מהשרת כשהתזכורת עוברת לטלפון שלכם, בפתיחת גרסה עדכנית.</li>
+        <li><strong>הודעות לצוות</strong>: מה שתכתבו לנו מהאתר או מהאפליקציה, העמוד והגרסה שמהם כתבתם, וגם כתובת אימייל או מספר טלפון לצורך מענה, אם תשאירו אותם.</li>
         <li><strong>שיתוף קריאה</strong>: אם תיצרו או תצטרפו לפגישת קריאה משותפת (תלמוד, תהילים...), השם שתמסרו (והאימייל שלכם אם אתם משתתפים ללא חשבון) גלוי לכל מי שיש לו את קישור הפגישה.</li>
         <li><strong>זמני היום</strong>: אם תבקשו את הזמנים למיקומכם, הקואורדינטות נשמרות באחסון המקומי של המכשיר לצורך החישוב, המתבצע כולו ללא חיבור לאינטרנט. הן אינן נשלחות לשום מקום; בחירת עיר מהרשימה מחליפה אותן.</li>
       </ul>
@@ -1020,7 +1026,7 @@ const PRIVACY_HE: LegalStrings = {
     },
     {
       heading: "מדידת שימוש ועוגיות",
-      html: `<p>בהסכמתכם (באנר המוצג בביקור הראשון), אנו משתמשים ב-PostHog כדי להבין כיצד נעשה שימוש באפליקציה ולתקן תקלות: צפיות בעמודים, אינטראקציות, שגיאות טכניות והקלטות שימוש שבהן כל מה שאתם מקלידים מוסתר. נתונים אלה עוברים דרך כתובת בדומיין שלנו (e.petite-jerusalem.fr), ש-Cloudflare מעבירה אל PostHog, ומאוחסנים באיחוד האירופי.</p>
+      html: `<p>בהסכמתכם (באנר המוצג בביקור הראשון), אנו משתמשים ב-PostHog כדי להבין כיצד נעשה שימוש באפליקציה ולתקן תקלות: צפיות בעמודים, אינטראקציות, שגיאות טכניות והקלטות שימוש שבהן כל מה שאתם מקלידים מוסתר. נתונים אלה עוברים דרך כתובת בדומיין שלנו (e.petite-jerusalem.fr), ש-Cloudflare מעבירה אל PostHog, ומאוחסנים באיחוד האירופי. PostHog מסיקה מהחיבור שלכם עיר משוערת, בלי לשמור את כתובת ה-IP. אם אתם מחוברים לחשבון, נתונים אלה משויכים אליו.</p>
       <p>כל עוד לא אישרתם, לא מוצבת אף עוגיית מדידה. תוכלו לתת או לבטל את הסכמתכם בכל עת דרך הקישור «ניהול עוגיות» בתחתית העמוד (או באפליקציה, בלשונית הפרופיל, שנקראת הגדרות ללא חשבון).</p>`,
     },
     {

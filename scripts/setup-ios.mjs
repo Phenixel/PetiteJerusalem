@@ -366,23 +366,25 @@ if (existsSync(entitlementsPath)) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. PrivacyInfo.xcprivacy, manifeste de confidentialité
+// 4. PrivacyInfo.xcprivacy, privacy manifest
 // ---------------------------------------------------------------------------
-// Obligatoire depuis mai 2024. Les « required reason APIs » utilisées ici
-// viennent des plugins Capacitor : UserDefaults (@capacitor/preferences,
-// index des textes hors ligne) et horodatage de fichiers
-// (@capacitor/filesystem, textes téléchargés).
-// Les données déclarées correspondent à ce que l'app envoie réellement :
-// compte Firebase (e-mail, nom, identifiant), analytics PostHog, et la
-// position **arrondie** transmise pour le rappel avant la chkia.
+// Required since May 2024. The "required reason APIs" used here come from the
+// Capacitor plugins: UserDefaults (@capacitor/preferences, index of the offline
+// texts) and file timestamps (@capacitor/filesystem, downloaded texts).
+// The declared data is what the app really sends: the Firebase account (email,
+// name, identifier), the messages written to the team, and the PostHog
+// analytics, tied to the account once signed in. The device's position never
+// leaves the phone since 4.0.0; CoarseLocation is the approximate city PostHog
+// infers from the connection. Keep this list in step with the App Store and
+// Google Play forms (docs/ios-release-plan.md) and the privacy policy.
 const privacyPath = join(appDir, "PrivacyInfo.xcprivacy");
 if (!existsSync(privacyPath)) {
-  const collected = (type, purposes, linked = true) =>
+  const collected = (type, purposes) =>
     `\t\t<dict>
 \t\t\t<key>NSPrivacyCollectedDataType</key>
 \t\t\t<string>NSPrivacyCollectedDataType${type}</string>
 \t\t\t<key>NSPrivacyCollectedDataTypeLinked</key>
-\t\t\t<${linked}/>
+\t\t\t<true/>
 \t\t\t<key>NSPrivacyCollectedDataTypeTracking</key>
 \t\t\t<false/>
 \t\t\t<key>NSPrivacyCollectedDataTypePurposes</key>
@@ -403,12 +405,13 @@ ${purposes.map((p) => `\t\t\t\t<string>NSPrivacyCollectedDataTypePurpose${p}</st
 \t<array/>
 \t<key>NSPrivacyCollectedDataTypes</key>
 \t<array>
-${collected("EmailAddress", ["AppFunctionality"])}
-${collected("Name", ["AppFunctionality"])}
+${collected("EmailAddress", ["AppFunctionality", "Analytics"])}
+${collected("Name", ["AppFunctionality", "Analytics"])}
 ${collected("UserID", ["AppFunctionality", "Analytics"])}
-${collected("CoarseLocation", ["AppFunctionality"])}
-${collected("ProductInteraction", ["Analytics"])}
-${collected("CrashData", ["AppFunctionality"], false)}
+${collected("CustomerSupport", ["AppFunctionality"])}
+${collected("CoarseLocation", ["Analytics"])}
+${collected("ProductInteraction", ["AppFunctionality", "Analytics"])}
+${collected("CrashData", ["AppFunctionality"])}
 \t</array>
 \t<key>NSPrivacyAccessedAPITypes</key>
 \t<array>
