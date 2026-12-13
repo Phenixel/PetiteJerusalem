@@ -446,14 +446,22 @@ body {
   --rail-right: max(var(--safe-right), 4.5rem);
 }
 /* The study desk (useStudyDesk, docs/design.md "The study desk"): its volet
-   takes the rest of one half of the screen, up to the middle, which is the
-   fold of a foldable. The whole half is then kept from the page, so that the
-   text, and everything pinned around it, stands in the other one. */
+   stands against the rail and goes up to the middle of the screen, which is
+   the fold of a foldable, or to where its edge was pulled (useDeskWidth). It
+   leaves at least 22rem to the text. Rail and volet are kept from the page,
+   so that the text, and everything pinned around it, stands next to them. */
+:root.native-app[data-study-volet] {
+  --desk-width: clamp(
+    22rem,
+    var(--desk-width-chosen, calc(50vw - var(--rail-left) - var(--rail-right))),
+    calc(100vw - var(--rail-left) - var(--rail-right) - 22rem)
+  );
+}
 :root.native-app[data-study-volet="left"] {
-  --edge-left: 50vw;
+  --edge-left: calc(var(--rail-left) + var(--desk-width));
 }
 :root.native-app[data-study-volet="right"] {
-  --edge-right: 50vw;
+  --edge-right: calc(var(--rail-right) + var(--desk-width));
 }
 
 /* Safe-areas : env() est fourni par les WebViews récentes (viewport-fit=cover),
@@ -490,10 +498,9 @@ body {
   --study-width: clamp(17rem, calc(100vw - 52rem), 32rem);
 }
 
-/* On tire le bord de la colonne des commentaires (CommentaryPanel.vue) : la
-   flèche de redimensionnement partout, et pas de texte sélectionné au
-   passage du doigt. Une largeur choisie s'écrit sur la racine, en pixels,
-   par-dessus `--study-width` (useStudyWidth). */
+/* The edge of a panel next to the text is being pulled (PanelResizer.vue):
+   the resize arrow everywhere, and no text selected under the finger. A
+   chosen width is written on the root, in pixels (useStudyWidth). */
 .study-resizing {
   cursor: col-resize;
   user-select: none;
@@ -567,16 +574,17 @@ button,
 /* The sides of the screen, for what is pinned to them. `edge-x` stops a bar
    or a sheet at what each side keeps (the side rail, where there is one);
    `edge-pad` is for a veil or a full screen page, whose background goes on
-   to the glass while its content stops there: transparent borders, so that
-   the element's own padding is left alone. Both are nothing on the site,
-   where the two measures are zero. */
+   to the glass while its content stops at the side rail: transparent borders,
+   so that the element's own padding is left alone. It covers the volet of the
+   study desk, which is part of the page under it. Both are nothing on the
+   site, where the measures are zero. */
 @utility edge-x {
   left: var(--edge-left);
   right: var(--edge-right);
 }
 @utility edge-pad {
-  border-left: var(--edge-left) solid transparent;
-  border-right: var(--edge-right) solid transparent;
+  border-left: var(--rail-left) solid transparent;
+  border-right: var(--rail-right) solid transparent;
 }
 
 @layer components {
@@ -875,8 +883,8 @@ button,
     inset-inline: 0;
     /* The veil goes on to the glass, the frame stops at what the sides keep
        (`edge-pad`, above). */
-    border-left: var(--edge-left) solid transparent;
-    border-right: var(--edge-right) solid transparent;
+    border-left: var(--rail-left) solid transparent;
+    border-right: var(--rail-right) solid transparent;
     /* La fenêtre modale se pose sur ce qui est VISIBLE, et non sur la page :
        un clavier logiciel ne rétrécit pas la fenêtre, il la couvre par le bas
        (voir composables/useModalKeyboard.ts, qui pose les deux mesures). Sans
@@ -963,8 +971,8 @@ button,
   .sheet-overlay {
     position: fixed;
     inset-inline: 0;
-    border-left: var(--edge-left) solid transparent;
-    border-right: var(--edge-right) solid transparent;
+    border-left: var(--rail-left) solid transparent;
+    border-right: var(--rail-right) solid transparent;
     top: var(--modal-viewport-top, 0px);
     height: var(--modal-viewport-height, 100%);
     z-index: 60;

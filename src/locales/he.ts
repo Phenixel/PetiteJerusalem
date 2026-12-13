@@ -1640,6 +1640,7 @@ const he: LocaleMessages = {
     psalms: "מזמורים",
     contents: "תוכן",
     table: "השולחן",
+    resize: "רוחב הלוח",
     fold: "קיפול הלוח",
     unfold: "פתיחת הלוח",
     reading: "בקריאה",

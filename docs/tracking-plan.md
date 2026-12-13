@@ -851,10 +851,12 @@ On a large screen held in landscape, in the app (see `docs/design.md`, « The
 study desk »). They tell which tab earns its place, and whether the volet is
 kept open.
 
-| Event                   | Property | Values                                                   |
-| ----------------------- | -------- | -------------------------------------------------------- |
-| `study_desk_tab_opened` | `tab`    | `chapters`, `comments`, `table`: the tab opened by hand  |
-| `study_volet_toggled`   | `open`   | the volet brought back (`true`) or folded away (`false`) |
+| Event                   | Property         | Values                                                                       |
+| ----------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| `study_desk_tab_opened` | `tab`            | `chapters`, `comments`, `table`: the tab opened by hand                      |
+| `study_volet_toggled`   | `open`           | the volet brought back (`true`) or folded away (`false`)                     |
+| `study_volet_resized`   | `width`          | the width its edge was pulled to, in pixels; `null` when two taps restore it |
+| `study_volet_resized`   | `viewport_width` | the window width, in pixels                                                  |
 
 ### Search
 

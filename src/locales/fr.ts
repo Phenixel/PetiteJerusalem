@@ -1728,6 +1728,7 @@ const fr = {
     psalms: "Psaumes",
     contents: "Sommaire",
     table: "Table",
+    resize: "Largeur du volet",
     fold: "Replier le volet",
     unfold: "Ouvrir le volet",
     reading: "En lecture",

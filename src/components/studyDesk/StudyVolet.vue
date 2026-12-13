@@ -3,12 +3,15 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../icons/AppIcon.vue";
 import SegmentedControl, { type SegmentOption } from "../SegmentedControl.vue";
+import PanelResizer from "../PanelResizer.vue";
+import { DESK_MIN } from "../../composables/useStudyWidth";
 import type { DeskTab } from "../../composables/useStudyDesk";
+import type { SideRail } from "../../composables/useSideRail";
 
 /**
  * The volet of the study desk (useStudyDesk, docs/design.md "The study
- * desk"): one half of a large screen in landscape, up to the fold, next to
- * the text being read. Its head holds the only "back" of the screen, which
+ * desk"): against the tabs, on a large screen in landscape, up to the fold
+ * or to where its edge was pulled, next to the text being read. Its head holds the only "back" of the screen, which
  * leads to the shelf of the book, and the button that folds it away. Under
  * it, the tabs: the chapters, the commentaries, the table; one at a time,
  * the page filling the one shown.
@@ -21,6 +24,8 @@ const props = defineProps<{
   back: string;
   tabs: SegmentOption[];
   tab: DeskTab;
+  /** The side of the screen it stands on, the tabs' one. */
+  side: SideRail;
   /** The number of books set aside. */
   onTable: number;
 }>();
@@ -29,6 +34,10 @@ const emit = defineEmits<{
   (e: "back"): void;
   (e: "fold"): void;
   (e: "update:tab", tab: DeskTab): void;
+  /** Its edge is pulled: the width wanted, then the gesture over, or undone. */
+  (e: "resize", width: number): void;
+  (e: "resized"): void;
+  (e: "reset-width"): void;
 }>();
 
 const { t } = useI18n();
@@ -44,7 +53,21 @@ const options = computed(() =>
 
 <template>
   <Teleport to="body">
-    <aside class="study-volet" data-own-gestures :aria-label="t('studyDesk.title')">
+    <aside
+      class="study-volet"
+      :class="side === 'left' ? 'is-left' : 'is-right'"
+      data-own-gestures
+      :aria-label="t('studyDesk.title')"
+    >
+      <PanelResizer
+        :edge="side === 'left' ? 'right' : 'left'"
+        :min="DESK_MIN"
+        :label="t('studyDesk.resize')"
+        :hint="t('textReading.commentaries.resizeHint')"
+        @preview="emit('resize', $event)"
+        @commit="emit('resized')"
+        @reset="emit('reset-width')"
+      />
       <header class="study-volet-head">
         <button type="button" class="back-link min-w-0" @click="emit('back')">
           <AppIcon name="chevron-left" :size="14" />
@@ -57,7 +80,7 @@ const options = computed(() =>
           :title="t('studyDesk.fold')"
           @click="emit('fold')"
         >
-          <AppIcon name="panel-close" :size="20" class="rtl:-scale-x-100" />
+          <AppIcon name="panel-close" :size="20" :class="{ '-scale-x-100': side === 'right' }" />
         </button>
       </header>
       <div class="px-4 pb-3">
@@ -84,26 +107,31 @@ const options = computed(() =>
 </template>
 
 <style scoped>
-/* From the tabs' rail to the middle of the screen, over its whole height. A
-   surface, where the text keeps the page's background: a fine rule at the
-   fold, no shadow, the two lie flat next to each other. */
+/* Against the tabs' rail, over the whole height of the screen. A surface,
+   where the text keeps the page's background: a fine rule on the edge, no
+   shadow, the two lie flat next to each other. Its side is the rail's, not
+   the one where a line starts: both are on the right of an open iPhone Duo,
+   in French too. */
 .study-volet {
   position: fixed;
   top: 0;
   bottom: 0;
-  inset-inline-start: var(--rail-left);
   z-index: 40;
   display: flex;
-  width: calc(50vw - var(--rail-left));
+  width: var(--desk-width);
   flex-direction: column;
   padding-top: var(--safe-top);
-  border-inline-end: 1px solid var(--color-line);
+  border: 0 solid var(--color-line);
   background-color: var(--color-surface);
   color: var(--color-text-primary);
 }
-[dir="rtl"] .study-volet {
-  inset-inline-start: var(--rail-right);
-  width: calc(50vw - var(--rail-right));
+.study-volet.is-left {
+  left: var(--rail-left);
+  border-right-width: 1px;
+}
+.study-volet.is-right {
+  right: var(--rail-right);
+  border-left-width: 1px;
 }
 
 .study-volet-head {
@@ -115,6 +143,12 @@ const options = computed(() =>
 }
 [dir="rtl"] .study-volet-head {
   padding: 0.75rem 1.25rem 0.5rem 0.75rem;
+}
+
+/* Each tab as wide as its name asks, not a third of the volet: pulled to its
+   narrowest, "Commentaires" still holds on its line next to "Table". */
+.study-volet :deep(.segmented-control.is-block .segmented-option) {
+  flex: 1 1 auto;
 }
 
 .study-volet-count {

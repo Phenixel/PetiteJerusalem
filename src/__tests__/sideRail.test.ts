@@ -242,8 +242,26 @@ describe("the measures everything else reads", () => {
     expect(css).toMatch(
       /--edge-left:\s*var\(--rail-left\);\s*--edge-right:\s*var\(--rail-right\);/,
     );
-    expect(css).toMatch(/\[data-study-volet="left"\]\s*\{\s*--edge-left:\s*50vw;\s*\}/);
-    expect(css).toMatch(/\[data-study-volet="right"\]\s*\{\s*--edge-right:\s*50vw;\s*\}/);
+    expect(css).toMatch(
+      /\[data-study-volet="left"\]\s*\{\s*--edge-left:\s*calc\(var\(--rail-left\) \+ var\(--desk-width\)\);\s*\}/,
+    );
+    expect(css).toMatch(
+      /\[data-study-volet="right"\]\s*\{\s*--edge-right:\s*calc\(var\(--rail-right\) \+ var\(--desk-width\)\);\s*\}/,
+    );
+  });
+
+  it("lets what covers the page cover the study volet too, clear of the rail alone", () => {
+    expect(css).toMatch(/@utility edge-pad\s*\{\s*border-left:\s*var\(--rail-left\)/);
+    for (const name of ["modal", "sheet"]) {
+      const overlay = css.slice(css.indexOf(`.${name}-overlay {`));
+      expect(overlay.slice(0, overlay.indexOf("}"))).toContain("border-left: var(--rail-left)");
+    }
+    expect(read("src/components/PageSheet.vue")).not.toContain("--edge-");
+    // The round buttons of the reader stay under it: pinned to the text, they
+    // would otherwise lie in the middle of the window.
+    for (const name of ["ReadingMenu", "AutoScrollPill", "ScrollToTop"]) {
+      expect(read(`src/components/${name}.vue`)).toContain("z-[46]");
+    }
   });
 
   it("no file adds the bar's height as a number to the gesture area", () => {

@@ -663,7 +663,7 @@ onUnmounted(() => {
   >
     <div
       v-show="(!atBottom || open) && !concealed && !passageSheetOpen && !readingScrubbing"
-      class="fixed right-[calc(var(--edge-right)+1.5rem)] z-50"
+      class="fixed right-[calc(var(--edge-right)+1.5rem)] z-[46]"
       :style="{ '--menu-bottom': `${bottomRem}rem`, bottom: `${bottomRem}rem` }"
     >
       <!-- Le panneau surgit au-dessus des boutons ronds, ancré sur eux : il

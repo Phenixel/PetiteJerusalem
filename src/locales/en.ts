@@ -1677,6 +1677,7 @@ const en: LocaleMessages = {
     psalms: "Psalms",
     contents: "Contents",
     table: "Table",
+    resize: "Panel width",
     fold: "Fold the panel away",
     unfold: "Open the panel",
     reading: "Reading",

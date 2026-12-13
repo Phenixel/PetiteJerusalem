@@ -10,15 +10,17 @@ import { createApp, h, nextTick, type App, type Component } from "vue";
 import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
-const { capture, large } = vi.hoisted(() => ({
+const { capture, large, rail } = vi.hoisted(() => ({
   capture: vi.fn(),
   large: { value: null as unknown as { value: boolean } },
+  rail: { value: null as unknown as { value: "left" | "right" | null } },
 }));
 vi.mock("../services/analyticsService", () => ({ analyticsService: { capture } }));
 vi.mock("../composables/useSideRail", async () => {
   const { ref: make } = await import("vue");
   large.value = make(true);
-  return { largeLandscape: large.value };
+  rail.value = make<"left" | "right" | null>(null);
+  return { largeLandscape: large.value, useSideRail: () => ({ sideRail: rail.value }) };
 });
 
 import fr from "../locales/fr";
@@ -82,6 +84,7 @@ function makeRouter(): Router {
 beforeEach(() => {
   localStorage.clear();
   large.value.value = true;
+  rail.value.value = null;
   locale.value = "fr";
   resetReadingTableForTests();
   resetStudyDeskForTests();
@@ -116,6 +119,15 @@ describe("when there is a desk", () => {
     expect("studyVolet" in root.dataset).toBe(false);
   });
 
+  it("stands against the tabs, on the right of an open iPhone Duo in French too", () => {
+    rail.value.value = "right";
+    setDeskReading(true);
+    expect(useStudyDesk().deskSide.value).toBe("right");
+    expect(root.dataset.studyVolet).toBe("right");
+    rail.value.value = "left";
+    expect(root.dataset.studyVolet).toBe("left");
+  });
+
   it("remembers the volet folded away, and not the tab", () => {
     setDeskReading(true);
     showDeskTab("comments");
@@ -147,6 +159,7 @@ describe("the volet", () => {
         { id: "table", label: "Table" },
       ],
       tab: "chapters",
+      side: "right",
       onTable: 3,
       onBack,
       onFold,
@@ -163,6 +176,9 @@ describe("the volet", () => {
     expect(onBack).toHaveBeenCalledOnce();
     body.querySelector<HTMLElement>(`[aria-label="${fr.studyDesk.fold}"]`)!.click();
     expect(onFold).toHaveBeenCalledOnce();
+    // Against the right side of the screen, it is pulled by its left edge.
+    expect(body.querySelector(".study-volet")!.classList.contains("is-right")).toBe(true);
+    expect(body.querySelector(".panel-resizer")!.classList.contains("on-left")).toBe(true);
   });
 
   it("lists the chapters, the one being read marked, and opens the one touched", async () => {

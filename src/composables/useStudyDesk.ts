@@ -1,7 +1,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import { i18n } from "../i18n";
 import { devicePreference } from "../services/devicePreference";
-import { largeLandscape, type SideRail } from "./useSideRail";
+import { largeLandscape, useSideRail, type SideRail } from "./useSideRail";
 
 /**
  * The study desk: a text being read on a large screen held in landscape (an
@@ -44,11 +44,19 @@ const besideKey = ref<string | null>(null);
 const onDesk = computed(() => reading.value && largeLandscape.value);
 const voletOpen = computed(() => onDesk.value && unfolded.value);
 
-/** The volet stands where a line of the interface starts, like the tabs. */
-const voletSide = computed<SideRail | null>(() => {
-  if (!voletOpen.value) return null;
-  return (i18n.global.locale as unknown as { value: string }).value === "he" ? "right" : "left";
-});
+/**
+ * The volet stands against the tabs, whichever side they are on: all that is
+ * touched on one side of the screen, the text alone on the other. The tabs
+ * stand where a line of the interface starts, except on an open foldable
+ * iPhone, whose own column is on the right.
+ */
+const { sideRail } = useSideRail();
+const deskSide = computed<SideRail>(
+  () =>
+    sideRail.value ??
+    ((i18n.global.locale as unknown as { value: string }).value === "he" ? "right" : "left"),
+);
+const voletSide = computed<SideRail | null>(() => (voletOpen.value ? deskSide.value : null));
 
 /** Published on the document: main.css keeps that half from the page. */
 watch(
@@ -95,10 +103,12 @@ export const deskShown = onDesk;
 export function useStudyDesk(): {
   onDesk: ComputedRef<boolean>;
   voletOpen: ComputedRef<boolean>;
+  /** The side of the screen the volet stands on, open or folded away. */
+  deskSide: ComputedRef<SideRail>;
   tab: Ref<DeskTab>;
   besideKey: Ref<string | null>;
 } {
-  return { onDesk, voletOpen, tab, besideKey };
+  return { onDesk, voletOpen, deskSide, tab, besideKey };
 }
 
 /** For the tests: back to a first opening. */

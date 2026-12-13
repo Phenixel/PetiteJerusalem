@@ -5281,9 +5281,10 @@ In both cases:
   the site and with the rail): what sits on the bar adds it, never a number.
 - **Nothing pinned to a side goes under the column**: bars and sheets stop
   at `--edge-left` and `--edge-right` (the utility `edge-x`), veils and full
-  screen pages go on to the glass and keep their content inside
-  (`edge-pad`). The two measures are zero without a rail: a plain inset (a
-  notch in landscape) moves nothing, as before.
+  screen pages go on to the glass and keep their content clear of the rail
+  (`edge-pad`, from `--rail-left` and `--rail-right`). All these measures are
+  zero without a rail: a plain inset (a notch in landscape) moves nothing, as
+  before.
 
 The width of the column is the system's inset, read as it is. What an inset
 is for, the page cannot know (a landscape notch and an Android cutout give
@@ -5295,13 +5296,17 @@ is, so nothing is laid out around it.
 ### The study desk
 
 In the app, on a large screen held in landscape (the same one as the rail's),
-a text to study is read on one half of the screen, and everything a phone lays
-over it comes in **one volet** on the other half: on the left, next to the
-tabs, on the right in Hebrew; an open foldable iPhone has it too, its tabs
-staying in the column of the system. The two meet in the middle, where a foldable
-folds. A text of the Sidour, which is prayed from end to end, and the share of
-a reading chain keep the whole page; so do portrait, phones and the site.
+a text to study is read on one side of the screen, and everything a phone lays
+over it comes in **one volet** on the other. The two meet in the middle, where
+a foldable folds, until the edge is pulled. A text of the Sidour, which is
+prayed from end to end, and the share of a reading chain keep the whole page;
+so do portrait, phones and the site.
 
+- **The volet stands against the tabs**, always: what is touched on one side,
+  the text alone on the other. On the left, then, on the right in Hebrew, and
+  **on the right of an open foldable iPhone**, whose tabs are in the column of
+  the system. A first version kept the volet on the left there, with the tabs
+  on the right: the owner got lost between the two.
 - **One volet, three tabs**: the chapters, the commentaries, the table. One at
   a time, never two columns next to the text, never a sheet over it.
 - **Each command exists once.** "Back" is at the head of the volet, and names
@@ -5329,6 +5334,11 @@ a reading chain keep the whole page; so do portrait, phones and the site.
   its page.
 - **The head of the text stays at the top**: the name in Playfair, the place
   under it, "Mettre de côté", which then says "Sur la table".
+- **Its edge is pulled** like the one of the commentaries' column, with the
+  same handle (`PanelResizer.vue`): from 22 rem, its three tabs on one line, to
+  what leaves 20 rem to the text. Two taps bring it back to the middle. The
+  device keeps the width, and the verse at the top of the screen holds still
+  while the lines wrap anew.
 - **The volet folds away** (the button at its head) and leaves the width to
   the text, held to a readable column; the device remembers it. The verse at
   the top of the screen does not move, when folding nor when opening.
@@ -5337,9 +5347,11 @@ a reading chain keep the whole page; so do portrait, phones and the site.
 
 The page still scrolls as a whole, as everywhere: the volet is laid over one
 half, and the measures of the rail do the rest. `data-study-volet` on the
-document sets `--edge-left` (or `--edge-right`) to half the screen, so what is
-pinned to the text (bubble, reading menu, progress line, sheets) stands in its
-half without knowing about the desk. The state is in `useStudyDesk.ts`, the
+document adds the volet (`--desk-width`) to `--edge-left` or `--edge-right`, so
+what is pinned to the text (bubble, reading menu, progress line, sheets)
+stands next to it without knowing about the desk. A window that covers the page (the times, a
+confirmation, the full screen player) covers the volet too: it only keeps clear
+of the rail (`--rail-left`, `--rail-right`). The state is in `useStudyDesk.ts`, the
 pieces in `components/studyDesk/`.
 
 Set aside by the owner: two facing pages of the same text, and a layout for a

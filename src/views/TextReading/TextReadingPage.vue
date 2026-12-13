@@ -193,6 +193,7 @@ import {
   useStudyDesk,
   type DeskTab,
 } from "../../composables/useStudyDesk";
+import { useDeskWidth } from "../../composables/useStudyWidth";
 import type { DeskChapter } from "../../components/studyDesk/StudyChapters.vue";
 import { waitUntilPositionReachable } from "../../router/scrollRestoration";
 import { staysUnderPageSheet } from "../../router/pageSheet";
@@ -533,7 +534,7 @@ const showSectionList = computed(() => !isSingleSection.value && sectionParam.va
 // its chapters, its commentaries and the books set aside in a volet on the
 // other. Not a text of the Sidour, which is prayed from end to end, nor the
 // share of a reading chain: they keep the page as it is.
-const { onDesk, voletOpen, tab: deskTab, besideKey } = useStudyDesk();
+const { onDesk, voletOpen, deskSide, tab: deskTab, besideKey } = useStudyDesk();
 watch(
   () => !!textEntry.value && !isLiturgy(textEntry.value) && sessionSlug.value === null,
   (study) => setDeskReading(study),
@@ -1886,13 +1887,47 @@ function pickDeskTab(next: DeskTab) {
  */
 function unfoldVolet(open: boolean): void {
   if (open === voletOpen.value) return;
+  const keep = holdVerse();
+  setVoletOpen(open);
+  void nextTick(keep);
+}
+/** Takes the verse at the top of the screen; called, puts it back there. */
+function holdVerse(): () => void {
   const verse = window.scrollY > 0 ? firstVisibleVerse() : null;
   const top = verse?.getBoundingClientRect().top ?? 0;
-  setVoletOpen(open);
-  void nextTick(() => {
+  return () => {
     if (!verse?.isConnected) return;
+    const shift = verse.getBoundingClientRect().top - top;
+    if (Math.abs(shift) < 1) return;
     markProgrammaticScroll();
-    window.scrollBy({ top: verse.getBoundingClientRect().top - top });
+    window.scrollBy({ top: shift });
+  };
+}
+
+// The edge of the volet pulled: the lines of the text wrap anew under the
+// finger, around the same verse from one end of the gesture to the other.
+const deskWidth = useDeskWidth();
+let keepVerse: (() => void) | null = null;
+function resizeVolet(width: number) {
+  keepVerse ??= holdVerse();
+  deskWidth.preview(width);
+  keepVerse();
+}
+function voletResized() {
+  keepVerse = null;
+  deskWidth.commit();
+  captureVoletWidth();
+}
+function resetVoletWidth() {
+  const keep = holdVerse();
+  deskWidth.reset();
+  keep();
+  captureVoletWidth();
+}
+function captureVoletWidth() {
+  analyticsService.capture("study_volet_resized", {
+    width: deskWidth.chosen.value,
+    viewport_width: window.innerWidth,
   });
 }
 function toggleVolet(open: boolean) {
@@ -2907,18 +2942,19 @@ watch(textId, (_, previousTextId) => {
   >
     <!-- On the study desk, one line that stays over the text: the book, where
          one is in it, and what puts it on the table. "Back" is at the head of
-         the volet; folded away, the button that brings the volet back takes
-         its place here. -->
+         the volet; folded away, the button that brings the volet back stands
+         here, on the side it comes from. -->
     <div v-if="onDesk" ref="deskHead" class="desk-head">
       <button
         v-if="!voletOpen"
         type="button"
-        class="icon-btn -ms-2 flex-shrink-0"
+        class="icon-btn flex-shrink-0"
+        :class="(deskSide === 'right') === (locale === 'he') ? '-ms-2' : 'order-last -me-2'"
         :aria-label="t('studyDesk.unfold')"
         :title="t('studyDesk.unfold')"
         @click="toggleVolet(true)"
       >
-        <AppIcon name="panel-open" :size="20" class="rtl:-scale-x-100" />
+        <AppIcon name="panel-open" :size="20" :class="{ '-scale-x-100': deskSide === 'right' }" />
       </button>
       <div class="min-w-0 flex-1">
         <h1 class="desk-title">
@@ -3555,10 +3591,14 @@ watch(textId, (_, previousTextId) => {
       :back="shelfName"
       :tabs="voletTabs"
       :tab="voletTab"
+      :side="deskSide"
       :on-table="tableTexts.length"
       @back="leaveDesk"
       @fold="toggleVolet(false)"
       @update:tab="pickDeskTab"
+      @resize="resizeVolet"
+      @resized="voletResized"
+      @reset-width="resetVoletWidth"
     >
       <StudyChapters
         v-if="voletTab === 'chapters'"
