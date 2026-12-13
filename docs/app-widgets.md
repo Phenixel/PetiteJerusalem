@@ -1,7 +1,7 @@
 # Home screen widgets (Android / iOS)
 
-Eight widgets accompany the native app, the same on Android and on iOS.
-Three large ones:
+Nine widgets accompany the native app, the same on Android and on iOS.
+Four large ones:
 
 - **Times**: the Hebrew date, the next zman for the user's location (in the
   accent of their theme, like the « prochain horaire » ("next time") card on
@@ -33,6 +33,19 @@ Three large ones:
   tsét haKokhavim. It is a table of the day, not an announcement: its four
   lines only roll over at chkia, and the Shema limit stays displayed once
   past, since it is today's time for it that people come to read.
+- **Kriat Chéma**: the two limits of the morning Shema, on screen all day:
+  according to the Magen Avraham (counted from dawn, the earlier one) and to
+  the Vilna Gaon (counted from sunrise), under the title « Fin du Chéma »
+  with the Hebrew date and the place. Like the essential times, a table of
+  the day that only rolls over at chkia (in the evening, the times shown are
+  already the next morning's). A limit already past stays written, in the
+  secondary color instead of the accent: the one still in color is the one
+  that still applies. The small size stacks the two times, the medium one
+  (and Android from four columns, `widget_shema_medium.xml`) sets them side
+  by side. The times are those of the `zmanim` payload (`sofZmanShmaMGA`,
+  `sofZmanShma`); only the title and the two short names are new, in its
+  optional `shema` field: a payload written before it falls back on the full
+  labels of the times. Tapping it opens `/horaires`.
 - **Daily reading**: one line, title, « 2 sur 3 lus aujourd'hui » ("2 of 3
   read today"), percentage and progress bar, reset at midnight. It shows the
   day's texts and the readings from the Mon parcours calendar, as the device
@@ -72,7 +85,7 @@ no equivalent to Android's 4×1. What a medium size has in excess is width,
 never height, and a layout that forgets this overflows its frame (the
 following times were moved next to the highlighted time for this reason).
 
-The three widgets also support the **lock screen** (and StandBy), since iOS
+The four large widgets also support the **lock screen** (and StandBy), since iOS
 16, as `accessoryRectangular`. There, everything changes: 72 pt tall instead
 of 164, no background of our own (the system sets its own), and the
 "vibrant" rendering washes out colors, the theme accent included. Each
@@ -204,7 +217,7 @@ macOS in `src/__tests__/xcodeWidgets.test.ts`):
 |---|---|---|
 | `App/PjWidgetsPlugin.swift` | App target | receives the payloads, writes the App Group, reloads WidgetKit |
 | `App/PjViewController.swift` | App target | registers the plugin (required since Capacitor 5) |
-| `PjWidgets/PjWidgets.swift` | PjWidgets target | the eight SwiftUI widgets and their timelines |
+| `PjWidgets/PjWidgets.swift` | PjWidgets target | the nine SwiftUI widgets and their timelines |
 
 The script also sets up the extension's `Info.plist` (WidgetKit extension
 point, versions aligned with the app's), its entitlements (the App Group),

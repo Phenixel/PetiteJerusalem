@@ -12,14 +12,14 @@ import android.net.Uri;
 import android.os.Bundle;
 
 /**
- * Socle commun des huit widgets : diffusion des mises à jour, alarme de
- * redessin, toucher-pour-ouvrir. Les sous-classes ne fournissent que leur
- * rendu, qui dit aussi QUAND se redessiner (prochain zman, chkia, minuit), la
- * planification elle-même vivant ici, en un seul endroit, dans onUpdate.
+ * Common base of the nine widgets: update broadcasts, redraw alarm,
+ * tap-to-open. Subclasses only provide their rendering, which also says WHEN
+ * to redraw (next zman, chkia, midnight), the scheduling itself living here,
+ * in one place, in onUpdate.
  *
- * Le rendu reçoit la taille de l'instance : iOS choisit son dessin sur la
- * famille du widget (petit ou moyen), Android sur les dimensions que le
- * launcher lui donne, et l'utilisateur peut les changer à tout moment (d'où
+ * The rendering receives the size of the instance: iOS picks its drawing by
+ * the widget's family (small or medium), Android by the dimensions the
+ * launcher gives it, and the user can change them at any time (hence
  * onAppWidgetOptionsChanged).
  */
 public abstract class PjWidgetProvider extends AppWidgetProvider {

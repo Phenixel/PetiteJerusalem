@@ -765,6 +765,11 @@ const fr = {
       shabbat: "Chabbat",
       festivalOn: "{name} ce {day}",
       cholHamoed: "'Hol haMoed {name}",
+      shema: {
+        title: "Fin du Chéma",
+        mga: "Maguen Avraham",
+        gra: "Gaon de Vilna",
+      },
     },
     description:
       "Horaires halakhiques calculés pour votre position, directement sur votre appareil : votre position n'est envoyée nulle part.",

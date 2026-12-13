@@ -21,6 +21,8 @@ import WidgetKit
  * - Horaires essentiels : les quatre horaires du jour qu'on vérifie le plus,
  *   un tableau qui ne tourne qu'à la chkia, contrairement au précédent qui
  *   annonce le prochain zman.
+ * - Kriat Chéma: the two limits of the morning Shema (Magen Avraham, Vilna
+ *   Gaon), on screen all day, also a table that turns at chkia.
  * - Lecture : une ligne, le même dessin que la carte du tableau de bord
  *   (src/components/DailyReadingCard.vue) : titre, progression, pourcentage,
  *   barre. Une entrée maintenant, redessin à l'échéance du payload
@@ -183,6 +185,20 @@ struct ZmanimPayload: Decodable {
     let days: [ZmanimDay]?
     /// Absent des payloads d'avant l'accent de thème.
     let accent: String?
+    /// The Kriat Shema widget's title and short names; absent from payloads
+    /// written before it.
+    let shema: ZmanimShema?
+}
+
+/// What the Kriat Shema widget writes around its two times (see
+/// `ZmanimWidgetShema` in widgetPayloads.ts).
+struct ZmanimShema: Decodable {
+    /// "Fin du Chéma".
+    let title: String
+    /// "Maguen Avraham", for `sofZmanShmaMGA`.
+    let mga: String
+    /// "Gaon de Vilna", for `sofZmanShma`.
+    let gra: String
 }
 
 /// Un horaire à afficher, réduit à ce qui se voit.
@@ -674,6 +690,247 @@ struct EssentialsWidget: Widget {
         }
         .configurationDisplayName("Horaires essentiels")
         .description("Fin du Chéma et de la Amida, plag haMin'ha et tsét haKokhavim.")
+        .supportedFamilies(supportedFamilies([.systemSmall, .systemMedium]))
+    }
+}
+
+// MARK: - Kriat Chéma
+
+/**
+ * The two limits of the morning Shema for the day, according to the Magen
+ * Avraham (counted from dawn) and to the Vilna Gaon (counted from sunrise),
+ * and nothing else.
+ *
+ * Like "Horaires essentiels", a table of the day and not an announcement:
+ * both times stay on screen all day and only roll over to the next day's at
+ * chkia, when the Hebrew day turns. A limit already past stays written, in
+ * the secondary color instead of the accent: at a glance, the one that still
+ * applies is the one in color.
+ *
+ * Counterpart of Android's ShemaWidgetProvider: same times, same choice of
+ * day, same colors.
+ */
+struct ShemaLimit: Hashable {
+    let label: String
+    let time: String
+    /// Already past at the entry's instant: drawn without the accent.
+    let passed: Bool
+}
+
+struct ShemaEntry: TimelineEntry {
+    let date: Date
+    let title: String
+    let place: String
+    let hebrewDate: String
+    /// Magen Avraham, then Vilna Gaon; a time that does not exist that day
+    /// (polar day or night) is simply left out.
+    let limits: [ShemaLimit]
+    /// Window exhausted or no payload: a message shown under the title.
+    let message: String?
+    let accent: String?
+
+    static func message(_ text: String, at date: Date, title: String, accent: String? = nil)
+        -> ShemaEntry
+    {
+        ShemaEntry(
+            date: date, title: title, place: "", hebrewDate: "", limits: [], message: text,
+            accent: accent)
+    }
+}
+
+struct ShemaProvider: TimelineProvider {
+    /// Title before the first payload, and in payloads written before the
+    /// short names: the name of the widget in the picker.
+    static let fallbackTitle = "Kriat Chéma"
+
+    func placeholder(in context: Context) -> ShemaEntry {
+        .message(openAppFallback, at: Date(), title: Self.fallbackTitle)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (ShemaEntry) -> Void) {
+        completion(buildTimeline(now: Date()).entries.first ?? placeholder(in: context))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<ShemaEntry>) -> Void) {
+        completion(buildTimeline(now: Date()))
+    }
+
+    /**
+     * The two limits of a Hebrew day, each with the name it is shown under.
+     * Both fall in the morning, so inside the window that runs from one chkia
+     * to the next.
+     */
+    private func limits(_ payload: ZmanimPayload, day: ZmanimDay) -> [(ZmanTime, String)] {
+        let daytime = payload.times.filter { day.from <= $0.epoch && $0.epoch < day.until }
+        let keys: [(String, String?)] = [
+            ("sofZmanShmaMGA", payload.shema?.mga),
+            ("sofZmanShma", payload.shema?.gra),
+        ]
+        var limits: [(ZmanTime, String)] = []
+        for (key, name) in keys {
+            guard let time = daytime.first(where: { $0.key == key }) else { continue }
+            // Before the short names, the full label ("Fin du Chéma (Maguen
+            // Avraham)") still says which opinion it is.
+            limits.append((time, name ?? time.label))
+        }
+        return limits
+    }
+
+    private func buildTimeline(now: Date) -> Timeline<ShemaEntry> {
+        guard let payload = loadPayload("zmanim", as: ZmanimPayload.self) else {
+            return Timeline(
+                entries: [.message(openAppFallback, at: now, title: Self.fallbackTitle)],
+                policy: .never)
+        }
+        let title = payload.shema?.title ?? Self.fallbackTitle
+        let ms = now.timeIntervalSince1970 * 1000
+        let upcoming = (payload.days ?? []).filter { $0.until > ms }
+
+        var entries: [ShemaEntry] = []
+        for (i, day) in upcoming.enumerated() {
+            let limits = limits(payload, day: day)
+            if limits.isEmpty { continue }
+            // The day is drawn from its start (now, for the present one), then
+            // again just after each limit, which then loses its accent.
+            let start = i == 0 ? now : Date(timeIntervalSince1970: day.from / 1000)
+            var instants = [start]
+            for (time, _) in limits where time.date > start {
+                instants.append(time.date.addingTimeInterval(1))
+            }
+            for at in instants {
+                entries.append(ShemaEntry(
+                    date: at,
+                    title: title,
+                    place: payload.place,
+                    hebrewDate: day.hebrewDate,
+                    limits: limits.map {
+                        ShemaLimit(label: $0.1, time: $0.0.time, passed: $0.0.date <= at)
+                    },
+                    message: nil,
+                    accent: payload.accent))
+            }
+        }
+        if entries.isEmpty {
+            // Never .atEnd: a timeline already over would be asked for again
+            // in a loop, and burn the refresh budget.
+            return Timeline(
+                entries: [.message(payload.stale, at: now, title: title, accent: payload.accent)],
+                policy: .never)
+        }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+}
+
+/// One limit on the home screen: the opinion's name, and its time below it
+/// in large type.
+struct ShemaLimitView: View {
+    let limit: ShemaLimit
+    let accent: Color
+    let size: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(limit.label)
+                .font(.caption2)
+                .foregroundStyle(PjColors.textSecondary)
+            Text(limit.time)
+                .font(.system(size: size, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(limit.passed ? PjColors.textSecondary : accent)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}
+
+struct ShemaWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: ShemaEntry
+
+    var body: some View {
+        Group {
+            if isHomeScreen(family) { home } else { lockScreen }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetURL(URL(string: "petitejerusalem://petite-jerusalem.fr/horaires"))
+    }
+
+    private var home: some View {
+        let accent = PjColors.accent(entry.accent)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(entry.title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(PjColors.text)
+            // Which day the times belong to: after chkia, they are already
+            // the next morning's.
+            HStack(spacing: 6) {
+                Text(entry.hebrewDate)
+                Spacer(minLength: 4)
+                Text(entry.place)
+            }
+            .font(.caption2)
+            .foregroundStyle(PjColors.textSecondary)
+            if entry.limits.isEmpty {
+                Spacer(minLength: 8)
+                Text(entry.message ?? openAppFallback)
+                    .font(.footnote)
+                    .lineLimit(3)
+                    .foregroundStyle(PjColors.text)
+                Spacer(minLength: 0)
+            } else {
+                Spacer(minLength: 6)
+                if family == .systemMedium {
+                    // The medium size has width to spare, never height: the
+                    // two times side by side, in larger type.
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(entry.limits, id: \.self) { limit in
+                            ShemaLimitView(limit: limit, accent: accent, size: 34)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(entry.limits, id: \.self) { limit in
+                            ShemaLimitView(limit: limit, accent: accent, size: 24)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    /// The lock screen: 72 pt, the system's colors only. The title, then one
+    /// row per limit, like the rows of "Horaires essentiels".
+    private var lockScreen: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(entry.title)
+                .font(.caption2.weight(.bold))
+                .lineLimit(1)
+            if entry.limits.isEmpty {
+                Text(entry.message ?? openAppFallback)
+                    .font(.caption2)
+                    .lineLimit(2)
+            } else {
+                ForEach(entry.limits, id: \.self) { limit in
+                    EssentialRow(
+                        line: ZmanLine(label: limit.label, time: limit.time),
+                        label: .secondary, time: .primary, compact: true)
+                }
+            }
+        }
+    }
+}
+
+struct ShemaWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "ShemaWidget", provider: ShemaProvider()) { entry in
+            ShemaWidgetView(entry: entry).modifier(PjWidgetBackground())
+        }
+        .configurationDisplayName("Kriat Chéma")
+        .description("Fin du Chéma selon le Maguen Avraham et le Gaon de Vilna.")
         .supportedFamilies(supportedFamilies([.systemSmall, .systemMedium]))
     }
 }
@@ -1351,6 +1608,7 @@ struct PjWidgetsBundle: WidgetBundle {
     var body: some Widget {
         HorairesWidget()
         EssentialsWidget()
+        ShemaWidget()
         LectureWidget()
         shortcuts
     }
