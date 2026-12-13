@@ -138,7 +138,7 @@ request; it just had to be sent again.
   retries, after three seconds, six, then twelve;
 - a 4xx gets none: it says something true about the request;
 - only GETs and DELETEs are replayed automatically. A POST is not: replaying
-  a certificate creation would eat a slot of the quota of three. Profile
+  a certificate creation would eat a slot of the certificate quota. Profile
   creation is the exception, but it first re-reads the profile by name,
   since Apple sometimes creates it before failing to return it.
 
@@ -164,10 +164,24 @@ version left hanging:
   version left hanging and takes it over from the start. The tag also
   republishes the site and the Android app.
 
-### The quota of three distribution certificates
+### The quota of distribution certificates
 
-Apple accepts only **three distribution certificates** per account, and a
-run's certificate cannot always leave with it: contrary to what was first
+Apple caps the **distribution certificates** of an account. Count on **two**:
+three were listed side by side on August 23, 2026, but since October 16, 2026
+Apple refuses a new one (409, "You already have a current Distribution
+certificate or a pending certificate request") with only two listed. That is
+what stopped staging run 16 that day, then the staging runs of November 13,
+December 7 and December 13, 2026. The number shown by the error message is
+`CERTIFICATE_QUOTA` in `scripts/lib/certificate-quota.mjs`.
+
+With two places, one is held by the last version of the listing and the other
+by the previous run: a signing run started while Apple is still processing
+the previous build, or when the marker of that build is missing, has no place
+left. Rerun it once that build is processed, or use the
+[persistent certificate](#persistent-certificate-recommended), which settles
+the question for good.
+
+A run's certificate cannot always leave with it: contrary to what was first
 believed, Apple does not re-sign everything that goes through TestFlight, it
 re-validates the **original** signature when the build is queued for review.
 Build 3.7.3, accepted by TestFlight on August 17, 2026, was rejected at
@@ -261,7 +275,7 @@ certificate instead:
   none.
 
 Create it once, on your own machine, with the App Store Connect key (the
-quota of three must have a free slot):
+quota must have a free slot):
 
 ```bash
 ASC_KEY_ID=XXXXXXXXXX ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx \

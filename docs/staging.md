@@ -209,7 +209,7 @@ app's code fails `src/__tests__/environments.test.ts`.
 - The staging site is closed to crawlers (`robots.txt`).
 - The iOS widgets open the app through the `petitejerusalem://` scheme,
   shared by both apps: with both installed, iOS picks one or the other.
-- App Store Connect caps the account at three distribution certificates: a
+- App Store Connect caps the distribution certificates of the account: a
   staging iOS run creates its own and keeps it while Apple processes the
   uploaded build (marker « PetiteJerusalem CI staging build 141 »), then
   the next signing run revokes it. Revoking it right after upload caused
@@ -217,7 +217,7 @@ app's code fails `src/__tests__/environments.test.ts`.
   Revoked", build 141 on October 16, 2026). Signing runs (production and
   staging) go one after the other (`apple-signing` concurrency group, see
   `scripts/ios-signing.mjs` and
-  [ios-ci-cd.md](ios-ci-cd.md#the-quota-of-three-distribution-certificates)).
+  [ios-ci-cd.md](ios-ci-cd.md#the-quota-of-distribution-certificates)).
 
 ## Cost
 

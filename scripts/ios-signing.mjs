@@ -30,10 +30,11 @@
  * lui tant que celui-ci est en examen ou en vente. Seul le profil est
  * éphémère en toutes circonstances : le recréer est sans conséquence.
  *
- * Mais Apple plafonne le compte à TROIS certificats de distribution, et les
- * garder tous a fini par bloquer le tag v3.7.8 : « You already have a current
- * Distribution certificate ». Trois mécanismes tiennent le compte sous le
- * quota, sans jamais toucher à un certificat encore utile :
+ * But Apple caps the distribution certificates of an account, in practice at
+ * two (CERTIFICATE_QUOTA in scripts/lib/certificate-quota.mjs gives the
+ * evidence), and keeping them all ended up blocking tag v3.7.8: "You already
+ * have a current Distribution certificate". Three mechanisms keep the account
+ * under the quota without ever touching a certificate still in use:
  *   --cleanup révoque le certificat du run si rien n'est parti chez Apple
  *     (échec avant l'envoi, run de debug) : il ne signe alors aucun binaire.
  *     C'est la variable IOS_BUILD_UPLOADED, posée par deploy-ios.yml juste
@@ -276,11 +277,11 @@ async function request(method, path, body) {
 /**
  * Un appel à l'API, rejoué quand Apple tombe en panne passagère.
  *
- * Seuls GET et DELETE le sont d'office : les rejouer ne coûte rien. Un POST,
- * non, il créerait un second exemplaire de ce qu'il vient peut-être de créer,
- * et un certificat de trop mange une place d'un quota qui n'en compte que
- * trois. Les créations qui doivent survivre à un 500 s'en chargent
- * elles-mêmes, en relisant d'abord ce qu'Apple a fait : voir createProfile.
+ * Only GET and DELETE are replayed as a matter of course: doing them twice
+ * costs nothing. A POST is not: it would create a second copy of what it may
+ * just have created, and one certificate too many fills a quota that only
+ * holds two. The creations that must survive a 500 take care of it
+ * themselves, by first reading again what Apple did: see createProfile.
  */
 async function api(method, path, body) {
   const idempotent = method === "GET" || method === "DELETE";
@@ -353,7 +354,7 @@ if (mode === "new-persistent-certificate") {
       if (error.status !== 403 && error.status !== 409) throw error;
       console.error(
         `ios-signing: Apple refuses a new distribution certificate, ${error.message}\n` +
-          "  The quota of three is full. Revoke on developer.apple.com → Certificates one\n" +
+          `  The quota (${CERTIFICATE_QUOTA}) is full. Revoke on developer.apple.com → Certificates one\n` +
           "  that no binary in review or on sale depends on, then run this again.",
       );
       for (const file of [key, csr]) rmSync(file, { force: true });
@@ -647,10 +648,10 @@ if (!usesPersistentCertificate) {
   ]);
 }
 
-// Apple plafonne le compte à trois certificats de distribution et celui d'un
-// run lui survit (cf. l'en-tête) : sans ce ménage, un tag finit par échouer
-// sur « You already have a current Distribution certificate », ce qui est
-// arrivé au tag v3.7.8.
+// Apple caps the distribution certificates of the account and the one of a run
+// outlives it (see the header): without this cleaning, a tag ends up failing
+// on "You already have a current Distribution certificate", which is what
+// happened to tag v3.7.8.
 //
 // Les profils marqueurs sont lus d'abord : ils disent quel certificat a signé
 // quel build, et ce sont eux qui rendent la révocation sûre. `include` peuple
