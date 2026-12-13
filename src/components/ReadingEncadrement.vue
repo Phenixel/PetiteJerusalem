@@ -50,6 +50,7 @@ const notBookmarked = () => false;
     <CollapseTransition>
       <div v-show="open" class="px-4 pb-4">
         <LiturgyText
+          class="reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           :blocks="blocks"
           :show-phonetic="!!showPhonetic"

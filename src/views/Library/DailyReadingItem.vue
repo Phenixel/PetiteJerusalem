@@ -508,7 +508,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="root" :style="{ '--reading-scale': readingSize.scale.value }">
+  <div ref="root" class="reading-scaled" :style="{ '--reading-scale': readingSize.scale.value }">
     <div v-if="loading" class="skeleton space-y-3 py-2">
       <div class="h-5 bg-black/10 rounded w-full dark:bg-white/10"></div>
       <div class="h-5 bg-black/10 rounded w-5/6 dark:bg-white/10"></div>

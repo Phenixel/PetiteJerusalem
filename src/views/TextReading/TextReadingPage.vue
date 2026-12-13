@@ -2927,7 +2927,7 @@ watch(textId, (_, previousTextId) => {
         </div>
         <div
           v-else-if="content.type === 'Talmud Bavli'"
-          class="ph-no-deadclick"
+          class="ph-no-deadclick reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
         >
           <TalmudDafText
@@ -2949,7 +2949,7 @@ watch(textId, (_, previousTextId) => {
              calendrier et encadrés des dix jours de pénitence. -->
         <LiturgyText
           v-else-if="isLiturgyText"
-          class="ph-no-deadclick"
+          class="ph-no-deadclick reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           :blocks="visibleBlocks"
           :show-phonetic="showPhonetic"
@@ -2962,7 +2962,11 @@ watch(textId, (_, previousTextId) => {
 
         <!-- Verses / mishnayot (numbered for reference texts), grouped by
              chapter / montée with a marker at each block start -->
-        <div v-else class="ph-no-deadclick" :style="{ '--reading-scale': readingSize.scale.value }">
+        <div
+          v-else
+          class="ph-no-deadclick reading-scaled"
+          :style="{ '--reading-scale': readingSize.scale.value }"
+        >
           <template v-for="(block, blockIndex) in verseBlocks" :key="anchorOf(block)">
             <!-- Une strophe du psaume 119 : sa lettre en grand et en gras,
                  qu'on repère d'un coup d'œil en cherchant celles d'un nom.
@@ -3174,6 +3178,7 @@ watch(textId, (_, previousTextId) => {
           :groups="studyGroups"
           :state="commentaries.state.value"
           :sources="commentaries.sources.value"
+          class="reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           @close="closeStudy"
         />

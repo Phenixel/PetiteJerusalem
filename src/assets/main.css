@@ -968,6 +968,33 @@ button,
   }
 }
 
+/* The size of the reading text (A− / A+, the pinch, the quick settings) is
+   a number the browser can animate: declared as one, it goes from a size to
+   the next in one continuous move instead of a jump, and every `font-size`
+   computed from it follows. A browser that does not know `@property` keeps
+   the jump. `.reading-scaled` is on the elements that set the text's size;
+   the forms of the page (the daf, the Sefer Torah) keep theirs: their lines
+   are measured for one size. */
+@property --reading-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+/* A plain `ease`: the text grows in place, it has no path to arrive by, and
+   `--ease-enter` would do most of the change in its first frames, which
+   reads as the jump this is here to remove. */
+.reading-scaled {
+  transition: --reading-scale var(--motion-slow) ease;
+}
+:root.perf-lite .reading-scaled {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-scaled {
+    transition: none;
+  }
+}
+
 /* A loading placeholder that knows how to wait. For the first 160 ms it
    shows nothing: a page that loads fast never flashes gray shapes. Then it
    fades in over 250 ms and breathes until the content takes its place. It

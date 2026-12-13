@@ -1229,6 +1229,34 @@ A small machine (`perf-lite`) keeps the moves, plain: no spring, no cascade.
 With reduced motion, everything is in place at once. Held by
 `src/__tests__/taskDeck.test.ts`.
 
+### The text changes size in one move
+
+A− / A+, the pinch in the app and the quick settings change the size of the
+reading text by steps (`READING_SCALES`). The step is not shown as a jump:
+the text goes from one size to the next in one continuous move, and the
+line being read does not leave its place.
+
+- **The size is a number the browser animates.** `--reading-scale` is
+  declared with `@property` in `main.css`, and the elements that set it
+  carry `.reading-scaled`, which gives it a transition (`--motion-slow`, a
+  plain `ease`: the text grows in place, and `--ease-enter` would do most
+  of the change in its first frames, which reads as a jump): every
+  `font-size` computed from it follows, frame after frame. A second press
+  during the move starts from where the text is.
+- **The line being read stays where it is.** A larger text pushes down
+  everything under it. The line a third of the way down the screen is held
+  there for the time of the change: the page is scrolled by what that line
+  moved, frame after frame (`readingPlace.ts`). Not at the very top of a
+  text, which grows downward from its title, and not once a finger or the
+  wheel takes the page.
+- **The forms of the page keep their step**: the lines of the daf and of
+  the Sefer Torah are measured for one size, an in-between size would break
+  them.
+- A browser without `@property`, lite mode and reduced motion change the
+  size at once; the line is held all the same.
+
+Held by `src/__tests__/readingSizeMotion.test.ts`.
+
 ### A hover is the mouse's
 
 On a touch screen, a hover style stays lit after the tap, until the next
