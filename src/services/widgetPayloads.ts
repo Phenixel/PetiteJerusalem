@@ -118,6 +118,27 @@ export interface ZmanimWidgetPayload {
   times: ZmanimWidgetTime[];
   /** Jours hébraïques couverts, dans l'ordre. */
   days: ZmanimWidgetDay[];
+  /**
+   * The titles of the Kriat Shema widget. Its two times are already in
+   * `times` (`sofZmanShmaMGA` and `sofZmanShma`); only their short names are
+   * new. Optional: a payload written before it lacks them, and the widget then
+   * falls back on the full labels of `times`.
+   */
+  shema?: ZmanimWidgetShema;
+}
+
+/**
+ * What the Kriat Shema widget writes around its two times: a title for the
+ * pair, and each opinion named alone, since the title already says what the
+ * times are the limit of ("Fin du Chéma (Maguen Avraham)" would not fit).
+ */
+export interface ZmanimWidgetShema {
+  /** "Fin du Chéma". */
+  title: string;
+  /** "Maguen Avraham": the earlier limit, counted from dawn (`sofZmanShmaMGA`). */
+  mga: string;
+  /** "Gaon de Vilna": the later one, counted from sunrise (`sofZmanShma`). */
+  gra: string;
 }
 
 /**
@@ -294,6 +315,11 @@ export function buildZmanimWidgetPayload(
     accent,
     times: deduped,
     days,
+    shema: {
+      title: t("zmanim.widget.shema.title"),
+      mga: t("zmanim.widget.shema.mga"),
+      gra: t("zmanim.widget.shema.gra"),
+    },
   };
 }
 

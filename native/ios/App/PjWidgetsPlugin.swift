@@ -35,7 +35,7 @@ public class PjWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         // reload consomme le budget de rafraîchissement WidgetKit.
         if let zmanim = call.getString("zmanim") {
             defaults.set(zmanim, forKey: "zmanim")
-            for kind in ["HorairesWidget", "EssentialsWidget", "ZmanimShortcutWidget"] {
+            for kind in ["HorairesWidget", "EssentialsWidget", "ShemaWidget", "ZmanimShortcutWidget"] {
                 WidgetCenter.shared.reloadTimelines(ofKind: kind)
             }
         }

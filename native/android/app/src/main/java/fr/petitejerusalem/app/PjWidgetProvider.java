@@ -9,17 +9,23 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.SizeF;
+import android.widget.RemoteViews;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * Socle commun des huit widgets : diffusion des mises à jour, alarme de
- * redessin, toucher-pour-ouvrir. Les sous-classes ne fournissent que leur
- * rendu, qui dit aussi QUAND se redessiner (prochain zman, chkia, minuit), la
- * planification elle-même vivant ici, en un seul endroit, dans onUpdate.
+ * Common base of the nine widgets: update broadcasts, redraw alarm,
+ * tap-to-open. Subclasses only provide their rendering, which also says WHEN
+ * to redraw (next zman, chkia, midnight), the scheduling itself living here,
+ * in one place, in onUpdate.
  *
- * Le rendu reçoit la taille de l'instance : iOS choisit son dessin sur la
- * famille du widget (petit ou moyen), Android sur les dimensions que le
- * launcher lui donne, et l'utilisateur peut les changer à tout moment (d'où
+ * The rendering receives the size of the instance: iOS picks its drawing by
+ * the widget's family (small or medium), Android by the dimensions the
+ * launcher gives it, and the user can change them at any time (hence
  * onAppWidgetOptionsChanged).
  */
 public abstract class PjWidgetProvider extends AppWidgetProvider {
@@ -83,6 +89,16 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
 
     protected abstract Rendered render(Context context, Size size);
 
+    /**
+     * True for a widget whose drawing follows the exact size of its frame
+     * (text sized to fill the height), and that wants one rendering per size
+     * the launcher may show it at. Off by default: the other widgets only
+     * tell small from wide, and one rendering does for them.
+     */
+    protected boolean responsive() {
+        return false;
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (tickAction().equals(intent.getAction())) {
@@ -98,7 +114,7 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
         // toutes les instances rendent le même instant.
         long tickAt = 0;
         for (int id : appWidgetIds) {
-            Rendered rendered = render(context, sizeOf(manager, id));
+            Rendered rendered = renderFor(context, manager.getAppWidgetOptions(id));
             manager.updateAppWidget(id, rendered.views);
             tickAt = rendered.tickAt;
         }
@@ -120,17 +136,50 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
     @Override
     public void onAppWidgetOptionsChanged(
         Context context, AppWidgetManager manager, int appWidgetId, Bundle newOptions) {
-        manager.updateAppWidget(appWidgetId, render(context, sizeOf(newOptions)).views);
+        manager.updateAppWidget(appWidgetId, renderFor(context, newOptions).views);
+    }
+
+    /**
+     * The rendering for an instance. From Android 12, the launcher lists the
+     * exact sizes the widget may be shown at (portrait, landscape, a foldable
+     * open or closed): a responsive widget gets one rendering per size, and
+     * the launcher picks the one that matches, without asking us again. The
+     * single size of the older API is a lower bound (the landscape height,
+     * shorter than the portrait one), so a drawing that fills it only fills
+     * part of the frame: hence the empty band under the content.
+     */
+    private Rendered renderFor(Context context, Bundle options) {
+        if (responsive() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && options != null) {
+            ArrayList<SizeF> sizes = sizesOf(options);
+            if (sizes != null && !sizes.isEmpty()) {
+                Map<SizeF, RemoteViews> views = new HashMap<>();
+                long tickAt = 0;
+                for (SizeF size : sizes) {
+                    // RemoteViews takes at most 16 sizes; a launcher lists 2 to 4.
+                    if (views.size() == 16) break;
+                    Rendered rendered = render(context,
+                        new Size(Math.round(size.getWidth()), Math.round(size.getHeight())));
+                    views.put(size, rendered.views);
+                    tickAt = rendered.tickAt;
+                }
+                return new Rendered(new RemoteViews(views), tickAt);
+            }
+        }
+        return render(context, sizeOf(options));
+    }
+
+    @SuppressWarnings("deprecation")
+    private static ArrayList<SizeF> sizesOf(Bundle options) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF.class);
+        }
+        return options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
     }
 
     @Override
     public void onDisabled(Context context) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarms != null) alarms.cancel(tickIntent(context));
-    }
-
-    private static Size sizeOf(AppWidgetManager manager, int appWidgetId) {
-        return sizeOf(manager.getAppWidgetOptions(appWidgetId));
     }
 
     /**
@@ -173,6 +222,20 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
         return PendingIntent.getActivity(
             context, clickRequestCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * The system font size (1 by default, more for users who enlarged it).
+     * The lines written in sp grow with it; a widget that sizes its text
+     * from its frame counts them at that size.
+     */
+    protected static float fontScale(Context context) {
+        return context.getResources().getConfiguration().fontScale;
+    }
+
+    /** A size kept between two bounds: legible, and never a poster. */
+    protected static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(value, max));
     }
 
     /** La couleur d'une ressource, jour ou nuit selon le mode de l'appareil. */

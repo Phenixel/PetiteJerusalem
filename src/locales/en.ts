@@ -748,6 +748,11 @@ const en: LocaleMessages = {
       shabbat: "Shabbat",
       festivalOn: "{name} this {day}",
       cholHamoed: "Chol HaMoed {name}",
+      shema: {
+        title: "Latest Shema",
+        mga: "Magen Avraham",
+        gra: "Vilna Gaon",
+      },
     },
     description:
       "Halachic times computed for your location, right on your device: your location is never sent anywhere.",

@@ -736,6 +736,11 @@ const he: LocaleMessages = {
       shabbat: "שבת",
       festivalOn: "{name} ב{day}",
       cholHamoed: "חול המועד {name}",
+      shema: {
+        title: "סוף זמן קריאת שמע",
+        mga: "מגן אברהם",
+        gra: "הגר״א",
+      },
     },
     description:
       "זמנים הלכתיים המחושבים למיקום שלכם, במכשיר עצמו: המיקום שלכם אינו נשלח לשום מקום.",

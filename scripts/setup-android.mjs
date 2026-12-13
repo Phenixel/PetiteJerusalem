@@ -485,6 +485,7 @@ public class MainActivity extends BridgeActivity {
 const WIDGET_RECEIVERS = [
   { provider: "HorairesWidgetProvider", label: "horaires", info: "widget_horaires_info" },
   { provider: "EssentialsWidgetProvider", label: "essentials", info: "widget_essentials_info" },
+  { provider: "ShemaWidgetProvider", label: "shema", info: "widget_shema_info" },
   { provider: "LectureWidgetProvider", label: "lecture", info: "widget_lecture_info" },
   { provider: "LibraryWidgetProvider", label: "library", info: "widget_library_info" },
   { provider: "SidourWidgetProvider", label: "sidour", info: "widget_sidour_info" },

@@ -23,6 +23,8 @@
     <string name="pj_widget_horaires_description">Le prochain horaire (zman) de votre journée</string>
     <string name="pj_widget_essentials_label">Horaires essentiels</string>
     <string name="pj_widget_essentials_description">Fin du Chéma et de la Amida, plag haMin\'ha et tsét haKokhavim</string>
+    <string name="pj_widget_shema_label">Kriat Chéma</string>
+    <string name="pj_widget_shema_description">Fin du Chéma selon le Maguen Avraham et le Gaon de Vilna</string>
     <string name="pj_widget_lecture_label">Lecture du jour</string>
     <string name="pj_widget_lecture_description">Votre lecture quotidienne et sa progression</string>
     <string name="pj_widget_library_label">Bibliothèque</string>

@@ -1,7 +1,7 @@
 # Home screen widgets (Android / iOS)
 
-Eight widgets accompany the native app, the same on Android and on iOS.
-Three large ones:
+Nine widgets accompany the native app, the same on Android and on iOS.
+Four large ones:
 
 - **Times**: the Hebrew date, the next zman for the user's location (in the
   accent of their theme, like the « prochain horaire » ("next time") card on
@@ -33,6 +33,19 @@ Three large ones:
   tsét haKokhavim. It is a table of the day, not an announcement: its four
   lines only roll over at chkia, and the Shema limit stays displayed once
   past, since it is today's time for it that people come to read.
+- **Kriat Chéma**: the two limits of the morning Shema, on screen all day:
+  according to the Magen Avraham (counted from dawn, the earlier one) and to
+  the Vilna Gaon (counted from sunrise), under the title « Fin du Chéma »
+  with the Hebrew date and the place. Like the essential times, a table of
+  the day that only rolls over at chkia (in the evening, the times shown are
+  already the next morning's). A limit already past stays written, in the
+  secondary color instead of the accent: the one still in color is the one
+  that still applies. The small size stacks the two times, the medium one
+  (and Android from four columns, `widget_shema_medium.xml`) sets them side
+  by side. The times are those of the `zmanim` payload (`sofZmanShmaMGA`,
+  `sofZmanShma`); only the title and the two short names are new, in its
+  optional `shema` field: a payload written before it falls back on the full
+  labels of the times. Tapping it opens `/horaires`.
 - **Daily reading**: one line, title, « 2 sur 3 lus aujourd'hui » ("2 of 3
   read today"), percentage and progress bar, reset at midnight. It shows the
   day's texts and the readings from the Mon parcours calendar, as the device
@@ -72,7 +85,7 @@ no equivalent to Android's 4×1. What a medium size has in excess is width,
 never height, and a layout that forgets this overflows its frame (the
 following times were moved next to the highlighted time for this reason).
 
-The three widgets also support the **lock screen** (and StandBy), since iOS
+The four large widgets also support the **lock screen** (and StandBy), since iOS
 16, as `accessoryRectangular`. There, everything changes: 72 pt tall instead
 of 164, no background of our own (the system sets its own), and the
 "vibrant" rendering washes out colors, the theme accent included. Each
@@ -89,6 +102,38 @@ below that, the small one's. The "Horaires" ("Times") widget has two
 templates for this, `widget_horaires.xml` and `widget_horaires_medium.xml`,
 which carry **the same identifiers**: the provider fills them with the same
 code.
+
+The dimensions the provider receives on Android are a lower bound: one
+size, that of landscape, shorter than the portrait frame actually drawn. A
+layout built on it fills the top of the frame and leaves an empty band at
+the bottom. Since Android 12 the launcher also lists the exact sizes it may
+show the widget at (`OPTION_APPWIDGET_SIZES`): a provider that answers
+`responsive()` gets one rendering per size, gathered in a single
+`RemoteViews(Map<SizeF, RemoteViews>)`, and the launcher picks the one that
+matches without asking again. Four widgets use it, each filling the height
+in its own way:
+
+- **Kriat Chéma**: its two times are sized in dp from the height and the
+  width of the frame (`ShemaWidgetProvider.timeSizeDp`), and what is left
+  over is shared above and below them (`pj_shema_body`).
+- **Essential times**: the four rows share the height evenly (each weighs 1
+  in `pj_essentials_body`), the times grow with it, and a label goes onto
+  two lines once the row has the room (`EssentialsWidgetProvider.fit`). The
+  labels keep their size: grown, they would be cut before the opinion they
+  name ("Fin du Chéma (Gaon de Vilna)").
+- **Times**: in the small size, as many following times as the height holds
+  (one to three), then the next time takes what is left, up to 48dp; in the
+  wide one, the next time grows with its column, and both columns are
+  centered in the height (`HorairesWidgetProvider.fit`).
+- **Next time** (shortcut): the time is sized from the tile
+  (`ZmanimShortcutWidgetProvider.timeSizeDp`).
+
+Every computed size has the template's own as its floor, and counts the
+lines written in sp at the system font size (`fontScale`). Before Android
+12 the widgets keep the single size, and the templates' sizes. The
+"Daily reading" widget is already centered in its height, and the books,
+the shelf and the ring are bitmaps stretched to the frame: they need none
+of this.
 
 The lock screen, for its part, remains specific to iOS: Android does not
 open it to third-party apps.
@@ -204,7 +249,7 @@ macOS in `src/__tests__/xcodeWidgets.test.ts`):
 |---|---|---|
 | `App/PjWidgetsPlugin.swift` | App target | receives the payloads, writes the App Group, reloads WidgetKit |
 | `App/PjViewController.swift` | App target | registers the plugin (required since Capacitor 5) |
-| `PjWidgets/PjWidgets.swift` | PjWidgets target | the eight SwiftUI widgets and their timelines |
+| `PjWidgets/PjWidgets.swift` | PjWidgets target | the nine SwiftUI widgets and their timelines |
 
 The script also sets up the extension's `Info.plist` (WidgetKit extension
 point, versions aligned with the app's), its entitlements (the App Group),

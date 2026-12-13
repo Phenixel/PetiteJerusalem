@@ -46,6 +46,7 @@ public class PjWidgetsPlugin extends Plugin {
         if (zmanim != null) {
             PjWidgetProvider.requestUpdate(context, HorairesWidgetProvider.class);
             PjWidgetProvider.requestUpdate(context, EssentialsWidgetProvider.class);
+            PjWidgetProvider.requestUpdate(context, ShemaWidgetProvider.class);
             PjWidgetProvider.requestUpdate(context, ZmanimShortcutWidgetProvider.class);
         }
         if (daily != null) {

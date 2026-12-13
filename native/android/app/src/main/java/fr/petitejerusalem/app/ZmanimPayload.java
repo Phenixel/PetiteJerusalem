@@ -7,9 +7,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Le payload « zmanim » (contrat : src/services/widgetPayloads.ts), lu une
- * fois pour les trois widgets qui en vivent : « Horaires », « Horaires
- * essentiels » et le raccourci « Prochain horaire ».
+ * The "zmanim" payload (contract: src/services/widgetPayloads.ts), read once
+ * for the four widgets that live on it: "Horaires", "Horaires essentiels",
+ * "Kriat Chéma" and the "Prochain horaire" shortcut.
  *
  * Rien ne se calcule ici : les libellés et les heures arrivent déjà localisés
  * et formatés, cette classe ne fait que choisir (le prochain horaire, le jour
@@ -88,6 +88,13 @@ final class ZmanimPayload {
      */
     private static final String[] MORNING_KEYS = {"sofZmanShma", "sofZmanTfilla", "plagHaMincha"};
 
+    /**
+     * The two limits of the Kriat Shema widget, in the order of the day: the
+     * Magen Avraham's, counted from dawn, then the Vilna Gaon's, counted from
+     * sunrise.
+     */
+    private static final String[] SHEMA_KEYS = {"sofZmanShmaMGA", "sofZmanShma"};
+
     /** Nom affichable du lieu (« Paris », « Près de Lyon »…). */
     final String place;
     /** Message quand tous les horaires embarqués sont passés (app pas rouverte). */
@@ -96,6 +103,15 @@ final class ZmanimPayload {
     final String accent;
     final List<Line> times;
     final List<Day> days;
+    /**
+     * The Kriat Shema widget's title and the short names of its two opinions
+     * ("Fin du Chéma", "Maguen Avraham", "Gaon de Vilna"). Null in payloads
+     * written before it: the widget then uses its native title and the full
+     * labels of the times.
+     */
+    final String shemaTitle;
+    final String shemaMga;
+    final String shemaGra;
 
     /** Le payload rangé par le plugin, ou null s'il manque ou ne se lit pas. */
     static ZmanimPayload load(Context context) {
@@ -130,6 +146,10 @@ final class ZmanimPayload {
             JSONObject day = rawDays.optJSONObject(i);
             if (day != null) days.add(new Day(day));
         }
+        JSONObject shema = json.optJSONObject("shema");
+        shemaTitle = Json.text(shema, "title");
+        shemaMga = Json.text(shema, "mga");
+        shemaGra = Json.text(shema, "gra");
     }
 
     /**
@@ -215,6 +235,25 @@ final class ZmanimPayload {
             if ("tzeit".equals(line.key) && line.epoch >= day.until) {
                 lines.add(line);
                 break;
+            }
+        }
+        return lines;
+    }
+
+    /**
+     * The two Kriat Shema limits of a Hebrew day, Magen Avraham then Vilna
+     * Gaon. Both fall in the morning, so inside the window that runs from one
+     * chkia to the next. An entry is null when the time does not exist that
+     * day (polar day or night): the widget then leaves its row empty.
+     */
+    Line[] shema(Day day) {
+        Line[] lines = new Line[SHEMA_KEYS.length];
+        for (int i = 0; i < SHEMA_KEYS.length; i++) {
+            for (Line line : times) {
+                if (SHEMA_KEYS[i].equals(line.key) && day.from <= line.epoch && line.epoch < day.until) {
+                    lines[i] = line;
+                    break;
+                }
             }
         }
         return lines;
