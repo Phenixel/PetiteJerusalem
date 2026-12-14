@@ -250,11 +250,21 @@ from the first page after consent. It now has five, each one short:
 - **gestures**: the reading menu, pinching, double tap, as screenshots, with
   the texts of the reader's tips.
 
-The first four have no « Passer » ("Skip"): we want them read, and they are
-short so that people read them. Only the gestures can be skipped (the
-button, Escape), at no cost: the same ones come back as tips on the reading
-page. A new page must earn its place against the others, and what is
+The pages are short so that people read them. Every page can still be
+skipped: a discreet « Passer » ("Skip") at the top right, and Escape. Skipped
+from the consent page, the choice is left open and the bottom banner asks it
+once the introduction is closed; skipped later, everything it sets is found
+again in the screens concerned, and the gestures come back as tips on the
+reading page. A new page must earn its place against the others, and what is
 learned by doing goes with the gestures, not before.
+
+« Continuer » is pinned to the bottom of the screen, on a bar of the page's
+own background with a hairline on top, so it is always in view. On a page
+taller than the screen (the settings on a small phone), it first scrolls down
+by about a screenful to show the rest, and only moves on once the end of the
+page is in view. Before that, it sat at the end of the page: on iPhone (4.1.0
+and 4.1.1), people tapped all over the settings titles without ever finding
+it. The titles stay plain text, not buttons.
 
 ### What's new plays once, after the update
 

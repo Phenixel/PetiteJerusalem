@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useOnboarding } from "../../composables/useOnboarding";
 import { useConsent, type ConsentChoice } from "../../composables/useConsent";
+import { prefersReducedMotion } from "../../composables/useMotion";
 import { pushOverlay } from "../../composables/useOverlayStack";
 import { lockPageScroll } from "../../composables/usePageScrollLock";
 import { authService } from "../../services/authService";
@@ -29,9 +30,12 @@ import OnboardingGesturesStep from "./OnboardingGesturesStep.vue";
  * - essentials : ce que contient l'app, et la lecture du jour à composer ;
  * - gestures : les gestes de la lecture, en captures.
  *
- * Les quatre premières se lisent : elles n'ont pas de « Passer ». La dernière
- * est la seule qu'on puisse passer, et c'est sans dommage, les mêmes gestes
- * reviennent en astuces sur la page de lecture (voir docs/design.md).
+ * Every page can be skipped with a discreet « Passer » at the top right, and
+ * « Continuer » stays pinned at the bottom of the screen. On a page taller
+ * than the screen, it first scrolls down to show the rest, then moves on once
+ * the end is in view: two iPhone sessions (4.1.0, 4.1.1) tapped all over the
+ * settings page without ever finding a « Continuer » left below the fold
+ * (see docs/design.md).
  *
  * Rien n'y est définitif : tout se retrouve ensuite dans les écrans concernés.
  *
@@ -58,8 +62,6 @@ const steps = ["consent", "settings", "offline", "essentials", "gestures"].filte
 const index = ref(0);
 const current = computed(() => steps[index.value]);
 const isLast = computed(() => index.value === steps.length - 1);
-/** Seuls les gestes se passent : le reste, on tient à ce qu'il soit lu. */
-const skippable = computed(() => current.value === "gestures");
 
 /** Compte connecté : ses réglages partent chez Firestore, sinon ils restent sur l'appareil. */
 const userId = ref<string | null>(null);
@@ -103,9 +105,9 @@ function onConsent(newChoice: ConsentChoice): void {
   goTo(index.value + 1);
 }
 
-// La touche Échap vaut « Passer », là seulement où l'on peut passer.
+// Escape is worth « Passer », which every page offers.
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape" && skippable.value) finish("escape");
+  if (event.key === "Escape") finish("escape");
 }
 
 let releaseScroll: (() => void) | null = null;
@@ -125,13 +127,40 @@ onBeforeUnmount(() => {
   removeOverlay();
 });
 
-/** La surface défilante de l'introduction, remise en haut à chaque page. */
+/** The scrolling surface of the introduction, back to the top on each page. */
 const scroller = ref<HTMLElement | null>(null);
+/** The pinned bar of « Continuer », measured so a scroll does not hide under it. */
+const footer = ref<HTMLElement | null>(null);
 
-// Quelle page a été vue, et jusqu'où l'introduction est suivie : c'est ce qui
-// dira si les explications sont lues ou si on part avant la fin. On en profite
-// pour remonter en haut : le bouton « continuer » est en bas de page, sans
-// cela la page suivante s'ouvrirait à sa moitié.
+/** Slack, in pixels, under which the page counts as scrolled to its end. */
+const END_SLACK = 4;
+/** What stays in view from one screenful to the next, so the reader keeps their place. */
+const SCROLL_OVERLAP = 48;
+
+/**
+ * « Continuer »: while the end of the page is below the fold, it scrolls down
+ * by about a screenful to show what is left; once the end is in view, it moves
+ * on to the next page (or finishes on the last one).
+ */
+function onContinue(): void {
+  const el = scroller.value;
+  const remaining = el ? el.scrollHeight - el.clientHeight - el.scrollTop : 0;
+  if (el && remaining > END_SLACK) {
+    const pinned = footer.value?.offsetHeight ?? 0;
+    const step = Math.max(el.clientHeight - pinned - SCROLL_OVERLAP, el.clientHeight / 2);
+    el.scrollBy({
+      top: Math.min(step, remaining),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+    return;
+  }
+  if (isLast.value) finish("finish");
+  else goTo(index.value + 1);
+}
+
+// Which page was seen, and how far the introduction is followed: that tells
+// whether the explanations are read or left before the end. Each page also
+// opens at its top, or the next one would open halfway down.
 watch(
   current,
   (step) => {
@@ -151,10 +180,9 @@ watch(
     :aria-label="t('onboarding.ariaLabel')"
   >
     <div
-      class="mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-[calc(2rem+var(--safe-bottom))] pt-[calc(1.5rem+var(--safe-top))]"
+      class="mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pt-[calc(1.5rem+var(--safe-top))]"
     >
-      <!-- Avancement, et la sortie : « Passer » n'apparaît que sur les
-           gestes, la seule page qu'on puisse sauter. -->
+      <!-- Progress, and the way out: a discreet « Passer » on every page. -->
       <header class="mb-6 flex items-center justify-between gap-4">
         <div class="flex items-center gap-2" :aria-label="t('onboarding.ariaProgress')">
           <span
@@ -171,9 +199,8 @@ watch(
           ></span>
         </div>
         <button
-          v-if="skippable"
           type="button"
-          class="text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+          class="shrink-0 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
           @click="finish('skip')"
         >
           {{ t("onboarding.skip") }}
@@ -187,20 +214,26 @@ watch(
         <OnboardingEssentialsStep v-else-if="current === 'essentials'" @compose="finish('daily')" />
         <OnboardingGesturesStep v-else />
       </main>
+      <div
+        v-if="current === 'consent'"
+        class="pb-[calc(2rem+var(--safe-bottom))]"
+        aria-hidden="true"
+      ></div>
 
-      <!-- Le consentement porte ses propres boutons (accepter, refuser) :
-           aucun « continuer » ne doit passer par-dessus le choix. -->
-      <footer v-if="current !== 'consent'" class="mt-8 flex items-center justify-between gap-4">
+      <!-- Consent carries its own buttons (accept, decline): no « Continuer »
+           may go over the choice. Elsewhere the bar is pinned to the bottom
+           of the screen, so « Continuer » is always in view. -->
+      <footer
+        v-if="current !== 'consent'"
+        ref="footer"
+        class="sticky bottom-0 z-10 -mx-6 mt-8 flex items-center justify-between gap-4 border-t border-black/5 bg-bg-beige px-6 pb-[calc(1.25rem+var(--safe-bottom))] pt-4 dark:border-white/10 dark:bg-gray-900"
+      >
         <button v-if="index > 0" type="button" class="back-link" @click="goTo(index - 1)">
           <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
           {{ t("onboarding.back") }}
         </button>
         <span v-else></span>
-        <button
-          type="button"
-          class="btn btn-primary"
-          @click="isLast ? finish('finish') : goTo(index + 1)"
-        >
+        <button type="button" class="btn btn-primary" @click="onContinue">
           {{ isLast ? t("onboarding.finish") : t("onboarding.next") }}
         </button>
       </footer>
