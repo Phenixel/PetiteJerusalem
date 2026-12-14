@@ -72,9 +72,9 @@ describe("TabIcon", () => {
     await icon.settle();
     expect(icon.playing()).toBe(true);
     const source = readFileSync("src/components/icons/tab/TabIcon.vue", "utf8");
-    // Rolled up at first: each roller meets the other at x = 12.
+    // Rolled up at first: the rollers close up on x = 12, no gap between them.
     expect(source).toMatch(
-      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(2\.9px\)/,
+      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(3\.8px\)/,
     );
     vi.advanceTimersByTime(1400);
     await icon.settle();

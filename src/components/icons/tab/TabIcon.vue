@@ -190,12 +190,13 @@ onUnmounted(() => clearTimeout(timer));
     </g>
 
     <!-- Touched, the scroll starts rolled up, opens wider than it rests,
-         rising and bending as it opens, then settles down flat. -->
+         rising and bending as it opens, then settles down flat and its
+         lines are written. -->
     <g v-else-if="name === 'study'" class="scroll">
       <path class="parchment flat" d="M7.2 6.5h9.6M7.2 17.5h9.6" />
       <path class="parchment arch" d="M7.2 6.5Q12 4.3 16.8 6.5M7.2 17.5Q12 15.3 16.8 17.5" />
-      <path class="line" style="--wait: 560ms" pathLength="1" d="M15.5 10.4h-7" />
-      <path class="line" style="--wait: 640ms" pathLength="1" d="M15.5 13.8h-4.2" />
+      <path class="line" style="--wait: 900ms" pathLength="1" d="M15.5 10.4h-7" />
+      <path class="line" style="--wait: 960ms" pathLength="1" d="M15.5 13.8h-4.2" />
       <g class="roller roller-left">
         <path d="M7.2 2.5v19" />
         <path d="M7.2 7v10" stroke-width="3.8" />
@@ -496,10 +497,11 @@ onUnmounted(() => clearTimeout(timer));
 }
 
 /* ---- Study: the rollers part, the parchment stretches between them.
-   Touched, the scroll starts rolled up (the rollers touch), opens wider than
-   it rests while it rises and bends like a held scroll, then comes down flat
-   to its open pose. The bend is the arched parchment taking the place of the
-   flat one: a path cannot be bent by a transform. */
+   Touched, the scroll starts rolled up (the rollers closed on each other),
+   opens wider than it rests while it rises and bends like a held scroll, then
+   comes down flat to its open pose, and only then are its lines written. The
+   bend is the arched parchment taking the place of the flat one: a path
+   cannot be bent by a transform. */
 .parchment {
   transform-origin: 12px 12px;
 }
@@ -556,7 +558,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes parchment-unrolls {
   0%,
   12% {
-    transform: scaleX(0.2);
+    transform: scaleX(0);
   }
   50% {
     transform: scaleX(1.96);
@@ -567,34 +569,35 @@ onUnmounted(() => clearTimeout(timer));
 }
 @keyframes flat-bends {
   0%,
-  28%,
-  76%,
+  26%,
+  68%,
   100% {
     opacity: 1;
   }
-  40%,
-  62% {
+  38%,
+  56% {
     opacity: 0;
   }
 }
 @keyframes arch-bends {
   0%,
-  28%,
-  76%,
+  26%,
+  68%,
   100% {
     opacity: 0;
   }
-  40%,
-  62% {
+  38%,
+  56% {
     opacity: 1;
   }
 }
-/* Rolled up, each roller meets the other at the middle (x = 12); wide open,
-   their tops lean out, as on a scroll held up and bent. */
+/* Rolled up, the rollers close up on the middle (x = 12) with no gap left
+   between them, top to bottom; wide open, their tops lean out, as on a scroll
+   held up and bent. */
 @keyframes roller-left-opens {
   0%,
   12% {
-    transform: translateX(2.9px) rotate(0deg);
+    transform: translateX(3.8px) rotate(0deg);
   }
   50% {
     transform: translateX(-4.6px) rotate(-9deg);
@@ -606,7 +609,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes roller-right-opens {
   0%,
   12% {
-    transform: translateX(-2.9px) rotate(0deg);
+    transform: translateX(-3.8px) rotate(0deg);
   }
   50% {
     transform: translateX(4.6px) rotate(9deg);
