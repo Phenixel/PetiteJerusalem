@@ -23,10 +23,11 @@ import AppDateField from "../../components/AppDateField.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import { analyticsService } from "../../services/analyticsService";
-import { dateTimeFormat } from "../../services/intlCache";
 import { localDayFrom, localDayKey } from "../../services/dateService";
 import {
+  formatCivilDay,
   formatHebrewDate,
+  formatMarkerDay,
   hebrewMonthName,
   holidayNamesOn,
   isIsraelPlace,
@@ -45,8 +46,6 @@ import {
   shownDayAndMonth,
   type MitzvahKind,
 } from "../../services/hebrewDateConverter";
-import { getWeeklyParasha, shabbatOfWeek } from "../../services/dailyCycles";
-import { hubPath } from "../../content/etudeTexts";
 import WeekParasha from "./WeekParasha.vue";
 
 const props = defineProps<{
@@ -73,17 +72,10 @@ const TOOLS: { tool: Tool; labelKey: string }[] = [
 const tool = ref<Tool>("hebrew");
 
 /** « jeudi 3 décembre 2026 » */
-const longCivil = (date: Date): string =>
-  dateTimeFormat(locale.value, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date);
+const longCivil = (date: Date): string => formatCivilDay(date, locale.value);
 
 /** « mercredi 2 décembre », la veille au soir : l'année est celle de la ligne du dessus. */
-const shortCivil = (date: Date): string =>
-  dateTimeFormat(locale.value, { weekday: "long", day: "numeric", month: "long" }).format(date);
+const shortCivil = (date: Date): string => formatMarkerDay(date, locale.value);
 
 /** Les fêtes du jour, au calendrier du lieu (Israël ou diaspora), ou "". */
 const festivalsOf = (hd: HDate | null): string =>
@@ -192,18 +184,6 @@ const mitzvah = computed(() => (birth.value ? mitzvahDate(birth.value, mitzvahKi
 const mitzvahTitle = computed(() =>
   mitzvahKind.value === "bar" ? t("converter.mitzvah.barOn") : t("converter.mitzvah.batOn"),
 );
-
-/**
- * Le premier Chabbat où l'on lit une paracha, à partir du jour de la
- * bar-mitsvah (lui compris : né un samedi, on l'est dès le vendredi soir).
- * C'est la question qui suit, celle de la paracha qu'on préparera ; un
- * Chabbat de fête n'en a pas, on passe au suivant comme le chnei mikra.
- */
-const firstShabbat = computed(() => {
-  if (!mitzvah.value) return null;
-  const parasha = getWeeklyParasha(mitzvah.value.greg(), inIsrael.value);
-  return parasha ? { parasha, date: shabbatOfWeek(parasha.weekKey) } : null;
-});
 
 // ---- Suivi -----------------------------------------------------------------
 
@@ -423,16 +403,18 @@ watch(
         <p class="mt-1 text-xs text-text-secondary">
           {{ t("converter.mitzvah.fromNightfall", { eve: shortCivil(mitzvah.prev().greg()) }) }}
         </p>
-        <!-- La paracha mène à son texte : c'est elle qu'on préparera. -->
-        <p v-if="firstShabbat" class="mt-2 border-t border-line pt-2 text-sm text-text-secondary">
-          {{ t("converter.mitzvah.firstShabbat", { date: shortCivil(firstShabbat.date) }) }}
-          <template v-for="(entry, index) in firstShabbat.parasha.entries" :key="entry.id"
-            ><span v-if="index > 0"> ·</span>{{ " "
-            }}<RouterLink :to="hubPath(entry)" class="font-medium text-primary hover:underline">{{
-              entry.name
-            }}</RouterLink></template
-          >
-        </p>
+        <!--
+          Le premier Chabbat où l'on lit une paracha, à partir du jour de la
+          bar-mitsvah (lui compris : né un samedi, on l'est dès le vendredi
+          soir). Elle mène à son texte : c'est elle qu'on préparera.
+        -->
+        <WeekParasha
+          :date="mitzvah"
+          :il="inIsrael"
+          label-key="converter.mitzvah.firstShabbat"
+          weekday
+          class="mt-2 border-t border-line pt-2 text-sm text-text-secondary"
+        />
       </div>
       <p v-else class="text-sm text-text-secondary">{{ t("converter.mitzvah.pickBirth") }}</p>
 

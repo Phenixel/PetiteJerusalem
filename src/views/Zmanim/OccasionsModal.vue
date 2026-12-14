@@ -37,6 +37,7 @@ import {
   type OccasionReminder,
 } from "../../services/hebrewOccasions";
 import {
+  formatCivilDay,
   formatHebrewDate,
   hebrewMonthName,
   isIsraelPlace,
@@ -44,7 +45,6 @@ import {
 } from "../../services/zmanimService";
 import { civilToHebrew, occasionDayOf } from "../../services/hebrewDateConverter";
 import { localDayFrom } from "../../services/dateService";
-import { dateTimeFormat } from "../../services/intlCache";
 import { isNativeApp } from "../../composables/useNativeApp";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import AppModal from "../../components/AppModal.vue";
@@ -136,13 +136,7 @@ function dayAndMonth(occasion: HebrewOccasion): string {
 }
 
 /** « jeudi 24 décembre 2026 » */
-const longCivil = (date: Date): string =>
-  dateTimeFormat(locale.value, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date);
+const longCivil = (date: Date): string => formatCivilDay(date, locale.value);
 
 const inIsrael = computed(() => (props.place ? isIsraelPlace(props.place) : false));
 

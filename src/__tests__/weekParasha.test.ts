@@ -16,7 +16,11 @@ import WeekParasha from "../views/Zmanim/WeekParasha.vue";
  * The expected names can be checked on hebcal.com (Sedrot by year).
  */
 
-async function lineFor(iso: string, il: boolean): Promise<string> {
+async function lineFor(
+  iso: string,
+  il: boolean,
+  extra: Record<string, unknown> = {},
+): Promise<string> {
   const [year, month, day] = iso.split("-").map(Number);
   const router = createRouter({
     history: createMemoryHistory(),
@@ -25,7 +29,8 @@ async function lineFor(iso: string, il: boolean): Promise<string> {
   const i18n = createI18n({ legacy: false, locale: "fr", messages: { fr } });
   const host = document.createElement("div");
   const app = createApp({
-    render: () => h(WeekParasha, { date: new HDate(new Date(year!, month! - 1, day)), il }),
+    render: () =>
+      h(WeekParasha, { date: new HDate(new Date(year!, month! - 1, day)), il, ...extra }),
   });
   app.use(i18n);
   app.use(router);
@@ -57,5 +62,15 @@ describe("the parashah of a date's week", () => {
 
   it("follows the Israel cycle when the place is in Israel", async () => {
     expect(await lineFor("2026-05-20", true)).toBe("Paracha du Chabbat 23 mai : Nasso");
+  });
+
+  // The bar-mitzvah of the converter reuses the line with its own words.
+  it("takes another label and the day of the week", async () => {
+    expect(
+      await lineFor("2026-12-14", false, {
+        labelKey: "converter.mitzvah.firstShabbat",
+        weekday: true,
+      }),
+    ).toBe("Première paracha, samedi 19 décembre\u00a0: Vayigash");
   });
 });

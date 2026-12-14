@@ -17,6 +17,7 @@ import { SITE_URL } from "../../config/site";
 import { useZmanimLocation } from "../../composables/useZmanimLocation";
 import { useZmanimPlaceLabel } from "../../composables/useZmanimPlaceLabel";
 import {
+  formatCivilDay,
   formatHebrewDate,
   formatHebrewRangeStart,
   formatZmanTime,
@@ -194,12 +195,7 @@ const rows = computed<CalendarRow[]>(() => {
 
 /** « jeudi 3 décembre 2026 », le jour civil d'une date personnelle. */
 function civilOf(date: HDate): string {
-  return dateTimeFormat(locale.value, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date.greg());
+  return formatCivilDay(date.greg(), locale.value);
 }
 
 /**
@@ -264,15 +260,9 @@ const clock = (date: Date) => formatZmanTime(date, place.value.tzid, locale.valu
 function civilRange(entry: CalendarEntry): string {
   const from = entry.first.greg();
   const to = entry.last.greg();
-  const long = dateTimeFormat(locale.value, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  if (entry.first.abs() === entry.last.abs()) return long.format(from);
+  if (entry.first.abs() === entry.last.abs()) return formatCivilDay(from, locale.value);
   const short = dateTimeFormat(locale.value, { weekday: "long", day: "numeric" });
-  return t("calendar.range", { from: short.format(from), to: long.format(to) });
+  return t("calendar.range", { from: short.format(from), to: formatCivilDay(to, locale.value) });
 }
 
 /** « 15 Nissan 5787 », ou « du 15 au 16 Nissan 5787 » sur plusieurs jours. */

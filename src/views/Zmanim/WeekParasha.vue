@@ -21,6 +21,7 @@ import type { HDate } from "@hebcal/core";
 import { getWeeklyParasha, shabbatOfWeek } from "../../services/dailyCycles";
 import { dateTimeFormat } from "../../services/intlCache";
 import { hubPath } from "../../content/etudeTexts";
+import { formatMarkerDay } from "../../services/zmanimService";
 
 const props = withDefaults(
   defineProps<{
@@ -34,8 +35,15 @@ const props = withDefaults(
     links?: boolean;
     /** The element of the line: a `span` inside a button, a `p` elsewhere. */
     tag?: "p" | "span";
+    /**
+     * The words before the names, with the Shabbat as `{date}`. The
+     * bar-mitzvah says "First parashah, Saturday 3 July:" there.
+     */
+    labelKey?: string;
+    /** Name the day of the week with the date ("Saturday 3 July"). */
+    weekday?: boolean;
   }>(),
-  { links: true, tag: "p" },
+  { links: true, tag: "p", labelKey: "calendar.weekParasha", weekday: false },
 );
 
 const { t, locale } = useI18n();
@@ -45,17 +53,17 @@ const week = computed(() => {
   return parasha ? { parasha, shabbat: shabbatOfWeek(parasha.weekKey) } : null;
 });
 
-/** "19 December": the year is the one of the line above. */
-const shabbatLabel = computed(() =>
-  week.value
-    ? dateTimeFormat(locale.value, { day: "numeric", month: "long" }).format(week.value.shabbat)
-    : "",
-);
+/** "19 December", or "Saturday 19 December": the year is the one of the line above. */
+const shabbatLabel = computed(() => {
+  if (!week.value) return "";
+  if (props.weekday) return formatMarkerDay(week.value.shabbat, locale.value);
+  return dateTimeFormat(locale.value, { day: "numeric", month: "long" }).format(week.value.shabbat);
+});
 </script>
 
 <template>
   <component :is="tag" v-if="week" data-testid="week-parasha">
-    {{ t("calendar.weekParasha", { date: shabbatLabel })
+    {{ t(labelKey, { date: shabbatLabel })
     }}<template v-for="(entry, index) in week.parasha.entries" :key="entry.id"
       ><span v-if="index > 0"> ·</span>{{ " "
       }}<RouterLink
