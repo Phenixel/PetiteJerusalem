@@ -181,6 +181,7 @@ watch(
   >
     <div
       class="mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pt-[calc(1.5rem+var(--safe-top))]"
+      :class="{ 'pb-[calc(2rem+var(--safe-bottom))]': current === 'consent' }"
     >
       <!-- Progress, and the way out: a discreet « Passer » on every page. -->
       <header class="mb-6 flex items-center justify-between gap-4">
@@ -214,15 +215,11 @@ watch(
         <OnboardingEssentialsStep v-else-if="current === 'essentials'" @compose="finish('daily')" />
         <OnboardingGesturesStep v-else />
       </main>
-      <div
-        v-if="current === 'consent'"
-        class="pb-[calc(2rem+var(--safe-bottom))]"
-        aria-hidden="true"
-      ></div>
 
       <!-- Consent carries its own buttons (accept, decline): no « Continuer »
-           may go over the choice. Elsewhere the bar is pinned to the bottom
-           of the screen, so « Continuer » is always in view. -->
+           may go over the choice, and the page keeps its own bottom padding.
+           Elsewhere the bar is pinned to the bottom of the screen, so
+           « Continuer » is always in view; it carries the safe-area padding. -->
       <footer
         v-if="current !== 'consent'"
         ref="footer"
