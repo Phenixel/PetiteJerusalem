@@ -699,6 +699,7 @@ const he: LocaleMessages = {
     },
   },
   calendar: {
+    weekParasha: "פרשת שבת {date}:",
     title: "לוח החגים",
     navTitle: "לוח שנה",
     link: "לוח החגים",
