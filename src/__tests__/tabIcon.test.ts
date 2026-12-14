@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, h, nextTick, reactive } from "vue";
-import TabIcon from "../components/icons/tab/TabIcon.vue";
+import TabIcon, { type TabIconName } from "../components/icons/tab/TabIcon.vue";
 
 /**
  * The icons of the bottom bar, drawn in pieces: the flourish answers a
@@ -10,8 +10,8 @@ import TabIcon from "../components/icons/tab/TabIcon.vue";
  */
 const unmounts: (() => void)[] = [];
 
-function mount() {
-  const props = reactive({ name: "home" as const, open: true, beat: 0 });
+function mount(name: TabIconName = "home") {
+  const props = reactive({ name, open: true, beat: 0 });
   const host = document.createElement("div");
   const app = createApp({ render: () => h(TabIcon, props) });
   app.mount(host);
@@ -48,6 +48,31 @@ describe("TabIcon", () => {
       await icon.settle();
       expect(icon.playing()).toBe(false);
     }
+  });
+
+  it("lets the gears of the profile turn for a couple of seconds", async () => {
+    const icon = mount("profile");
+    icon.props.beat = 1;
+    await icon.settle();
+    vi.advanceTimersByTime(1400);
+    await icon.settle();
+    expect(icon.playing()).toBe(true);
+    vi.advanceTimersByTime(1300);
+    await icon.settle();
+    expect(icon.playing()).toBe(false);
+  });
+
+  it("binds the Sidour on the right: it opens to the right", async () => {
+    const icon = mount("sidour");
+    icon.props.open = false;
+    await icon.settle();
+    // The cover lies left of the spine (x = 12) and the book moves right to
+    // put its spine on the right while closed.
+    const cover = icon.svg.querySelector(".cover-board")!.getAttribute("d")!;
+    const xs = [...cover.matchAll(/[MH](-?[\d.]+)/g)].map((match) => Number(match[1]));
+    expect(Math.max(...xs)).toBeLessThanOrEqual(12);
+    const source = readFileSync("src/components/icons/tab/TabIcon.vue", "utf8");
+    expect(source).toMatch(/\.book \{\s*transform: translateX\(6px\);/);
   });
 
   it("stops its flourish when the tab is left", async () => {
