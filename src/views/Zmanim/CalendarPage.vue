@@ -21,6 +21,7 @@ import {
   formatHebrewRangeStart,
   formatZmanTime,
   hebrewDayOf,
+  isIsraelPlace,
   yearCalendar,
   type CalendarEntry,
 } from "../../services/zmanimService";
@@ -32,6 +33,7 @@ import {
   type OccasionKind,
 } from "../../services/hebrewOccasions";
 import OccasionsModal from "./OccasionsModal.vue";
+import WeekParasha from "./WeekParasha.vue";
 import FeatureTour, { type TourStep } from "../../components/FeatureTour.vue";
 import { tipsOffered } from "../../composables/useFeatureTips";
 import type { IconName } from "../../components/icons/registry";
@@ -114,6 +116,9 @@ const entries = computed(() =>
  */
 const { occasions } = useHebrewOccasions();
 const occasionsOpen = ref(false);
+
+/** The parashah cycle of the place, for the week a personal date falls in. */
+const inIsrael = computed(() => isIsraelPlace(place.value));
 
 /**
  * « Mes dates » est le bouton le plus touché des pages du calendrier, et la
@@ -589,6 +594,13 @@ onMounted(() => {
             <span class="block text-xs text-text-secondary/80">
               {{ formatHebrewDate(row.date, locale) }}
             </span>
+            <WeekParasha
+              tag="span"
+              :date="row.date"
+              :il="inIsrael"
+              :links="false"
+              class="mt-0.5 block text-xs text-text-secondary/80"
+            />
           </span>
         </button>
       </li>
@@ -622,7 +634,7 @@ onMounted(() => {
       {{ t("zmanim.disclaimer") }}
     </p>
 
-    <OccasionsModal v-model:show="occasionsOpen" :today="todayHd" />
+    <OccasionsModal v-model:show="occasionsOpen" :today="todayHd" :place="place" />
     <DateConverterModal
       v-if="converterLoaded"
       :open="converterOpen"

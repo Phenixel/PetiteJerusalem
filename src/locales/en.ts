@@ -710,6 +710,7 @@ const en: LocaleMessages = {
     },
   },
   calendar: {
+    weekParasha: "Parashah of Shabbat {date}:",
     title: "Holiday calendar",
     navTitle: "Calendar",
     link: "Holiday calendar",

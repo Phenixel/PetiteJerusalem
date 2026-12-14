@@ -725,6 +725,7 @@ const fr = {
     },
   },
   calendar: {
+    weekParasha: "Paracha du Chabbat {date}\u00a0:",
     title: "Calendrier des fêtes",
     /* Court : l'onglet de l'app et l'entrée du bandeau du site. */
     navTitle: "Calendrier",

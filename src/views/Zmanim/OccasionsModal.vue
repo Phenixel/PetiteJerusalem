@@ -36,7 +36,12 @@ import {
   type OccasionKind,
   type OccasionReminder,
 } from "../../services/hebrewOccasions";
-import { formatHebrewDate, hebrewMonthName } from "../../services/zmanimService";
+import {
+  formatHebrewDate,
+  hebrewMonthName,
+  isIsraelPlace,
+  type ZmanimPlace,
+} from "../../services/zmanimService";
 import { civilToHebrew, occasionDayOf } from "../../services/hebrewDateConverter";
 import { localDayFrom } from "../../services/dateService";
 import { dateTimeFormat } from "../../services/intlCache";
@@ -47,11 +52,17 @@ import AppSelect from "../../components/AppSelect.vue";
 import AppDateField from "../../components/AppDateField.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import type { IconName } from "../../components/icons/registry";
+import WeekParasha from "./WeekParasha.vue";
 
 const props = defineProps<{
   show: boolean;
   /** Le jour d'aujourd'hui, pour dire quand chaque date revient. */
   today: HDate;
+  /**
+   * The place of the zmanim: it says which parashah cycle to follow (Israel
+   * or the diaspora) for the week a date comes back in. The diaspora without it.
+   */
+  place?: ZmanimPlace;
 }>();
 
 const emit = defineEmits<{ (e: "update:show", value: boolean): void }>();
@@ -124,17 +135,21 @@ function dayAndMonth(occasion: HebrewOccasion): string {
   return t("occasions.dayOfMonth", { day: occasion.day, month: monthLabel(occasion) });
 }
 
-/** La prochaine fois que la date revient, en date civile et hébraïque. */
-function nextLabel(occasion: HebrewOccasion): string {
-  const date = nextOccurrence(occasion, props.today);
-  const civil = dateTimeFormat(locale.value, {
+/** « jeudi 24 décembre 2026 » */
+const longCivil = (date: Date): string =>
+  dateTimeFormat(locale.value, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(date.greg());
+  }).format(date);
+
+const inIsrael = computed(() => (props.place ? isIsraelPlace(props.place) : false));
+
+/** La prochaine fois que la date revient, en date civile et hébraïque. */
+function nextLabel(occasion: HebrewDayOfYear): string {
   // The Hebrew day is the line above (« 12 Adar »): only the civil date here.
-  return t("occasions.nextOn", { civil });
+  return t("occasions.nextOn", { civil: longCivil(nextOccurrence(occasion, props.today).greg()) });
 }
 
 const dayOptions = computed(() =>
@@ -195,6 +210,16 @@ const civilHebrew = computed(() => {
 watch(civilHebrew, (hd) => {
   if (hd && dateEntry.value === "civil") Object.assign(draft.value, occasionDayOf(hd));
 });
+
+/**
+ * The next time the date being set comes back. Through the civil date, only
+ * once a day is picked: the draft keeps the last Hebrew day until then.
+ */
+const draftNext = computed(() =>
+  dateEntry.value === "hebrew" || civilHebrew.value
+    ? nextOccurrence(draft.value, props.today)
+    : null,
+);
 
 function switchDateEntry(): void {
   dateEntry.value = dateEntry.value === "hebrew" ? "civil" : "hebrew";
@@ -324,6 +349,13 @@ const backToList = computed(() => (view.value === "form" ? () => (view.value = "
               </span>
               <span class="block text-sm text-text-secondary">{{ dayAndMonth(occasion) }}</span>
               <span class="block text-xs text-text-secondary/80">{{ nextLabel(occasion) }}</span>
+              <WeekParasha
+                tag="span"
+                :date="nextOccurrence(occasion, today)"
+                :il="inIsrael"
+                :links="false"
+                class="block text-xs text-text-secondary/80"
+              />
               <span
                 v-if="occasion.reminder !== 'none'"
                 class="mt-0.5 flex items-center gap-1 text-xs text-primary"
@@ -448,6 +480,12 @@ const backToList = computed(() => (view.value === "form" ? () => (view.value = "
           <span v-else class="text-text-secondary">{{ t("occasions.pickCivil") }}</span>
         </p>
       </template>
+      <!-- When the date comes back, and the parashah of that week: what one
+           plans around (an aliyah, a kiddush). -->
+      <div v-if="draftNext" class="mt-3 text-sm text-text-secondary" aria-live="polite">
+        <p>{{ t("occasions.nextOn", { civil: longCivil(draftNext.greg()) }) }}</p>
+        <WeekParasha :date="draftNext" :il="inIsrael" class="mt-0.5" />
+      </div>
       <button type="button" class="btn btn-soft btn-sm mt-2" @click="switchDateEntry">
         <AppIcon name="rotate" :size="14" />
         {{ dateEntry === "hebrew" ? t("occasions.useCivil") : t("occasions.useHebrew") }}

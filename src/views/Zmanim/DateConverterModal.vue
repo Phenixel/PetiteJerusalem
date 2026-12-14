@@ -47,6 +47,7 @@ import {
 } from "../../services/hebrewDateConverter";
 import { getWeeklyParasha, shabbatOfWeek } from "../../services/dailyCycles";
 import { hubPath } from "../../content/etudeTexts";
+import WeekParasha from "./WeekParasha.vue";
 
 const props = defineProps<{
   open: boolean;
@@ -87,6 +88,9 @@ const shortCivil = (date: Date): string =>
 /** Les fêtes du jour, au calendrier du lieu (Israël ou diaspora), ou "". */
 const festivalsOf = (hd: HDate | null): string =>
   hd ? holidayNamesOn(props.place, hd, locale.value).join(", ") : "";
+
+/** The parashah cycle of the place: Israel or the diaspora (see WeekParasha). */
+const inIsrael = computed(() => isIsraelPlace(props.place));
 
 // ---- Date hébraïque vers date civile ----------------------------------------
 
@@ -197,7 +201,7 @@ const mitzvahTitle = computed(() =>
  */
 const firstShabbat = computed(() => {
   if (!mitzvah.value) return null;
-  const parasha = getWeeklyParasha(mitzvah.value.greg(), isIsraelPlace(props.place));
+  const parasha = getWeeklyParasha(mitzvah.value.greg(), inIsrael.value);
   return parasha ? { parasha, date: shabbatOfWeek(parasha.weekKey) } : null;
 });
 
@@ -319,6 +323,11 @@ watch(
         <p v-if="hebrewFestivals" class="mt-1.5 text-sm text-primary">
           {{ hebrewFestivals }}
         </p>
+        <WeekParasha
+          :date="hebrewResult"
+          :il="inIsrael"
+          class="mt-2 border-t border-line pt-2 text-sm text-text-secondary"
+        />
       </div>
     </template>
 
@@ -358,6 +367,11 @@ watch(
         <p v-if="civilFestivals" class="mt-1.5 text-sm text-primary">
           {{ civilFestivals }}
         </p>
+        <WeekParasha
+          :date="civilResult"
+          :il="inIsrael"
+          class="mt-2 border-t border-line pt-2 text-sm text-text-secondary"
+        />
       </div>
     </template>
 
