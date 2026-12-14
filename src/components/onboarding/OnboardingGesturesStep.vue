@@ -5,14 +5,14 @@ import MockReadingMenu from "../mock/MockReadingMenu.vue";
 import MockAutoScroll from "../mock/MockAutoScroll.vue";
 
 /**
- * La dernière page, la seule qu'on puisse passer : les gestes de la lecture.
- * Aucun ne se devine, d'où les captures qui les montrent se faire (chaque
- * capture est un morceau d'application dessiné, voir components/mock, donc
- * juste dans le thème et la langue choisis).
+ * The last page: the gestures of the reader. None of them can be guessed,
+ * hence the screenshots that show them being made (each one is a drawn piece
+ * of the app, see components/mock, so it follows the chosen theme and
+ * language).
  *
- * Les textes sont ceux des astuces du lecteur (`tips.reading.*`) : ce sont
- * les mêmes gestes, ils doivent se dire de la même façon. Qui passe cette
- * page les retrouvera là, en lisant.
+ * The texts are those of the reader's tips (`tips.reading.*`): the same
+ * gestures must be told the same way. Whoever skips this page finds them
+ * there, while reading.
  */
 
 const { t } = useI18n();
