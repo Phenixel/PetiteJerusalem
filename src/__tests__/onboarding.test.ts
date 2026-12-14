@@ -10,8 +10,9 @@ import fr from "../locales/fr";
  * Trois promesses tiennent cet écran : elle pose le choix de consentement
  * elle-même (et la bannière du bas se tait pendant ce temps), elle ne repose
  * pas une question déjà tranchée, et elle ne s'affiche qu'une fois. Et elle
- * reste courte : trois pages à lire après le consentement, puis les gestes,
- * la seule page qu'on puisse passer.
+ * reste courte : trois pages à lire après le consentement, puis les gestes.
+ * Every page can be skipped, and « Continuer » first shows the rest of a page
+ * taller than the screen before moving on.
  */
 
 // L'introduction ne s'ouvre que dans l'app native : c'est la plateforme que
@@ -103,27 +104,27 @@ describe("introduction de première ouverture", () => {
     );
     const { isOnboardingOpen } = await import("../composables/useOnboarding");
 
-    // Cinq pages, et aucune porte de sortie tant que le choix n'est pas fait.
+    // Five pages, and a way out from the first one.
     expect(host.querySelectorAll("header span").length).toBe(5);
-    expect(button(host, fr.onboarding.skip)).toBeNull();
+    expect(button(host, fr.onboarding.skip)).not.toBeNull();
     expect(button(host, fr.onboarding.consent.decline)).not.toBeNull();
 
     await click(button(host, fr.onboarding.consent.accept));
     expect(localStorage.getItem(CONSENT_KEY)).toBe("granted");
 
-    // Réglages, textes à emporter, l'essentiel : à lire, pas de « Passer ».
+    // Settings, texts to take along, the essentials: each one can be skipped.
     expect(host.textContent).toContain(fr.onboarding.settings.title);
-    expect(button(host, fr.onboarding.skip)).toBeNull();
+    expect(button(host, fr.onboarding.skip)).not.toBeNull();
     await click(button(host, fr.onboarding.next));
     // Le sélecteur des textes à emporter est chargé à la demande.
     await vi.waitFor(() => expect(button(host, fr.onboarding.library.download)).not.toBeNull());
-    expect(button(host, fr.onboarding.skip)).toBeNull();
+    expect(button(host, fr.onboarding.skip)).not.toBeNull();
     await click(button(host, fr.onboarding.next));
     expect(host.textContent).toContain(fr.onboarding.essentials.title);
-    expect(button(host, fr.onboarding.skip)).toBeNull();
+    expect(button(host, fr.onboarding.skip)).not.toBeNull();
     await click(button(host, fr.onboarding.next));
 
-    // Les gestes, en dernier : la seule page qu'on puisse passer.
+    // The gestures, last.
     expect(host.textContent).toContain(fr.onboarding.gestures.title);
     expect(host.textContent).toContain(fr.tips.reading.pinch.title);
     expect(button(host, fr.onboarding.skip)).not.toBeNull();
@@ -155,23 +156,69 @@ describe("introduction de première ouverture", () => {
     expect(router.currentRoute.value.path).toBe("/parcours/nouveau");
   });
 
-  it("se passe depuis les gestes, et de là seulement", async () => {
+  it("se passe depuis n'importe quelle page", async () => {
     const { host } = await mountComponent(
       () => import("../components/onboarding/OnboardingFlow.vue"),
     );
     const { isOnboardingOpen } = await import("../composables/useOnboarding");
     await click(button(host, fr.onboarding.consent.accept));
 
-    // Échap ne sort pas d'une page qu'on tient à faire lire.
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(isOnboardingOpen.value).toBe(true);
-
-    await click(button(host, fr.onboarding.next));
-    await click(button(host, fr.onboarding.next));
-    await click(button(host, fr.onboarding.next));
+    // Straight from the settings page, the one people got stuck on.
+    expect(host.textContent).toContain(fr.onboarding.settings.title);
     await click(button(host, fr.onboarding.skip));
     expect(isOnboardingOpen.value).toBe(false);
     expect(localStorage.getItem(SEEN_KEY)).toBe("1");
+  });
+
+  it("se passe avec Échap", async () => {
+    await mountComponent(() => import("../components/onboarding/OnboardingFlow.vue"));
+    const { isOnboardingOpen } = await import("../composables/useOnboarding");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(isOnboardingOpen.value).toBe(false);
+    // Skipped from the consent page: no choice recorded, the bottom banner
+    // asks once the introduction is closed.
+    expect(localStorage.getItem(CONSENT_KEY)).toBeNull();
+  });
+
+  /**
+   * On a small phone, the settings page is taller than the screen: two iPhone
+   * sessions tapped all over it without finding « Continuer », left below the
+   * fold. Pinned to the bottom, it first shows the rest of the page, then
+   * moves on.
+   */
+  it("fait d'abord défiler une page plus haute que l'écran, puis passe à la suivante", async () => {
+    const { host } = await mountComponent(
+      () => import("../components/onboarding/OnboardingFlow.vue"),
+    );
+    await click(button(host, fr.onboarding.consent.accept));
+    expect(host.textContent).toContain(fr.onboarding.settings.title);
+
+    // jsdom lays nothing out: give the scroller the size of a page taller
+    // than a 667 px screen, and let scrollBy move it.
+    const scroller = host.querySelector<HTMLElement>('[role="dialog"]');
+    expect(scroller).not.toBeNull();
+    const el = scroller as HTMLElement;
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: 667 });
+    Object.defineProperty(el, "scrollHeight", { configurable: true, value: 1000 });
+    let top = 0;
+    Object.defineProperty(el, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => (top = value),
+    });
+    el.scrollBy = ((options: ScrollToOptions) => {
+      top += options.top ?? 0;
+    }) as typeof el.scrollBy;
+
+    await click(button(host, fr.onboarding.next));
+    // Still the settings page, scrolled down to its end.
+    expect(host.textContent).toContain(fr.onboarding.settings.title);
+    expect(el.scrollTop).toBe(333);
+
+    await click(button(host, fr.onboarding.next));
+    await vi.waitFor(() => expect(button(host, fr.onboarding.library.download)).not.toBeNull());
+    expect(host.textContent).not.toContain(fr.onboarding.settings.title);
   });
 
   it("ne propose, dans les réglages, que la langue, l'apparence, le thème et le contraste", async () => {
