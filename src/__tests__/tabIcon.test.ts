@@ -62,6 +62,25 @@ describe("TabIcon", () => {
     expect(icon.playing()).toBe(false);
   });
 
+  it("lets the scroll of Study open from rolled up, rising and bending", async () => {
+    const icon = mount("study");
+    // The flat parchment and the arched one that stands in for it at the top.
+    expect(
+      icon.svg.querySelectorAll(".scroll .parchment.flat, .scroll .parchment.arch"),
+    ).toHaveLength(2);
+    icon.props.beat = 1;
+    await icon.settle();
+    expect(icon.playing()).toBe(true);
+    const source = readFileSync("src/components/icons/tab/TabIcon.vue", "utf8");
+    // Rolled up at first: each roller meets the other at x = 12.
+    expect(source).toMatch(
+      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(2\.9px\)/,
+    );
+    vi.advanceTimersByTime(1400);
+    await icon.settle();
+    expect(icon.playing()).toBe(false);
+  });
+
   it("binds the Sidour on the right: it opens to the right", async () => {
     const icon = mount("sidour");
     icon.props.open = false;

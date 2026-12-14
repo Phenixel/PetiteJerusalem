@@ -5193,7 +5193,7 @@ moves on its own (`icons/tab/TabIcon.vue`).
 | --- | --- | --- |
 | Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
 | Sidour | the cover turns to the right, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open and bent at the spine |
-| Étude | the rollers part, the parchment stretches, two lines are written | the scroll, unrolled |
+| Étude | rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; two lines are written | the scroll, unrolled |
 | Profil | the figure gives way to two gears in mesh, which turn for about two seconds, then the figure comes back and nods | the figure, filled |
 | Réglages (no account) | the two knobs change sides | the knobs, changed over |
 
@@ -5210,6 +5210,13 @@ moves on its own (`icons/tab/TabIcon.vue`).
   right. Open, its pages rise from the spine and lie flatter toward the
   edges, so that the book looks bent open rather than pressed flat. The
   lines are written from the right, the right page first.
+- **The scroll of Étude rises as it opens** (the owner's request, December
+  2026: the old flourish was much shorter than the others). Touched, it
+  starts rolled up, the two rollers touching; it opens wider than its open
+  pose while it lifts by 2.5 px, its rollers leaning out and its parchment
+  arched, then it comes down flat to the open pose. The arch is a second,
+  curved parchment that takes the place of the flat one for a moment, since
+  a transform cannot bend a path.
 - **The gears of the profile are solid**, unlike the outlined figure: at the
   size of the bar, outlined teeth close up into a blob. The two keep in mesh
   (8 and 6 teeth, turned in that ratio with the same easing) and end where

@@ -2,7 +2,7 @@
 /**
  * The icon of a tab of the bottom bar, drawn in pieces so that each can move
  * on its own: stones land one by one and a roof falls on them, a siddur
- * opens and its leaves turn, a scroll unrolls, the figure of the profile
+ * opens and its leaves turn, a scroll unrolls and rises, the figure of the profile
  * becomes two turning gears and comes back.
  *
  * Two things move it, and they are kept apart:
@@ -51,6 +51,17 @@ const LEFT_PAGE = "M12 4.6C9.6 3 6.4 2.7 2.5 3.4v14.3c3.9-.7 7.1-.4 9.5 1.2z";
 const RIGHT_PAGE = "M12 4.6c2.4-1.6 5.6-1.9 9.5-1.2v14.3c-3.9-.7-7.1-.4-9.5 1.2z";
 
 /**
+ * The lines written on the open Sidour, from the right page to the left one,
+ * each after its wait in ms. They bend with the pages.
+ */
+const SIDOUR_LINES = [
+  [700, "M18.6 7.7c-1.2-.25-2.3-.2-3.4.2"],
+  [760, "M18.6 11.7c-1.2-.25-2.3-.2-3.4.2"],
+  [840, "M8.8 7.9C7.7 7.5 6.6 7.45 5.4 7.7"],
+  [900, "M8.8 11.9c-1.1-.4-2.2-.45-3.4-.2"],
+] as const;
+
+/**
  * A gear: `teeth` teeth between the `root` and `outer` radii, around a hole.
  * Drawn once here, then turned by the stylesheet.
  */
@@ -87,8 +98,8 @@ const BIG_GEAR = gear(8.6, 8.6, 8, 6.8, 4.7, 2.2, Math.PI / 8);
 const SMALL_GEAR = gear(15.7, 15.7, 6, 5, 3.1, 1.5, Math.PI / 4);
 
 /**
- * Longer than the longest flourish: the last line of the Sidour (1.26 s), and
- * the gears of the profile, which turn for a couple of seconds (2.6 s).
+ * Longer than the longest flourish: the scroll of Study (1.3 s), and the gears
+ * of the profile, which turn for a couple of seconds (2.6 s).
  */
 const FLOURISH_MS: Partial<Record<TabIconName, number>> = { profile: 2700 };
 const DEFAULT_FLOURISH_MS = 1400;
@@ -158,25 +169,13 @@ onUnmounted(() => clearTimeout(timer));
       <g class="ribbon-place"><path class="ribbon" d="M12 18.9v3.6" /></g>
       <path class="page-left" :d="LEFT_PAGE" />
       <path class="page-right tint" :d="RIGHT_PAGE" />
-      <!-- Written from the right: the right page first, then the left one. -->
-      <path class="line" style="--wait: 700ms" pathLength="1" d="M18.6 7.7c-1.2-.25-2.3-.2-3.4.2" />
       <path
+        v-for="[wait, d] in SIDOUR_LINES"
+        :key="wait"
         class="line"
-        style="--wait: 760ms"
+        :style="{ '--wait': `${wait}ms` }"
         pathLength="1"
-        d="M18.6 11.7c-1.2-.25-2.3-.2-3.4.2"
-      />
-      <path
-        class="line"
-        style="--wait: 840ms"
-        pathLength="1"
-        d="M8.8 7.9C7.7 7.5 6.6 7.45 5.4 7.7"
-      />
-      <path
-        class="line"
-        style="--wait: 900ms"
-        pathLength="1"
-        d="M8.8 11.9c-1.1-.4-2.2-.45-3.4-.2"
+        :d="d"
       />
       <!-- The leaves that follow the cover, from the left to the right. -->
       <path class="leaf" style="--wait: 200ms" :d="RIGHT_PAGE" />
@@ -190,10 +189,13 @@ onUnmounted(() => clearTimeout(timer));
       </g>
     </g>
 
-    <template v-else-if="name === 'study'">
-      <path class="parchment" d="M7.2 6.5h9.6M7.2 17.5h9.6" />
-      <path class="line" style="--wait: 120ms" pathLength="1" d="M15.5 10.4h-7" />
-      <path class="line" style="--wait: 120ms" pathLength="1" d="M15.5 13.8h-4.2" />
+    <!-- Touched, the scroll starts rolled up, opens wider than it rests,
+         rising and bending as it opens, then settles down flat. -->
+    <g v-else-if="name === 'study'" class="scroll">
+      <path class="parchment flat" d="M7.2 6.5h9.6M7.2 17.5h9.6" />
+      <path class="parchment arch" d="M7.2 6.5Q12 4.3 16.8 6.5M7.2 17.5Q12 15.3 16.8 17.5" />
+      <path class="line" style="--wait: 560ms" pathLength="1" d="M15.5 10.4h-7" />
+      <path class="line" style="--wait: 640ms" pathLength="1" d="M15.5 13.8h-4.2" />
       <g class="roller roller-left">
         <path d="M7.2 2.5v19" />
         <path d="M7.2 7v10" stroke-width="3.8" />
@@ -202,7 +204,7 @@ onUnmounted(() => clearTimeout(timer));
         <path d="M16.8 2.5v19" />
         <path d="M16.8 7v10" stroke-width="3.8" />
       </g>
-    </template>
+    </g>
 
     <template v-else-if="name === 'profile'">
       <g class="figure">
@@ -493,9 +495,22 @@ onUnmounted(() => clearTimeout(timer));
   }
 }
 
-/* ---- Study: the rollers part, the parchment stretches between them. */
+/* ---- Study: the rollers part, the parchment stretches between them.
+   Touched, the scroll starts rolled up (the rollers touch), opens wider than
+   it rests while it rises and bends like a held scroll, then comes down flat
+   to its open pose. The bend is the arched parchment taking the place of the
+   flat one: a path cannot be bent by a transform. */
 .parchment {
   transform-origin: 12px 12px;
+}
+.arch {
+  opacity: 0;
+}
+.roller-left {
+  transform-origin: 7.2px 12px;
+}
+.roller-right {
+  transform-origin: 16.8px 12px;
 }
 .is-open .parchment {
   transform: scaleX(1.6);
@@ -506,13 +521,106 @@ onUnmounted(() => clearTimeout(timer));
 .is-open .roller-right {
   transform: translateX(3px);
 }
+.is-playing .scroll {
+  animation: scroll-rises 1.3s ease-in-out;
+}
+.is-playing .parchment {
+  animation: parchment-unrolls 1.3s ease-in-out;
+}
+.is-playing .flat {
+  animation-name: parchment-unrolls, flat-bends;
+}
+.is-playing .arch {
+  animation-name: parchment-unrolls, arch-bends;
+}
+.is-playing .roller-left {
+  animation: roller-left-opens 1.3s ease-in-out;
+}
+.is-playing .roller-right {
+  animation: roller-right-opens 1.3s ease-in-out;
+}
+/* The last keyframe is left out on purpose: each piece ends where the open
+   tab puts it. */
+@keyframes scroll-rises {
+  0%,
+  12% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+  78% {
+    transform: translateY(0.4px);
+  }
+}
+@keyframes parchment-unrolls {
+  0%,
+  12% {
+    transform: scaleX(0.2);
+  }
+  50% {
+    transform: scaleX(1.96);
+  }
+  78% {
+    transform: scaleX(1.56);
+  }
+}
+@keyframes flat-bends {
+  0%,
+  28%,
+  76%,
+  100% {
+    opacity: 1;
+  }
+  40%,
+  62% {
+    opacity: 0;
+  }
+}
+@keyframes arch-bends {
+  0%,
+  28%,
+  76%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  62% {
+    opacity: 1;
+  }
+}
+/* Rolled up, each roller meets the other at the middle (x = 12); wide open,
+   their tops lean out, as on a scroll held up and bent. */
+@keyframes roller-left-opens {
+  0%,
+  12% {
+    transform: translateX(2.9px) rotate(0deg);
+  }
+  50% {
+    transform: translateX(-4.6px) rotate(-9deg);
+  }
+  78% {
+    transform: translateX(-2.8px) rotate(1deg);
+  }
+}
+@keyframes roller-right-opens {
+  0%,
+  12% {
+    transform: translateX(-2.9px) rotate(0deg);
+  }
+  50% {
+    transform: translateX(4.6px) rotate(9deg);
+  }
+  78% {
+    transform: translateX(2.8px) rotate(-1deg);
+  }
+}
 
 /* ---- Profile: the figure gives way to two gears in mesh, which turn for a
    couple of seconds and give way to the figure again, which nods. */
-.figure {
-  transform-origin: 12px 12px;
-}
-.head {
+.figure,
+.head,
+.gears {
   transform-origin: 12px 12px;
 }
 .shoulders {
@@ -520,7 +628,6 @@ onUnmounted(() => clearTimeout(timer));
 }
 .gears {
   opacity: 0;
-  transform-origin: 12px 12px;
 }
 .gear {
   fill: currentColor;
@@ -541,11 +648,14 @@ onUnmounted(() => clearTimeout(timer));
 }
 /* The same easing and duration for both, and turns in the ratio of their
    teeth (6 to 8): the gears stay in mesh all the way. */
+.is-playing .gear {
+  animation: 2.6s cubic-bezier(0.45, 0, 0.4, 1);
+}
 .is-playing .gear-big {
-  animation: gear-big-turns 2.6s cubic-bezier(0.45, 0, 0.4, 1);
+  animation-name: gear-big-turns;
 }
 .is-playing .gear-small {
-  animation: gear-small-turns 2.6s cubic-bezier(0.45, 0, 0.4, 1);
+  animation-name: gear-small-turns;
 }
 .is-playing .head {
   animation: head-nods 0.6s ease 2.05s;
