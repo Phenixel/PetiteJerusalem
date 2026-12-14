@@ -72,14 +72,14 @@ describe("TabIcon", () => {
     await icon.settle();
     expect(icon.playing()).toBe(true);
     const source = readFileSync("src/components/icons/tab/TabIcon.vue", "utf8");
-    // Rolled up at first: the rollers close up on x = 12, no gap between them.
+    // Nearly rolled up at first: a narrow strip of parchment between the rollers.
     expect(source).toMatch(
-      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(3\.8px\)/,
+      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(2\.2px\)/,
     );
     // The closed tab shows that same rolled-up pose, so the flourish starts
     // from the icon seen before the touch.
-    expect(source).toMatch(/\.roller-left \{\s*transform: translateX\(3\.8px\);/);
-    expect(source).toMatch(/\.parchment \{\s*transform: scaleX\(0\);/);
+    expect(source).toMatch(/\.roller-left \{\s*transform: translateX\(2\.2px\);/);
+    expect(source).toMatch(/\.parchment \{\s*transform: scaleX\(0\.54\);/);
     vi.advanceTimersByTime(1400);
     await icon.settle();
     expect(icon.playing()).toBe(false);

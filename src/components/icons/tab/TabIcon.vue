@@ -189,7 +189,7 @@ onUnmounted(() => clearTimeout(timer));
       </g>
     </g>
 
-    <!-- Touched, the scroll starts rolled up, opens wider than it rests,
+    <!-- Touched, the scroll starts nearly rolled up, opens wider than it rests,
          rising and bending as it opens, then settles down flat and its
          lines are written. -->
     <g v-else-if="name === 'study'" class="scroll">
@@ -389,7 +389,7 @@ onUnmounted(() => clearTimeout(timer));
   opacity: 0;
 }
 .page-right {
-  transform: scaleX(0);
+  transform: scaleX(0.54);
   opacity: 0;
 }
 .leaf {
@@ -496,26 +496,27 @@ onUnmounted(() => clearTimeout(timer));
   }
 }
 
-/* ---- Study: closed, the scroll is rolled up, its rollers closed on each
-   other with no gap and the parchment hidden between them; open, the rollers
-   part and the parchment stretches between them. Touched, the scroll starts
-   from that rolled-up pose (the one the bar shows before a touch), opens wider than it rests while it rises and bends like a held scroll, then
-   comes down flat to its open pose, and only then are its lines written. The
-   bend is the arched parchment taking the place of the flat one: a path
-   cannot be bent by a transform. */
+/* ---- Study: closed, the scroll is nearly rolled up, a narrow strip of
+   parchment left between its rollers so that it still reads as a scroll;
+   open, the rollers part and the parchment stretches between them. Touched,
+   the scroll starts from the closed pose (the one the bar shows before a
+   touch), opens wider than it rests while it rises and bends like a held
+   scroll, then comes down flat to its open pose, and only then are its lines
+   written. The bend is the arched parchment taking the place of the flat
+   one: a path cannot be bent by a transform. */
 .parchment {
-  transform: scaleX(0);
+  transform: scaleX(0.54);
   transform-origin: 12px 12px;
 }
 .arch {
   opacity: 0;
 }
 .roller-left {
-  transform: translateX(3.8px);
+  transform: translateX(2.2px);
   transform-origin: 7.2px 12px;
 }
 .roller-right {
-  transform: translateX(-3.8px);
+  transform: translateX(-2.2px);
   transform-origin: 16.8px 12px;
 }
 .is-open .parchment {
@@ -562,7 +563,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes parchment-unrolls {
   0%,
   12% {
-    transform: scaleX(0);
+    transform: scaleX(0.54);
   }
   50% {
     transform: scaleX(1.96);
@@ -595,13 +596,13 @@ onUnmounted(() => clearTimeout(timer));
     opacity: 1;
   }
 }
-/* Rolled up as the closed tab shows it, the rollers close up on the middle
-   (x = 12) with no gap left between them, top to bottom; wide open, their tops lean out, as on a scroll
+/* Nearly rolled up, as the closed tab shows it, a narrow strip of parchment
+   between the rollers; wide open, their tops lean out, as on a scroll
    held up and bent. */
 @keyframes roller-left-opens {
   0%,
   12% {
-    transform: translateX(3.8px) rotate(0deg);
+    transform: translateX(2.2px) rotate(0deg);
   }
   50% {
     transform: translateX(-4.6px) rotate(-9deg);
@@ -613,7 +614,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes roller-right-opens {
   0%,
   12% {
-    transform: translateX(-3.8px) rotate(0deg);
+    transform: translateX(-2.2px) rotate(0deg);
   }
   50% {
     transform: translateX(4.6px) rotate(9deg);

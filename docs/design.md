@@ -5193,7 +5193,7 @@ moves on its own (`icons/tab/TabIcon.vue`).
 | --- | --- | --- |
 | Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
 | Sidour | the cover turns to the right, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open and bent at the spine |
-| Étude | rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; once it is straight, two lines are written | the scroll, unrolled |
+| Étude | nearly rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; once it is straight, two lines are written | the scroll, unrolled |
 | Profil | the figure gives way to two gears in mesh, which turn for about two seconds, then the figure comes back and nods | the figure, filled |
 | Réglages (no account) | the two knobs change sides | the knobs, changed over |
 
@@ -5212,8 +5212,9 @@ moves on its own (`icons/tab/TabIcon.vue`).
   lines are written from the right, the right page first.
 - **The scroll of Étude rises as it opens** (the owner's request, December
   2026: the old flourish was much shorter than the others). Touched, it
-  starts rolled up, the two rollers closed on each other with no gap,
-  which is also how the closed tab shows it (the owner's wish: the flourish
+  starts nearly rolled up, a narrow strip of parchment between the rollers
+  (closed with no gap, it no longer read as a scroll), which is also how
+  the closed tab shows it (the owner's wish: the flourish
   starts from the icon seen before the touch); it
   opens wider than its open pose while it lifts by 2.5 px, its rollers
   leaning out and its parchment arched, then it comes down flat to the open
