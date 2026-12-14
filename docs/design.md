@@ -5212,7 +5212,9 @@ moves on its own (`icons/tab/TabIcon.vue`).
   lines are written from the right, the right page first.
 - **The scroll of Étude rises as it opens** (the owner's request, December
   2026: the old flourish was much shorter than the others). Touched, it
-  starts rolled up, the two rollers closed on each other with no gap; it
+  starts rolled up, the two rollers closed on each other with no gap,
+  which is also how the closed tab shows it (the owner's wish: the flourish
+  starts from the icon seen before the touch); it
   opens wider than its open pose while it lifts by 2.5 px, its rollers
   leaning out and its parchment arched, then it comes down flat to the open
   pose. Its lines are written only then: straight lines on a bent parchment

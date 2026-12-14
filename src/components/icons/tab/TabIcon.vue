@@ -496,22 +496,26 @@ onUnmounted(() => clearTimeout(timer));
   }
 }
 
-/* ---- Study: the rollers part, the parchment stretches between them.
-   Touched, the scroll starts rolled up (the rollers closed on each other),
-   opens wider than it rests while it rises and bends like a held scroll, then
+/* ---- Study: closed, the scroll is rolled up, its rollers closed on each
+   other with no gap and the parchment hidden between them; open, the rollers
+   part and the parchment stretches between them. Touched, the scroll starts
+   from that rolled-up pose (the one the bar shows before a touch), opens wider than it rests while it rises and bends like a held scroll, then
    comes down flat to its open pose, and only then are its lines written. The
    bend is the arched parchment taking the place of the flat one: a path
    cannot be bent by a transform. */
 .parchment {
+  transform: scaleX(0);
   transform-origin: 12px 12px;
 }
 .arch {
   opacity: 0;
 }
 .roller-left {
+  transform: translateX(3.8px);
   transform-origin: 7.2px 12px;
 }
 .roller-right {
+  transform: translateX(-3.8px);
   transform-origin: 16.8px 12px;
 }
 .is-open .parchment {
@@ -591,8 +595,8 @@ onUnmounted(() => clearTimeout(timer));
     opacity: 1;
   }
 }
-/* Rolled up, the rollers close up on the middle (x = 12) with no gap left
-   between them, top to bottom; wide open, their tops lean out, as on a scroll
+/* Rolled up as the closed tab shows it, the rollers close up on the middle
+   (x = 12) with no gap left between them, top to bottom; wide open, their tops lean out, as on a scroll
    held up and bent. */
 @keyframes roller-left-opens {
   0%,
