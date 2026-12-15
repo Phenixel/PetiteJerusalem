@@ -7,6 +7,7 @@ import i18n, { localeReady, waitsForLocale } from "./i18n";
 import { appPlatform, isNativeApp } from "./composables/useNativeApp";
 import { closeTopOverlay } from "./composables/useOverlayStack";
 import { chunkNameFrom, isChunkLoadError } from "./config/chunkErrors";
+import { keepReadingPlaceAcrossWidths } from "./composables/readingPlace";
 
 // App native : à faire de façon SYNCHRONE avant le premier rendu.
 // - viewport-fit=cover fait passer la webview en vrai edge-to-edge (Capacitor
@@ -37,6 +38,10 @@ if (isNativeApp) {
 if (typeof document !== "undefined") {
   document.addEventListener("touchstart", () => {}, { passive: true });
 }
+
+// Opening or closing a foldable, or turning the phone, wraps the reading
+// text again: the place being read is kept (readingPlace.ts).
+keepReadingPlaceAcrossWidths();
 
 // Après un déploiement, les chunks lazy-loadés changent de hash : un onglet
 // resté ouvert sur l'ancienne version obtient un 404 en naviguant (« Failed to
