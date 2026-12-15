@@ -1,6 +1,7 @@
 import { watch } from "vue";
 import type { RouteLocationNormalized, Router } from "vue-router";
 import { isNativeApp } from "../config/platform";
+import { isHomeRouteName } from "../router/homeRoute";
 import { getConsentChoice } from "./useConsent";
 import { isFeedbackOpen } from "./useFeedback";
 import { isOnboardingOpen } from "./useOnboarding";
@@ -47,10 +48,9 @@ export function isReadingRoute(route: Pick<RouteLocationNormalized, "name">): bo
   return READING_ROUTES.has(String(route.name ?? ""));
 }
 
-/** The home page in each of its languages (« home », « home-en », « home-he »). */
+/** The home page, or one of the calm pages above. */
 export function isCalmRoute(route: Pick<RouteLocationNormalized, "name">): boolean {
-  const name = String(route.name ?? "");
-  return /^home(-|$)/.test(name) || CALM_ROUTES.has(name);
+  return isHomeRouteName(route.name) || CALM_ROUTES.has(String(route.name ?? ""));
 }
 
 /** Time spent on reading pages in a row, the app in the foreground only. */

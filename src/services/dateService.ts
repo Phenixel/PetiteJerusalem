@@ -13,6 +13,18 @@ export function localDayKey(now: Date = new Date()): string {
 }
 
 /**
+ * True when at least `days` days have passed since `iso`, or when there is no
+ * usable date (nothing to wait for). The pacing of the questions the app asks
+ * on its own (support nudge, store rating) reads it from here.
+ */
+export function daysHavePassedSince(iso: string | null, now: Date, days: number): boolean {
+  if (!iso) return true;
+  const at = new Date(iso).getTime();
+  if (Number.isNaN(at)) return true;
+  return now.getTime() - at >= days * 24 * 60 * 60 * 1000;
+}
+
+/**
  * Une valeur de champ `date` (YYYY-MM-DD) en date LOCALE, ou null si la
  * chaîne n'en est pas une.
  *

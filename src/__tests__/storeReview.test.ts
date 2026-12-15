@@ -21,7 +21,6 @@ vi.mock("../composables/useConsent", () => ({ getConsentChoice: () => "granted" 
 vi.mock("../composables/useOnboarding", () => ({ isOnboardingOpen: { value: false } }));
 
 import {
-  readStoreReviewState,
   requestStoreReview,
   REVIEW_MAX_REQUESTS,
   REVIEW_RETRY_DAYS,
@@ -94,7 +93,7 @@ describe("requestStoreReview", () => {
   it("writes the request down, tells PostHog, then asks the system", async () => {
     for (let d = 1; d <= 6; d++) recordUsageDay(`2026-12-0${d}`);
     await requestStoreReview("reading");
-    expect(readStoreReviewState()?.requests).toBe(1);
+    expect(JSON.parse(localStorage.getItem("pj_store_review") ?? "{}").requests).toBe(1);
     expect(storeReviewRequestedToday()).toBe(true);
     expect(capture).toHaveBeenCalledWith("store_review_requested", {
       trigger: "reading",
@@ -107,7 +106,7 @@ describe("requestStoreReview", () => {
   it("counts the request even when the plugin fails", async () => {
     requestReview.mockImplementationOnce(() => Promise.reject(new Error("no store")));
     await requestStoreReview("task_done");
-    expect(readStoreReviewState()?.requests).toBe(1);
+    expect(JSON.parse(localStorage.getItem("pj_store_review") ?? "{}").requests).toBe(1);
   });
 });
 

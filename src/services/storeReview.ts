@@ -1,6 +1,6 @@
 import { isNativeApp } from "../config/platform";
 import { analyticsService } from "./analyticsService";
-import { localDayKey } from "./dateService";
+import { daysHavePassedSince, localDayKey } from "./dateService";
 import { devicePreference } from "./devicePreference";
 import { readNudgeState, usageDayCount } from "./feedbackNudge";
 
@@ -70,10 +70,6 @@ const reviewState = devicePreference<StoreReviewState>(
   JSON.stringify,
 );
 
-export function readStoreReviewState(): StoreReviewState | null {
-  return reviewState.read();
-}
-
 /** Same day, in the phone's own time zone. */
 function sameLocalDay(iso: string | null, now: Date): boolean {
   if (!iso) return false;
@@ -100,10 +96,7 @@ export function shouldRequestStoreReview(input: {
   const state = input.state;
   if (!state) return true;
   if (state.requests >= REVIEW_MAX_REQUESTS) return false;
-  if (!state.lastRequestedAt) return true;
-  const last = new Date(state.lastRequestedAt).getTime();
-  if (Number.isNaN(last)) return true;
-  return input.now.getTime() - last >= REVIEW_RETRY_DAYS * 24 * 60 * 60 * 1000;
+  return daysHavePassedSince(state.lastRequestedAt, input.now, REVIEW_RETRY_DAYS);
 }
 
 /** True when the app asked for a rating today: the support card then waits. */
