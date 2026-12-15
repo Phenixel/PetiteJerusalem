@@ -1,7 +1,14 @@
-# In front of telegram-bot-api (compose.yaml). Only the bot's own token gets
-# through: any other address answers 404, so the server is nobody else's
-# Bot API.
-{$BOT_API_DOMAIN} {
+# In front of telegram-bot-api (compose.yaml), plain HTTP on the loopback:
+# the VPS's own reverse proxy (nginx with certbot, nginx.conf) terminates
+# HTTPS and passes everything under its path here. Only the bot's own token
+# gets through: any other address answers 404, so the server is nobody
+# else's Bot API.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
 	# The Bot API methods (getFile, sendMessage, setWebhook...).
 	handle /bot{$TELEGRAM_BOT_TOKEN}/* {
 		reverse_proxy telegram-bot-api:8081

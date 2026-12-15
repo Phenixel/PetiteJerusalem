@@ -1214,7 +1214,12 @@ function telegramApiBase(config) {
   return config.apiBase || TELEGRAM_HOSTED_API;
 }
 
-/** `--serveur`: "cloud" for Telegram's servers, else the https address of ours. */
+/**
+ * `--serveur`: "cloud" for Telegram's servers, else the https address of
+ * ours, possibly under a path when it shares a domain with other services
+ * (https://cloudixel.phenixel.fr/telegram-bot-api). No trailing slash: the
+ * functions append `/bot<token>/...`.
+ */
 function parseApiServer(value) {
   if (value === "cloud") return TELEGRAM_HOSTED_API;
   let url;
@@ -1223,12 +1228,12 @@ function parseApiServer(value) {
   } catch {
     url = null;
   }
-  if (url?.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash) {
+  if (url?.protocol !== "https:" || url.search || url.hash) {
     fail(
-      `--serveur attend « cloud » ou l'adresse https du serveur Bot API (https://bot-api.exemple.fr), pas « ${value} ».`,
+      `--serveur attend « cloud » ou l'adresse https du serveur Bot API (https://cloudixel.phenixel.fr/telegram-bot-api), pas « ${value} ».`,
     );
   }
-  return url.origin;
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
 /** The bot token BotFather gives: from the environment, never as an argument. */

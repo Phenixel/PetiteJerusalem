@@ -146,12 +146,14 @@ The duration comes from Telegram (voice message, audio) or from ffmpeg
 Telegram publishes its Bot API server
 ([tdlib/telegram-bot-api](https://github.com/tdlib/telegram-bot-api)).
 Started with `--local`, it downloads files of any size and gives their
-path on its own disk. It runs on the VPS, in Docker, behind Caddy for
-HTTPS; everything is in `deploy/telegram-bot-api/`.
+path on its own disk. It runs on the VPS (`Cloudixel`), in Docker, in
+`~/project/telegram-bot-api`, behind the VPS's nginx, at
+`https://cloudixel.phenixel.fr/telegram-bot-api`; everything is in
+`deploy/telegram-bot-api/`.
 
 How it fits together:
 
-- The functions call `https://<domain>/bot<token>/...` instead of
+- The functions call `<apiBase>/bot<token>/...` instead of
   `https://api.telegram.org/bot<token>/...`. They read that address in
   `config/telegram` (`apiBase`, written by `telegram:installer --serveur`),
   again after a minute: moving the bot needs no redeploy. Without
@@ -159,13 +161,14 @@ How it fits together:
 - The server receives the bot's messages from Telegram and passes them to
   `telegramWebhook`, as Telegram's servers did, with the same secret.
 - For a file, `getFile` returns `/var/lib/telegram-bot-api/<token>/documents/file_3.mp3`;
-  the function fetches `https://<domain>/file/bot<token>/documents/file_3.mp3`,
+  the function fetches `<apiBase>/file/bot<token>/documents/file_3.mp3`,
   which Caddy serves from the server's disk (`fileDownloadPath` in
   `functions/src/telegramFlow.ts`).
-- Caddy only lets the bot's own token through: any other address answers
-  404, so the server is no one else's Bot API. Port 8081 of
-  `telegram-bot-api` stays inside Docker; only 80 and 443 are open (443 for
-  the functions, 80 for Caddy's certificate).
+- nginx (HTTPS, certbot's certificate for `cloudixel.phenixel.fr`) passes
+  `/telegram-bot-api/` to Caddy on `127.0.0.1:8091`, without logging (every
+  address carries the token). Caddy only lets the bot's own token through:
+  any other address answers 404, so the server is no one else's Bot API.
+  Port 8081 of `telegram-bot-api` stays inside Docker.
 - A `cleaner` container clears downloaded audio after two days (it is in
   Storage within minutes), never the bot's database next to it.
 
@@ -175,48 +178,51 @@ In this order: the functions must be able to read `apiBase` (this code
 deployed to production) before the bot leaves Telegram's servers, or they
 would keep calling a server the bot has logged out of.
 
-1. **Deploy the functions** with this code (merge, then the next tag).
+1. **Deploy the functions** with this code: the next tag, or by hand
+   `firebase deploy --only functions:telegramWebhook,functions:onTelegramSubmission --project petite-jerusalem-dev`.
    Nothing changes yet: no `apiBase`, Telegram's servers.
 2. **Get an API id**: on [my.telegram.org](https://my.telegram.org), with a
    Telegram account, « API development tools », create an application (any
    name). Note `api_id` and `api_hash`. The server needs them to talk to
    Telegram; they are not the bot's token.
-3. **Name the server**: a DNS A record, for instance `bot-api.phenixel.fr`,
-   pointing at the VPS. Ports 80 and 443 open to the internet.
-4. **Start it on the VPS**:
+3. **Start it on the VPS** (`ssh Cloudixel`):
 
    ```bash
-   # copy deploy/telegram-bot-api/ to the VPS, then, in that folder:
+   # deploy/telegram-bot-api/ copied to ~/project/telegram-bot-api, then:
+   cd ~/project/telegram-bot-api
    cp .env.example .env && chmod 600 .env
-   # fill in .env: api_id, api_hash, the domain, the bot's token
+   # fill in .env: api_id, api_hash, the bot's token
    docker compose up -d
-   curl -sI https://bot-api.phenixel.fr/   # 404 with a valid certificate: Caddy is up
+   sudo cp nginx.conf /etc/nginx/sites-available/cloudixel.phenixel.fr
+   sudo ln -s /etc/nginx/sites-available/cloudixel.phenixel.fr /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   curl -s -o /dev/null -w '%{http_code}\n' https://cloudixel.phenixel.fr/telegram-bot-api/   # 404: Caddy is up
    ```
 
-   If another reverse proxy already holds 80 and 443 on the VPS (nginx,
-   Traefik, another Caddy), drop the `caddy` service and give that proxy
-   the same two routes as the `Caddyfile`, with `telegram-bot-api` reachable
-   on its port 8081 and the `bot-api-data` volume readable.
-
-5. **Move the bot**, from the workstation:
+4. **Move the bot**, from the workstation:
 
    ```bash
-   TELEGRAM_BOT_TOKEN='123456:ABC...' node scripts/admin.mjs telegram:installer --serveur https://bot-api.phenixel.fr
-   TELEGRAM_BOT_TOKEN='123456:ABC...' node scripts/admin.mjs telegram:installer --serveur https://bot-api.phenixel.fr --confirmer
+   TELEGRAM_BOT_TOKEN='123456:ABC...' node scripts/admin.mjs telegram:installer --serveur https://cloudixel.phenixel.fr/telegram-bot-api
+   TELEGRAM_BOT_TOKEN='123456:ABC...' node scripts/admin.mjs telegram:installer --serveur https://cloudixel.phenixel.fr/telegram-bot-api --confirmer
    ```
 
    The script logs the bot out of Telegram's servers (`logOut`), sets the
    webhook, commands and description again through ours, and saves
    `apiBase`. Within a minute, the functions go through the VPS.
 
-6. **Check**: `telegram:etat` with the token shows « Serveur Bot API :
-   https://bot-api.phenixel.fr (le nôtre, 200 Mo par fichier) » and the
-   webhook with no error; then send the bot a file over 20 MB.
+5. **Check**: `telegram:etat` with the token shows « Serveur Bot API :
+   https://cloudixel.phenixel.fr/telegram-bot-api (le nôtre, 200 Mo par
+   fichier) » and the webhook with no error; then send the bot a file over
+   20 MB.
 
 To go back to Telegram's servers (VPS lost, for instance):
 `telegram:installer --serveur cloud`. Telegram may refuse the bot for ten
 minutes after a `logOut`: run it again then. A later `telegram:installer`
 without `--serveur` keeps the current server.
+
+Once the bot is on the VPS, the functions must never go back to a version
+that ignores `apiBase` (before this change): they would call
+`api.telegram.org` for a bot logged out of it, and every message would fail.
 
 The VPS then holds a copy of the bot's token (in `.env`): if it changes
 (`/revoke` at BotFather), update `.env` there too, `docker compose up -d`,
