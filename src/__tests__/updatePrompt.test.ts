@@ -3,9 +3,11 @@ import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 /**
- * The window at the foot of the screen that offers a minor update when the
- * app opens: the rule (minor only, « Plus tard » remembered, one window a
- * day) and the flows (Google's sheet on Android, the app's window on iOS).
+ * What the app shows for a store update, by kind: a major one is required
+ * (Google's immediate flow, then the app's screen), a minor one is offered in
+ * the window at the foot of the screen (« Plus tard » remembered, one window
+ * a day; Google's sheet on Android, the app's window on iOS), a patch keeps
+ * the banner alone.
  */
 
 const { capture, platform, plugin } = vi.hoisted(() => ({
@@ -13,6 +15,7 @@ const { capture, platform, plugin } = vi.hoisted(() => ({
   platform: { value: "ios" },
   plugin: {
     startFlexibleUpdate: vi.fn(() => Promise.resolve({ code: 0 })),
+    performImmediateUpdate: vi.fn(() => Promise.resolve({ code: 0 })),
     getAppUpdateInfo: vi.fn(() => Promise.resolve({})),
     completeFlexibleUpdate: vi.fn(() => Promise.resolve()),
     openAppStore: vi.fn(() => Promise.resolve()),
@@ -49,21 +52,23 @@ vi.mock("../composables/useOnboarding", async () => {
 });
 
 import {
-  isMinorUpdate,
   noteUpdatePromptRefused,
   noteUpdatePromptShown,
   shouldOfferUpdatePrompt,
   UPDATE_MAX_REFUSALS_PER_VERSION,
   UPDATE_SNOOZE_DAYS,
   updatePromptShownToday,
+  updateKind,
   updatePromptState,
   versionFromPlayCode,
 } from "../services/updatePrompt";
 import { shouldRequestStoreReview } from "../services/storeReview";
 import { latestStoreCheck, updateDownloaded } from "../services/appUpdateService";
 import {
+  answerRequiredUpdate,
   answerUpdateLater,
   answerUpdateNow,
+  updateRequired,
   updateSheet,
   useUpdatePrompt,
 } from "../composables/useUpdatePrompt";
@@ -87,22 +92,20 @@ describe("versionFromPlayCode", () => {
   });
 });
 
-describe("isMinorUpdate", () => {
-  it("keeps the major number: minor and patch releases", () => {
-    expect(isMinorUpdate("4.1.0", "4.1.1")).toBe(true);
-    expect(isMinorUpdate("4.0.4", "4.1.0")).toBe(true);
-    expect(isMinorUpdate("v4.1.0-3-gabc1234", "4.1.1")).toBe(true);
-  });
-
-  it("leaves a major jump to the banner", () => {
-    expect(isMinorUpdate("4.1.1", "5.0.0")).toBe(false);
-    expect(isMinorUpdate("3.10.11", "4.0.0")).toBe(false);
+describe("updateKind", () => {
+  it("names the first number that changes", () => {
+    expect(updateKind("4.1.1", "5.0.0")).toBe("major");
+    expect(updateKind("3.10.11", "4.0.0")).toBe("major");
+    expect(updateKind("4.0.4", "4.1.0")).toBe("minor");
+    expect(updateKind("4.0.3", "4.0.4")).toBe("patch");
+    expect(updateKind("v4.1.0-3-gabc1234", "4.1.1")).toBe("patch");
+    expect(updateKind("4.1", "4.1.2")).toBe("patch");
   });
 
   it("counts an unreadable store version as minor (staging), not an unreadable install", () => {
-    expect(isMinorUpdate("4.1.1", null)).toBe(true);
-    expect(isMinorUpdate(null, "4.1.1")).toBe(false);
-    expect(isMinorUpdate("4.1.1", "latest")).toBe(false);
+    expect(updateKind("4.1.1", null)).toBe("minor");
+    expect(updateKind(null, "4.1.1")).toBeNull();
+    expect(updateKind("4.1.1", "latest")).toBeNull();
   });
 });
 
@@ -111,8 +114,8 @@ function rule(over: Partial<Parameters<typeof shouldOfferUpdatePrompt>[0]> = {})
     native: true,
     outdated: true,
     installed: "4.1.0",
-    version: "4.1.1",
-    versionKey: "4.1.1",
+    version: "4.2.0",
+    versionKey: "4.2.0",
     bannerDismissed: false,
     state: null,
     reviewRequestedToday: false,
@@ -129,6 +132,8 @@ describe("shouldOfferUpdatePrompt", () => {
     expect(rule({ outdated: false })).toBe(false);
     expect(rule({ versionKey: null })).toBe(false);
     expect(rule({ version: "5.0.0", versionKey: "5.0.0" })).toBe(false);
+    // A patch keeps the banner alone.
+    expect(rule({ version: "4.1.1", versionKey: "4.1.1" })).toBe(false);
   });
 
   it("respects the banner closed for this version", () => {
@@ -137,7 +142,7 @@ describe("shouldOfferUpdatePrompt", () => {
 
   it("shows once a day at most", () => {
     const state = {
-      version: "4.1.1",
+      version: "4.2.0",
       refusals: 0,
       lastShownAt: now.toISOString(),
       lastRefusedAt: null,
@@ -149,25 +154,25 @@ describe("shouldOfferUpdatePrompt", () => {
 
   it("waits a few days after « Plus tard », whatever version comes out", () => {
     const refused = (days: number) => ({
-      version: "4.1.1",
+      version: "4.2.0",
       refusals: 1,
       lastShownAt: null,
       lastRefusedAt: new Date(now.getTime() - days * DAY).toISOString(),
     });
     expect(rule({ state: refused(UPDATE_SNOOZE_DAYS - 1) })).toBe(false);
-    expect(rule({ state: refused(UPDATE_SNOOZE_DAYS - 1), versionKey: "4.1.2" })).toBe(false);
+    expect(rule({ state: refused(UPDATE_SNOOZE_DAYS - 1), versionKey: "4.3.0" })).toBe(false);
     expect(rule({ state: refused(UPDATE_SNOOZE_DAYS) })).toBe(true);
   });
 
   it("stops offering a version refused too often, not the next one", () => {
     const state = {
-      version: "4.1.1",
+      version: "4.2.0",
       refusals: UPDATE_MAX_REFUSALS_PER_VERSION,
       lastShownAt: null,
       lastRefusedAt: new Date(now.getTime() - 10 * DAY).toISOString(),
     };
     expect(rule({ state })).toBe(false);
-    expect(rule({ state, version: "4.2.0", versionKey: "4.2.0" })).toBe(true);
+    expect(rule({ state, version: "4.3.0", versionKey: "4.3.0" })).toBe(true);
   });
 
   it("leaves the day to another window that already asked", () => {
@@ -236,6 +241,9 @@ describe("useUpdatePrompt", () => {
     localStorage.clear();
     capture.mockClear();
     plugin.startFlexibleUpdate.mockClear();
+    plugin.performImmediateUpdate.mockClear();
+    plugin.openAppStore.mockClear();
+    updateRequired.value = false;
     plugin.completeFlexibleUpdate.mockClear();
     updateSheet.value = null;
     latestStoreCheck.value = null;
@@ -253,12 +261,12 @@ describe("useUpdatePrompt", () => {
     const router = makeRouter();
     await router.push("/");
     stop = useUpdatePrompt(router);
-    latestStoreCheck.value = iosCheck("4.1.0", "4.1.1");
+    latestStoreCheck.value = iosCheck("4.1.0", "4.2.0");
     await settle();
     expect(updateSheet.value).toBe("available");
     answerUpdateLater();
     expect(updateSheet.value).toBeNull();
-    expect(updatePromptState.read()).toMatchObject({ version: "4.1.1", refusals: 1 });
+    expect(updatePromptState.read()).toMatchObject({ version: "4.2.0", refusals: 1 });
   });
 
   it("never over a reading", async () => {
@@ -266,19 +274,69 @@ describe("useUpdatePrompt", () => {
     const router = makeRouter();
     await router.push("/bibliotheque/tehilim/1");
     stop = useUpdatePrompt(router);
-    latestStoreCheck.value = iosCheck("4.1.0", "4.1.1");
+    latestStoreCheck.value = iosCheck("4.1.0", "4.2.0");
     await settle();
     expect(updateSheet.value).toBeNull();
   });
 
-  it("not for a major jump", async () => {
+  it("nothing but the banner for a patch", async () => {
     platform.value = "ios";
     const router = makeRouter();
     await router.push("/");
     stop = useUpdatePrompt(router);
-    latestStoreCheck.value = iosCheck("4.1.1", "5.0.0");
+    latestStoreCheck.value = iosCheck("4.0.3", "4.0.4");
     await settle();
     expect(updateSheet.value).toBeNull();
+    expect(updateRequired.value).toBe(false);
+  });
+
+  it("iOS: a major update covers the app, even over a reading", async () => {
+    platform.value = "ios";
+    const router = makeRouter();
+    await router.push("/bibliotheque/tehilim/1");
+    stop = useUpdatePrompt(router);
+    latestStoreCheck.value = iosCheck("4.1.1", "5.0.0");
+    await settle();
+    expect(updateRequired.value).toBe(true);
+    expect(updateSheet.value).toBeNull();
+    answerRequiredUpdate();
+    // No way out: the screen stays until the new version is installed.
+    expect(updateRequired.value).toBe(true);
+  });
+
+  it("Android: a major update starts Google's immediate flow", async () => {
+    platform.value = "android";
+    const router = makeRouter();
+    await router.push("/");
+    stop = useUpdatePrompt(router);
+    latestStoreCheck.value = {
+      outdated: true,
+      version: "5000000",
+      installed: "4.1.1",
+      semver: "5.0.0",
+      immediateAllowed: true,
+    };
+    await settle();
+    expect(plugin.performImmediateUpdate).toHaveBeenCalledTimes(1);
+    expect(updateRequired.value).toBe(false);
+  });
+
+  it("Android: backing out of Google's immediate flow leaves the app's screen", async () => {
+    platform.value = "android";
+    plugin.performImmediateUpdate.mockImplementationOnce(() => Promise.resolve({ code: 1 }));
+    const router = makeRouter();
+    await router.push("/");
+    stop = useUpdatePrompt(router);
+    latestStoreCheck.value = {
+      outdated: true,
+      version: "5000000",
+      installed: "4.1.1",
+      semver: "5.0.0",
+      immediateAllowed: true,
+    };
+    await settle();
+    expect(updateRequired.value).toBe(true);
+    expect(plugin.startFlexibleUpdate).not.toHaveBeenCalled();
   });
 
   it("Android: Google's sheet first, then the restart once downloaded", async () => {
@@ -288,9 +346,9 @@ describe("useUpdatePrompt", () => {
     stop = useUpdatePrompt(router);
     latestStoreCheck.value = {
       outdated: true,
-      version: "4010100",
+      version: "4020000",
       installed: "4.1.0",
-      semver: "4.1.1",
+      semver: "4.2.0",
       flexibleAllowed: true,
     };
     await settle();
@@ -313,13 +371,13 @@ describe("useUpdatePrompt", () => {
     stop = useUpdatePrompt(router);
     latestStoreCheck.value = {
       outdated: true,
-      version: "4010100",
+      version: "4020000",
       installed: "4.1.0",
-      semver: "4.1.1",
+      semver: "4.2.0",
       flexibleAllowed: true,
     };
     await settle();
-    expect(updatePromptState.read()).toMatchObject({ version: "4010100", refusals: 1 });
+    expect(updatePromptState.read()).toMatchObject({ version: "4020000", refusals: 1 });
     expect(updateSheet.value).toBeNull();
   });
 
@@ -330,9 +388,9 @@ describe("useUpdatePrompt", () => {
     stop = useUpdatePrompt(router);
     latestStoreCheck.value = {
       outdated: true,
-      version: "4010100",
+      version: "4020000",
       installed: "4.1.0",
-      semver: "4.1.1",
+      semver: "4.2.0",
       flexibleAllowed: false,
     };
     await settle();

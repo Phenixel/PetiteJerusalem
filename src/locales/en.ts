@@ -2173,6 +2173,9 @@ const en: LocaleMessages = {
     readyTitle: "Update downloaded",
     readyText: "Restart the app to install it: it only takes a few seconds.",
     restart: "Restart",
+    requiredTitle: "Update required",
+    requiredText:
+      "This version of the app is no longer supported. Install the new version to continue.",
   },
   notifications: {
     pickHour: "Pick the hour",

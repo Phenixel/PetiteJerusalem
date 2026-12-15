@@ -14,6 +14,7 @@ import {
   noteUpdatePromptRefused,
   noteUpdatePromptShown,
   shouldOfferUpdatePrompt,
+  updateKind,
   updatePromptState,
 } from "../services/updatePrompt";
 import { onConsentChange } from "./useConsent";
@@ -23,8 +24,17 @@ import { isQuietMoment, PROMPT_DELAY_MS } from "./useStoreReviewPrompt";
 import { isWhatsNewOpen } from "./useWhatsNew";
 
 /**
- * Offers a minor update in a window at the foot of the screen, when the app
- * opens (the rule is in services/updatePrompt.ts).
+ * What the app shows when the store has a newer version, by kind of update
+ * (services/updatePrompt.ts). A patch keeps the banner alone.
+ *
+ * A major update is required: as soon as the store has answered, whatever
+ * the page, Google's immediate flow on Android (its full screen that
+ * installs the update), and where it cannot run or the person backs out of
+ * it, the app's own screen (components/AppUpdateRequired.vue) covers the
+ * app with only « Mettre à jour », which opens the store. Every launch, no
+ * pacing: the app does not go on in that version.
+ *
+ * A minor update is offered in a window at the foot of the screen:
  *
  * - Android: Google's own sheet for a flexible update (the Play In-App
  *   Updates API), the same family as the rating window. Accepted, the update
@@ -44,6 +54,26 @@ export type UpdateSheetMode = "available" | "ready";
 
 /** The app's own window: what it offers, or null when closed. */
 export const updateSheet = shallowRef<UpdateSheetMode | null>(null);
+
+/** A major update is out: the app's screen covers everything. */
+export const updateRequired = shallowRef(false);
+
+/** « Mettre à jour » on the screen of a major update: the store opens. */
+export function answerRequiredUpdate(): void {
+  analyticsService.capture("app_update_prompt_answered", {
+    flow: "required",
+    answer: "update",
+    store_version: currentKey(),
+  });
+  appUpdateService.openStore("required");
+}
+
+/** The store has a major update for this phone. */
+function majorUpdateOut(): boolean {
+  const check = latestStoreCheck.value;
+  if (!check?.outdated) return false;
+  return updateKind(check.installed, check.semver ?? null) === "major";
+}
 
 /** The key the refusals are counted on: the store's own identifier. */
 function currentKey(): string | null {
@@ -106,6 +136,32 @@ export function useUpdatePrompt(router: Router): () => void {
   let acceptedNow = false;
   /** The restart was offered during this session. */
   let readyOffered = false;
+  /** The required update was handled during this session. */
+  let requiredHandled = false;
+
+  async function requireUpdate(): Promise<void> {
+    requiredHandled = true;
+    const check = latestStoreCheck.value;
+    if (appPlatform === "android" && check?.immediateAllowed) {
+      analyticsService.capture("app_update_prompt_shown", {
+        flow: "play_immediate",
+        store_version: currentKey(),
+        installed_version: check.installed,
+      });
+      flowRunning = true;
+      const answer = await appUpdateService.performImmediateUpdate();
+      flowRunning = false;
+      // Accepted, Google installs and restarts the app: nothing more to do.
+      if (answer === "accepted") return;
+    }
+    analyticsService.capture("app_update_prompt_shown", {
+      flow: "required",
+      store_version: currentKey(),
+      installed_version: check?.installed ?? null,
+    });
+    updateSheet.value = null;
+    updateRequired.value = true;
+  }
 
   function show(mode: UpdateSheetMode, flow: string): void {
     const key = currentKey();
@@ -162,8 +218,13 @@ export function useUpdatePrompt(router: Router): () => void {
   }
 
   function attempt(): void {
-    if (timer !== null || flowRunning || updateSheet.value) return;
+    if (flowRunning || updateRequired.value) return;
     if (!latestStoreCheck.value) return;
+    if (majorUpdateOut()) {
+      if (!requiredHandled) void requireUpdate();
+      return;
+    }
+    if (timer !== null || updateSheet.value) return;
     if (!isQuietMoment(router.currentRoute.value)) return;
     const path = router.currentRoute.value.fullPath;
     timer = window.setTimeout(() => {

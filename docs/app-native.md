@@ -812,20 +812,35 @@ the file for already-installed versions that still read it.
 Any failure (offline, store unreachable, build not coming from the store)
 simply leaves the banner hidden, never a false positive.
 
-## Minor update window at launch
+## Update windows at launch, by kind of update
 
-On top of the banner, which stays as it is, the app offers a **minor**
-update in a window at the foot of the screen when it opens: « Mettre à
-jour » or « Plus tard ». The rule lives in `src/services/updatePrompt.ts`,
-the moment in `src/composables/useUpdatePrompt.ts`, the window in
-`src/components/AppUpdateSheet.vue`. Never on the website.
+On top of the banner, which stays as it is for every kind, what the app
+shows depends on which number of the store's version changed (the owner's
+rule, December 2026). The rule lives in `src/services/updatePrompt.ts`
+(`updateKind`), the moment in `src/composables/useUpdatePrompt.ts`, the
+windows in `src/components/AppUpdateSheet.vue` and
+`src/components/AppUpdateRequired.vue`. Never on the website.
 
-- **Minor** means the store's version keeps the installed major number
-  (4.1.0 to 4.1.1 or 4.2.0). A major jump (4.x to 5.0.0) keeps the banner
-  only, for now. On Android the store gives a `versionCode`, not a version
-  name: it is read back with the release formula (`4010100` is 4.1.1, see
-  `deploy-android.yml`). The staging app's small codes cannot be read back;
-  there the update counts as minor, so it can be tried on staging.
+- **Major** (the first number changes, 4.x to 5.0.0): the update is
+  required. As soon as the store has answered, whatever the page: on
+  Android, Google's immediate flow (`AppUpdate.performImmediateUpdate`, its
+  full screen that downloads and installs the update); where it cannot run
+  (`immediateUpdateAllowed` false) or the person backs out of it, and on
+  iOS, the app's own screen covers the app with only « Mettre à jour »,
+  which opens the store listing. No way out, no pacing: it comes back at
+  every launch until the new version is installed.
+- **Minor** (the second number changes, 4.0.x to 4.1.0): the window at the
+  foot of the screen, « Mettre à jour » or « Plus tard », described below.
+- **Patch** (only the third number changes, 4.0.3 to 4.0.4): the banner
+  alone.
+
+On Android the store gives a `versionCode`, not a version name: it is read
+back with the release formula (`4010100` is 4.1.1, see
+`deploy-android.yml`). The staging app's small codes cannot be read back;
+there the update counts as minor, so the window can be tried on staging.
+
+The minor window:
+
 - **Android**: Google's own sheet for a flexible update (the Play In-App
   Updates API, `AppUpdate.startFlexibleUpdate`). Accepted, the update
   downloads in the background while the person goes on; once it is there,
@@ -847,10 +862,10 @@ the moment in `src/composables/useUpdatePrompt.ts`, the window in
   Not on a day the store rating was asked, and the rating no longer asks the
   day this window showed. The memory is `pj_update_prompt` on the device.
 
-Testing: Google's sheet only shows for an app installed from the Play Store
+Testing: Google's sheets only show for an app installed from the Play Store
 (internal testing track included), with a newer build published there. On
 iOS the lookup reads the production App Store listing, so TestFlight builds
-show the window only when their version is behind the published one.
+show a window only when their version is behind the published one.
 
 ## Store rating
 

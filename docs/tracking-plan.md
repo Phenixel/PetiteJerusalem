@@ -1498,16 +1498,20 @@ and whether the person rated, is not known: the stores do not say.
 
 ## Update window at launch (December 2026)
 
-The window at the foot of the screen that offers a minor update when the
-app opens (docs/app-native.md, "Minor update window at launch"). App only.
+What the app shows at launch for a store update (docs/app-native.md,
+"Update windows at launch, by kind of update"): the screen of a required
+major update, or the window at the foot of the screen for a minor one. App
+only.
 
 ### `app_update_prompt_shown` (new)
 
-The window showed, or Google's flexible update sheet was started.
+A window showed, or one of Google's update flows was started.
 
 - `flow`: `play_flexible` (Google's sheet, Android), `sheet` (the app's own
-  window, iOS or Android without Google's sheet) or `ready` (the app's
-  window offering the restart of a downloaded update, Android).
+  window, iOS or Android without Google's sheet), `ready` (the app's
+  window offering the restart of a downloaded update, Android),
+  `play_immediate` (Google's immediate flow for a major update, Android) or
+  `required` (the app's screen of a major update).
 - `store_version`: the store's identifier (version on iOS, versionCode on
   Android).
 - `installed_version`: the version installed.
@@ -1528,5 +1532,6 @@ The window showed, or Google's flexible update sheet was started.
 
 ### `app_update_store_opened` (changed)
 
-Gains `source`: `banner` (the banner at the head of the app) or `sheet` (the
-window at the foot of the screen).
+Gains `source`: `banner` (the banner at the head of the app), `sheet` (the
+window at the foot of the screen) or `required` (the screen of a major
+update).

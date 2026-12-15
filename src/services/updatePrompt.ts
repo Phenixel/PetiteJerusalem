@@ -2,22 +2,27 @@ import { daysHavePassedSince, localDayKey } from "./dateService";
 import { devicePreference } from "./devicePreference";
 
 /**
- * The window at the foot of the screen that offers a minor update when the
- * app opens (« Mettre à jour » or « Plus tard »), on top of the banner at the
- * head of the app that stays as it is (components/AppUpdateBanner.vue).
+ * What the app does when the store has a newer version, by kind of update
+ * (the owner's rule, 2026-12-15):
  *
- * This module holds the rule and the memory; the store check lives in
- * services/appUpdateService.ts, the moment in composables/useUpdatePrompt.ts,
- * the window in components/AppUpdateSheet.vue.
+ * - Major (the first number changes, 4.x to 5.0.0): the update is required.
+ *   A screen covers the app with only « Mettre à jour » (Google's immediate
+ *   flow first on Android). See composables/useUpdatePrompt.ts.
+ * - Minor (the second number changes, 4.0.x to 4.1.0): a window at the foot
+ *   of the screen offers it when the app opens, « Mettre à jour » or
+ *   « Plus tard ». This module holds its rule and its memory.
+ * - Patch (only the third number changes, 4.0.3 to 4.0.4): nothing more
+ *   than the banner at the head of the app (components/AppUpdateBanner.vue),
+ *   which stays as it is for every kind.
  *
- * - Minor: the store's version keeps the installed major number (4.1.0 to
- *   4.1.1 or 4.2.0, not 4.x to 5.0.0). A major jump keeps the banner only,
- *   for now: it is left free for a stronger flow if one is ever wanted.
+ * The store check lives in services/appUpdateService.ts, the moment in
+ * composables/useUpdatePrompt.ts, the windows in components/AppUpdateSheet.vue
+ * and components/AppUpdateRequired.vue.
+ *
+ * Pacing of the minor window:
  * - « Plus tard » (or Google's « Non merci ») is remembered: nothing for 3
  *   days, whatever version comes out meanwhile, and a version refused twice
- *   is not offered again (the next one will be). The app ships often (four
- *   versions between 2026-12-08 and 2026-12-13): without this, the window
- *   would come back every other day.
+ *   is not offered again (the next one will be).
  * - Never the day the store rating was asked, and the rating does not ask
  *   the day this window showed (services/storeReview.ts): one window a day.
  */
@@ -83,17 +88,24 @@ export function versionFromPlayCode(code: string | number | null | undefined): s
   return `${major}.${minor}.${patch}`;
 }
 
+export type UpdateKind = "major" | "minor" | "patch";
+
 /**
- * True when going from `installed` to `latest` keeps the major number. When
- * `latest` cannot be read (the staging app on Android), the update counts as
- * minor: the store said there is one, and staging is where it gets tested.
+ * The kind of update from `installed` to `latest`: which number changes
+ * first. Null when the installed version cannot be read, or when `latest`
+ * is a string that is no version. When `latest` is null (the staging app on
+ * Android, whose code carries no version), the update counts as minor: the
+ * store said there is one, and staging is where the window gets tested.
  */
-export function isMinorUpdate(installed: string | null, latest: string | null): boolean {
+export function updateKind(installed: string | null, latest: string | null): UpdateKind | null {
   const from = versionNumbers(installed);
-  if (!from) return false;
+  if (!from) return null;
+  if (latest === null) return "minor";
   const to = versionNumbers(latest);
-  if (!to) return latest === null;
-  return to[0] === from[0];
+  if (!to) return null;
+  if ((to[0] ?? 0) !== (from[0] ?? 0)) return "major";
+  if ((to[1] ?? 0) !== (from[1] ?? 0)) return "minor";
+  return "patch";
 }
 
 /** Same day, in the phone's own time zone. */
@@ -105,7 +117,7 @@ function sameLocalDay(iso: string | null, now: Date): boolean {
 }
 
 /**
- * The rule: a minor update the store really offers, not refused too often
+ * The rule of the minor window: a minor update the store really offers, not refused too often
  * nor too recently, not on a day another window already asked something.
  * `version` is the store's version as semver, or null when it cannot be
  * read (staging on Android); `versionKey` is what the refusals are counted
@@ -126,7 +138,7 @@ export function shouldOfferUpdatePrompt(input: {
 }): boolean {
   if (!input.native || !input.outdated || !input.versionKey) return false;
   if (input.bannerDismissed) return false;
-  if (!isMinorUpdate(input.installed, input.version)) return false;
+  if (updateKind(input.installed, input.version) !== "minor") return false;
   if (input.reviewRequestedToday || sameLocalDay(input.nudgeShownAt, input.now)) return false;
   const state = input.state;
   if (!state) return true;

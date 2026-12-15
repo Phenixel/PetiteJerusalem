@@ -2122,6 +2122,8 @@ const he: LocaleMessages = {
     readyTitle: "העדכון הורד",
     readyText: "יש להפעיל מחדש את האפליקציה כדי להתקין אותו: זה לוקח רק כמה שניות.",
     restart: "להפעיל מחדש",
+    requiredTitle: "נדרש עדכון",
+    requiredText: "גרסה זו של האפליקציה אינה נתמכת עוד. יש להתקין את הגרסה החדשה כדי להמשיך.",
   },
   notifications: {
     pickHour: "בחירת שעה",

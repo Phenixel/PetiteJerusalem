@@ -2254,6 +2254,9 @@ const fr = {
     readyText:
       "Redémarrez l'application pour l'installer\u00a0: cela ne prend que quelques secondes.",
     restart: "Redémarrer",
+    requiredTitle: "Mise à jour nécessaire",
+    requiredText:
+      "Cette version de l'application n'est plus prise en charge. Installez la nouvelle version pour continuer.",
   },
   notifications: {
     pickHour: "Choisir l'heure",

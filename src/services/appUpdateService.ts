@@ -66,6 +66,8 @@ export interface StoreCheck {
   semver?: string | null;
   /** Android: Google's flexible flow (its own sheet) may be started. */
   flexibleAllowed?: boolean;
+  /** Android: Google's immediate flow (full screen) may be started. */
+  immediateAllowed?: boolean;
   /** Android: a flexible update is downloaded and waits for a restart. */
   downloaded?: boolean;
 }
@@ -172,6 +174,7 @@ async function checkPlayStore(): Promise<StoreCheck | null> {
       installed: info.currentVersionName,
       semver: versionFromPlayCode(info.availableVersionCode),
       flexibleAllowed: info.flexibleUpdateAllowed === true,
+      immediateAllowed: info.immediateUpdateAllowed === true,
       downloaded: info.installStatus === FlexibleUpdateInstallStatus.DOWNLOADED,
     };
   } catch {
@@ -289,6 +292,26 @@ export const appUpdateService = {
     }
   },
 
+  /**
+   * Android: Google's immediate flow, the full screen that downloads and
+   * installs the update before the app can be used, for a major update.
+   * `accepted` once it ran, `refused` when the person backed out of it,
+   * `failed` when Google could not show it.
+   */
+  async performImmediateUpdate(): Promise<"accepted" | "refused" | "failed"> {
+    try {
+      const plugin = await import("@capawesome/capacitor-app-update");
+      const { AppUpdate, AppUpdateResultCode } = plugin;
+      await AppUpdate.getAppUpdateInfo();
+      const { code } = await AppUpdate.performImmediateUpdate();
+      if (code === AppUpdateResultCode.OK) return "accepted";
+      if (code === AppUpdateResultCode.CANCELED) return "refused";
+      return "failed";
+    } catch {
+      return "failed";
+    }
+  },
+
   /** Android: installs the downloaded update; Google restarts the app. */
   completeFlexibleUpdate(): void {
     analyticsService.capture("app_update_restart", { store_version: latestVersion });
@@ -298,7 +321,7 @@ export const appUpdateService = {
   },
 
   /** Ouvre la fiche du store (Play Store / App Store) dans l'app dédiée. */
-  openStore(source: "banner" | "sheet" = "banner"): void {
+  openStore(source: "banner" | "sheet" | "required" = "banner"): void {
     analyticsService.capture("app_update_store_opened", { store_version: latestVersion, source });
     if (appPlatform === "ios") {
       if (storeUrl) window.open(storeUrl, "_blank");

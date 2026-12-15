@@ -23,7 +23,7 @@ import { isFeedbackOpen } from "./composables/useFeedback";
 import { readingPassage } from "./composables/useReadingSelection";
 import { recordUsageDay, restoreFeedbackNudge } from "./services/feedbackNudge";
 import { useStoreReviewPrompt } from "./composables/useStoreReviewPrompt";
-import { updateSheet, useUpdatePrompt } from "./composables/useUpdatePrompt";
+import { updateRequired, updateSheet, useUpdatePrompt } from "./composables/useUpdatePrompt";
 import { useModalKeyboard } from "./composables/useModalKeyboard";
 import { useNativeStatusBar } from "./composables/useNativeStatusBar";
 import { startSideRail } from "./composables/useSideRail";
@@ -73,6 +73,7 @@ const AppUpdateBanner = defineAsyncComponent(() => import("./components/AppUpdat
 // The window at the foot of the screen that offers a minor update when the
 // app opens (useUpdatePrompt), mounted once it has something to say.
 const AppUpdateSheet = defineAsyncComponent(() => import("./components/AppUpdateSheet.vue"));
+const AppUpdateRequired = defineAsyncComponent(() => import("./components/AppUpdateRequired.vue"));
 // The video of what changed, once after an update (useWhatsNew).
 const WhatsNewVideo = defineAsyncComponent(() => import("./components/WhatsNewVideo.vue"));
 // App native : the reminders of Mon parcours name what is left to do, which
@@ -343,6 +344,7 @@ authService.onAuthChanged((user) => {
       <WhatsNewVideo v-if="isWhatsNewOpen && !isOnboardingOpen" />
       <FeedbackModal v-if="feedbackMounted" />
       <AppUpdateSheet v-if="isNativeApp && updateSheetMounted" />
+      <AppUpdateRequired v-if="isNativeApp && updateRequired" />
       <ReadingSelectionMenu v-if="selectionMounted" />
       <!-- La table d'étude : la place de sa barre au bas de la page, pour que
          la fin du texte ne passe pas dessous, puis la barre elle-même. -->
