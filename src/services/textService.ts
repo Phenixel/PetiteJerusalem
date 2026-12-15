@@ -227,6 +227,14 @@ export interface TextParagraph {
    */
   muted?: boolean;
   /**
+   * A passage that only some say (the « certains ajoutent » of the 'Amida)
+   * is folded under its rubric: the rubric stays in the flow and opens it,
+   * so the prayer reads straight on for those who don't say it. Only a
+   * paragraph with a rubric folds: without one, nothing would say what is
+   * hidden there.
+   */
+  folded?: boolean;
+  /**
    * Ouvre une strophe : l'invocation qui se dit une fois pour les demandes
    * qui la suivent (« Élohénou chébachamayim », puis les demandes d'une même
    * lettre de l'acrostiche). C'est le blanc au-dessus d'elle qui groupe.
@@ -1101,6 +1109,7 @@ interface TefilaFileLine {
   repeat?: number;
   repeatFolded?: boolean;
   muted?: boolean;
+  folded?: boolean;
   lead?: boolean;
   tight?: boolean;
   when?: string;
@@ -1203,6 +1212,7 @@ function parseTefilaLine(raw: string | TefilaFileLine): TextParagraph | null {
   if (raw.repeat && raw.repeat > 1) paragraph.repeat = raw.repeat;
   if (paragraph.repeat && raw.repeatFolded) paragraph.repeatFolded = true;
   if (raw.muted) paragraph.muted = true;
+  if (raw.folded && paragraph.rubric) paragraph.folded = true;
   if (raw.lead) paragraph.lead = true;
   if (raw.tight) paragraph.tight = true;
   if (raw.when) paragraph.when = raw.when;

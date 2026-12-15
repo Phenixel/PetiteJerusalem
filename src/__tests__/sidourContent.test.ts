@@ -204,6 +204,21 @@ describe.each(sidourEntries.map((entry) => [resolveFilePath(entry), entry] as co
       );
     });
 
+    it("folds what only some add to the 'Amida under its rubric", () => {
+      // Owner's request of December 15, 2026: the "certains ajoutent" of the
+      // 'Amida broke the reading for those who don't say them. Each one is
+      // folded under its rubric (see TextParagraph.folded).
+      const start = blocks.findIndex((b) => b.kotel);
+      expect(start).toBeGreaterThan(0);
+      const additions = blocks
+        .slice(start)
+        .flatMap((b) => b.paragraphs ?? [])
+        .filter((p) => p.rubric && /^Certains (ajoutent|disent) ici /.test(p.rubric.fr));
+      const expected = _path.includes("chaharit") ? 4 : 2;
+      expect(additions).toHaveLength(expected);
+      expect(additions.every((p) => p.folded && p.muted)).toBe(true);
+    });
+
     it("carries the tikkun habrit yehi ratson vowelled, at Shacharit only", () => {
       const habrit = blocks
         .flatMap((b) => b.lines)
