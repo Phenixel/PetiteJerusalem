@@ -1,4 +1,5 @@
 import { analyticsService } from "../analyticsService";
+import { noteReviewMoment } from "../storeReviewMoment";
 import { daysBetween } from "./days";
 import type { DayKey, Objective, ParcoursData } from "./model";
 import { daySummary, type ScheduleContext, type Task } from "./schedule";
@@ -46,6 +47,9 @@ export function trackTaskMarked(
     source,
     days_ago: daysBetween(day, today),
   });
+  // Something done today: a good moment to ask for a store rating, once back
+  // on a calm page (services/storeReview.ts).
+  if (done && day === today) noteReviewMoment("task_done");
   const objective = data.objectives[task.objectiveId];
   const scope = objective && day === today ? legacyScope(objective) : null;
   if (scope) {

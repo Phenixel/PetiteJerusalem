@@ -812,6 +812,61 @@ the file for already-installed versions that still read it.
 Any failure (offline, store unreachable, build not coming from the store)
 simply leaves the banner hidden, never a false positive.
 
+## Store rating
+
+The app asks for the store's own rating window (`SKStoreReviewController` on
+iOS, the Play In-App Review API on Android) through
+`@capawesome/capacitor-app-review`, the same vendor as the update banner's
+plugin. Never on the website. The rule lives in
+`src/services/storeReview.ts`, the moment in
+`src/composables/useStoreReviewPrompt.ts`.
+
+The system keeps the last word: Apple shows the window at most three times a
+year per person, Google applies a quota of its own, and neither tells the app
+whether it appeared or whether the person rated. So the app only asks, with
+its own pacing on top: no screen of its own before it (both stores forbid
+filtering who gets asked, so no « Vous aimez l'app ? »), and nothing waits on
+the answer.
+
+The app asks when all of this holds:
+
+- the person used the app on 5 different days (the days counted for the
+  support nudge, `pj_usage_days`);
+- a good moment just happened: a reading of a minute or more (foreground
+  time, across consecutive reading pages) that ends back on a calm page
+  (home, the Sidour list, Study, a corpus list), or a task of « Mon
+  parcours » checked as done for today. A moment expires after 10 minutes;
+- the person stays 1.5 seconds on that calm page, with nothing on top: no
+  introduction, no open window, no unanswered consent banner, no support
+  form, no « Nouveautés » ("What's new") video, app in the foreground;
+- the support nudge « Tout se passe bien ? » did not show the same day (and
+  it no longer shows on a day the rating was asked);
+- fewer than 3 requests so far, the last one at least 120 days ago.
+
+The request is written to the device before the call (the iOS call may never
+answer), and sends `store_review_requested` (see the tracking plan).
+
+Why these moments, from PostHog (app users on iOS and Android, production,
+the 60 days to 2026-12-15, 261 people):
+
+- 45% used the app on a single day. Of those who reach 5 days, 72% go on to
+  10 days or more, against 50% after 3 days and 36% after 2: 5 days is where
+  the person has become a regular;
+- prayers and texts of the Sidour are read for 73 seconds at the median
+  (p75 about 10 minutes); 69% of the readings of a minute or more end on the
+  home page, the Sidour list or the library, hence the calm pages;
+- checking a « Mon parcours » task as done is the daily gesture of the most
+  regular users (about 2,100 times, from the home cards and the daily page);
+- 82% of the people with 5 days of use had at least one of these moments.
+
+Moments left aside: the Kotel compass once aligned (a prayer is about to
+start), the end of an automatic scroll (still inside the text).
+
+Testing: TestFlight and debug builds never show the window (iOS shows it in
+development builds only, Android only for an app installed from the Play
+Store, internal testing track included). `store_review_requested` in PostHog
+is the way to see the rule fire.
+
 ## Publishing
 
 A `vX.Y.Z` tag publishes everything at once:
