@@ -190,3 +190,211 @@ export function holdReadingPlace(duration: number): void {
   window.addEventListener("wheel", stop, { passive: true });
   frame = requestAnimationFrame(hold);
 }
+
+/*
+ * The screen changes width: a foldable opened or closed, a phone turned, a
+ * window resized. The lines of the text are wrapped again at the new width,
+ * so the text above the place being read gets shorter (wider lines) or
+ * longer (narrower ones), while the page keeps the same scroll offset in
+ * pixels: the reader landed pages further or pages back. Browsers that
+ * anchor the scroll by themselves (Chrome, the Android web view) hold an
+ * element, not a word: in a prayer, one paragraph can run over several
+ * screens, and its top stays where it was while its lines move under the
+ * eyes. The iOS web view anchors nothing.
+ *
+ * So the place being read is noted as the page moves and when it rests, as a
+ * character of the text and its height on the screen, and when the width
+ * changes, the page is scrolled until that character is back at the same
+ * share of the screen's height. It is a word, not a box: it stays right inside a long
+ * paragraph. The layout can keep moving for a moment after a fold (the side
+ * rail, the column of commentaries, a page form measured for the width), so
+ * the place is held for a short while, until a finger, the wheel or a key
+ * takes the page.
+ */
+
+/** A place in the text: a character, or a box where no character was found. */
+type Spot = { node: Text; offset: number } | { node: Element; offset: null };
+
+/** Where the reader was: the spot, its height as a share of the screen, the width. */
+interface ReadingMark {
+  spot: Spot;
+  share: number;
+  width: number;
+}
+
+/** How long after the last change of width the place is still held, in ms. */
+const RESIZE_HOLD_MS = 800;
+/**
+ * The place is noted at most this often, in ms, while the page moves: during
+ * a long scroll too (the auto-scroll never stops), so that a fold in the
+ * middle of it does not bring back a place left long ago.
+ */
+const NOTE_EVERY_MS = 150;
+/** Across the column, where a character is looked for, as shares of its width. */
+const READING_ACROSS = [0.5, 0.25, 0.75];
+
+/** The character under a point, where the browser can tell (all current ones). */
+function characterAt(x: number, y: number): { node: Node; offset: number } | null {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  if (typeof doc.caretPositionFromPoint === "function") {
+    const position = doc.caretPositionFromPoint(x, y);
+    return position ? { node: position.offsetNode, offset: position.offset } : null;
+  }
+  if (typeof doc.caretRangeFromPoint === "function") {
+    const range = doc.caretRangeFromPoint(x, y);
+    return range ? { node: range.startContainer, offset: range.startOffset } : null;
+  }
+  return null;
+}
+
+/**
+ * The place being read now, in the sized text: the character at the reading
+ * line, or the piece of text there (lineBeingRead) where no character is
+ * found; null when no sized text is on screen.
+ */
+function spotBeingRead(): Spot | null {
+  const texts = [...document.querySelectorAll(".reading-scaled")];
+  if (!texts.length) return null;
+  for (const share of READING_LINES) {
+    const y = window.innerHeight * share;
+    for (const text of texts) {
+      const box = text.getBoundingClientRect();
+      if (box.top > y || box.bottom < y || box.width < 1) continue;
+      for (const across of READING_ACROSS) {
+        const found = characterAt(box.left + box.width * across, y);
+        // The caret can fall between two verses, on the box that holds them:
+        // only a character of this text counts.
+        if (found?.node instanceof Text && text.contains(found.node) && found.node.length) {
+          return { node: found.node, offset: Math.min(found.offset, found.node.length - 1) };
+        }
+      }
+    }
+  }
+  const line = lineBeingRead();
+  return line ? { node: line, offset: null } : null;
+}
+
+/** Where a spot stands on the screen now; null when it has left the page. */
+function topOf(spot: Spot): number | null {
+  if (!spot.node.isConnected) return null;
+  if (spot.offset === null) return spot.node.getBoundingClientRect().top;
+  const range = document.createRange();
+  const end = Math.min(spot.offset + 1, spot.node.length);
+  range.setStart(spot.node, Math.max(0, end - 1));
+  range.setEnd(spot.node, end);
+  // One character, so one box: a collapsed range has none in some browsers.
+  const box = range.getClientRects()[0] ?? range.getBoundingClientRect();
+  return box.height || box.width ? box.top : null;
+}
+
+let mark: ReadingMark | null = null;
+/** The hold under way after a change of width. */
+let holding: { until: number; frame: number } | null = null;
+let noteTimer = 0;
+
+/** Notes where the reader is, from the page as it is now. */
+function noteReadingMark(): void {
+  noteTimer = 0;
+  if (holding) return;
+  // At the very top of a text there is nothing to hold: it stays at its top.
+  const spot = window.scrollY > 0 ? spotBeingRead() : null;
+  const top = spot ? topOf(spot) : null;
+  mark =
+    spot && top !== null
+      ? { spot, share: top / window.innerHeight, width: window.innerWidth }
+      : null;
+}
+
+function noteSoon(): void {
+  if (holding || noteTimer) return;
+  noteTimer = window.setTimeout(noteReadingMark, NOTE_EVERY_MS);
+}
+
+/** Brings the noted spot back to its share of the screen; false once it is gone. */
+function putBack(held: ReadingMark): boolean {
+  const top = topOf(held.spot);
+  if (top === null) return false;
+  const moved = top - held.share * window.innerHeight;
+  if (Math.abs(moved) >= 0.5) window.scrollBy(0, moved);
+  return true;
+}
+
+function release(): void {
+  if (!holding) return;
+  cancelAnimationFrame(holding.frame);
+  holding = null;
+  window.removeEventListener("touchstart", release);
+  window.removeEventListener("wheel", release);
+  window.removeEventListener("keydown", release);
+  noteReadingMark();
+}
+
+function onWindowResize(): void {
+  const held = mark;
+  // A change of height alone (the address bar, the keyboard) does not wrap
+  // the lines again: nothing moves, the place is only noted afresh.
+  if (!held || held.width === window.innerWidth) {
+    noteSoon();
+    return;
+  }
+  clearTimeout(noteTimer);
+  noteTimer = 0;
+  if (!putBack(held)) {
+    // The text read is no longer on the page (another chapter): nothing to hold.
+    if (holding) release();
+    else noteSoon();
+    return;
+  }
+  if (holding) {
+    holding.until = performance.now() + RESIZE_HOLD_MS;
+    return;
+  }
+  holding = { until: performance.now() + RESIZE_HOLD_MS, frame: 0 };
+  const hold = (): void => {
+    if (!holding) return;
+    if (!putBack(held) || performance.now() >= holding.until) release();
+    else holding.frame = requestAnimationFrame(hold);
+  };
+  holding.frame = requestAnimationFrame(hold);
+  // The page is the reader's as soon as they take it.
+  window.addEventListener("touchstart", release, { passive: true });
+  window.addEventListener("wheel", release, { passive: true });
+  window.addEventListener("keydown", release);
+}
+
+let stopWatching: (() => void) | null = null;
+
+/**
+ * Keeps the place being read when the screen changes width. Once for the
+ * whole app: it only acts on a page that shows sized reading text
+ * (`.reading-scaled`, the same text A− / A+ holds in place). Returns what
+ * stops it.
+ */
+export function keepReadingPlaceAcrossWidths(): () => void {
+  if (stopWatching) return stopWatching;
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("scroll", noteSoon, { passive: true });
+  window.addEventListener("resize", onWindowResize, { passive: true });
+  // A text that arrives or unfolds moves the place without a scroll.
+  const sizes =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          if (!mark || mark.width === window.innerWidth) noteSoon();
+        })
+      : null;
+  sizes?.observe(document.body);
+  stopWatching = () => {
+    window.removeEventListener("scroll", noteSoon);
+    window.removeEventListener("resize", onWindowResize);
+    sizes?.disconnect();
+    release();
+    clearTimeout(noteTimer);
+    noteTimer = 0;
+    mark = null;
+    stopWatching = null;
+  };
+  return stopWatching;
+}

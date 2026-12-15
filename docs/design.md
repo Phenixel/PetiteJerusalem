@@ -1284,6 +1284,32 @@ line being read does not leave its place.
 
 Held by `src/__tests__/readingSizeMotion.test.ts`.
 
+### The place being read survives a change of width
+
+Opening or closing a foldable, turning a phone or resizing a window wraps
+the reading text again: wider lines make the text above the place being
+read shorter, narrower ones make it longer, and a page that kept its scroll
+offset in pixels landed screens further or screens back. The browsers that
+anchor the scroll by themselves hold a box, not a word, and a paragraph of a
+prayer can run over several screens; the iOS web view anchors nothing.
+
+- **A word, not a box.** While the page is at rest (and every 150 ms while it
+  moves, the auto-scroll included), the character under the reading line (a
+  third of the way down the screen, in the sized text) is noted with its
+  height on the screen, as a share of that height (`readingPlace.ts`).
+- **Put back in the same frame.** When the width changes, the page is
+  scrolled until that character is back at the same share of the new
+  screen, before anything is drawn, and held there for 800 ms while the
+  layout settles (the side rail, the column of commentaries); a finger, the
+  wheel or a key gives the page back at once.
+- **Not for a change of height alone** (the address bar, the keyboard): the
+  lines are not wrapped again, nothing moves. Not at the very top of a text,
+  which stays at its top, and not on a page without sized reading text
+  (`.reading-scaled`).
+
+Held by `src/__tests__/readingPlaceAcrossWidths.test.ts` and
+`e2e/public/readingPlace.spec.ts`.
+
 ### A hover is the mouse's
 
 On a touch screen, a hover style stays lit after the tap, until the next
