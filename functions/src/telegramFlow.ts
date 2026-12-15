@@ -18,8 +18,22 @@
  */
 import { createHmac } from "node:crypto";
 
-/** What Telegram lets a bot download (hosted Bot API): 20 MB. */
-export const TELEGRAM_DOWNLOAD_MAX = 20 * 1024 * 1024;
+/** Telegram's hosted Bot API, used until the bot moves to our own server. */
+export const HOSTED_API_BASE = "https://api.telegram.org";
+
+/** What the hosted Bot API lets a bot download: 20 MB. */
+export const HOSTED_DOWNLOAD_MAX = 20 * 1024 * 1024;
+
+/**
+ * Through our own Bot API server (docs/telegram.md), Telegram sets no limit:
+ * the studio's then applies (200 MB, storage.rules).
+ */
+export const SELF_HOSTED_DOWNLOAD_MAX = 200 * 1024 * 1024;
+
+/** What the bot can receive through the Bot API at `apiBase`. */
+export function downloadMax(apiBase: string): number {
+  return apiBase === HOSTED_API_BASE ? HOSTED_DOWNLOAD_MAX : SELF_HOSTED_DOWNLOAD_MAX;
+}
 
 /** Same bounds as the studio (functions/src/studio.ts, parseMetadata). */
 export const LIMITS = {
@@ -153,8 +167,8 @@ export const TEXTS = {
   idle: fr`Pour déposer un cours, envoyez-moi son audio : un message vocal, ou le fichier audio.`,
   notAudio: fr`Je ne sais recevoir que des audios : un message vocal, ou un fichier audio (mp3, m4a, ogg, wav, aac).`,
   video: fr`Je ne prends pas les vidéos : envoyez seulement le son, en message vocal ou en fichier audio.`,
-  tooBig: (sizeMb: string) =>
-    fr`Ce fichier fait ${sizeMb} Mo : Telegram ne me laisse pas récupérer plus de 20 Mo. ` +
+  tooBig: (sizeMb: string, maxMb: string) =>
+    fr`Ce fichier fait ${sizeMb} Mo : je ne peux pas recevoir plus de ${maxMb} Mo. ` +
     fr`Envoyez-le plutôt en message vocal (bien plus léger), ou coupé en plusieurs parties, ou déposez-le par votre lien studio.`,
   queued: (waiting: number) =>
     waiting === 1
@@ -238,7 +252,7 @@ export interface TelegramMessageLike {
 export type AudioReading =
   | { audio: AudioRef }
   | { error: "notAudio" | "video" }
-  | { error: "tooBig"; sizeMb: string }
+  | { error: "tooBig"; sizeMb: string; maxMb: string }
   | null;
 
 function extensionOf(fileName: string | null | undefined): string {
@@ -251,7 +265,7 @@ function extensionOf(fileName: string | null | undefined): string {
  * is declared as audio, or named like one (a forwarded WhatsApp voice note
  * arrives as an `.opus` document). `null`: the message has no file at all.
  */
-export function audioFromMessage(message: TelegramMessageLike): AudioReading {
+export function audioFromMessage(message: TelegramMessageLike, maxBytes: number): AudioReading {
   if (message.video || message.video_note) return { error: "video" };
   let kind: AudioRef["kind"];
   let file: TelegramFile;
@@ -272,8 +286,12 @@ export function audioFromMessage(message: TelegramMessageLike): AudioReading {
   } else {
     return null;
   }
-  if (file.file_size != null && file.file_size > TELEGRAM_DOWNLOAD_MAX) {
-    return { error: "tooBig", sizeMb: (file.file_size / 1048576).toFixed(0) };
+  if (file.file_size != null && file.file_size > maxBytes) {
+    return {
+      error: "tooBig",
+      sizeMb: (file.file_size / 1048576).toFixed(0),
+      maxMb: (maxBytes / 1048576).toFixed(0),
+    };
   }
   return {
     audio: {
@@ -767,7 +785,8 @@ const MIME_EXTENSIONS: Record<string, string> = {
  * The format of the received file and what to do with it. A Telegram voice
  * message is Opus in an Ogg container, which Safari only learned to play
  * late: it is converted to mp3, like anything that is not mp3, m4a or aac.
- * `filePath` is the path getFile returns ("voice/file_12.oga").
+ * `filePath` is the path getFile returns ("voice/file_12.oga", or an
+ * absolute path through our own server: only its extension counts).
  */
 export function audioFormat(
   audio: Pick<AudioRef, "mimeType" | "fileName">,
@@ -783,6 +802,22 @@ export function audioFormat(
     return { source: normalized, target: normalized, transcode: false };
   }
   return { source: normalized, target: "mp3", transcode: true };
+}
+
+/**
+ * Where to fetch a file getFile described, under `<api>/file/bot<token>/`.
+ * The hosted API gives a path relative to the bot ("voice/file_12.oga"). Our
+ * own server, started with --local, gives the absolute path on its disk
+ * ("/var/lib/telegram-bot-api/<token>/voice/file_12.oga") and does not serve
+ * it: its reverse proxy serves the bot's directory at that same address
+ * (docs/telegram.md), so what follows the token is the relative path.
+ */
+export function fileDownloadPath(filePath: string, token: string): string {
+  if (!filePath.startsWith("/")) return filePath;
+  const marker = `/${token}/`;
+  const at = filePath.indexOf(marker);
+  if (at < 0) throw new Error("The Bot API server returned a path outside the bot's directory.");
+  return filePath.slice(at + marker.length);
 }
 
 /** The duration ffmpeg prints first ("Duration: 00:12:34.56"), in seconds. */
