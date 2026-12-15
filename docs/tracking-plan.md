@@ -1478,3 +1478,20 @@ the screen continues:
   `parcours_objective_removed` (`kind` `text` or `cycle`), and texts missing
   from the device are offered through the Mon parcours banner
   (`offline_download_started`, `scope` `parcours`).
+
+## Store rating (December 2026)
+
+The store's own rating window, asked at a good moment in the iOS and Android
+apps (docs/app-native.md, "Store rating"). Never sent on the website.
+
+### `store_review_requested` (new)
+
+The app asked the store for its rating window. Whether the window appeared,
+and whether the person rated, is not known: the stores do not say.
+
+- `trigger`: the moment that led to it. `reading` (a reading of a minute or
+  more, back on a calm page) or `task_done` (a « Mon parcours » task checked
+  as done for today).
+- `usage_days` (number): distinct days of use on the device at that moment.
+- `request_count` (number): how many times the app has asked, this one
+  included (at most 3).

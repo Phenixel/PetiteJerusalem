@@ -22,6 +22,7 @@ import { isWhatsNewOpen } from "./composables/useWhatsNew";
 import { isFeedbackOpen } from "./composables/useFeedback";
 import { readingPassage } from "./composables/useReadingSelection";
 import { recordUsageDay, restoreFeedbackNudge } from "./services/feedbackNudge";
+import { useStoreReviewPrompt } from "./composables/useStoreReviewPrompt";
 import { useModalKeyboard } from "./composables/useModalKeyboard";
 import { useNativeStatusBar } from "./composables/useNativeStatusBar";
 import { startSideRail } from "./composables/useSideRail";
@@ -259,6 +260,10 @@ if (isNativeApp) {
 } else {
   recordUsageDay();
 }
+
+// The store's rating window, asked at a good moment for someone who uses the
+// app regularly (services/storeReview.ts). App only.
+useStoreReviewPrompt(router);
 
 // authService, et non onAuthStateChanged directement : avant le premier
 // verdict de Firebase, il rejoue le dernier compte connu, si bien que le
