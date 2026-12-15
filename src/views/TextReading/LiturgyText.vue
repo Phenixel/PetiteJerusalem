@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, h, onUnmounted, ref, vShow, watch, withDirectives } from "vue";
+import type { FunctionalComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type {
@@ -153,16 +154,42 @@ const copiesOf = (paragraph: TextParagraph, line: number): number =>
   paragraph.repeatFolded && !unfoldedRepeats.value.has(line) ? 1 : (paragraph.repeat ?? 1);
 
 /**
- * A passage marked `repeatFolded` (Yochev besseter at Hanukkah) is written
- * once, with a "read it 7 times" button under it: a tap shows the six other
- * copies, a second tap folds them again. The lines the reader opened.
+ * What a paragraph folds, the reader opens by its line, and a second tap
+ * folds it again. Two folds live there, each with its own lines: a passage
+ * marked `repeatFolded` (Yochev besseter at Hanukkah) is written once, with
+ * a "read it 7 times" button under it that shows the six other copies; a
+ * passage marked `folded` (what only some add to the 'Amida) hides behind
+ * its rubric, which opens it.
  */
 const unfoldedRepeats = ref(new Set<number>());
-function toggleRepeats(line: number) {
-  const next = new Set(unfoldedRepeats.value);
+const unfoldedPassages = ref(new Set<number>());
+function toggled(lines: Set<number>, line: number): Set<number> {
+  const next = new Set(lines);
   if (!next.delete(line)) next.add(line);
-  unfoldedRepeats.value = next;
+  return next;
 }
+const toggleRepeats = (line: number) => {
+  unfoldedRepeats.value = toggled(unfoldedRepeats.value, line);
+};
+const togglePassage = (line: number) => {
+  unfoldedPassages.value = toggled(unfoldedPassages.value, line);
+};
+
+/**
+ * The body of a `folded` paragraph unfolds with `CollapseTransition`, like
+ * every other fold. The other paragraphs are rendered as they are, with no
+ * wrapper: a transition per paragraph would weigh on the long offices, and
+ * a wrapping element would break the spacing rules between siblings.
+ */
+const ParagraphBody: FunctionalComponent<{ folded?: boolean; open: boolean }> = (
+  props,
+  { slots },
+) =>
+  props.folded
+    ? h(CollapseTransition, null, () => [
+        withDirectives(h("div", slots.default?.()), [[vShow, props.open]]),
+      ])
+    : slots.default?.();
 
 /**
  * L'espace entre deux fragments d'un même paragraphe est porté par le texte,
@@ -673,7 +700,19 @@ const phoneticOf = computed(() => {
                      au-dessus du texte, jamais en regard, qui rétrécirait la
                      colonne d'hébreu. L'encadré du bloc dit déjà qu'on choisit
                      l'une de ses variantes. -->
-                <p v-if="paragraph.rubric" class="reading-rubric">
+                <!-- What only some say: the rubric opens it, the prayer reads
+                     straight on for those who don't. -->
+                <button
+                  v-if="paragraph.folded && paragraph.rubric"
+                  type="button"
+                  class="reading-rubric reading-fold"
+                  :aria-expanded="unfoldedPassages.has(line)"
+                  @click.stop="togglePassage(line)"
+                >
+                  <span>{{ say(paragraph.rubric) }}</span>
+                  <FoldChevron :open="unfoldedPassages.has(line)" :size="14" />
+                </button>
+                <p v-else-if="paragraph.rubric" class="reading-rubric">
                   {{ say(paragraph.rubric) }}
                 </p>
                 <!-- Le parchemin, au paragraphe où il se lit : la ketoret
@@ -698,69 +737,71 @@ const phoneticOf = computed(() => {
                   <AppIcon name="compass" :size="14" />
                   {{ t("textReading.naanouim.open") }}
                 </button>
-                <div
-                  v-for="copy in copiesOf(paragraph, line)"
-                  :key="copy"
-                  :data-line="copy === 1 && anchored ? line : undefined"
-                  class="reading-para"
-                  :class="{
-                    'reading-lead': paragraph.lead,
-                    'reading-tight': paragraph.tight,
-                    'reading-echo': copy > 1,
-                    'reading-pick': selectable && copy === 1,
-                    'reading-selected': selectable && copy === 1 && selectedLine === line,
-                  }"
-                  @click="pick($event, { paragraph, line }, text, copy)"
-                  @contextmenu="pick($event, { paragraph, line }, text, copy)"
-                >
-                  <p
-                    v-if="!showPhonetic"
-                    dir="rtl"
-                    class="reading-he"
-                    :class="paragraphTone(text, paragraph)"
+                <ParagraphBody :folded="paragraph.folded" :open="unfoldedPassages.has(line)">
+                  <div
+                    v-for="copy in copiesOf(paragraph, line)"
+                    :key="copy"
+                    :data-line="copy === 1 && anchored ? line : undefined"
+                    class="reading-para"
+                    :class="{
+                      'reading-lead': paragraph.lead,
+                      'reading-tight': paragraph.tight,
+                      'reading-echo': copy > 1,
+                      'reading-pick': selectable && copy === 1,
+                      'reading-selected': selectable && copy === 1 && selectedLine === line,
+                    }"
+                    @click="pick($event, { paragraph, line }, text, copy)"
+                    @contextmenu="pick($event, { paragraph, line }, text, copy)"
                   >
-                    <template v-for="(run, r) in visibleRuns(paragraph)" :key="r">
-                      <template v-if="run.kind === 'rubric'">
-                        <span class="reading-rubric-inline">{{ say(run.rubric) }}</span>
-                        <!-- Où agiter le loulav, dans le Hallel : le cadran des
-                             six côtés, à côté de la consigne qui les nomme. -->
-                        <button
-                          v-if="run.naanouim"
-                          type="button"
-                          class="reading-klaf reading-naanouim"
-                          dir="ltr"
-                          @click.stop="openNaanouimCompass('rubric')"
-                        >
-                          <AppIcon name="compass" :size="14" />
-                          {{ t("textReading.naanouim.open") }}
-                        </button>
+                    <p
+                      v-if="!showPhonetic"
+                      dir="rtl"
+                      class="reading-he"
+                      :class="paragraphTone(text, paragraph)"
+                    >
+                      <template v-for="(run, r) in visibleRuns(paragraph)" :key="r">
+                        <template v-if="run.kind === 'rubric'">
+                          <span class="reading-rubric-inline">{{ say(run.rubric) }}</span>
+                          <!-- Où agiter le loulav, dans le Hallel : le cadran des
+                               six côtés, à côté de la consigne qui les nomme. -->
+                          <button
+                            v-if="run.naanouim"
+                            type="button"
+                            class="reading-klaf reading-naanouim"
+                            dir="ltr"
+                            @click.stop="openNaanouimCompass('rubric')"
+                          >
+                            <AppIcon name="compass" :size="14" />
+                            {{ t("textReading.naanouim.open") }}
+                          </button>
+                        </template>
+                        <span v-else :class="runClass(run)">{{ runText(run.text, r) }}</span>
                       </template>
-                      <span v-else :class="runClass(run)">{{ runText(run.text, r) }}</span>
-                    </template>
-                  </p>
-                  <p v-else dir="ltr" class="reading-tl">
-                    {{ phoneticOf.get(line) }}
-                  </p>
-                </div>
-                <!-- Written once: the other readings behind the button. -->
-                <button
-                  v-if="paragraph.repeatFolded && paragraph.repeat"
-                  type="button"
-                  class="reading-klaf reading-repeats"
-                  :aria-expanded="unfoldedRepeats.has(line)"
-                  @click.stop="toggleRepeats(line)"
-                >
-                  <AppIcon name="rotate-cw" :size="14" />
-                  {{
-                    unfoldedRepeats.has(line)
-                      ? t("textReading.repeats.hide", { n: paragraph.repeat })
-                      : t("textReading.repeats.show", {
-                          n: paragraph.repeat,
-                          others: paragraph.repeat - 1,
-                        })
-                  }}
-                  <FoldChevron :open="unfoldedRepeats.has(line)" :size="14" />
-                </button>
+                    </p>
+                    <p v-else dir="ltr" class="reading-tl">
+                      {{ phoneticOf.get(line) }}
+                    </p>
+                  </div>
+                  <!-- Written once: the other readings behind the button. -->
+                  <button
+                    v-if="paragraph.repeatFolded && paragraph.repeat"
+                    type="button"
+                    class="reading-klaf reading-repeats"
+                    :aria-expanded="unfoldedRepeats.has(line)"
+                    @click.stop="toggleRepeats(line)"
+                  >
+                    <AppIcon name="rotate-cw" :size="14" />
+                    {{
+                      unfoldedRepeats.has(line)
+                        ? t("textReading.repeats.hide", { n: paragraph.repeat })
+                        : t("textReading.repeats.show", {
+                            n: paragraph.repeat,
+                            others: paragraph.repeat - 1,
+                          })
+                    }}
+                    <FoldChevron :open="unfoldedRepeats.has(line)" :size="14" />
+                  </button>
+                </ParagraphBody>
               </div>
             </div>
           </template>
@@ -923,6 +964,32 @@ const phoneticOf = computed(() => {
 /* Une didascalie annonce le texte qui la suit : il se lit juste dessous, le
    blanc se tient au-dessus d'elle. */
 .reading-rubric + .reading-para {
+  margin-top: 0.25rem;
+}
+
+/* What only some say: the rubric is the row that opens it, the chevron at
+   its end. It keeps the register of a rubric (it is one), and reads as a
+   control by its chevron and its hover. */
+.reading-fold {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: start;
+  transition: color 0.2s ease;
+}
+
+.reading-fold:hover {
+  color: var(--color-text-primary);
+}
+
+.reading-fold:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.reading-fold + * > .reading-para:first-child {
   margin-top: 0.25rem;
 }
 

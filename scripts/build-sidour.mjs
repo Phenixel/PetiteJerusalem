@@ -353,7 +353,7 @@ function didascalieDeRemplacement(when, rubric) {
 /**
  * Une ligne de recette :
  *   { seg, mode?, strip?: [..], from?, until?, he?: "littéral", rubric?,
- *     when?, muted?, tight?, lead?, repeat?, strong?, alt?: { rubric, text },
+ *     when?, muted?, folded?, tight?, lead?, repeat?, strong?, alt?: { rubric, text },
  *     parts?: [fragment, ...] }
  * `answer` fait suivre la ligne de la réponse de l'assemblée, en gras (amen,
  * ken yehi ratson) ; `strip` retire des consignes restées dans le texte
@@ -363,6 +363,8 @@ function didascalieDeRemplacement(when, rubric) {
  * suivie du texte qu'elle affecte, à la fin de la ligne ou, si `alt.after` le
  * demande, juste après le mot qu'elle remplace ; `parts` compose la ligne de
  * plusieurs fragments, chacun avec sa condition (voir partRuns) ;
+ * `folded` replie la ligne sous sa didascalie (un passage que certains
+ * seulement ajoutent, voir TextParagraph.folded) ;
  * `splitAmen` déplie un kaddich en une phrase par ligne, chacune suivie de sa
  * réponse (voir buildKaddishLines) ; `splitBr` déplie une liste que la source
  * tient en un segment, une ligne par <br> (voir buildBrLines) ;
@@ -379,6 +381,7 @@ function buildLine(spec, segs) {
     if (spec.when) line.when = spec.when;
     if (spec.unless) line.unless = spec.unless;
     if (spec.muted) line.muted = true;
+    if (spec.folded) line.folded = true;
     if (spec.tight) line.tight = true;
     if (spec.lead) line.lead = true;
     if (spec.klaf) line.klaf = spec.klaf;
@@ -398,6 +401,7 @@ function buildLine(spec, segs) {
   if (spec.when) line.when = spec.when;
   if (spec.unless) line.unless = spec.unless;
   if (spec.muted) line.muted = true;
+  if (spec.folded) line.folded = true;
   if (spec.tight) line.tight = true;
   if (spec.lead) line.lead = true;
   if (spec.klaf) line.klaf = spec.klaf;
@@ -955,6 +959,7 @@ function amidaBlocks(src, ix, opts = {}) {
           {
             he: TIKOUN_HABRIT,
             muted: true,
+            folded: true,
             rubric: R(
               "Certains ajoutent ici le yehi ratson du tikoun habrit\u00a0:",
               "Some add here the yehi ratzon for tikkun habrit:",
@@ -1079,6 +1084,7 @@ function amidaBlocks(src, ix, opts = {}) {
           {
             he: PARNASSA,
             muted: true,
+            folded: true,
             rubric: R(
               "Certains ajoutent ici la prière pour la subsistance\u00a0:",
               "Some add here the prayer for livelihood:",
@@ -1090,6 +1096,7 @@ function amidaBlocks(src, ix, opts = {}) {
     {
       he: RIBONO_PARNASSA,
       muted: true,
+      folded: true,
       rubric: R(
         "Certains ajoutent ici «\u00a0Ribono chel olam\u00a0», pour le pardon et la subsistance. Les jours sans Ta'hanoun, on omet la confession et l'on passe de «\u00a0Ribono chel olam\u00a0» directement à «\u00a0vihi ratson milfanékha\u00a0»\u00a0:",
         "Some add here “Ribono shel olam”, for forgiveness and livelihood. On days without Tachanun, the confession is left out, going from “Ribono shel olam” straight to “vihi ratzon milfanecha”:",
@@ -1255,6 +1262,7 @@ function amidaBlocks(src, ix, opts = {}) {
       mode: "small",
       from: "יהי רצון",
       muted: true,
+      folded: true,
       rubric: R(
         "Certains disent ici la prière de Rav (Berakhot 16b), que le 'Hida rapporte dans son sidour\u00a0:",
         "Some say here Rav's prayer (Berakhot 16b), which the Chida records in his siddur:",
