@@ -389,7 +389,7 @@ onUnmounted(() => clearTimeout(timer));
   opacity: 0;
 }
 .page-right {
-  transform: scaleX(0.54);
+  transform: scaleX(0);
   opacity: 0;
 }
 .leaf {
@@ -504,19 +504,24 @@ onUnmounted(() => clearTimeout(timer));
    scroll, then comes down flat to its open pose, and only then are its lines
    written. The bend is the arched parchment taking the place of the flat
    one: a path cannot be bent by a transform. */
+/* The closed pose, also the first frame of the flourish: written once. */
+.scroll {
+  --rolled-up-shift: 2.2px;
+  --rolled-up-width: 0.54;
+}
 .parchment {
-  transform: scaleX(0.54);
+  transform: scaleX(var(--rolled-up-width));
   transform-origin: 12px 12px;
 }
 .arch {
   opacity: 0;
 }
 .roller-left {
-  transform: translateX(2.2px);
+  transform: translateX(var(--rolled-up-shift));
   transform-origin: 7.2px 12px;
 }
 .roller-right {
-  transform: translateX(-2.2px);
+  transform: translateX(calc(-1 * var(--rolled-up-shift)));
   transform-origin: 16.8px 12px;
 }
 .is-open .parchment {
@@ -563,7 +568,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes parchment-unrolls {
   0%,
   12% {
-    transform: scaleX(0.54);
+    transform: scaleX(var(--rolled-up-width));
   }
   50% {
     transform: scaleX(1.96);
@@ -602,7 +607,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes roller-left-opens {
   0%,
   12% {
-    transform: translateX(2.2px) rotate(0deg);
+    transform: translateX(var(--rolled-up-shift)) rotate(0deg);
   }
   50% {
     transform: translateX(-4.6px) rotate(-9deg);
@@ -614,7 +619,7 @@ onUnmounted(() => clearTimeout(timer));
 @keyframes roller-right-opens {
   0%,
   12% {
-    transform: translateX(-2.2px) rotate(0deg);
+    transform: translateX(calc(-1 * var(--rolled-up-shift))) rotate(0deg);
   }
   50% {
     transform: translateX(4.6px) rotate(9deg);

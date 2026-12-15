@@ -72,14 +72,15 @@ describe("TabIcon", () => {
     await icon.settle();
     expect(icon.playing()).toBe(true);
     const source = readFileSync("src/components/icons/tab/TabIcon.vue", "utf8");
-    // Nearly rolled up at first: a narrow strip of parchment between the rollers.
+    // Nearly rolled up at first, a narrow strip of parchment between the
+    // rollers, and the closed tab shows that same pose: both read it from one
+    // place, so the flourish starts from the icon seen before the touch.
+    expect(source).toMatch(/--rolled-up-shift: 2\.2px;/);
+    expect(source).toMatch(/\.roller-left \{\s*transform: translateX\(var\(--rolled-up-shift\)\);/);
     expect(source).toMatch(
-      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(2\.2px\)/,
+      /@keyframes roller-left-opens \{\s*0%,\s*12% \{\s*transform: translateX\(var\(--rolled-up-shift\)\)/,
     );
-    // The closed tab shows that same rolled-up pose, so the flourish starts
-    // from the icon seen before the touch.
-    expect(source).toMatch(/\.roller-left \{\s*transform: translateX\(2\.2px\);/);
-    expect(source).toMatch(/\.parchment \{\s*transform: scaleX\(0\.54\);/);
+    expect(source).toMatch(/\.parchment \{\s*transform: scaleX\(var\(--rolled-up-width\)\);/);
     vi.advanceTimersByTime(1400);
     await icon.settle();
     expect(icon.playing()).toBe(false);
@@ -96,6 +97,8 @@ describe("TabIcon", () => {
     expect(Math.max(...xs)).toBeLessThanOrEqual(12);
     const source = readFileSync("src/components/icons/tab/TabIcon.vue", "utf8");
     expect(source).toMatch(/\.book \{\s*transform: translateX\(6px\);/);
+    // Closed, the right page is folded away under the cover.
+    expect(source).toMatch(/\.page-right \{\s*transform: scaleX\(0\);/);
   });
 
   it("stops its flourish when the tab is left", async () => {
