@@ -2247,6 +2247,12 @@ const fr = {
     message: "Une nouvelle version de l'application est disponible sur le store.",
     action: "Mettre à jour",
     dismiss: "Masquer ce message",
+    sheetTitle: "Nouvelle version disponible",
+    sheetText: "Elle apporte les derniers correctifs et nouveautés de l'application.",
+    later: "Plus tard",
+    readyTitle: "Mise à jour téléchargée",
+    readyText: "Redémarrez l'application pour l'installer\u00a0: cela ne prend que quelques secondes.",
+    restart: "Redémarrer",
   },
   notifications: {
     pickHour: "Choisir l'heure",

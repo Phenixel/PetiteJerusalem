@@ -812,6 +812,46 @@ the file for already-installed versions that still read it.
 Any failure (offline, store unreachable, build not coming from the store)
 simply leaves the banner hidden, never a false positive.
 
+## Minor update window at launch
+
+On top of the banner, which stays as it is, the app offers a **minor**
+update in a window at the foot of the screen when it opens: « Mettre à
+jour » or « Plus tard ». The rule lives in `src/services/updatePrompt.ts`,
+the moment in `src/composables/useUpdatePrompt.ts`, the window in
+`src/components/AppUpdateSheet.vue`. Never on the website.
+
+- **Minor** means the store's version keeps the installed major number
+  (4.1.0 to 4.1.1 or 4.2.0). A major jump (4.x to 5.0.0) keeps the banner
+  only, for now. On Android the store gives a `versionCode`, not a version
+  name: it is read back with the release formula (`4010100` is 4.1.1, see
+  `deploy-android.yml`). The staging app's small codes cannot be read back;
+  there the update counts as minor, so it can be tried on staging.
+- **Android**: Google's own sheet for a flexible update (the Play In-App
+  Updates API, `AppUpdate.startFlexibleUpdate`). Accepted, the update
+  downloads in the background while the person goes on; once it is there,
+  the app's window offers « Redémarrer », which installs it
+  (`completeFlexibleUpdate`, Google restarts the app). Where Google cannot
+  show its sheet (`flexibleUpdateAllowed` false), the app's window opens the
+  Play listing instead.
+- **iOS**: Apple has no such sheet; the app's window opens the App Store
+  listing (the lookup's `trackViewUrl`, as the banner does).
+- **When**: on the home page, the Sidour list or the library, after 1.5
+  seconds with nothing on top (the same quiet moment as the store rating:
+  no introduction, no open window, consent answered, no « Nouveautés »
+  video), at launch or when the store check runs again on return to the
+  foreground (every 6 hours at most).
+- **Pacing**: once a day at most; after « Plus tard » (or Google's « Non
+  merci », or closing the window), nothing for 3 days, whatever version
+  comes out meanwhile; a version refused twice is not offered again, the
+  next one will be. The banner closed for a version counts as an answer.
+  Not on a day the store rating was asked, and the rating no longer asks the
+  day this window showed. The memory is `pj_update_prompt` on the device.
+
+Testing: Google's sheet only shows for an app installed from the Play Store
+(internal testing track included), with a newer build published there. On
+iOS the lookup reads the production App Store listing, so TestFlight builds
+show the window only when their version is behind the published one.
+
 ## Store rating
 
 The app asks for the store's own rating window (`SKStoreReviewController` on

@@ -2167,6 +2167,12 @@ const en: LocaleMessages = {
     message: "A new version of the app is available on the store.",
     action: "Update",
     dismiss: "Hide this message",
+    sheetTitle: "New version available",
+    sheetText: "It brings the latest fixes and new features of the app.",
+    later: "Later",
+    readyTitle: "Update downloaded",
+    readyText: "Restart the app to install it: it only takes a few seconds.",
+    restart: "Restart",
   },
   notifications: {
     pickHour: "Pick the hour",

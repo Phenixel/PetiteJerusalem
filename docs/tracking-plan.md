@@ -1495,3 +1495,38 @@ and whether the person rated, is not known: the stores do not say.
 - `usage_days` (number): distinct days of use on the device at that moment.
 - `request_count` (number): how many times the app has asked, this one
   included (at most 3).
+
+## Update window at launch (December 2026)
+
+The window at the foot of the screen that offers a minor update when the
+app opens (docs/app-native.md, "Minor update window at launch"). App only.
+
+### `app_update_prompt_shown` (new)
+
+The window showed, or Google's flexible update sheet was started.
+
+- `flow`: `play_flexible` (Google's sheet, Android), `sheet` (the app's own
+  window, iOS or Android without Google's sheet) or `ready` (the app's
+  window offering the restart of a downloaded update, Android).
+- `store_version`: the store's identifier (version on iOS, versionCode on
+  Android).
+- `installed_version`: the version installed.
+
+### `app_update_prompt_answered` (new)
+
+- `flow`: as above.
+- `answer`: `update` (« Mettre à jour », accepted in Google's sheet, or
+  « Redémarrer ») or `later` (« Plus tard », Google's « Non merci », or the
+  window closed).
+- `store_version`: as above.
+
+### `app_update_restart` (new)
+
+« Redémarrer » pressed on Android: the downloaded update is being installed.
+
+- `store_version`: as above.
+
+### `app_update_store_opened` (changed)
+
+Gains `source`: `banner` (the banner at the head of the app) or `sheet` (the
+window at the foot of the screen).
