@@ -5192,20 +5192,40 @@ moves on its own (`icons/tab/TabIcon.vue`).
 | Tab | Touched | Open |
 | --- | --- | --- |
 | Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
-| Sidour | the cover turns to the left, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open flat |
-| Étude | the rollers part, the parchment stretches, two lines are written | the scroll, unrolled |
-| Profil | the head nods, the shoulders follow | the figure, filled |
+| Sidour | the cover turns to the right, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open and bent at the spine |
+| Étude | nearly rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; once it is straight, two lines are written | the scroll, unrolled |
+| Profil | the figure gives way to two gears in mesh, which turn for about two seconds, then the figure comes back and nods | the figure, filled |
 | Réglages (no account) | the two knobs change sides | the knobs, changed over |
 
 - **The open state stays, the flourish passes.** The first is a set of
   transitions, which a second touch turns around halfway; the second plays at
-  each touch, the open tab included, and lasts 1.3 s at most. The page never
+  each touch, the open tab included, and lasts 1.3 s at most, except the
+  gears of the profile (2.6 s, at the owner's request). The page never
   waits for it.
 - **Transforms and opacities**, with the spring of the home stack; the lines
   of text are the one stroke that gets drawn.
-- **The Sidour opens to the left**, the owner's choice: closed, its spine is
-  on the left, like the book of the home page; its cover and its leaves turn
-  from the right to the left. The lines are still written from the right.
+- **The Sidour opens to the right**, as a siddur does (the owner's choice,
+  December 2026, replacing the earlier book bound on the left): closed, its
+  spine is on the right; its cover and its leaves turn from the left to the
+  right. Open, its pages rise from the spine and lie flatter toward the
+  edges, so that the book looks bent open rather than pressed flat. The
+  lines are written from the right, the right page first.
+- **The scroll of Étude rises as it opens** (the owner's request, December
+  2026: the old flourish was much shorter than the others). Touched, it
+  starts nearly rolled up, a narrow strip of parchment between the rollers
+  (closed with no gap, it no longer read as a scroll), which is also how
+  the closed tab shows it (the owner's wish: the flourish
+  starts from the icon seen before the touch); it
+  opens wider than its open pose while it lifts by 2.5 px, its rollers
+  leaning out and its parchment arched, then it comes down flat to the open
+  pose. Its lines are written only then: straight lines on a bent parchment
+  look wrong. The arch is a second,
+  curved parchment that takes the place of the flat one for a moment, since
+  a transform cannot bend a path.
+- **The gears of the profile are solid**, unlike the outlined figure: at the
+  size of the bar, outlined teeth close up into a blob. The two keep in mesh
+  (8 and 6 teeth, turned in that ratio with the same easing) and end where
+  they started.
 - **Not mirrored in Hebrew**: the same book opens the same way in every
   language.
 - With less motion asked for, or on a small machine (`perf-lite`), the open
