@@ -101,7 +101,9 @@ the English with the Hebrew.
 - **The Rema's gloss.** The English opens it with "Rema:", "RAMA:",
   "Rem"a:", "Note (Rema):", "Gloss:" or "Hagah:", sometimes in italics or
   in brackets. In French it opens with « Rama : », at the same place, with
-  the same italics or brackets.
+  the same italics or brackets. Some published translations leave the
+  gloss out (the Hebrew goes on after הגה, the English stops): the French
+  stops there too, and never translates the gloss from the Hebrew.
 - **The heading of a siman**, at the head of its first seif ("Laws of
   rising in the morning. Containing 9 se'ifim:"), is translated and keeps
   its bold: « Lois du lever du matin. Il contient 9 séifim : ».
