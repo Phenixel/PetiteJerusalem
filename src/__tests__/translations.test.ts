@@ -43,7 +43,7 @@ function hebrewRoot(path: string, data: Record<string, unknown>): unknown {
       Object.entries(data).map(([n, psalm]) => [n, (psalm as { he: unknown }).he]),
     );
   }
-  if (path.startsWith("/texts/moussar/")) {
+  if (path.startsWith("/texts/moussar/") || path.startsWith("/texts/halakha/")) {
     return (data.sections as { he: unknown }[]).map((s) => s.he);
   }
   return data.he;
@@ -203,6 +203,40 @@ describe("traductions des textes", () => {
       const count = counts.get(key);
       expect(count, `${key}`).toBeDefined();
       expect(count!.translated / count!.lines, `${key}`).toBeGreaterThanOrEqual(minimum);
+    }
+  });
+
+  /**
+   * The halakha, book by book (docs/traductions.md, "Halakha"): the parts of
+   * the Shulchan Arukh have very different coverage, which one total would
+   * hide. The French is the English translated by AI, line for line.
+   */
+  it("translates each halakha book as far as the registry says", () => {
+    const MINIMUM: Record<string, number> = {
+      Kitzur_Shulchan_Arukh: 0.98,
+      "Shulchan_Arukh,_Orach_Chayim": 0.92,
+      "Shulchan_Arukh,_Yoreh_De'ah": 0.39,
+      "Shulchan_Arukh,_Even_HaEzer": 0.98,
+      "Shulchan_Arukh,_Choshen_Mishpat": 0.14,
+    };
+    const counts = new Map<string, { lines: number; translated: number }>();
+    for (const { entry, path, lang } of translated) {
+      if (entry.type !== "Halakha") continue;
+      const book = decodeURIComponent(entry.link).match(/sefaria\.org\/(.+)\.\d+$/)?.[1];
+      const content = parseContent(entry, read(path), {}, read(translationOf(path, lang)));
+      const count = counts.get(`${book}/${lang}`) ?? { lines: 0, translated: 0 };
+      for (const section of content.sections) {
+        count.lines += section.he.length;
+        count.translated += (section.tr ?? []).filter(Boolean).length;
+      }
+      counts.set(`${book}/${lang}`, count);
+    }
+    for (const [book, minimum] of Object.entries(MINIMUM)) {
+      for (const lang of ["en", "fr"]) {
+        const count = counts.get(`${book}/${lang}`);
+        expect(count, `${book}/${lang}`).toBeDefined();
+        expect(count!.translated / count!.lines, `${book}/${lang}`).toBeGreaterThanOrEqual(minimum);
+      }
     }
   });
 

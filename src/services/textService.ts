@@ -1378,6 +1378,7 @@ const simanLabel = (n: number, title: string): string =>
 function loadHalakha(
   textStudy: TextStudyJsonEntry,
   data: { title?: string; sections?: unknown },
+  tr?: unknown[],
 ): TextContent {
   const title = data.title ?? textStudy.name;
   const raw = (Array.isArray(data.sections) ? data.sections : []) as {
@@ -1386,7 +1387,7 @@ function loadHalakha(
     he?: unknown;
   }[];
   const sections: TextSection[] = [];
-  for (const section of raw) {
+  for (const [k, section] of raw.entries()) {
     const n = section?.n;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1) continue;
     const he = normalizeLines(section.he);
@@ -1395,6 +1396,8 @@ function loadHalakha(
     sections.push({
       ...buildSection(n, simanLabel(n, simanTitle), he),
       heading: { kind: "siman", n, title: simanTitle },
+      // The translation follows `sections`, one list of seifim per siman.
+      ...(tr ? { tr: alignTranslation(section.he, tr[k]) } : {}),
     });
   }
   if ((textStudy.totalSections ?? 1) <= 1 && sections.length > 0) {
@@ -1453,7 +1456,7 @@ export function parseContent(
     case "Moussar":
       return loadMoussar(textStudy, data as { title?: string; sections?: unknown }, trList);
     case "Halakha":
-      return loadHalakha(textStudy, data as { title?: string; sections?: unknown });
+      return loadHalakha(textStudy, data as { title?: string; sections?: unknown }, trList);
     default:
       throw new Error(`Type non supporté : ${textStudy.type}`);
   }

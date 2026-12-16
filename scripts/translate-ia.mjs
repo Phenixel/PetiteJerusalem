@@ -58,7 +58,9 @@ function hebrewRoot(rel, data) {
   if (rel === "tehilim.json") {
     return Object.fromEntries(Object.entries(data).map(([n, psalm]) => [n, psalm.he]));
   }
-  if (rel.startsWith("moussar/")) return data.sections.map((s) => s.he);
+  if (rel.startsWith("moussar/") || rel.startsWith("halakha/")) {
+    return data.sections.map((s) => s.he);
+  }
   return data.he;
 }
 
