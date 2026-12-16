@@ -230,6 +230,20 @@ export function isDownloaded(webPath: string): boolean {
   return webPath in downloadManifest.value.files;
 }
 
+const BUNDLED_PATHS = new Set([...bundledTexts.authoritative, ...bundledTexts.revalidated]);
+
+/**
+ * Can this file be read with no connection right now? Always on the web,
+ * where nothing is promised offline and the site answers or not. In the app,
+ * only while the device is offline, and then only a file it carries (in its
+ * binary or downloaded): what the reader offers offline, it can open.
+ */
+export function readableNow(webPath: string): boolean {
+  if (!isNative) return true;
+  if (typeof navigator === "undefined" || navigator.onLine !== false) return true;
+  return BUNDLED_PATHS.has(webPath) || isDownloaded(webPath);
+}
+
 /** Le manifeste du site : chemin d'un texte, empreinte de son contenu. */
 const HASHES_PATH = "/texts/manifest.json";
 let remoteHashes: Record<string, string> | null = null;
