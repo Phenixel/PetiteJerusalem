@@ -63,6 +63,7 @@ functions` fails. Every merge into `main` deploys the functions to staging
    Paste the token when asked for production. For staging, a dummy value
    (`0:staging`) is enough: nothing points the bot at staging. A second test
    bot can be created later if staging should receive real messages.
+
 3. **Merge, then deploy to production**: the next tag does it
    (`.github/workflows/deploy.yml`), or by hand
    `firebase deploy --only functions --project petite-jerusalem-dev`.
@@ -76,7 +77,8 @@ functions` fails. Every merge into `main` deploys the functions to staging
 
    The script registers the webhook (with its secret), the bot's commands
    and its French description, and keeps the bot's username in
-   `config/telegram` to build the authors' links. The token goes through the
+   `config/telegram` to build the authors' links. That is enough for files
+   up to 20 MB; beyond, see "Lessons over 20 MB" below. The token goes through the
    environment, never as an argument (it would stay in the shell history and
    the process list). Run it again if the token changes (`/revoke` at
    BotFather), after updating the secret and redeploying.
@@ -127,16 +129,104 @@ The duration comes from Telegram (voice message, audio) or from ffmpeg
 
 ## Limits
 
-- **20 MB per file.** Telegram's hosted Bot API does not let a bot download
-  more. A Telegram voice message weighs 10 to 15 MB per hour: it fits. A
-  one-hour mp3 (50 to 60 MB) does not; the bot says so at once and suggests
-  a voice message, splitting the file, or the studio link. Lifting the limit
-  takes a self-hosted Bot API server (`telegram-bot-api`, up to 2 GB per
-  file, on a VPS for instance) or an MTProto client in the function: worth
-  it only if the limit gets in the way.
+- **20 MB per file through Telegram's servers, 200 MB through ours.**
+  Telegram's hosted Bot API does not let a bot download more than 20 MB. A
+  Telegram voice message weighs 10 to 15 MB per hour: it fits. A one-hour
+  mp3 (50 to 60 MB) does not. Once the bot goes through our own Bot API
+  server (below), Telegram sets no limit and the bot takes up to 200 MB, the
+  studio's limit (`storage.rules`). Above the limit, the bot says so at once
+  and suggests a voice message, splitting the file, or the studio link.
 - Private chats only: in a group, the bot does not answer.
 - A conversion fits within the nine minutes of `onTelegramSubmission`
-  (2 GiB of memory): several hours of audio.
+  (2 GiB of memory): several hours of audio. The download is streamed to
+  disk, then to Storage: a 200 MB file is never held whole in memory.
+
+## Lessons over 20 MB: our own Bot API server
+
+Telegram publishes its Bot API server
+([tdlib/telegram-bot-api](https://github.com/tdlib/telegram-bot-api)).
+Started with `--local`, it downloads files of any size and gives their
+path on its own disk. It runs on the VPS (`Cloudixel`), in Docker, in
+`~/project/telegram-bot-api`, behind the VPS's nginx, at
+`https://cloudixel.phenixel.fr/telegram-bot-api`; everything is in
+`deploy/telegram-bot-api/`.
+
+How it fits together:
+
+- The functions call `<apiBase>/bot<token>/...` instead of
+  `https://api.telegram.org/bot<token>/...`. They read that address in
+  `config/telegram` (`apiBase`, written by `telegram:installer --serveur`),
+  again after a minute: moving the bot needs no redeploy. Without
+  `apiBase`, nothing changes: Telegram's servers, 20 MB.
+- The server receives the bot's messages from Telegram and passes them to
+  `telegramWebhook`, as Telegram's servers did, with the same secret.
+- For a file, `getFile` returns `/var/lib/telegram-bot-api/<token>/documents/file_3.mp3`;
+  the function fetches `<apiBase>/file/bot<token>/documents/file_3.mp3`,
+  which Caddy serves from the server's disk (`fileDownloadPath` in
+  `functions/src/telegramFlow.ts`).
+- nginx (HTTPS, certbot's certificate for `cloudixel.phenixel.fr`) passes
+  `/telegram-bot-api/` to Caddy on `127.0.0.1:8091`, without logging (every
+  address carries the token). Caddy only lets the bot's own token through:
+  any other address answers 404, so the server is no one else's Bot API.
+  Port 8081 of `telegram-bot-api` stays inside Docker.
+- A `cleaner` container clears downloaded audio after two days (it is in
+  Storage within minutes), never the bot's database next to it.
+
+### Setting it up
+
+In this order: the functions must be able to read `apiBase` (this code
+deployed to production) before the bot leaves Telegram's servers, or they
+would keep calling a server the bot has logged out of.
+
+1. **Deploy the functions** with this code: the next tag, or by hand
+   `firebase deploy --only functions:telegramWebhook,functions:onTelegramSubmission --project petite-jerusalem-dev`.
+   Nothing changes yet: no `apiBase`, Telegram's servers.
+2. **Get an API id**: on [my.telegram.org](https://my.telegram.org), with a
+   Telegram account, « API development tools », create an application (any
+   name). Note `api_id` and `api_hash`. The server needs them to talk to
+   Telegram; they are not the bot's token.
+3. **Start it on the VPS** (`ssh Cloudixel`):
+
+   ```bash
+   # deploy/telegram-bot-api/ copied to ~/project/telegram-bot-api, then:
+   cd ~/project/telegram-bot-api
+   cp .env.example .env && chmod 600 .env
+   # fill in .env: api_id, api_hash, the bot's token
+   docker compose up -d
+   sudo cp nginx.conf /etc/nginx/sites-available/cloudixel.phenixel.fr
+   sudo ln -s /etc/nginx/sites-available/cloudixel.phenixel.fr /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   curl -s -o /dev/null -w '%{http_code}\n' https://cloudixel.phenixel.fr/telegram-bot-api/   # 404: Caddy is up
+   ```
+
+4. **Move the bot**, from the workstation:
+
+   ```bash
+   TELEGRAM_BOT_TOKEN='123456:ABC...' node scripts/admin.mjs telegram:installer --serveur https://cloudixel.phenixel.fr/telegram-bot-api
+   TELEGRAM_BOT_TOKEN='123456:ABC...' node scripts/admin.mjs telegram:installer --serveur https://cloudixel.phenixel.fr/telegram-bot-api --confirmer
+   ```
+
+   The script logs the bot out of Telegram's servers (`logOut`), sets the
+   webhook, commands and description again through ours, and saves
+   `apiBase`. Within a minute, the functions go through the VPS.
+
+5. **Check**: `telegram:etat` with the token shows « Serveur Bot API :
+   https://cloudixel.phenixel.fr/telegram-bot-api (le nôtre, 200 Mo par
+   fichier) » and the webhook with no error; then send the bot a file over
+   20 MB.
+
+To go back to Telegram's servers (VPS lost, for instance):
+`telegram:installer --serveur cloud`. Telegram may refuse the bot for ten
+minutes after a `logOut`: run it again then. A later `telegram:installer`
+without `--serveur` keeps the current server.
+
+Once the bot is on the VPS, the functions must never go back to a version
+that ignores `apiBase` (before this change): they would call
+`api.telegram.org` for a bot logged out of it, and every message would fail.
+
+The VPS then holds a copy of the bot's token (in `.env`): if it changes
+(`/revoke` at BotFather), update `.env` there too, `docker compose up -d`,
+then the secret and `telegram:installer` as above.
 
 ## Security
 
@@ -156,7 +246,8 @@ node scripts/admin.mjs telegram:etat
 TELEGRAM_BOT_TOKEN='...' node scripts/admin.mjs telegram:etat   # with the webhook state
 ```
 
-Linked chats (and each one's lesson in progress), latest submissions with
+Which Bot API server the bot goes through, linked chats (and each one's
+lesson in progress), latest submissions with
 their status (`pending`, `processing`, `done` with its slug, `failed` with
 the error), and, with the token, what Telegram says about the webhook:
 pending updates, last error. The details are in the functions' logs
@@ -167,11 +258,11 @@ réessayer »); there is nothing to clean up.
 
 ## Data
 
-| Collection                 | What it holds                                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Collection                 | What it holds                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `telegramChats/{chatId}`   | The linked author (studio token, `auteurId`), who writes (`telegramUser`), the conversation (`state`: lesson in progress, queue), the last update read. |
-| `telegramSubmissions/{id}` | A sent lesson: the draft, the status, the slug of the created chiour or the error.                                                     |
-| `config/telegram`          | The bot's username and the webhook address (`telegram:installer`).                                                                     |
+| `telegramSubmissions/{id}` | A sent lesson: the draft, the status, the slug of the created chiour or the error.                                                                      |
+| `config/telegram`          | The bot's username, the webhook address and, once it goes through our own server, that server's address `apiBase` (`telegram:installer`).               |
 
 ## The code, and trying it locally
 
@@ -184,6 +275,7 @@ réessayer »); there is nothing to clean up.
 - `functions/src/telegram.ts`: the webhook, the Bot API, the drop-off.
 - `scripts/admin.mjs`: `telegram:installer`, `telegram:etat`,
   `auteur:telegram`.
+- `deploy/telegram-bot-api/`: our own Bot API server, for the VPS.
 
 For an end-to-end trial without Telegram: Firestore and Storage emulators,
 `TELEGRAM_API_BASE=http://127.0.0.1:<port>` pointing at a fake server that

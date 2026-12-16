@@ -1,0 +1,54 @@
+# Our own Telegram Bot API server, so the authors' bot can receive lessons
+# over 20 MB (docs/telegram.md, "Lessons over 20 MB"). Runs on the VPS, in
+# ~/project/telegram-bot-api, behind the VPS's nginx (nginx.conf):
+#   cp .env.example .env   # then fill it in, chmod 600 .env
+#   docker compose up -d
+services:
+  # Telegram's Bot API server in --local mode: no download limit, and
+  # getFile returns the file's path on this disk.
+  telegram-bot-api:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?fill .env}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?fill .env}
+      TELEGRAM_LOCAL: "1"
+    volumes:
+      - bot-api-data:/var/lib/telegram-bot-api
+
+  # In front, on the loopback only (nginx terminates HTTPS): the bot's token
+  # only, and the files telegram-bot-api downloads but does not serve.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CADDY_PORT:-8091}:80"
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?fill .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - bot-api-data:/var/lib/telegram-bot-api:ro
+    depends_on:
+      - telegram-bot-api
+
+  # The downloaded audio is in Firebase Storage within minutes: clear it from
+  # this disk after two days. Only the media folders: the bot's database
+  # sits next to them.
+  cleaner:
+    image: alpine:3
+    restart: unless-stopped
+    volumes:
+      - bot-api-data:/var/lib/telegram-bot-api
+    command:
+      - sh
+      - -c
+      - >-
+        while true; do
+        find /var/lib/telegram-bot-api -mindepth 3 -type f
+        \( -path '*/documents/*' -o -path '*/music/*' -o -path '*/voice/*' -o -path '*/temp/*' \)
+        -mtime +2 -delete;
+        sleep 3600;
+        done
+
+volumes:
+  bot-api-data:

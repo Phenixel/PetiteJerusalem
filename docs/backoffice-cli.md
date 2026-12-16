@@ -242,10 +242,10 @@ which asks the studio's questions; the lesson arrives as a draft, like a
 studio submission. Once the bot is installed, `auteur:creer` and
 `auteur:lien` also print the Telegram link.
 
-| Command              | What it does                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `telegram:installer` | Ties the bot to its Cloud Function (webhook and its secret, commands, description) and keeps its username in `config/telegram`. `TELEGRAM_BOT_TOKEN` in the environment; `--url` for another webhook. |
-| `telegram:etat`      | Linked chats, latest submissions and their status; with `TELEGRAM_BOT_TOKEN`, the webhook state at Telegram.                                                              |
+| Command              | What it does                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `telegram:installer` | Ties the bot to its Cloud Function (webhook and its secret, commands, description) and keeps its username in `config/telegram`. `TELEGRAM_BOT_TOKEN` in the environment; `--url` for another webhook; `--serveur https://…` moves the bot to our own Bot API server (files up to 200 MB), `--serveur cloud` back to Telegram's. |
+| `telegram:etat`      | The Bot API server in use, linked chats, latest submissions and their status; with `TELEGRAM_BOT_TOKEN`, the webhook state at Telegram.                                                                                                                                                                                         |
 
 ### Sessions (moderation)
 
