@@ -4,6 +4,7 @@ import { Directory, Filesystem } from "@capacitor/filesystem";
 import { FileTransfer } from "@capacitor/file-transfer";
 import { Preferences } from "@capacitor/preferences";
 import bundledTexts from "../datas/bundledTexts.json";
+import { BUNDLED_TEXT_PATHS } from "./bundledTextPaths";
 import { APP_SITE_URL } from "../config/environment";
 
 /**
@@ -230,8 +231,6 @@ export function isDownloaded(webPath: string): boolean {
   return webPath in downloadManifest.value.files;
 }
 
-const BUNDLED_PATHS = new Set([...bundledTexts.authoritative, ...bundledTexts.revalidated]);
-
 /**
  * Can this file be read with no connection right now? Always on the web,
  * where nothing is promised offline and the site answers or not. In the app,
@@ -241,7 +240,7 @@ const BUNDLED_PATHS = new Set([...bundledTexts.authoritative, ...bundledTexts.re
 export function readableNow(webPath: string): boolean {
   if (!isNative) return true;
   if (typeof navigator === "undefined" || navigator.onLine !== false) return true;
-  return BUNDLED_PATHS.has(webPath) || isDownloaded(webPath);
+  return BUNDLED_TEXT_PATHS.has(webPath) || isDownloaded(webPath);
 }
 
 /** Le manifeste du site : chemin d'un texte, empreinte de son contenu. */

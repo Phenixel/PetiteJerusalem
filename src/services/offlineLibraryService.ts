@@ -1,11 +1,11 @@
 import { computed, reactive } from "vue";
 import textStudiesJson from "../datas/textStudies.json";
-import bundledTexts from "../datas/bundledTexts.json";
 import offlineCompanionsJson from "../datas/offlineCompanions.json";
 import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
 import { i18n } from "../i18n";
 import { pickTranslationLang, translationLangChoice } from "../composables/useTranslation";
 import { resolveFilePath, translationPath } from "./textService";
+import { BUNDLED_TEXT_PATHS } from "./bundledTextPaths";
 import {
   backgroundDownloadAllowed,
   downloadFile,
@@ -25,15 +25,6 @@ import { isNativeApp } from "../config/platform";
  */
 
 const TALMUD_CHAPTERS_PATH = "/texts/talmud-chapters.json";
-
-/**
- * Fichiers embarqués dans le binaire natif : ils sont lisibles hors ligne sans
- * rien télécharger, dès l'installation (les Tehilim, le Sidour et les brahot,
- * le découpage du Talmud). Les corpus volumineux, eux, sont retirés du
- * bundle par scripts/prune-native-bundle.mjs, qui lit la même liste
- * (`src/datas/bundledTexts.json`).
- */
-const BUNDLED_PATHS = new Set([...bundledTexts.authoritative, ...bundledTexts.revalidated]);
 
 /**
  * What a book's reader opens besides its own file: its commentaries and its
@@ -60,32 +51,38 @@ interface CompanionFile {
 
 /**
  * The language the reader would show a file's translation in (see
- * pickTranslationLang), or null when it has none. The download keeps that
- * one: both would double the weight for a language nobody reads.
+ * pickTranslationLang), as a list of one, or none when it has none. The
+ * download keeps that one: both would double the weight for a language
+ * nobody reads.
  */
-function readingLangOf(langs: Record<string, number>): string | null {
+function readingLang(available: string[]): string[] {
   const locale = String(i18n.global.locale.value);
-  return pickTranslationLang(Object.keys(langs), locale, translationLangChoice.value);
+  const lang = pickTranslationLang(available, locale, translationLangChoice.value);
+  return lang ? [lang] : [];
 }
 
 /**
  * The files that go with a book on the device: its commentaries, and the
- * translation of the book and of its commentaries in the reading language.
- * The ones the app carries in its binary are left out, there is nothing to
- * download for them.
+ * translation of the book and of its commentaries in the languages `langs`
+ * picks (by default the reading language). The ones the app carries in its
+ * binary are left out, there is nothing to download for them.
  */
-function companionFilesOf(book: OfflineBook): CompanionFile[] {
+function companionFilesOf(
+  book: OfflineBook,
+  langs: (available: string[]) => string[] = readingLang,
+): CompanionFile[] {
   const companions = COMPANIONS[book.path];
   if (!companions) return [];
   const found: CompanionFile[] = Object.entries(companions.files).map(([path, bytes]) => ({
     path,
     bytes,
   }));
-  for (const [path, langs] of Object.entries(companions.translations)) {
-    const lang = readingLangOf(langs);
-    if (lang) found.push({ path: translationPath(path, lang), bytes: langs[lang] ?? 0 });
+  for (const [path, weights] of Object.entries(companions.translations)) {
+    for (const lang of langs(Object.keys(weights))) {
+      found.push({ path: translationPath(path, lang), bytes: weights[lang] ?? 0 });
+    }
   }
-  return found.filter((file) => !BUNDLED_PATHS.has(file.path));
+  return found.filter((file) => !BUNDLED_TEXT_PATHS.has(file.path));
 }
 
 /** The paths that go with a book on the device (see companionFilesOf). */
@@ -99,14 +96,7 @@ export function companionPathsOf(book: OfflineBook): string[] {
  * the book must not leave the other translation behind.
  */
 function allCompanionPathsOf(book: OfflineBook): string[] {
-  const companions = COMPANIONS[book.path];
-  if (!companions) return [];
-  return [
-    ...Object.keys(companions.files),
-    ...Object.entries(companions.translations).flatMap(([path, langs]) =>
-      Object.keys(langs).map((lang) => translationPath(path, lang)),
-    ),
-  ].filter((path) => !BUNDLED_PATHS.has(path));
+  return companionFilesOf(book, (available) => available).map((file) => file.path);
 }
 
 export interface OfflineBook {
@@ -251,7 +241,7 @@ export function downloadedBytesOf(books: OfflineBook[]): number {
  * l'a depuis son installation.
  */
 export function isBookBundled(book: OfflineBook): boolean {
-  return BUNDLED_PATHS.has(book.path);
+  return BUNDLED_TEXT_PATHS.has(book.path);
 }
 
 /** « 2.9 Mo », « 145 Ko » : le poids d'un téléchargement, lisible d'un coup d'œil. */
@@ -295,6 +285,15 @@ export function isBookDownloaded(book: OfflineBook): boolean {
   return isDownloaded(book.path) && companionPathsOf(book).every((path) => isDownloaded(path));
 }
 
+/**
+ * Does the book hold anything on the device, even incomplete (its text
+ * alone, or the translation of a language no longer read)? What « Tout
+ * supprimer » removes: an incomplete book takes room too.
+ */
+export function isBookOnDevice(book: OfflineBook): boolean {
+  return isDownloaded(book.path) || allCompanionPathsOf(book).some((path) => isDownloaded(path));
+}
+
 export async function downloadBook(book: OfflineBook): Promise<void> {
   if (downloadingPaths.has(book.path)) return;
   downloadingPaths.add(book.path);
@@ -327,9 +326,7 @@ async function removeCompanions(book: OfflineBook): Promise<void> {
 }
 
 export async function removeBook(book: OfflineBook): Promise<void> {
-  await removeFile(book.path);
-  await removeCompanions(book);
-  await removeOrphanTalmudChapters();
+  await removeBooks([book]);
 }
 
 /**

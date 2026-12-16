@@ -114,6 +114,19 @@ describe("commentaries and translations downloaded with a book", () => {
     expect(isBookDownloaded(bereshit)).toBe(false);
   });
 
+  it("counts an incomplete book as on the device, so that removing everything takes it too", async () => {
+    const { book, isBookDownloaded, isBookOnDevice } = await library();
+    const avot = book("/texts/mishna/avot.json");
+    expect(isBookOnDevice(avot)).toBe(false);
+    downloaded.add(avot.path);
+    expect(isBookDownloaded(avot)).toBe(false);
+    expect(isBookOnDevice(avot)).toBe(true);
+    // Only the translation of a language no longer read is left.
+    const bereshit = book("/texts/tanakh/264.json");
+    downloaded.add("/texts/traductions/en/tanakh/264.json");
+    expect(isBookOnDevice(bereshit)).toBe(true);
+  });
+
   it("removes the book with all its companions, in every language", async () => {
     const { book, downloadBook, removeBook } = await library();
     const { setTranslationLang } = await import("../composables/useTranslation");
