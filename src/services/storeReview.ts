@@ -3,6 +3,7 @@ import { analyticsService } from "./analyticsService";
 import { daysHavePassedSince, localDayKey } from "./dateService";
 import { devicePreference } from "./devicePreference";
 import { readNudgeState, usageDayCount } from "./feedbackNudge";
+import { updatePromptState } from "./updatePrompt";
 
 /**
  * The store's own rating window (App Store, Google Play), asked from inside
@@ -81,18 +82,22 @@ function sameLocalDay(iso: string | null, now: Date): boolean {
 /**
  * The rule: the app only, enough days of use, not too many requests already,
  * a long enough wait since the last one, and not on a day the « Tout se passe
- * bien ? » card already asked something (one question a day is enough).
+ * bien ? » card or the update window already asked something (one question
+ * a day is enough).
  */
 export function shouldRequestStoreReview(input: {
   native: boolean;
   usageDays: number;
   state: StoreReviewState | null;
   nudgeShownAt: string | null;
+  /** When the update window last showed (services/updatePrompt.ts). */
+  updatePromptShownAt?: string | null;
   now: Date;
 }): boolean {
   if (!input.native) return false;
   if (input.usageDays < REVIEW_USAGE_DAYS_REQUIRED) return false;
   if (sameLocalDay(input.nudgeShownAt, input.now)) return false;
+  if (sameLocalDay(input.updatePromptShownAt ?? null, input.now)) return false;
   const state = input.state;
   if (!state) return true;
   if (state.requests >= REVIEW_MAX_REQUESTS) return false;
@@ -111,6 +116,7 @@ export function storeReviewWanted(now: Date = new Date()): boolean {
     usageDays: usageDayCount(),
     state: reviewState.read(),
     nudgeShownAt: readNudgeState()?.lastShownAt ?? null,
+    updatePromptShownAt: updatePromptState.read()?.lastShownAt ?? null,
     now,
   });
 }
