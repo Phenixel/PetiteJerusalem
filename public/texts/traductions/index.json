@@ -1,5 +1,401 @@
 {
   "files": {
+    "/texts/halakha/500.json": [
+      "en"
+    ],
+    "/texts/halakha/501.json": [
+      "en"
+    ],
+    "/texts/halakha/502.json": [
+      "en"
+    ],
+    "/texts/halakha/503.json": [
+      "en"
+    ],
+    "/texts/halakha/504.json": [
+      "en"
+    ],
+    "/texts/halakha/505.json": [
+      "en"
+    ],
+    "/texts/halakha/506.json": [
+      "en"
+    ],
+    "/texts/halakha/507.json": [
+      "en"
+    ],
+    "/texts/halakha/508.json": [
+      "en"
+    ],
+    "/texts/halakha/509.json": [
+      "en"
+    ],
+    "/texts/halakha/510.json": [
+      "en"
+    ],
+    "/texts/halakha/511.json": [
+      "en"
+    ],
+    "/texts/halakha/512.json": [
+      "en"
+    ],
+    "/texts/halakha/513.json": [
+      "en"
+    ],
+    "/texts/halakha/514.json": [
+      "en"
+    ],
+    "/texts/halakha/515.json": [
+      "en"
+    ],
+    "/texts/halakha/516.json": [
+      "en"
+    ],
+    "/texts/halakha/517.json": [
+      "en"
+    ],
+    "/texts/halakha/518.json": [
+      "en"
+    ],
+    "/texts/halakha/519.json": [
+      "en"
+    ],
+    "/texts/halakha/520.json": [
+      "en"
+    ],
+    "/texts/halakha/521.json": [
+      "en"
+    ],
+    "/texts/halakha/522.json": [
+      "en"
+    ],
+    "/texts/halakha/523.json": [
+      "en"
+    ],
+    "/texts/halakha/524.json": [
+      "en"
+    ],
+    "/texts/halakha/525.json": [
+      "en"
+    ],
+    "/texts/halakha/526.json": [
+      "en"
+    ],
+    "/texts/halakha/527.json": [
+      "en"
+    ],
+    "/texts/halakha/528.json": [
+      "en"
+    ],
+    "/texts/halakha/540.json": [
+      "en"
+    ],
+    "/texts/halakha/541.json": [
+      "en"
+    ],
+    "/texts/halakha/543.json": [
+      "en"
+    ],
+    "/texts/halakha/544.json": [
+      "en"
+    ],
+    "/texts/halakha/545.json": [
+      "en"
+    ],
+    "/texts/halakha/546.json": [
+      "en"
+    ],
+    "/texts/halakha/547.json": [
+      "en"
+    ],
+    "/texts/halakha/548.json": [
+      "en"
+    ],
+    "/texts/halakha/549.json": [
+      "en"
+    ],
+    "/texts/halakha/550.json": [
+      "en"
+    ],
+    "/texts/halakha/551.json": [
+      "en"
+    ],
+    "/texts/halakha/552.json": [
+      "en"
+    ],
+    "/texts/halakha/553.json": [
+      "en"
+    ],
+    "/texts/halakha/554.json": [
+      "en"
+    ],
+    "/texts/halakha/555.json": [
+      "en"
+    ],
+    "/texts/halakha/556.json": [
+      "en"
+    ],
+    "/texts/halakha/557.json": [
+      "en"
+    ],
+    "/texts/halakha/558.json": [
+      "en"
+    ],
+    "/texts/halakha/559.json": [
+      "en"
+    ],
+    "/texts/halakha/561.json": [
+      "en"
+    ],
+    "/texts/halakha/562.json": [
+      "en"
+    ],
+    "/texts/halakha/563.json": [
+      "en"
+    ],
+    "/texts/halakha/564.json": [
+      "en"
+    ],
+    "/texts/halakha/565.json": [
+      "en"
+    ],
+    "/texts/halakha/566.json": [
+      "en"
+    ],
+    "/texts/halakha/567.json": [
+      "en"
+    ],
+    "/texts/halakha/568.json": [
+      "en"
+    ],
+    "/texts/halakha/569.json": [
+      "en"
+    ],
+    "/texts/halakha/570.json": [
+      "en"
+    ],
+    "/texts/halakha/572.json": [
+      "en"
+    ],
+    "/texts/halakha/573.json": [
+      "en"
+    ],
+    "/texts/halakha/574.json": [
+      "en"
+    ],
+    "/texts/halakha/575.json": [
+      "en"
+    ],
+    "/texts/halakha/576.json": [
+      "en"
+    ],
+    "/texts/halakha/577.json": [
+      "en"
+    ],
+    "/texts/halakha/578.json": [
+      "en"
+    ],
+    "/texts/halakha/579.json": [
+      "en"
+    ],
+    "/texts/halakha/580.json": [
+      "en"
+    ],
+    "/texts/halakha/581.json": [
+      "en"
+    ],
+    "/texts/halakha/582.json": [
+      "en"
+    ],
+    "/texts/halakha/583.json": [
+      "en"
+    ],
+    "/texts/halakha/584.json": [
+      "en"
+    ],
+    "/texts/halakha/585.json": [
+      "en"
+    ],
+    "/texts/halakha/589.json": [
+      "en"
+    ],
+    "/texts/halakha/590.json": [
+      "en"
+    ],
+    "/texts/halakha/593.json": [
+      "en"
+    ],
+    "/texts/halakha/594.json": [
+      "en"
+    ],
+    "/texts/halakha/595.json": [
+      "en"
+    ],
+    "/texts/halakha/596.json": [
+      "en"
+    ],
+    "/texts/halakha/597.json": [
+      "en"
+    ],
+    "/texts/halakha/598.json": [
+      "en"
+    ],
+    "/texts/halakha/599.json": [
+      "en"
+    ],
+    "/texts/halakha/610.json": [
+      "en"
+    ],
+    "/texts/halakha/611.json": [
+      "en"
+    ],
+    "/texts/halakha/612.json": [
+      "en"
+    ],
+    "/texts/halakha/613.json": [
+      "en"
+    ],
+    "/texts/halakha/614.json": [
+      "en"
+    ],
+    "/texts/halakha/615.json": [
+      "en"
+    ],
+    "/texts/halakha/616.json": [
+      "en"
+    ],
+    "/texts/halakha/617.json": [
+      "en"
+    ],
+    "/texts/halakha/620.json": [
+      "en"
+    ],
+    "/texts/halakha/621.json": [
+      "en"
+    ],
+    "/texts/halakha/622.json": [
+      "en"
+    ],
+    "/texts/halakha/623.json": [
+      "en"
+    ],
+    "/texts/halakha/629.json": [
+      "en"
+    ],
+    "/texts/halakha/630.json": [
+      "en"
+    ],
+    "/texts/halakha/631.json": [
+      "en"
+    ],
+    "/texts/halakha/634.json": [
+      "en"
+    ],
+    "/texts/halakha/635.json": [
+      "en"
+    ],
+    "/texts/halakha/638.json": [
+      "en"
+    ],
+    "/texts/halakha/642.json": [
+      "en"
+    ],
+    "/texts/halakha/643.json": [
+      "en"
+    ],
+    "/texts/halakha/648.json": [
+      "en"
+    ],
+    "/texts/halakha/649.json": [
+      "en"
+    ],
+    "/texts/halakha/650.json": [
+      "en"
+    ],
+    "/texts/halakha/651.json": [
+      "en"
+    ],
+    "/texts/halakha/654.json": [
+      "en"
+    ],
+    "/texts/halakha/660.json": [
+      "en"
+    ],
+    "/texts/halakha/661.json": [
+      "en"
+    ],
+    "/texts/halakha/662.json": [
+      "en"
+    ],
+    "/texts/halakha/663.json": [
+      "en"
+    ],
+    "/texts/halakha/664.json": [
+      "en"
+    ],
+    "/texts/halakha/665.json": [
+      "en"
+    ],
+    "/texts/halakha/666.json": [
+      "en"
+    ],
+    "/texts/halakha/667.json": [
+      "en"
+    ],
+    "/texts/halakha/668.json": [
+      "en"
+    ],
+    "/texts/halakha/669.json": [
+      "en"
+    ],
+    "/texts/halakha/670.json": [
+      "en"
+    ],
+    "/texts/halakha/671.json": [
+      "en"
+    ],
+    "/texts/halakha/672.json": [
+      "en"
+    ],
+    "/texts/halakha/673.json": [
+      "en"
+    ],
+    "/texts/halakha/674.json": [
+      "en"
+    ],
+    "/texts/halakha/675.json": [
+      "en"
+    ],
+    "/texts/halakha/676.json": [
+      "en"
+    ],
+    "/texts/halakha/677.json": [
+      "en"
+    ],
+    "/texts/halakha/678.json": [
+      "en"
+    ],
+    "/texts/halakha/679.json": [
+      "en"
+    ],
+    "/texts/halakha/680.json": [
+      "en"
+    ],
+    "/texts/halakha/681.json": [
+      "en"
+    ],
+    "/texts/halakha/682.json": [
+      "en"
+    ],
+    "/texts/halakha/683.json": [
+      "en"
+    ],
+    "/texts/halakha/684.json": [
+      "en"
+    ],
+    "/texts/halakha/685.json": [
+      "en"
+    ],
     "/texts/mishna/arakhin.json": [
       "en",
       "fr"

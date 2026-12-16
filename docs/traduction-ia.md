@@ -88,6 +88,49 @@ A quotation from the Torah is translated in the language of the Bible du
 Rabbinat, which is the site's: use the informal "tu" form (« Tu aimeras
 l'Éternel, ton Dieu »).
 
+## Halakha (Shulchan Arukh, Kitzur)
+
+A line is one seif. Its English comes from Metsudah (the Kitzur), from a
+published translation of a part of the Shulchan Arukh, or from the Sefaria
+Community Translation, written by volunteers: its style varies from one
+siman to the next, and it has typos. Translate what it means; where a
+sentence is garbled, the Hebrew (`he`) says what it should mean, and you
+follow the Hebrew only as far as the English allows. Never fill a gap of
+the English with the Hebrew.
+
+- **The Rema's gloss.** The English opens it with "Rema:", "RAMA:",
+  "Rem"a:", "Note (Rema):", "Gloss:" or "Hagah:", sometimes in italics or
+  in brackets. In French it opens with « Rama : », at the same place, with
+  the same italics or brackets.
+- **The heading of a siman**, at the head of its first seif ("Laws of
+  rising in the morning. Containing 9 se'ifim:"), is translated and keeps
+  its bold: « Lois du lever du matin. Il contient 9 séifim : ».
+- **What the English leaves in Hebrew** (a blessing, a word in Hebrew
+  letters, a transliteration in italics) stays as it is, in the site's
+  spelling for a transliteration.
+- **A number or a reference** at the head of the line ("1.", "(3)") stays.
+- **The Kitzur writes the Ashkenazi pronunciation** (Shabbos, mitzvos,
+  tallis, Hashem, Maseches): write the site's spelling (Chabbat, mitsvot,
+  talit, Hachem, traité).
+
+| Anglais                                   | Français                                                 |
+| ----------------------------------------- | -------------------------------------------------------- |
+| siman, se'if, se'ifim                     | siman, séif, séifim                                      |
+| Hashem, the Almighty                      | Hachem, le Tout-Puissant                                 |
+| tefillin, tallis / tallit, tzitzis        | téfilines, talit, tsitsit                                |
+| mezuzah, mikveh, niddah                   | mezouza, mikvé, nidda                                    |
+| Shemoneh Esrei, Amidah, Kaddish, Kedushah | Chemoné Esré, Amida, kaddich, kedoucha                   |
+| Krias Shema, Birkas Hamazon               | lecture du Chéma, Birkat Hamazon                         |
+| netilas yadayim, Kiddush, Havdalah        | netilat yadayim, kiddouch, havdala                       |
+| Yom Tov, Chol Hamoed, Rosh Chodesh        | Yom Tov, Hol Hamoed, Roch Hodech                         |
+| Tisha B'Av, sukkah, lulav, shofar         | Ticha Beav, soucca, loulav, chofar                       |
+| chametz, matzah, eruv, muktzeh            | hamets, matsa, érouv, mouktsé                            |
+| kosher, treif, shechitah, salting         | cacher, taref, chehita, salage                           |
+| beis din, get, kesubah                    | tribunal (beit din si l'anglais le garde), guet, ketouba |
+| chuppah, kiddushin, chalitzah, yibum      | houppa, kiddouchin, halitsa, yiboum                      |
+| k'zayis, revi'is, amah, tefach            | kazayit, révi'it, coudée, palme                          |
+| a gentile, an idolater                    | un non-Juif, un idolâtre                                 |
+
 ## Typography
 
 - No long dash, neither em dash nor en dash: a colon for an explanation,
