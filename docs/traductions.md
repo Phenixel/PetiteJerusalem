@@ -114,11 +114,15 @@ What is missing in French, and why:
 
 ## Crediting a translation
 
-At the foot of the text, a single line: « Traduction : » ("Translation:")
+At the head of the text, a single line: « Traduction : » ("Translation:")
 and the name of the person who translated (« Traduction : Moïse Schwab »),
 nothing else. Not the edition's title, not the license, not Sefaria, not
 what was retouched: the reading page stays uncluttered (owner's decision,
-October 2026).
+October 2026). The line sits above the text, followed by the AI notice when
+the translation is one, so the reader knows whose words they read before
+reading them; it was at the foot of the text until December 2026, when the
+owner asked for it at the top. The study panel puts it above the
+commentaries, and the daily reading above its texts.
 
 The name is a link to the translation on Sefaria, whose page gives the
 edition, the publisher and the license. That is what keeps us compliant: CC
@@ -234,7 +238,7 @@ interface's, then what exists: a French speaker reads the Talmud in English,
 and a sentence tells them so. The translation sits under each verse; in the
 Talmud, the gemara then goes from its block per daf to a series of
 sentences, each followed by its own. The daily reading and the chnei mikra
-follow the same setting, Rachi included. At the foot of the text, the
+follow the same setting, Rachi included. At the head of the text, the
 translator's name (`TranslationCredit.vue`, see "Crediting a translation").
 No translation on a tefila.
 
