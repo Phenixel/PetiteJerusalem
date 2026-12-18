@@ -64,6 +64,7 @@ import {
 } from "../services/zmanimService";
 import { SEO_FESTIVALS, type SeoFestival } from "./zmanimFestivals";
 import { festivalLinks } from "./festivalLinks";
+import { festivalShortDates } from "./festivalDates";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../config/stores";
 import {
   COUNTRY_ORDER,
@@ -1221,6 +1222,11 @@ function buildFestivalPage(
   faq.push(s.faqFestivalCity(label, refCity));
 
   const fromYear = fullPerYear[0] ? fullPerYear[0].first.greg().getFullYear() : 0;
+  // Les dates de la prochaine occurrence, celles du titre : la même plage que
+  // la première ligne du tableau, jours intermédiaires compris.
+  const nextDates = fullPerYear[0]
+    ? festivalShortDates(fullPerYear[0].first.greg(), fullPerYear[0].last.greg(), locale)
+    : "";
   const head = hasTimes
     ? [...s.festivalHead, s.calendarHead[2], s.calendarHead[3]]
     : [...s.festivalHead];
@@ -1233,8 +1239,8 @@ function buildFestivalPage(
     alternates: Object.fromEntries(
       SEO_LOCALES.map((l) => [l, sectionPath("calendrier", l, def.slugs[l])]),
     ),
-    title: s.festivalTitle(label, fromYear),
-    description: s.festivalDescription(label, perYear.length, fromYear, hasTimes),
+    title: s.festivalTitle(label, fromYear, nextDates),
+    description: s.festivalDescription(label, perYear.length, fromYear, hasTimes, nextDates),
     sitemap: { priority: 0.6, changefreq: "monthly" },
     bodyHtml: `
   <main class="seo-article">

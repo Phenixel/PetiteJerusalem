@@ -1530,23 +1530,24 @@ const en: LocaleMessages = {
     profileTitle: "My Profile {'|'} Petite Jérusalem",
     profileDescription:
       "Manage your information, view your participated and created study sessions.",
-    zmanimTitle:
-      "Shabbat times: candle lighting, havdalah and the day's zmanim {'|'} Petite Jérusalem",
+    zmanimTitle: "Shabbat times: candle lighting, havdalah and zmanim {'|'} Petite Jérusalem",
     calendarTitle: "Jewish holiday calendar: dates, start and end times {'|'} Petite Jérusalem",
     calendarDescription:
       "The dates of the Jewish festivals: Rosh Hashanah, Yom Kippur, Sukkot, Hanukkah, Purim, Passover, Shavuot and the fasts, with the start and end time of each one, computed for your location.",
     zmanimDescription:
       "Candle lighting and Shabbat end times week by week, plus all the zmanim of the day (alot, sunrise, latest Shema, shkia, tzeit hakochavim), computed for your city. Free, works offline.",
     zmanimCityTitle:
-      "Shabbat times in {city}: candle lighting, havdalah and zmanim {'|'} Petite Jérusalem",
+      "{city} Shabbat times: candle lighting, havdalah, zmanim {'|'} Petite Jérusalem",
     zmanimCityDescription:
       "Candle lighting (the start of Shabbat) and havdalah times in {city}, week by week, plus all the zmanim of the day: sunrise, latest Shema, shkia, tzeit hakochavim. Free, works offline.",
-    parashaTitle:
-      "Parashat hashavua: the calendar of parashiot and their texts {'|'} Petite Jérusalem",
+    parashaTitle: "Parashat hashavua: parashiot calendar and texts {'|'} Petite Jérusalem",
     parashaDescription:
       "The parasha read this Shabbat, the dated calendar of all 54 parashiot, and the text of each one in Hebrew and transliteration.",
-    festivalTitle: "{festival} {year}: dates, start and end times {'|'} Petite Jérusalem",
+    festivalTitle: "{festival} {year}: {dates}, start and end times {'|'} Petite Jérusalem",
+    festivalTitleUndated: "{festival} {year}: dates, start and end times {'|'} Petite Jérusalem",
     festivalDescription:
+      "{festival} {year}: {dates}. When is {festival}? The dates of {festival} over several years, with the start and end times of the festival, computed for your location.",
+    festivalDescriptionUndated:
       "When is {festival}? The dates of {festival} over several years, with the start and end times of the festival, computed for your location.",
     notFoundTitle: "Page not found {'|'} Petite Jérusalem",
     notFoundDescription: "The requested page does not exist.",

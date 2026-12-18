@@ -1570,7 +1570,7 @@ const fr = {
     remaining: "Restants",
   },
   seo: {
-    homeTitle: "Petite Jérusalem {'|'} Partager l'étude de la Torah et finir le Chass à plusieurs",
+    homeTitle: "Petite Jérusalem {'|'} Partager l'étude de la Torah et finir le Chass",
     homeDescription:
       "Plateforme gratuite pour étudier et partager la Torah à plusieurs : répartissez le Talmud pour finir le Chass, lisez les Tehilim à plusieurs pour une refoua chelema ou à la mémoire d'un proche, suivez la progression jusqu'au siyoum.",
     loginTitle: "Connexion {'|'} Petite Jérusalem",
@@ -1579,29 +1579,29 @@ const fr = {
     profileTitle: "Mon profil {'|'} Petite Jérusalem",
     profileDescription:
       "Gérez vos informations, consultez vos sessions d'étude participées et créées.",
-    zmanimTitle: "Horaires de Chabbat : allumage, sortie et zmanim du jour {'|'} Petite Jérusalem",
-    calendarTitle:
-      "Calendrier des fêtes juives : dates, entrée et sortie de chaque fête {'|'} Petite Jérusalem",
+    zmanimTitle: "Horaires de Chabbat : allumage, sortie et zmanim {'|'} Petite Jérusalem",
+    calendarTitle: "Calendrier des fêtes juives : dates, entrée, sortie {'|'} Petite Jérusalem",
     calendarDescription:
       "Les dates des fêtes juives (Roch Hachana, Kippour, Souccot, Hanouka, Pourim, Pessah, Chavouot) et des jeûnes, avec l\u2019heure d\u2019entrée et de sortie de chaque fête, calculées pour votre position.",
     zmanimDescription:
       "L\u2019heure d\u2019allumage des bougies et de sortie de Chabbat semaine par semaine, et tous les zmanim du jour (alot, netz, fin du Chéma, chkia, tsét haKokhavim), calculés pour votre ville. Gratuit, hors ligne.",
     zmanimCityTitle:
-      "Horaires de Chabbat à {city} : allumage, sortie et zmanim {'|'} Petite Jérusalem",
+      "Horaires de Chabbat à {city} : allumage, sortie, zmanim {'|'} Petite Jérusalem",
     zmanimCityDescription:
       "L\u2019heure d\u2019allumage des bougies (entrée de Chabbat) et l\u2019heure de sortie de Chabbat à {city}, semaine par semaine, et tous les zmanim du jour : netz, fin du Chéma, chkia, tsét haKokhavim. Gratuit, hors ligne.",
-    parashaTitle:
-      "Paracha de la semaine : le calendrier des parachiot et leurs textes {'|'} Petite Jérusalem",
+    parashaTitle: "Paracha de la semaine : calendrier des parachiot {'|'} Petite Jérusalem",
     parashaDescription:
       "La paracha lue ce Chabbat, le calendrier daté des 54 parachiot, et le texte de chacune en hébreu et en phonétique.",
-    festivalTitle:
+    festivalTitle: "{festival} {year} : {dates}, entrée et sortie {'|'} Petite Jérusalem",
+    festivalTitleUndated:
       "{festival} {year} : dates, heure d\u2019entrée et de sortie {'|'} Petite Jérusalem",
     festivalDescription:
+      "{festival} {year} : {dates}. Quand tombe {festival} ? Les dates de {festival} sur plusieurs années, avec l\u2019heure d\u2019entrée et de sortie, calculées pour votre position.",
+    festivalDescriptionUndated:
       "Quand tombe {festival} ? Les dates de {festival} sur plusieurs années, avec l\u2019heure d\u2019entrée et de sortie, calculées pour votre position.",
     notFoundTitle: "Page non trouvée {'|'} Petite Jérusalem",
     notFoundDescription: "La page demandée n'existe pas.",
-    shareReadingTitle:
-      "Partage de lectures : organiser une étude de Torah à plusieurs {'|'} Petite Jérusalem",
+    shareReadingTitle: "Partage de lectures : étudier la Torah à plusieurs {'|'} Petite Jérusalem",
     shareReadingDescription:
       "Créez une session de partage : choisissez un texte (Talmud, Tehilim, Michna, Tanakh), répartissez les passages entre les participants, partagez le lien et suivez la progression du limoud jusqu'au siyoum.",
     newSessionTitle: "Créer une session de partage de lecture {'|'} Petite Jérusalem",

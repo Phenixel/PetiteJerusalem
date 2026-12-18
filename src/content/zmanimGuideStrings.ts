@@ -35,7 +35,7 @@ export type GuideStrings = {
 
 const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
   lang: "fr",
-  title: "Les zmanim expliqués : alot, netz, fin du Chéma, chkia, tsét | Petite Jérusalem",
+  title: "Les zmanim expliqués : alot, netz, chkia, tsét | Petite Jérusalem",
   description:
     "Ce que marque chaque zman : alot haCha'har, misheyakir, le netz, la fin du Chéma et de la Amida (Maguen Avraham et Gaon de Vilna), 'hatsot, min'ha, le plag, la chkia et le tsét haKokhavim.",
   h1: "Les zmanim expliqués : tous les horaires halakhiques de la journée",
@@ -168,7 +168,7 @@ const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
 
 const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
   lang: "en",
-  title: "Zmanim explained: alot, sunrise, sof zman Shema, shkia, tzeit | Petite Jérusalem",
+  title: "Zmanim explained: alot, sunrise, shkia, tzeit | Petite Jérusalem",
   description:
     "What each zman marks: alot hashachar, misheyakir, sunrise, sof zman Shema and Tefillah (Magen Avraham and the Vilna Gaon), chatzot, mincha, plag, shkia and tzeit hakochavim.",
   h1: "Zmanim explained: every halachic time of the day",
@@ -298,7 +298,7 @@ const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
 
 const ZMANIM_GUIDE_HE = (links: GuideLinks): GuideStrings => ({
   lang: "he",
-  title: "זמני היום ההלכתיים: עלות, נץ, סוף זמן שמע, שקיעה, צאת הכוכבים | פטיט ירושלים",
+  title: "זמני היום: עלות, נץ, סוף זמן שמע, שקיעה, צאת הכוכבים | פטיט ירושלים",
   description:
     "מה מציין כל זמן: עלות השחר, משיכיר, הנץ, סוף זמן קריאת שמע ותפילה (מגן אברהם והגר״א), חצות, מנחה גדולה וקטנה, פלג המנחה, השקיעה וצאת הכוכבים.",
   h1: "זמני היום ההלכתיים, מוסברים",

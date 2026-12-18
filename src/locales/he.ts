@@ -1511,8 +1511,11 @@ const he: LocaleMessages = {
     parashaTitle: "פרשת השבוע: לוח הפרשות והטקסטים שלהן {'|'} פטיט ירושלים",
     parashaDescription:
       "הפרשה הנקראת בשבת זו, לוח מתוארך של 54 הפרשות, והטקסט של כל אחת בעברית ובתעתיק.",
-    festivalTitle: "{festival} {year}: תאריכים, זמני כניסה ויציאה {'|'} פטיט ירושלים",
+    festivalTitle: "{festival} {year}: {dates}, זמני כניסה ויציאה {'|'} פטיט ירושלים",
+    festivalTitleUndated: "{festival} {year}: תאריכים, זמני כניסה ויציאה {'|'} פטיט ירושלים",
     festivalDescription:
+      "{festival} {year}: {dates}. מתי חל {festival}? התאריכים של {festival} לשנים הקרובות, עם זמני הכניסה והיציאה, מחושבים למיקום שלך.",
+    festivalDescriptionUndated:
       "מתי חל {festival}? התאריכים של {festival} לשנים הקרובות, עם זמני הכניסה והיציאה, מחושבים למיקום שלך.",
     notFoundTitle: "הדף לא נמצא {'|'} פטיט ירושלים",
     notFoundDescription: "הדף המבוקש אינו קיים.",
