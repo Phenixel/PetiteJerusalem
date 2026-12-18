@@ -260,7 +260,12 @@ onBeforeUnmount(() => {
         {{ t("textReading.commentaries.none") }}
       </p>
       <template v-else>
-        <TranslationAiNotice :sources="shownSources" class="commentary-ai" />
+        <!-- The translation's translator, then the AI notice, above the
+             comments they concern. -->
+        <div v-if="shownSources.length" class="commentary-translation">
+          <TranslationCredit :sources="shownSources" />
+          <TranslationAiNotice :sources="shownSources" />
+        </div>
         <section
           v-for="group in groups"
           :key="group.source"
@@ -281,11 +286,6 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </section>
-        <TranslationCredit
-          v-if="shownSources.length"
-          :sources="shownSources"
-          class="commentary-credit"
-        />
       </template>
       <p class="commentary-hint">{{ t("textReading.commentaries.hint") }}</p>
     </div>
@@ -512,12 +512,10 @@ onBeforeUnmount(() => {
   color: var(--color-text-secondary);
 }
 
-.commentary-ai {
+.commentary-translation {
+  display: grid;
+  gap: 0.25rem;
   margin-bottom: 1rem;
-}
-
-.commentary-credit {
-  margin-top: 1.5rem;
 }
 
 .commentary-note,
