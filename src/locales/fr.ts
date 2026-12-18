@@ -1579,9 +1579,9 @@ const fr = {
     profileTitle: "Mon profil {'|'} Petite Jérusalem",
     profileDescription:
       "Gérez vos informations, consultez vos sessions d'étude participées et créées.",
-    zmanimTitle: "Horaires de Chabbat : allumage, sortie et zmanim du jour {'|'} Petite Jérusalem",
+    zmanimTitle: "Horaires de Chabbat : allumage, sortie et zmanim {'|'} Petite Jérusalem",
     calendarTitle:
-      "Calendrier des fêtes juives : dates, entrée et sortie de chaque fête {'|'} Petite Jérusalem",
+      "Calendrier des fêtes juives : dates, entrée, sortie {'|'} Petite Jérusalem",
     calendarDescription:
       "Les dates des fêtes juives (Roch Hachana, Kippour, Souccot, Hanouka, Pourim, Pessah, Chavouot) et des jeûnes, avec l\u2019heure d\u2019entrée et de sortie de chaque fête, calculées pour votre position.",
     zmanimDescription:
@@ -1591,7 +1591,7 @@ const fr = {
     zmanimCityDescription:
       "L\u2019heure d\u2019allumage des bougies (entrée de Chabbat) et l\u2019heure de sortie de Chabbat à {city}, semaine par semaine, et tous les zmanim du jour : netz, fin du Chéma, chkia, tsét haKokhavim. Gratuit, hors ligne.",
     parashaTitle:
-      "Paracha de la semaine : le calendrier des parachiot et leurs textes {'|'} Petite Jérusalem",
+      "Paracha de la semaine : calendrier des parachiot {'|'} Petite Jérusalem",
     parashaDescription:
       "La paracha lue ce Chabbat, le calendrier daté des 54 parachiot, et le texte de chacune en hébreu et en phonétique.",
     festivalTitle: "{festival} {year} : {dates}, entrée et sortie {'|'} Petite Jérusalem",
@@ -1604,7 +1604,7 @@ const fr = {
     notFoundTitle: "Page non trouvée {'|'} Petite Jérusalem",
     notFoundDescription: "La page demandée n'existe pas.",
     shareReadingTitle:
-      "Partage de lectures : organiser une étude de Torah à plusieurs {'|'} Petite Jérusalem",
+      "Partage de lectures : étudier la Torah à plusieurs {'|'} Petite Jérusalem",
     shareReadingDescription:
       "Créez une session de partage : choisissez un texte (Talmud, Tehilim, Michna, Tanakh), répartissez les passages entre les participants, partagez le lien et suivez la progression du limoud jusqu'au siyoum.",
     newSessionTitle: "Créer une session de partage de lecture {'|'} Petite Jérusalem",

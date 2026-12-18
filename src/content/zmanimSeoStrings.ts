@@ -198,7 +198,7 @@ const FR: ZmanimStrings = {
   cityLink: (city) => `Horaires de Chabbat à ${city}`,
   distance: (km) => `(à ${km} km)`,
 
-  hubTitle: "Horaires de Chabbat : allumage, sortie et zmanim du jour | Petite Jérusalem",
+  hubTitle: "Horaires de Chabbat : allumage, sortie et zmanim | Petite Jérusalem",
   hubDescription:
     "L'heure d'allumage des bougies et de sortie de Chabbat semaine par semaine, et tous les zmanim du jour (alot, netz, fin du Chéma, chkia, tsét haKokhavim), calculés pour votre ville. Gratuit, hors ligne.",
   hubH1: "Horaires de Chabbat : allumage des bougies et sortie",
@@ -331,7 +331,7 @@ const FR: ZmanimStrings = {
   }),
 
   calendarTitle:
-    "Calendrier des fêtes juives : dates, entrée et sortie de chaque fête | Petite Jérusalem",
+    "Calendrier des fêtes juives : dates, entrée, sortie | Petite Jérusalem",
   calendarDescription: (from, to) =>
     `Les dates des fêtes juives ${from}-${to} : Roch Hachana, Yom Kippour, Souccot, Hanouka, Pourim, Pessah, Chavouot et les jeûnes, avec l'heure d'entrée et de sortie de chaque fête.`,
   calendarH1: (fromYear, toYear, from, to) =>
@@ -486,7 +486,7 @@ const EN: ZmanimStrings = {
   cityLink: (city) => `Shabbat times in ${city}`,
   distance: (km) => `(${km} km away)`,
 
-  hubTitle: "Shabbat times: candle lighting, havdalah and the day's zmanim | Petite Jérusalem",
+  hubTitle: "Shabbat times: candle lighting, havdalah and zmanim | Petite Jérusalem",
   hubDescription:
     "Candle lighting and Shabbat end times week by week, plus all the zmanim of the day (alot, sunrise, latest Shema, shkia, tzeit hakochavim), computed for your city. Free, works offline.",
   hubH1: "Shabbat times: candle lighting and havdalah",
