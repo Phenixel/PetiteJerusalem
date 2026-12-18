@@ -330,8 +330,7 @@ const FR: ZmanimStrings = {
     a: `La chkia est le coucher du soleil (${shkia} le ${day} ${where}), le tsét haKokhavim la sortie des étoiles, quand la nuit est faite (${tzeit}). Entre les deux se place le bein hachmachot, dont le statut est douteux : c'est pourquoi Chabbat commence avant la chkia et se termine au tsét.`,
   }),
 
-  calendarTitle:
-    "Calendrier des fêtes juives : dates, entrée, sortie | Petite Jérusalem",
+  calendarTitle: "Calendrier des fêtes juives : dates, entrée, sortie | Petite Jérusalem",
   calendarDescription: (from, to) =>
     `Les dates des fêtes juives ${from}-${to} : Roch Hachana, Yom Kippour, Souccot, Hanouka, Pourim, Pessah, Chavouot et les jeûnes, avec l'heure d'entrée et de sortie de chaque fête.`,
   calendarH1: (fromYear, toYear, from, to) =>

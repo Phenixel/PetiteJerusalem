@@ -49,8 +49,7 @@ export type ParashaStrings = {
 
 const PARASHA_FR = (links: ParashaLinks): ParashaStrings => ({
   lang: "fr",
-  title: () =>
-    "Paracha de la semaine : calendrier des parachiot | Petite Jérusalem",
+  title: () => "Paracha de la semaine : calendrier des parachiot | Petite Jérusalem",
   description: (parasha, date) =>
     `Le Chabbat ${date}, on lit Parachat ${parasha} : le calendrier daté des 54 parachiot, chacune liée à son texte en hébreu et en phonétique.`,
   h1: "Paracha de la semaine",
