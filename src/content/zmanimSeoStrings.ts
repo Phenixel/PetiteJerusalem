@@ -252,7 +252,7 @@ const FR: ZmanimStrings = {
   hubFaqHeading: "Questions fréquentes sur les horaires de Chabbat",
 
   cityTitle: (city) =>
-    `Horaires de Chabbat à ${city} : allumage, sortie et zmanim | Petite Jérusalem`,
+    `Horaires de Chabbat à ${city} : allumage, sortie, zmanim | Petite Jérusalem`,
   cityDescription: (city) =>
     `L'heure d'allumage des bougies (entrée de Chabbat) et l'heure de sortie de Chabbat à ${city}, semaine par semaine, et tous les zmanim du jour : netz, fin du Chéma, chkia, tsét haKokhavim. Gratuit, hors ligne.`,
   cityH1: (city) => `Horaires de Chabbat à ${city}`,
@@ -537,7 +537,7 @@ const EN: ZmanimStrings = {
   hubFaqHeading: "Frequently asked questions about Shabbat times",
 
   cityTitle: (city) =>
-    `Shabbat times in ${city}: candle lighting, havdalah and zmanim | Petite Jérusalem`,
+    `${city} Shabbat times: candle lighting, havdalah, zmanim | Petite Jérusalem`,
   cityDescription: (city) =>
     `Candle lighting (the start of Shabbat) and havdalah times in ${city}, week by week, plus all the zmanim of the day: sunrise, latest Shema, shkia, tzeit hakochavim. Free, works offline.`,
   cityH1: (city) => `Shabbat times in ${city}`,

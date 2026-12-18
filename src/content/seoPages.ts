@@ -23,7 +23,7 @@
 // minuscule) pour que les vues qui n'ont besoin que de SITE_URL n'embarquent
 // pas ce fichier de contenu (~94 kB) dans leur chunk. Ré-exportées ici pour
 // le prerender et les consommateurs historiques.
-import { SITE_URL, SITE_NAME, OG_IMAGE, LOGO_IMAGE } from "../config/site";
+import { SITE_URL, SITE_NAME, OG_IMAGE, LOGO_IMAGE, searchTitle } from "../config/site";
 import { APPLE_APP_ID } from "../config/stores";
 import { ZMANIM_GUIDE } from "./zmanimGuideStrings";
 import { ogImageOf } from "./ogBanners";
@@ -375,7 +375,7 @@ export const appPages: SeoPage[] = [
     // L'accueil existe dans les trois langues : il doit déclarer ses sœurs,
     // sinon /en et /he restent invisibles depuis la page la plus visitée.
     alternates: alternatesOf("home"),
-    title: "Petite Jérusalem | Partager l'étude de la Torah et finir le Chass à plusieurs",
+    title: "Petite Jérusalem | Partager l'étude de la Torah et finir le Chass",
     description:
       "Plateforme gratuite pour étudier et partager la Torah à plusieurs : répartissez le Talmud pour finir le Chass, lisez les Tehilim à plusieurs pour une refoua chelema ou à la mémoire d'un proche, suivez la progression jusqu'au siyoum.",
     sitemap: { priority: 1.0, changefreq: "weekly" },
@@ -2273,7 +2273,10 @@ export const allPages: SeoPage[] = [
 // ---- Pure HTML transforms (shared by prerender + tests) -----------------
 
 function replaceTitle(html: string, title: string): string {
-  return html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeAttr(title)}</title>`);
+  return html.replace(
+    /<title>[\s\S]*?<\/title>/,
+    `<title>${escapeAttr(searchTitle(title))}</title>`,
+  );
 }
 
 function replaceMetaContent(

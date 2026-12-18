@@ -1538,7 +1538,7 @@ const en: LocaleMessages = {
     zmanimDescription:
       "Candle lighting and Shabbat end times week by week, plus all the zmanim of the day (alot, sunrise, latest Shema, shkia, tzeit hakochavim), computed for your city. Free, works offline.",
     zmanimCityTitle:
-      "Shabbat times in {city}: candle lighting, havdalah and zmanim {'|'} Petite Jérusalem",
+      "{city} Shabbat times: candle lighting, havdalah, zmanim {'|'} Petite Jérusalem",
     zmanimCityDescription:
       "Candle lighting (the start of Shabbat) and havdalah times in {city}, week by week, plus all the zmanim of the day: sunrise, latest Shema, shkia, tzeit hakochavim. Free, works offline.",
     parashaTitle:

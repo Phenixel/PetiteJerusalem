@@ -30,6 +30,7 @@ import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
 import type { TextContent, TextSection } from "../services/textService";
 import { tractateSlug, tractateFromLink } from "../services/textService";
 import { transliterate, hasNiqqud } from "../services/hebrewTransliteration";
+import { MAX_TITLE_LENGTH, SITE_NAME } from "../config/site";
 
 export const SITE_URL = "https://petite-jerusalem.fr";
 
@@ -387,6 +388,18 @@ function hubHeading(entry: TextStudyJsonEntry): string {
 
 // ---- Page metadata -----------------------------------------------------------
 
+/**
+ * Le sujet de la page, puis la plus longue des précisions (« en hébreu et
+ * phonétique », « en hébreu ») qui tienne sous la limite d'un titre : un daf
+ * de Talmud ou un siman au long nom de lois passait les 70 caractères, et le
+ * moteur coupait le titre au milieu. Le nom du site suit, et tombe à son tour
+ * s'il déborde (voir searchTitle).
+ */
+function titled(subject: string, ...qualifiers: string[]): string {
+  const fits = qualifiers.find((q) => [...`${subject}${q}`].length <= MAX_TITLE_LENGTH) ?? "";
+  return `${subject}${fits} | ${SITE_NAME}`;
+}
+
 export function sectionTitle(entry: TextStudyJsonEntry, section: TextSection): string {
   const corpus = corpusOf(entry);
   if (corpus === "tehilim")
@@ -399,11 +412,13 @@ export function sectionTitle(entry: TextStudyJsonEntry, section: TextSection): s
   }
   if (LITURGY_CORPORA.has(corpus))
     return `${latinName(entry)} en hébreu et phonétique | Petite Jérusalem`;
-  if (corpus === "moussar")
-    return `${moussarSectionName(entry, section)} en hébreu | Petite Jérusalem`;
-  if (corpus === "halakha")
-    return `${halakhaSectionName(entry, section)} en hébreu | Petite Jérusalem`;
-  return `${CORPUS_LABEL[corpus]} ${latinName(entry)} ${section.label} en hébreu et phonétique | Petite Jérusalem`;
+  if (corpus === "moussar") return titled(moussarSectionName(entry, section), " en hébreu");
+  if (corpus === "halakha") return titled(halakhaSectionName(entry, section), " en hébreu");
+  return titled(
+    `${CORPUS_LABEL[corpus]} ${latinName(entry)} ${section.label}`,
+    " en hébreu et phonétique",
+    " en hébreu",
+  );
 }
 
 export function sectionDescription(entry: TextStudyJsonEntry, section: TextSection): string {
@@ -439,7 +454,7 @@ export function sectionDescription(entry: TextStudyJsonEntry, section: TextSecti
 
 export function hubTitle(entry: TextStudyJsonEntry): string {
   if (isBookCorpus(corpusOf(entry)))
-    return `${bookName(entry)} en ligne, en hébreu | Petite Jérusalem`;
+    return titled(bookName(entry), " en ligne, en hébreu", " en hébreu");
   return `${CORPUS_LABEL[corpusOf(entry)]} ${latinName(entry)} en ligne (hébreu + phonétique) | Petite Jérusalem`;
 }
 

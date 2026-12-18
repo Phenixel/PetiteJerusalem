@@ -1570,7 +1570,7 @@ const fr = {
     remaining: "Restants",
   },
   seo: {
-    homeTitle: "Petite Jérusalem {'|'} Partager l'étude de la Torah et finir le Chass à plusieurs",
+    homeTitle: "Petite Jérusalem {'|'} Partager l'étude de la Torah et finir le Chass",
     homeDescription:
       "Plateforme gratuite pour étudier et partager la Torah à plusieurs : répartissez le Talmud pour finir le Chass, lisez les Tehilim à plusieurs pour une refoua chelema ou à la mémoire d'un proche, suivez la progression jusqu'au siyoum.",
     loginTitle: "Connexion {'|'} Petite Jérusalem",
@@ -1587,7 +1587,7 @@ const fr = {
     zmanimDescription:
       "L\u2019heure d\u2019allumage des bougies et de sortie de Chabbat semaine par semaine, et tous les zmanim du jour (alot, netz, fin du Chéma, chkia, tsét haKokhavim), calculés pour votre ville. Gratuit, hors ligne.",
     zmanimCityTitle:
-      "Horaires de Chabbat à {city} : allumage, sortie et zmanim {'|'} Petite Jérusalem",
+      "Horaires de Chabbat à {city} : allumage, sortie, zmanim {'|'} Petite Jérusalem",
     zmanimCityDescription:
       "L\u2019heure d\u2019allumage des bougies (entrée de Chabbat) et l\u2019heure de sortie de Chabbat à {city}, semaine par semaine, et tous les zmanim du jour : netz, fin du Chéma, chkia, tsét haKokhavim. Gratuit, hors ligne.",
     parashaTitle:
