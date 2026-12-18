@@ -18,6 +18,7 @@
     "test:e2e:public": "node scripts/e2e.mjs --project public",
     "build-only": "vite build",
     "texts-manifest": "node scripts/texts-manifest.mjs",
+    "offline-companions": "node scripts/offline-companions.mjs",
     "prerender": "node scripts/prerender-seo.mjs",
     "well-known": "node scripts/well-known.mjs",
     "indexnow": "node scripts/indexnow.mjs",

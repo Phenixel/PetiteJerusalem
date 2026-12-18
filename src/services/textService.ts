@@ -1,7 +1,7 @@
 import { TORAH_VERSES_PER_CHAPTER } from "../content/torahChapters";
 import type { TextStudyJsonEntry } from "../models/models";
 import { formatNumberWithHebrew } from "./hebrewNumerals";
-import { fetchTextResponse } from "./offlineTextStore";
+import { fetchTextResponse, readableNow } from "./offlineTextStore";
 import { parashaMark, type ParashaMark } from "./pageForm";
 import { markQamatsQatan } from "./qamatsQatan";
 
@@ -1563,12 +1563,15 @@ function readTranslationIndex(): Promise<Record<string, string[]>> {
 }
 
 /**
- * Les langues dans lesquelles un fichier hébreu (« /texts/rashi/264.json »)
- * est traduit, ou rien (index illisible, hors ligne).
+ * The languages a Hebrew file ("/texts/rashi/264.json") is translated into,
+ * or none (unreadable index). Offline, in the app, only those on the device:
+ * downloaded with the book, or carried in the binary (the Tehilim). The
+ * index itself ships with the app.
  */
 export async function translationLangsOfPath(path: string): Promise<string[]> {
   try {
-    return (await readTranslationIndex())[path] ?? [];
+    const langs = (await readTranslationIndex())[path] ?? [];
+    return langs.filter((lang) => readableNow(translationPath(path, lang)));
   } catch {
     return [];
   }

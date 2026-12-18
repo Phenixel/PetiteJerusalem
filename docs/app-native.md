@@ -151,6 +151,22 @@ that behaves like the real proxy, `then` included.
   `pruneNativeBundle.test.ts` (what the binary keeps).
 - Books are downloaded from the library (a button on each card, « Tout
   télécharger » per corpus) or when offered by the daily reading (see below).
+- A book downloads with what its reader opens: its commentaries (Rashi on the
+  Tanakh, Bartenura and Tosefot Yom Tov on the Mishna, Rashi and Tosafot on
+  the Talmud, the commentaries of the Shulchan Arukh) and its translation,
+  with that of Rashi, in the language the reader would show
+  (`pickTranslationLang`, one language: both would double the weight).
+  `scripts/offline-companions.mjs` lists them with their weight in
+  `src/datas/offlineCompanions.json`, to rerun when `public/texts` changes
+  (`offlineCompanions.test.ts` fails otherwise). A book downloaded before,
+  with its text only, still reads offline, and the library offers to complete
+  it (`isBookDownloaded` counts the companions, `isEntryAvailableOffline`
+  only the text). This weighs: the Talmud goes from ~30 MB to ~130 MB, the
+  Halakha from ~9 MB to ~70 MB. The Tehilim carry their Rashi and their
+  translations in the binary (~1.2 MB), with `traductions/index.json`;
+  offline, the reader offers only the translations the device holds
+  (`readableNow`). Not downloaded: the Vilna page layout (`talmud-layout/`)
+  and the Torah scroll layout, which stay online.
   Storage: `Directory.Data` on native (`@capacitor/file-transfer` +
   `@capacitor/filesystem`), Cache Storage on the web; index in
   `@capacitor/preferences` (`src/services/offlineTextStore.ts` and
