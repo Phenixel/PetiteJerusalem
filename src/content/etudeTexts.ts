@@ -30,7 +30,7 @@ import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
 import type { TextContent, TextSection } from "../services/textService";
 import { tractateSlug, tractateFromLink } from "../services/textService";
 import { transliterate, hasNiqqud } from "../services/hebrewTransliteration";
-import { MAX_TITLE_LENGTH, SITE_NAME } from "../config/site";
+import { fitsInTitle, SITE_NAME } from "../config/site";
 
 export const SITE_URL = "https://petite-jerusalem.fr";
 
@@ -396,7 +396,7 @@ function hubHeading(entry: TextStudyJsonEntry): string {
  * s'il déborde (voir searchTitle).
  */
 function titled(subject: string, ...qualifiers: string[]): string {
-  const fits = qualifiers.find((q) => [...`${subject}${q}`].length <= MAX_TITLE_LENGTH) ?? "";
+  const fits = qualifiers.find((q) => fitsInTitle(`${subject}${q}`)) ?? "";
   return `${subject}${fits} | ${SITE_NAME}`;
 }
 

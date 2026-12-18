@@ -30,9 +30,14 @@ export const LOGO_IMAGE = `${SITE_URL}/logo.png`;
 export const MAX_TITLE_LENGTH = 70;
 const SITE_NAME_SUFFIXES = [` | ${SITE_NAME}`, " | פטיט ירושלים"];
 
+/** Vrai si le titre tient sous la limite, comptée en caractères (l'hébreu compris). */
+export function fitsInTitle(title: string): boolean {
+  return [...title].length <= MAX_TITLE_LENGTH;
+}
+
 /** Le titre tel qu'il part dans `<title>` : sans le nom du site s'il est trop long. */
 export function searchTitle(title: string): string {
-  if ([...title].length <= MAX_TITLE_LENGTH) return title;
+  if (fitsInTitle(title)) return title;
   const suffix = SITE_NAME_SUFFIXES.find((s) => title.endsWith(s));
   return suffix ? title.slice(0, -suffix.length) : title;
 }
