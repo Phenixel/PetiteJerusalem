@@ -1563,10 +1563,10 @@ function readTranslationIndex(): Promise<Record<string, string[]>> {
 }
 
 /**
- * Les langues dans lesquelles un fichier hébreu (« /texts/rashi/264.json »)
- * est traduit, ou rien (index illisible). Hors ligne, dans l'app, seulement
- * celles qui sont sur l'appareil : téléchargées avec le livre, ou embarquées
- * (les Tehilim). L'index, lui, voyage avec l'app.
+ * The languages a Hebrew file ("/texts/rashi/264.json") is translated into,
+ * or none (unreadable index). Offline, in the app, only those on the device:
+ * downloaded with the book, or carried in the binary (the Tehilim). The
+ * index itself ships with the app.
  */
 export async function translationLangsOfPath(path: string): Promise<string[]> {
   try {

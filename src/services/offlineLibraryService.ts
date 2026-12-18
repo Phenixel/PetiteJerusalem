@@ -188,7 +188,7 @@ export const offlineCorpora: OfflineCorpus[] = CORPUS_META.map((meta) => {
   };
 }).filter((corpus) => corpus.books.length > 0);
 
-/** Livres d'un corpus qui manquent encore sur l'appareil. */
+/** Books of a corpus that are not yet whole on the device. */
 export function missingBooksOfCorpus(corpus: OfflineCorpus): OfflineBook[] {
   return corpus.books.filter((book) => !isBookBundled(book) && !isBookDownloaded(book));
 }
@@ -199,12 +199,12 @@ export function downloadableBooksOfCorpus(corpus: OfflineCorpus): OfflineBook[] 
 }
 
 /**
- * Le poids approximatif d'un livre à télécharger, en octets : son fichier,
- * ses commentaires et sa traduction quand on les connaît, sinon sa part du
- * corpus (le poids du corpus réparti à parts égales entre ses livres
- * téléchargeables). Un ordre de grandeur, comme `approxBytes` : de quoi dire
- * avant de lancer combien il reste, et suivre l'avancement d'un lot, pas un
- * compteur exact. 0 pour un livre embarqué.
+ * The approximate weight of a book to download, in bytes: its file, its
+ * commentaries and its translation when they are known, otherwise its share
+ * of the corpus (the corpus weight split evenly between its downloadable
+ * books). An order of magnitude, like `approxBytes`: enough to say how much
+ * is left before starting and to follow a batch, not an exact counter. 0 for
+ * a bundled book.
  */
 export function approxBytesOfBook(book: OfflineBook): number {
   if (isBookBundled(book)) return 0;
@@ -223,7 +223,7 @@ export function approxBytesOfBooks(books: OfflineBook[]): number {
   return books.reduce((sum, book) => sum + approxBytesOfBook(book), 0);
 }
 
-/** Ce que pèsent, sur l'appareil, ceux de ces livres qui y sont téléchargés. */
+/** What these books weigh on the device, with their companions in every language. */
 export function downloadedBytesOf(books: OfflineBook[]): number {
   const files = downloadManifest.value.files;
   return books.reduce(
@@ -275,11 +275,10 @@ export const totalDownloadedSize = computed(() =>
 );
 
 /**
- * Le livre est-il tout entier sur l'appareil : son texte, et ce que son
- * lecteur ouvre avec (commentaires, traduction dans la langue de lecture) ?
- * Un livre téléchargé avant que ses compagnons ne le suivent n'a que son
- * texte : il se lit hors ligne (isEntryAvailableOffline), mais la
- * bibliothèque propose de le compléter.
+ * Is the whole book on the device: its text, and what its reader opens with
+ * it (commentaries, translation in the reading language)? A book downloaded
+ * before its companions followed it has only its text: it reads offline
+ * (isEntryAvailableOffline), but the library offers to complete it.
  */
 export function isBookDownloaded(book: OfflineBook): boolean {
   return isDownloaded(book.path) && companionPathsOf(book).every((path) => isDownloaded(path));
