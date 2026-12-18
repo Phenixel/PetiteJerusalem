@@ -1594,9 +1594,12 @@ const fr = {
       "Paracha de la semaine : le calendrier des parachiot et leurs textes {'|'} Petite Jérusalem",
     parashaDescription:
       "La paracha lue ce Chabbat, le calendrier daté des 54 parachiot, et le texte de chacune en hébreu et en phonétique.",
-    festivalTitle:
+    festivalTitle: "{festival} {year} : {dates}, entrée et sortie {'|'} Petite Jérusalem",
+    festivalTitleUndated:
       "{festival} {year} : dates, heure d\u2019entrée et de sortie {'|'} Petite Jérusalem",
     festivalDescription:
+      "{festival} {year} : {dates}. Quand tombe {festival} ? Les dates de {festival} sur plusieurs années, avec l\u2019heure d\u2019entrée et de sortie, calculées pour votre position.",
+    festivalDescriptionUndated:
       "Quand tombe {festival} ? Les dates de {festival} sur plusieurs années, avec l\u2019heure d\u2019entrée et de sortie, calculées pour votre position.",
     notFoundTitle: "Page non trouvée {'|'} Petite Jérusalem",
     notFoundDescription: "La page demandée n'existe pas.",

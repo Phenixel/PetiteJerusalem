@@ -4,6 +4,7 @@ import { COUNTRIES, FEATURED_CITY_NAMES, citySlug, findCityBySlug } from "../con
 import { SEO_FESTIVALS, findFestivalBySlug } from "../content/zmanimFestivals";
 import { SEO_LOCALES, sectionPath } from "../content/seoLocales";
 import { ZMANIM_STRINGS } from "../content/zmanimSeoStrings";
+import { festivalShortDates } from "../content/festivalDates";
 import { buildAppShell, guidePages, staticFooterHtml } from "../content/seoPages";
 import {
   DEFAULT_PLACE,
@@ -287,6 +288,19 @@ describe("zmanimSeoPages pages par fête", () => {
       expect(page!.file).toBe(`calendrier/${festival.slugs.fr}.html`);
       expect(page!.title).toContain(festival.labels.fr);
     }
+  });
+
+  it("le titre d'une fête donne ses dates, sans répéter l'année", () => {
+    // NOW tombe en août 2026 : la prochaine Pessah est celle de 2027.
+    expect(pessah.title).toBe("Pessah 2027 : 22-29 avril, entrée et sortie | Petite Jérusalem");
+    expect(pessah.description.startsWith("Pessah 2027 : 22-29 avril. ")).toBe(true);
+    // Hanouka 2027 passe le Nouvel An : l'année ne se répète pas dans les dates.
+    expect(festivalShortDates(new Date(2027, 11, 25), new Date(2028, 0, 1), "fr")).toBe(
+      "25 décembre - 1 janvier",
+    );
+    expect(festivalShortDates(new Date(2027, 9, 11), new Date(2027, 9, 11), "en")).toBe(
+      "11 October",
+    );
   });
 
   it("chaque fête a son texte de présentation, dans les trois langues", () => {
