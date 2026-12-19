@@ -642,6 +642,39 @@ A date range, finally, writes only once what its two ends repeat: « du 1 au
 2 Tichri 5787 », and not « du 1 Tichri 5787 au 2 Tichri 5787 ». Three lines
 fewer on a phone, and nothing lost (`formatHebrewRangeStart`).
 
+### No page scrolls sideways
+
+A page is never wider than the screen, on the site as in the app: a
+horizontal scroll bar at the bottom of the page reads as a fault, even
+when nothing can actually be reached by sliding. Only what scrolls on
+purpose scrolls sideways, inside its own frame (the shelf of volumes, the
+rails of chiourim, the enlarged page of a text), and that frame clips its
+content.
+
+`body { overflow-x: clip }` (`main.css`) is the last safety net, not the
+rule: it hides the excess in a browser, and a WebView can still show the
+bar. So what is drawn stays inside the screen by itself:
+
+- a row of drawings that does not wrap (the six volumes of the Michna, the
+  three covers of the chiourim on the site's home page) shrinks its items
+  together (`flex: 0 1 <width>; min-width: 0`) rather than hold their full
+  size on a 320 px phone or in the half column of a tablet;
+- a grid column that holds such a row is `minmax(0, 1fr)`: an `auto`
+  column grows to its widest content and takes the page with it;
+- a fan of drawings is mirrored in Hebrew (`[dir="rtl"]`): each side
+  drawing leans in toward the middle, never out past the screen;
+- a row of links wraps (`flex-wrap`), as the site's footer does between
+  its signature and the languages;
+- a decoration hung past the edge (a holiday's ornament at `-1rem`, turned)
+  stands in a layer that covers the screen and clips it
+  (`HolidayBackdrop`).
+
+Enforced by `e2e/public/horizontalOverflow.spec.ts`: on the main pages of
+the site (320 and 768 px, Hebrew at 320) and of the app (320 px, the times
+opened and closed from home, a holiday's ornaments), nothing is drawn past
+the side a page can scroll to, unless an ancestor inside the screen clips
+it.
+
 ### What you come looking for takes the color, solid
 
 Highlighting a card without putting color on it does not work. A tinted
