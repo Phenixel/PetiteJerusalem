@@ -661,6 +661,8 @@ bar. So what is drawn stays inside the screen by itself:
   size on a 320 px phone or in the half column of a tablet;
 - a grid column that holds such a row is `minmax(0, 1fr)`: an `auto`
   column grows to its widest content and takes the page with it;
+- a fan of drawings is mirrored in Hebrew (`[dir="rtl"]`): each side
+  drawing leans in toward the middle, never out past the screen;
 - a row of links wraps (`flex-wrap`), as the site's footer does between
   its signature and the languages;
 - a decoration hung past the edge (a holiday's ornament at `-1rem`, turned)

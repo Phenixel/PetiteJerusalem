@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import type { Page } from "playwright/test";
+import { whatsNewVersion } from "../../scripts/lib/whats-new-version.mjs";
 import { test, expect, gotoApp } from "../support/fixtures";
 
 /**
@@ -17,8 +17,9 @@ import { test, expect, gotoApp } from "../support/fixtures";
  *
  * Found by an audit of every page at 320, 375, 390, 430, 768 and 1024 px, in
  * Chromium and in WebKit: the six volumes and the three covers of the site's
- * home were wider than a 320 px phone, the footer's links wider than a
- * tablet, and the ornament of a holiday hung 24 px past the edge.
+ * home were wider than a 320 px phone, the covers' fan was not mirrored in
+ * Hebrew, the footer's links were wider than a tablet, and the ornament of a
+ * holiday hung 24 px past the edge.
  */
 
 /** What sticks out of the screen on the side a page scrolls to. */
@@ -93,14 +94,6 @@ async function expectNoOverflow(page: Page, path: string): Promise<void> {
   expect(await overflowing(page), `${path} is wider than the screen`).toEqual([]);
 }
 
-// The app plays its "what's new" video over the first page unless the
-// version it presents is marked seen (useWhatsNew): read from the source, as
-// the store screenshots do.
-const WHATS_NEW_VERSION = readFileSync(
-  new URL("../../src/composables/useWhatsNew.ts", import.meta.url),
-  "utf8",
-).match(/export const WHATS_NEW_VERSION = "([^"]+)"/)?.[1];
-
 const SITE_PAGES = [
   "/",
   "/bibliotheque",
@@ -139,8 +132,9 @@ test.describe("no page scrolls sideways", () => {
         (window as unknown as { CapacitorCustomPlatform: unknown }).CapacitorCustomPlatform = {
           name: "e2e",
         };
-        if (version) localStorage.setItem("pj_whats_new_seen", version);
-      }, WHATS_NEW_VERSION);
+        // Marked seen, or the "what's new" video would play over the page.
+        localStorage.setItem("pj_whats_new_seen", version);
+      }, whatsNewVersion());
     });
 
     for (const path of ["/", "/horaires", "/calendrier", "/bibliotheque", "/chiourim"]) {
