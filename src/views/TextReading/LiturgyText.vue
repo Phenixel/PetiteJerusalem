@@ -19,6 +19,7 @@ import KlafViewer from "../../components/KlafViewer.vue";
 import KotelCompass from "../../components/KotelCompass.vue";
 import NaanouimCompass from "../../components/NaanouimCompass.vue";
 import TefilinMirror from "../../components/TefilinMirror.vue";
+import MoonFinder from "../../components/MoonFinder.vue";
 import { KLAF_ICONS, KLAF_LABELS, openKlaf } from "../../composables/useKlaf";
 import {
   addKotelOffer,
@@ -31,6 +32,7 @@ import {
   removeMirrorOffer,
 } from "../../composables/useTefilinMirror";
 import { openNaanouimCompass } from "../../composables/useNaanouimCompass";
+import { addMoonOffer, openMoonFinder, removeMoonOffer } from "../../composables/useMoonFinder";
 import { halakhotHidden } from "../../composables/useHalakhot";
 import { entryByCorpusSlug, hubPath } from "../../content/etudeTexts";
 import { stripQuery } from "../../composables/readingBack";
@@ -229,9 +231,14 @@ function sectionClass(block: TextBlock): string {
 }
 
 /** Titre du fil du texte : filet de séparation, sauf au tout premier bloc. */
-/** Un titre porte-t-il une commande (boussole du Kotel, miroir des téfilines) ? */
+/**
+ * Does a title carry a command (the Kotel compass, the tefillin mirror, the
+ * moon finder)? A block without a title that carries one still gets the
+ * line, holding the command alone: Birkat halevana opens on its psalm, and
+ * the finder is wanted before the first word.
+ */
 const hasTitleAction = (block: TextBlock): boolean =>
-  Boolean(block.kotel || block.mirror || block.naanouim);
+  Boolean(block.kotel || block.mirror || block.naanouim || block.moon);
 
 function titleClass(block: TextBlock, index: number): string {
   if (block.variants) return "mb-3 text-sm font-semibold text-text-secondary";
@@ -357,6 +364,22 @@ function syncMirrorOffer(offered: boolean): void {
 }
 watch(offersMirror, syncMirrorOffer, { immediate: true });
 onUnmounted(() => syncMirrorOffer(false));
+
+/**
+ * The moon finder, opened from the start of Birkat halevana, and offered by
+ * the reading menu while the text is read: the reader is outside, the phone
+ * already in hand, and the title is far once the reading has begun.
+ */
+const offersMoon = computed(() => props.blocks.some((block) => block.moon));
+let offeringMoon = false;
+function syncMoonOffer(offered: boolean): void {
+  if (offered === offeringMoon) return;
+  offeringMoon = offered;
+  if (offered) addMoonOffer();
+  else removeMoonOffer();
+}
+watch(offersMoon, syncMoonOffer, { immediate: true });
+onUnmounted(() => syncMoonOffer(false));
 
 /**
  * Les parchemins : le paragraphe d'où l'on dit le pitoum haketoret ou le
@@ -597,7 +620,7 @@ const phoneticOf = computed(() => {
         />
       </button>
       <p
-        v-else-if="blockTitle(block)"
+        v-else-if="blockTitle(block) || hasTitleAction(block)"
         :class="[
           titleClass(block, index),
           hasTitleAction(block) ? 'flex items-center justify-between gap-3' : '',
@@ -641,6 +664,17 @@ const phoneticOf = computed(() => {
           >
             <AppIcon name="mirror" :size="15" class="flex-shrink-0" />
             {{ t("textReading.mirror.open") }}
+          </button>
+          <!-- Birkat halevana is said under the moon: the finder shows where
+               it is, behind the buildings or the clouds. -->
+          <button
+            v-if="block.moon"
+            type="button"
+            class="title-action"
+            @click="openMoonFinder('title')"
+          >
+            <AppIcon name="moon" :size="15" class="flex-shrink-0" />
+            {{ t("textReading.moon.open") }}
           </button>
         </span>
       </p>
@@ -833,6 +867,7 @@ const phoneticOf = computed(() => {
     <KotelCompass v-if="offersKotel" />
     <NaanouimCompass v-if="offersNaanouim" />
     <TefilinMirror v-if="offersMirror" />
+    <MoonFinder v-if="offersMoon" />
     <KlafViewer v-if="offersKlaf" />
   </div>
 </template>

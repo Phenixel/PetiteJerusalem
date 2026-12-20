@@ -82,7 +82,7 @@ function orientationApi(): OrientationPermission | undefined {
  * screen's angle there would put the dial a quarter turn off in every
  * position. Firefox has no `window.orientation`: its angle is the one to add.
  */
-function screenAngle(): number {
+export function screenAngle(): number {
   const legacy = (globalThis as { orientation?: unknown }).orientation;
   if (typeof legacy === "number" && Number.isFinite(legacy)) return legacy;
   const angle = typeof screen !== "undefined" ? screen.orientation?.angle : undefined;

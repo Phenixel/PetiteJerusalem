@@ -415,47 +415,64 @@ describe("les outils du moment", () => {
 
   it("un matin de semaine, le miroir des téfilines passe devant la boussole", () => {
     // Mardi 13 octobre 2026 : Cha'harit s'ouvre à 7 h 03 (misheyakir).
-    expect(tools("2026-10-13T08:00:00+02:00")).toEqual(["tefilin", "kotel"]);
+    expect(tools("2026-10-13T08:00:00+02:00")).toEqual(["tefilin", "kotel", "moon"]);
     // Dans l'heure qui précède : on pose les téfilines avant l'office.
-    expect(tools("2026-10-13T06:30:00+02:00")).toEqual(["tefilin", "kotel"]);
+    expect(tools("2026-10-13T06:30:00+02:00")).toEqual(["tefilin", "kotel", "moon"]);
   });
 
   it("le reste du temps, la boussole du Kotel tient la tête", () => {
-    expect(tools("2026-10-13T03:00:00+02:00")).toEqual(["kotel", "tefilin"]);
-    expect(tools("2026-10-13T13:50:00+02:00")).toEqual(["kotel", "tefilin"]);
+    expect(tools("2026-10-13T03:00:00+02:00")).toEqual(["kotel", "tefilin", "moon"]);
+    expect(tools("2026-10-13T13:50:00+02:00")).toEqual(["kotel", "tefilin", "moon"]);
   });
 
   it("pas de miroir devant les matins sans téfilines : Chabbat, 'Hol hamoed, 9 Av", () => {
-    expect(tools("2026-10-17T09:00:00+02:00")).toEqual(["kotel", "tefilin"]); // Chabbat
-    expect(tools("2026-09-28T10:00:00+02:00")).toEqual(["naanouim", "kotel", "tefilin"]); // 'Hol hamoed
-    expect(tools("2027-08-12T08:00:00+02:00")).toEqual(["kotel", "tefilin"]); // 9 Av 5787
+    expect(tools("2026-10-17T09:00:00+02:00")).toEqual(["kotel", "tefilin", "moon"]); // Chabbat
+    expect(tools("2026-09-28T10:00:00+02:00")).toEqual(["naanouim", "kotel", "tefilin", "moon"]); // 'Hol hamoed
+    expect(tools("2027-08-12T08:00:00+02:00")).toEqual(["kotel", "tefilin", "moon"]); // 9 Av 5787
   });
 
   it("les six côtés du na'anou'a, le temps de Souccot, devant le jour où l'on prend le loulav", () => {
     // Lundi 28 septembre 2026, 'Hol hamoed ; vendredi 2 octobre, Hochana Rabba.
-    expect(tools("2026-09-28T10:00:00+02:00")).toEqual(["naanouim", "kotel", "tefilin"]);
-    expect(tools("2026-10-02T11:00:00+02:00")).toEqual(["naanouim", "kotel", "tefilin"]);
+    expect(tools("2026-09-28T10:00:00+02:00")).toEqual(["naanouim", "kotel", "tefilin", "moon"]);
+    expect(tools("2026-10-02T11:00:00+02:00")).toEqual(["naanouim", "kotel", "tefilin", "moon"]);
     // Le soir où la fête entre, et le Chabbat où on ne prend pas le loulav :
     // de saison, mais pas devant.
-    expect(tools("2026-09-25T20:30:00+02:00")).toEqual(["kotel", "tefilin", "naanouim"]);
-    expect(tools("2026-09-26T11:00:00+02:00")).toEqual(["kotel", "tefilin", "naanouim"]);
+    // (That evening, 15 Tichri, is also a night of the moon: the finder
+    // comes second, see « Trouver la lune » below.)
+    expect(tools("2026-09-25T20:30:00+02:00")).toEqual(["kotel", "moon", "tefilin", "naanouim"]);
+    expect(tools("2026-09-26T11:00:00+02:00")).toEqual(["kotel", "tefilin", "naanouim", "moon"]);
     // Chemini Atseret, dès son entrée le soir de Hochana Rabba, et le reste
     // de l'année : plus de na'anou'a.
     expect(tools("2026-10-02T21:00:00+02:00")).not.toContain("naanouim");
     expect(tools("2026-10-03T11:00:00+02:00")).not.toContain("naanouim");
     expect(tools("2026-10-13T08:00:00+02:00")).not.toContain("naanouim");
   });
+
+  it("« Trouver la lune », second on the nights of Birkat halevana, last otherwise", () => {
+    // Tuesday 20 October 2026, 10 'Hechvan, at night: the moon is owed, it
+    // comes right behind the compass.
+    expect(tools("2026-10-20T21:00:00+02:00")).toEqual(["kotel", "moon", "tefilin"]);
+    // Blessed already: back at the end.
+    const blessed = sidourMoment(DEFAULT_PLACE, at("2026-10-20T21:00:00+02:00"), {
+      moon: () => true,
+    }).tools;
+    expect(blessed).toEqual(["kotel", "tefilin", "moon"]);
+    // By day, and on nights outside the period: at the end, behind the rest.
+    expect(tools("2026-10-21T10:00:00+02:00")).toEqual(["tefilin", "kotel", "moon"]);
+    expect(tools("2026-10-13T03:00:00+02:00")).toEqual(["kotel", "tefilin", "moon"]);
+  });
 });
 
 describe("la rangée d'outils", () => {
   it("met les outils du moment devant, sans doublon, et laisse un outil hors saison dehors", () => {
-    expect(orderTools([], new Set())).toEqual(["kotel", "tefilin"]);
-    expect(orderTools(["tefilin", "tefilin"], new Set())).toEqual(["tefilin", "kotel"]);
-    expect(orderTools(["naanouim"], new Set())).toEqual(["kotel", "tefilin"]);
+    expect(orderTools([], new Set())).toEqual(["kotel", "tefilin", "moon"]);
+    expect(orderTools(["tefilin", "tefilin"], new Set())).toEqual(["tefilin", "kotel", "moon"]);
+    expect(orderTools(["naanouim"], new Set())).toEqual(["kotel", "tefilin", "moon"]);
     expect(orderTools(["naanouim"], new Set(["naanouim"]))).toEqual([
       "naanouim",
       "kotel",
       "tefilin",
+      "moon",
     ]);
   });
 

@@ -445,6 +445,30 @@ window goes back to the dial by itself. Compared with
 | --------- | --------------------------------------------------------------------------- | ------- |
 | `seconds` | whole seconds between the tap on « Calibrer » and the accuracy turning good | **new** |
 
+### `moon_finder_opened` (new)
+
+« Trouver la lune » ("Find the moon", `components/MoonFinder.vue`): the back
+camera with an arrow on the edge of the screen that leads to the moon, and
+the moon drawn over the picture once it is in view. The denominator of the
+openings from the Sidour is `sidour_viewed`; from the text, `text_opened`
+of Birkat halevana.
+
+| Property | Values                                                                                                           | Status  |
+| -------- | ---------------------------------------------------------------------------------------------------------------- | ------- |
+| `source` | `title` (the start of Birkat halevana), `menu` (the reading menu, while it is read), `sidour` (the row of tools) | **new** |
+
+### `moon_finder_found` (new)
+
+The moon comes to the middle of the picture (within 8° of where the camera
+looks), once per opening. Compared with `moon_finder_opened`, it tells how
+many people find it; `seconds`, how long it takes them. Only devices that
+give the north can send it.
+
+| Property  | Values                                                                     | Status  |
+| --------- | -------------------------------------------------------------------------- | ------- |
+| `seconds` | whole seconds between the opening of the window and the moon in the middle | **new** |
+| `camera`  | `true` when the back camera's picture was shown, `false` on the drawn sky  | **new** |
+
 ### Values added to existing properties
 
 | Event                                                                               | Property | Added value     | What it tells                                                                                                                                                                 |
