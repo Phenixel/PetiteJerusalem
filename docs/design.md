@@ -5438,6 +5438,12 @@ so do portrait, phones and the site.
   bubble opens as usual, and its "Commentaires" brings the tab. A text without
   commentaries has two tabs, and so has the page of Vilna, which carries them
   around the text.
+- **The bookmark follows them.** The bubble that carries it does not open
+  while the commentaries follow the reading, so their head carries
+  "Marque-page" (its icon and its name), for the passage studied, next to
+  its place; tinted once it is put down. The phone's sheet has it too. The
+  owner did not want the reading menu's bar back for it: the volet already
+  holds the rest.
 - **Two books side by side.** The one in the volet is there to be read: its
   chapters, the translation when it is on. Commentaries and bookmarks belong
   to the one on the text's side; one button makes them change sides, each at

@@ -37,6 +37,12 @@ import type { TranslationSource } from "../services/textService";
  * On the study desk (useStudyDesk) it is the content of a tab of the volet
  * (`embedded`): it has no frame of its own to close, to pull or to resize.
  *
+ * While it is open, a touch on a passage shows its commentaries instead of
+ * the bubble of commands, and so the bubble's bookmark is out of reach: the
+ * head carries it for the passage studied (`bookmarked`), next to the place.
+ * Without it, one had to close the commentaries, touch the verse again and
+ * use the bubble (owner's report, December 2026, on a tablet's study desk).
+ *
  * The column is pulled by its edge on the text's side to give it more or
  * less room (PanelResizer, useStudyWidth); the text next to it follows.
  *
@@ -55,11 +61,31 @@ const props = defineProps<{
   sources?: TranslationSource[];
   /** Inside the volet of the study desk, which frames it. */
   embedded?: boolean;
+  /**
+   * The bookmark of the passage studied: null or absent where the text takes
+   * none (a tefila), and then no button.
+   */
+  bookmarked?: boolean | null;
 }>();
 
-const emit = defineEmits<{ (e: "close"): void }>();
+const emit = defineEmits<{
+  (e: "close"): void;
+  /** The bookmark of the passage studied is put down or taken off. */
+  (e: "toggle-bookmark"): void;
+}>();
 
 const { t } = useI18n();
+
+/** The label stays short, like the bubble's; the full name says what it does. */
+const bookmarkLabel = computed(() =>
+  props.bookmarked ? t("textReading.bookmarkRemove") : t("textReading.bookmarkAdd"),
+);
+function toggleBookmark(): void {
+  analyticsService.capture("passage_action", {
+    action: props.bookmarked ? "bookmark_removed" : "bookmark_added",
+  });
+  emit("toggle-bookmark");
+}
 
 const open = ref(!props.embedded);
 useOverlay(open, () => emit("close"));
@@ -208,6 +234,20 @@ onBeforeUnmount(() => {
           <p class="commentary-place">{{ place }}</p>
         </div>
         <button
+          v-if="typeof bookmarked === 'boolean'"
+          type="button"
+          class="btn btn-sm btn-soft commentary-bookmark shrink-0"
+          :class="{ 'is-set': bookmarked }"
+          :aria-pressed="bookmarked"
+          :aria-label="bookmarkLabel"
+          :title="bookmarkLabel"
+          data-sheet-nodrag
+          @click="toggleBookmark"
+        >
+          <AppIcon name="bookmark" :size="15" />
+          {{ t("textReading.selection.bookmark") }}
+        </button>
+        <button
           v-if="!embedded"
           type="button"
           class="icon-btn shrink-0"
@@ -348,6 +388,12 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
   padding: 0.4rem 1rem 0.6rem 1.25rem;
   border-bottom: 1px solid color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+
+/* The bookmark of the passage studied: tinted once it is put down, as in the
+   bubble, where the colour says it is there. */
+.commentary-bookmark.is-set {
+  color: var(--color-primary);
 }
 
 .sheet-docked .commentary-head {
