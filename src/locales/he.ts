@@ -1935,7 +1935,7 @@ const he: LocaleMessages = {
         tomorrow: "מחר בשעה {time}",
         on: "ב{day} בשעה {time}",
       },
-      hint: "מאחורי בניין או עננים, היא מתחת לציור: זוזו הצידה כדי לראות אותה.",
+      hint: "לא רואים אותה? ייתכן שבניין או עננים מסתירים אותה: זוזו הצידה.",
       notice: {
         orientationDenied: "חיישן הכיוון נדחה: השורה למעלה אומרת לאן להסתכל.",
         noCompass: "המכשיר אינו מוסר לאן הוא מכוון: השורה למעלה אומרת לאן להסתכל.",
@@ -1943,6 +1943,7 @@ const he: LocaleMessages = {
         cameraUnavailable: "אין מצלמה אחורית: הלבנה מוצגת על שמיים מצוירים.",
       },
       enable: "הפעלת חיישן הכיוון",
+      seeThrough: "לראות דרך הציור",
     },
     hazara: {
       open: "חזרת הש״ץ",
@@ -3045,6 +3046,9 @@ const he: LocaleMessages = {
       empty: "אין עדיין סימניות",
       emptyHint: "בתוך טקסט, געו בפסוק ואז ב״סימנייה״: הספר יופיע כאן.",
       browse: "לפתיחת הספרייה",
+      remove: "הסרה",
+      openAt: "פתיחה במקום הזה",
+      previewFailed: "לא ניתן היה לטעון את הקטע.",
     },
     halakhaWorks: {
       choulhanAroukh: {

@@ -1085,7 +1085,15 @@ camera over the whole screen and places the moon on it.
   side turned toward the sun as the real one is, in a ring of the brand
   color. It is drawn far larger than the real one (half a degree, a few
   pixels): it must be seen at once. Behind a building or a cloud the
-  drawing still shows where it is, and the reader knows to step aside.
+  drawing still shows where it is. Nothing looks at the picture to find
+  what hides the moon: the line under it only says, when the moon is in
+  the frame, « Vous ne la voyez pas ? Un immeuble ou des nuages la cachent
+  peut-être : décalez-vous. »
+- **The drawing can be seen through.** Once the real moon is found, the
+  drawing covers it: a button under the picture, « Voir à travers le
+  dessin » (eye and name, pressed in the brand color), fades the drawing to
+  a ghost of the phase while the ring stays and keeps the place. The choice
+  holds from one opening to the next while the app is open.
 - **The horizon and the four cardinal points** are drawn over the picture,
   dashed: where the sky starts, and which way is which.
 - **One line says what to do** (« Suivez la flèche », « La lune est là »),
@@ -4666,9 +4674,28 @@ bookmark is in front on arrival.
   opens from its cover »), the ones on the sides too; coming back finds the
   same book in front. In the form of the Vilna page, whose lines are not
   marked, it opens on the page of the daf that holds the passage.
-- **The daily reading's bookmarks are there too**, and open in the library:
-  the daily page changes from one day to the next. A verse marked on both
-  sides is one book. Held by `bookmarkShelf.test.ts`.
+- **Only the library's bookmarks are there.** Those of the daily reading
+  stay on the daily page: shown here, they opened in the library reader,
+  which neither shows nor removes them, and the daily page had often moved
+  on to other texts, so no one could take them away any more. Held by
+  `bookmarkShelf.test.ts`.
+- **The book in front is taken away by pulling it out of the wheel**, to one
+  side or the other, as a row of a list is swiped (`useSwipe`, the same
+  threshold): it follows the finger and fades, « Retirer » appears in the
+  place it leaves and turns red once letting go will act, with a tick. Let
+  go, it slides out and the next book takes its place. No question asked:
+  the message that says so carries « Annuler », which puts it back in
+  front. The books on the sides lean: touched, they only open. On a
+  keyboard, Delete takes the focused book away.
+- **Held, the book opens a little on its verse** (`BookmarkPreview.vue`): a
+  page of paper with the binding of the book along its edge, in both themes,
+  which unfolds from its spine like a cover lifted. It gives the shelf, the
+  title, the place, the verse in Hebrew and in the reader's language when the
+  text is translated, the day it was placed, then « Ouvrir ici » and
+  « Retirer ». The right button of a mouse and the context menu key open it
+  too.
+- **Each book that comes to the front ticks** under the finger (`tick`, see
+  « Touch answers »), as a notch would; not the first one, placed by the page.
 - In Hebrew, the hub is on the right. With reduced motion, the wheel does not
   roll: it goes from one book to the next.
 
@@ -5490,12 +5517,12 @@ that column is taken from the app over its whole height. The app does what nativ
 the system's items. The page keeps a phone's width when the phone is
 closed, and gains the height the bottom bar took.
 
-| Pose | Screen (points) | What the system keeps | The tabs |
-| --- | --- | --- | --- |
-| Closed | 466 × 678 | a column on the right, 84 | in the column |
-| Closed, held on its side | 678 × 466 | a column, 84, on the left or the right | in the column, icons only |
-| Open | 951 × 669 | a column on the right, 84 | in the column |
-| Open, turned | 669 × 951 | a bar across the top, 82 | at the bottom, as on any phone |
+| Pose                     | Screen (points) | What the system keeps                  | The tabs                       |
+| ------------------------ | --------------- | -------------------------------------- | ------------------------------ |
+| Closed                   | 466 × 678       | a column on the right, 84              | in the column                  |
+| Closed, held on its side | 678 × 466       | a column, 84, on the left or the right | in the column, icons only      |
+| Open                     | 951 × 669       | a column on the right, 84              | in the column                  |
+| Open, turned             | 669 × 951       | a bar across the top, 82               | at the bottom, as on any phone |
 
 In every case:
 

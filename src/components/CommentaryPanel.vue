@@ -4,8 +4,7 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import BottomSheet from "./BottomSheet.vue";
 import PanelResizer from "./PanelResizer.vue";
-import TranslationAiNotice from "./TranslationAiNotice.vue";
-import TranslationCredit from "./TranslationCredit.vue";
+import TranslationAbout from "./TranslationAbout.vue";
 import TranslationText from "./TranslationText.vue";
 import { sideBySide } from "../composables/useSideBySide";
 import { useSideRail } from "../composables/useSideRail";
@@ -300,7 +299,9 @@ onBeforeUnmount(() => {
         {{ t("textReading.commentaries.none") }}
       </p>
       <template v-else>
-        <TranslationAiNotice :sources="shownSources" class="commentary-ai" />
+        <!-- The translation's translator, then the AI notice, above the
+             comments they concern. -->
+        <TranslationAbout :sources="shownSources" class="commentary-translation" />
         <section
           v-for="group in groups"
           :key="group.source"
@@ -321,11 +322,6 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </section>
-        <TranslationCredit
-          v-if="shownSources.length"
-          :sources="shownSources"
-          class="commentary-credit"
-        />
       </template>
       <p class="commentary-hint">{{ t("textReading.commentaries.hint") }}</p>
     </div>
@@ -558,12 +554,8 @@ onBeforeUnmount(() => {
   color: var(--color-text-secondary);
 }
 
-.commentary-ai {
+.commentary-translation {
   margin-bottom: 1rem;
-}
-
-.commentary-credit {
-  margin-top: 1.5rem;
 }
 
 .commentary-note,

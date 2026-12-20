@@ -90,6 +90,60 @@ What is missing in French, and why:
 - **Hovot Halévavot** and **Pélé Yoets**: only recent translations
   (Chouraqui 1950, Frajerman 2018), under copyright.
 
+## Halakha: the Kitsour and the Choulhan Aroukh
+
+Added in December 2026, measured on Sefaria-Export the same month. Share
+of the reader's lines (one line is one seif) that each language covers:
+
+| Book                    | Hebrew words | Seifim | English | French |
+| ----------------------- | -----------: | -----: | ------: | -----: |
+| Kitsour Choulhan Aroukh |      164,986 |  2,765 |     99% |   (AI) |
+| Ora'h Hayim             |      183,094 |  4,171 |     93% |   (AI) |
+| Yoré Déa                |      199,427 |  3,701 |     40% |   (AI) |
+| Even Haézer             |      106,535 |  1,830 |     98% |   (AI) |
+| 'Hochen Michpat         |      238,241 |  3,693 |     15% |   (AI) |
+
+The French is the English translated by AI (see "The AI-assisted French
+translation"): it covers what the English covers.
+
+**The Kitsour** has a published translation of the whole book: Metsudah
+(Rabbi Avrohom Davis, 1996), under CC BY, like the Metsudah Rachi.
+
+**The Choulhan Aroukh** has no complete published translation under a free
+license. The published ones each cover a few simanim:
+
+| Version (exact title in Sefaria)                                             | License       | Covers                                         |
+| ---------------------------------------------------------------------------- | ------------- | ---------------------------------------------- |
+| Hilkhot Yom ha-Kippurim, trans. by Jan M. Brahms. HUC, 1976                  | CC BY         | Ora'h Hayim 604 to 624                         |
+| Hilchot Kidushin, trans. by Steven H. Garten. HUC, 1975                      | CC BY         | Even Haézer 26 to 38                           |
+| Hupah veKiddushin, trans. by Norman T. Roman. HUC, 1975                      | CC BY         | Even Haézer 55                                 |
+| Code of Hebrew Law by Chaim N. Denburg, Montreal, 1955                       | CC BY         | Yoré Déa 335 to 403, 'Hochen Michpat 1 to 27   |
+| Section on Charity, trans. Louis Feinberg. N.Y. School of Philanthropy, 1915 | Public domain | Yoré Déa 247 to 259                            |
+| Laws of Salting Meat -- Rabbi Ari Enkin                                      | CC BY-NC      | Yoré Déa 69 to 78                              |
+| Wikisource (three versions, by its contributors)                             | CC BY-SA      | about 4% of Ora'h Hayim, Yoré Déa, Even Haézer |
+
+Everything else comes from the **Sefaria Community Translation** (CC0),
+taken last, where no published translation exists: 90% of Ora'h Hayim, 95%
+of Even Haézer, 24% of Yoré Déa, 12% of 'Hochen Michpat. Its volunteers are
+anonymous and unreviewed, and it shows: uneven style, typos, a few garbled
+sentences. The owner chose it in December 2026 for the halakha only, since
+without it the Choulhan Aroukh would stay untranslated; the Mishna keeps
+Kulp. It is credited « Traduction : Sefaria Community » (« Communauté
+Sefaria » in the French made from it).
+
+Set aside:
+
+- **Rituel du judaïsme**, the French of Yoré Déa 1 to 220 by Jean de Pavly
+  with M. A. Neviasky (1898). Pavly died in 1903: it is in the public
+  domain, and the passages read were faithful. But Scholem accused him of
+  falsifying his translation of the Zohar, and others of filling his works
+  with mystifications: the owner preferred the AI French made from the
+  English (December 2026).
+- The versions whose license Sefaria gives as "unknown" (Wikisource for
+  Yoré Déa and 'Hochen Michpat, chabad.org, BeJewish, Rabbinical Assembly
+  responsa...), and the translations into other languages.
+- No translation of the Mishna Broura or the other commentaries.
+
 ## Pitfalls to avoid
 
 - **Never the `merged` files** for a translation. They assemble, segment by
@@ -102,7 +156,8 @@ What is missing in French, and why:
   mention "DeepL" or « établie à partir de la traduction anglaise » ("based
   on the English translation"). We only take the versions listed here.
 - **"Sefaria Community Translation"** is CC0 but anonymous and unreviewed:
-  we do not rely on it, even where it is provided (78% of the Mishna).
+  we do not rely on it, even where it is provided (78% of the Mishna). The
+  one exception is the Choulhan Aroukh, where it comes last (see "Halakha").
 - **Steinsaltz's English Talmud**: the literal translation is in bold
   (`<b>`) and Steinsaltz's explanation slips in in roman type, within the
   same sentence. Both must be displayed and the bold kept, not the
@@ -114,11 +169,16 @@ What is missing in French, and why:
 
 ## Crediting a translation
 
-At the foot of the text, a single line: « Traduction : » ("Translation:")
+At the head of the text, a single line: « Traduction : » ("Translation:")
 and the name of the person who translated (« Traduction : Moïse Schwab »),
 nothing else. Not the edition's title, not the license, not Sefaria, not
 what was retouched: the reading page stays uncluttered (owner's decision,
-October 2026).
+October 2026). The line sits above the text, followed by the AI notice when
+the translation is one, so the reader knows whose words they read before
+reading them; it was at the foot of the text until December 2026, when the
+owner asked for it at the top. The study panel puts it above the
+commentaries, and the daily reading above its texts: the three draw the
+same pair, credit then notice, with `TranslationAbout.vue`.
 
 The name is a link to the translation on Sefaria, whose page gives the
 edition, the publisher and the license. That is what keeps us compliant: CC
@@ -155,6 +215,8 @@ section that have no Babylonian gemara:
   BY) and Schwab in French;
 - **Kinim** and **Midot**, which only have their michna: Kulp.
 
+The halakha shelf takes the versions of its own section (see "Halakha").
+
 Measured in reader lines (a verse, a michna, a sentence of gemara) at build
 time:
 
@@ -165,6 +227,7 @@ time:
 | Talmud              |   99.6% | 99.6% (AI; Chekalim human) |
 | Rachi (chnei mikra) |   99.5% |                 99.5% (AI) |
 | 'Hovot Halévavot    |     98% |                   98% (AI) |
+| Halakha (by seif)   |   64.5% |                 64.5% (AI) |
 
 ### The AI-assisted French translation
 
@@ -234,8 +297,8 @@ interface's, then what exists: a French speaker reads the Talmud in English,
 and a sentence tells them so. The translation sits under each verse; in the
 Talmud, the gemara then goes from its block per daf to a series of
 sentences, each followed by its own. The daily reading and the chnei mikra
-follow the same setting, Rachi included. At the foot of the text, the
-translator's name (`TranslationCredit.vue`, see "Crediting a translation").
+follow the same setting, Rachi included. At the head of the text, the
+translator's name (`TranslationAbout.vue`, see "Crediting a translation").
 No translation on a tefila.
 
 The commentaries follow it too: in the study panel (`CommentaryPanel.vue`),
@@ -269,6 +332,9 @@ alone, carries it.
   translation as soon as one is obtained (see "Going further in French:
   ask").
 - **The Pélé Yoets** has no free translation in any language.
+- **The Choulhan Aroukh**: 85% of 'Hochen Michpat and 60% of Yoré Déa
+  have no free English, hence no French either. The community English is
+  to be replaced by a published translation as soon as a free one exists.
 - **Offline, one language**: downloading a book in the app downloads its
   translation in the reading language only (see "Offline reading" in
   `docs/app-native.md`). Offline, the reader offers the languages on the

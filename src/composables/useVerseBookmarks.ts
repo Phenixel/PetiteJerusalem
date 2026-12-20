@@ -104,16 +104,9 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
     return added;
   }
 
-  /** Retire un marque-page depuis la liste, tel qu'il a été enregistré. */
+  /** Takes a bookmark away from the list, as it was stored. */
   function remove(bookmark: Bookmark) {
-    readingProgressService.toggleBookmark({
-      textId: bookmark.textId,
-      section: bookmark.section,
-      line: bookmark.line,
-      path: bookmark.path,
-      label: bookmark.label,
-      scope,
-    });
+    readingProgressService.removeBookmark(bookmark);
     changes.value++;
     trackToggle(false);
   }
@@ -121,14 +114,7 @@ export function useVerseBookmarks<K>(options: VerseBookmarksOptions<K>) {
   /** Puts back a bookmark that `remove` has just taken away (« Annuler »). */
   function restore(bookmark: Bookmark) {
     if (bookmarkIds.value.has(bookmark.id)) return;
-    readingProgressService.toggleBookmark({
-      textId: bookmark.textId,
-      section: bookmark.section,
-      line: bookmark.line,
-      path: bookmark.path,
-      label: bookmark.label,
-      scope,
-    });
+    readingProgressService.restoreBookmark(bookmark);
     changes.value++;
     trackToggle(true);
   }

@@ -8,7 +8,11 @@ import {
   parseCategories,
   parseEpisode,
   parseFfmpegDuration,
-  TELEGRAM_DOWNLOAD_MAX,
+  downloadMax,
+  fileDownloadPath,
+  HOSTED_API_BASE,
+  HOSTED_DOWNLOAD_MAX,
+  SELF_HOSTED_DOWNLOAD_MAX,
   TEXTS,
   webhookSecret,
   type AudioRef,
@@ -238,35 +242,75 @@ describe("Telegram bot: the flow of a lesson", () => {
 describe("Telegram bot: received files", () => {
   it("takes a voice message, an audio file, or an audio document", () => {
     const file = { file_id: "f", file_unique_id: "u", file_size: 1000 };
-    expect(audioFromMessage({ voice: { ...file, duration: 30, mime_type: "audio/ogg" } })).toEqual({
+    expect(
+      audioFromMessage(
+        { voice: { ...file, duration: 30, mime_type: "audio/ogg" } },
+        HOSTED_DOWNLOAD_MAX,
+      ),
+    ).toEqual({
       audio: expect.objectContaining({ kind: "voice", duration: 30 }),
     });
-    expect(audioFromMessage({ audio: { ...file, file_name: "cours.mp3" } })).toEqual({
+    expect(
+      audioFromMessage({ audio: { ...file, file_name: "cours.mp3" } }, HOSTED_DOWNLOAD_MAX),
+    ).toEqual({
       audio: expect.objectContaining({ kind: "audio", fileName: "cours.mp3" }),
     });
     // A forwarded WhatsApp voice note: an .opus document with no audio type declared.
     expect(
-      audioFromMessage({
-        document: { ...file, file_name: "PTT-2026.opus", mime_type: "application/octet-stream" },
-      }),
+      audioFromMessage(
+        {
+          document: { ...file, file_name: "PTT-2026.opus", mime_type: "application/octet-stream" },
+        },
+        HOSTED_DOWNLOAD_MAX,
+      ),
     ).toEqual({ audio: expect.objectContaining({ kind: "document" }) });
   });
 
   it("refuses what is not audio, videos, and what Telegram will not let a bot download", () => {
     const file = { file_id: "f", file_unique_id: "u" };
     expect(
-      audioFromMessage({
-        document: { ...file, file_name: "notes.pdf", mime_type: "application/pdf" },
-      }),
+      audioFromMessage(
+        {
+          document: { ...file, file_name: "notes.pdf", mime_type: "application/pdf" },
+        },
+        HOSTED_DOWNLOAD_MAX,
+      ),
     ).toEqual({
       error: "notAudio",
     });
-    expect(audioFromMessage({ video: {} })).toEqual({ error: "video" });
-    expect(audioFromMessage({ audio: { ...file, file_size: TELEGRAM_DOWNLOAD_MAX + 1 } })).toEqual({
+    expect(audioFromMessage({ video: {} }, HOSTED_DOWNLOAD_MAX)).toEqual({ error: "video" });
+    const hour = { audio: { ...file, file_size: 60 * 1024 * 1024 } }; // a one-hour mp3
+    expect(audioFromMessage(hour, HOSTED_DOWNLOAD_MAX)).toEqual({
       error: "tooBig",
-      sizeMb: "20",
+      sizeMb: "60",
+      maxMb: "20",
     });
-    expect(audioFromMessage({ text: "Bonjour" })).toBeNull();
+    expect(audioFromMessage(hour, SELF_HOSTED_DOWNLOAD_MAX)).toEqual({
+      audio: expect.objectContaining({ fileSize: 60 * 1024 * 1024 }),
+    });
+    expect(
+      audioFromMessage(
+        { audio: { ...file, file_size: SELF_HOSTED_DOWNLOAD_MAX + 1 } },
+        SELF_HOSTED_DOWNLOAD_MAX,
+      ),
+    ).toEqual({ error: "tooBig", sizeMb: "200", maxMb: "200" });
+    expect(audioFromMessage({ text: "Bonjour" }, HOSTED_DOWNLOAD_MAX)).toBeNull();
+  });
+
+  it("receives up to 20 MB through Telegram's servers, up to the studio's 200 MB through ours", () => {
+    expect(downloadMax(HOSTED_API_BASE)).toBe(HOSTED_DOWNLOAD_MAX);
+    expect(downloadMax("https://bot-api.example.fr")).toBe(SELF_HOSTED_DOWNLOAD_MAX);
+  });
+
+  it("finds a file under the bot's directory, whichever server described it", () => {
+    const token = "123:ABC";
+    // Telegram's servers: relative to the bot.
+    expect(fileDownloadPath("voice/file_1.oga", token)).toBe("voice/file_1.oga");
+    // Our server (--local): the absolute path on its disk.
+    expect(fileDownloadPath(`/var/lib/telegram-bot-api/${token}/documents/file_2.mp3`, token)).toBe(
+      "documents/file_2.mp3",
+    );
+    expect(() => fileDownloadPath("/etc/passwd", token)).toThrow();
   });
 
   it("converts to mp3 what the app cannot play everywhere, keeps mp3, m4a and aac", () => {

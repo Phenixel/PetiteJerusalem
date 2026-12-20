@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { bookmarkShelf, spineTitle } from "../services/bookmarkShelf";
 
-// The books of the bookmarks page (services/bookmarkShelf.ts): all of them,
-// the latest first, each with the address of the very verse that was marked.
+// The books of the bookmarks page (services/bookmarkShelf.ts): those of the
+// library, the latest first, each with the address of the very verse that
+// was marked.
 
 interface Saved {
   textId: string;
@@ -56,16 +57,15 @@ describe("the shelf of the bookmarks", () => {
     expect(psalm.query).toEqual({ verset: "0" });
   });
 
-  it("takes in the daily reading, and shows a verse marked on both sides once", () => {
+  it("leaves the daily reading's bookmarks on the daily page", () => {
+    // Shown here, they opened in the library reader, which could neither
+    // show nor remove them: bookmarks no one could take away.
     save(
       { textId: "78", section: 2, line: 3, at: 1 },
       { textId: "78", section: 2, line: 3, at: 2, scope: "daily" },
-      { textId: "78", section: 4, line: 1, at: 3, scope: "daily" },
+      { textId: "264", section: null, line: 77, at: 3, scope: "daily" },
     );
-    expect(bookmarkShelf().map(({ section, line, at }) => [section, line, at])).toEqual([
-      [4, 1, 3],
-      [2, 3, 2],
-    ]);
+    expect(bookmarkShelf().map(({ id }) => id)).toEqual(["78#2#3"]);
   });
 
   it("leaves out a text that is no longer in the catalog", () => {

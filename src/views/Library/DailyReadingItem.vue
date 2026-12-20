@@ -23,7 +23,7 @@ import {
   translationShown,
 } from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
-import TranslationAiNotice from "../../components/TranslationAiNotice.vue";
+import TranslationAbout from "../../components/TranslationAbout.vue";
 import { useEntryText } from "../../composables/useEntryText";
 import { anchorToElement } from "../../composables/scrollAnchor";
 import { useReadingSize } from "../../composables/useReadingSize";
@@ -512,8 +512,9 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- Une traduction affichée (le texte, ou Rachi) faite par IA : on le dit. -->
-      <TranslationAiNotice :sources="shownTranslationSources" />
+      <!-- A translation shown (the text, or Rachi): who translated it, and
+           that it was made by AI when it was. -->
+      <TranslationAbout :sources="shownTranslationSources" />
 
       <!-- Option Rachi active mais fichier introuvable (hors ligne, par exemple) -->
       <p
