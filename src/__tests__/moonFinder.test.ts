@@ -242,6 +242,41 @@ describe("the finder window", () => {
     expect(document.body.textContent).toContain("La lune est là");
   });
 
+  it("the drawing made see-through by its button, the ring kept, the choice kept on reopening", async () => {
+    mount();
+    openMoonFinder("title");
+    await settle();
+    const moon = moonSky(new Date(), DEFAULT_PLACE.latitude, DEFAULT_PLACE.longitude);
+    for (let i = 0; i < 6; i++) {
+      orient(aimedAt(moon.azimuth, moon.altitude));
+      await settle();
+    }
+    const marker = () => document.querySelector('[data-testid="moon-marker"]')!;
+    const button = () =>
+      document.querySelector<HTMLButtonElement>('[data-testid="moon-see-through"]')!;
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    expect(marker().classList.contains("moon-marker-see-through")).toBe(false);
+
+    button().click();
+    await settle();
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(marker().classList.contains("moon-marker-see-through")).toBe(true);
+    expect(marker().querySelector(".moon-ring")).not.toBeNull();
+
+    closeMoonFinder();
+    await settle();
+    openMoonFinder("title");
+    await settle();
+    for (let i = 0; i < 6; i++) {
+      orient(aimedAt(moon.azimuth, moon.altitude));
+      await settle();
+    }
+    expect(marker().classList.contains("moon-marker-see-through")).toBe(true);
+    button().click();
+    await settle();
+    expect(marker().classList.contains("moon-marker-see-through")).toBe(false);
+  });
+
   it("without the phone's orientation, says where to look in words", async () => {
     vi.stubGlobal("DeviceOrientationEvent", undefined);
     mount();

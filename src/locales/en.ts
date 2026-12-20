@@ -1989,6 +1989,7 @@ const en: LocaleMessages = {
         cameraUnavailable: "No back camera: the moon is placed on a drawn sky.",
       },
       enable: "Turn on orientation",
+      seeThrough: "See through the drawing",
     },
     hazara: {
       open: "Chazara",

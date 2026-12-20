@@ -1086,6 +1086,11 @@ camera over the whole screen and places the moon on it.
   color. It is drawn far larger than the real one (half a degree, a few
   pixels): it must be seen at once. Behind a building or a cloud the
   drawing still shows where it is, and the reader knows to step aside.
+- **The drawing can be seen through.** Once the real moon is found, the
+  drawing covers it: a button under the picture, « Voir à travers le
+  dessin » (eye and name, pressed in the brand color), fades the drawing to
+  a ghost of the phase while the ring stays and keeps the place. The choice
+  holds from one opening to the next while the app is open.
 - **The horizon and the four cardinal points** are drawn over the picture,
   dashed: where the sky starts, and which way is which.
 - **One line says what to do** (« Suivez la flèche », « La lune est là »),

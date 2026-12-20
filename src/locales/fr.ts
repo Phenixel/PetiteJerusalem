@@ -2060,6 +2060,7 @@ const fr = {
         cameraUnavailable: "Pas de caméra arrière : la lune est placée sur un ciel dessiné.",
       },
       enable: "Activer l'orientation",
+      seeThrough: "Voir à travers le dessin",
     },
     hazara: {
       open: "'Hazara",

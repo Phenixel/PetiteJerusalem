@@ -1943,6 +1943,7 @@ const he: LocaleMessages = {
         cameraUnavailable: "אין מצלמה אחורית: הלבנה מוצגת על שמיים מצוירים.",
       },
       enable: "הפעלת חיישן הכיוון",
+      seeThrough: "לראות דרך הציור",
     },
     hazara: {
       open: "חזרת הש״ץ",

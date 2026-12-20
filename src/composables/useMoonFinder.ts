@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import { toolWindow } from "./toolWindow";
 
 /**
@@ -26,3 +27,10 @@ export const addMoonOffer = moon.addOffer;
 export const removeMoonOffer = moon.removeOffer;
 /** The text read is Birkat halevana: the reading menu offers the finder. */
 export const moonFinderOffered = moon.offered;
+
+/**
+ * The drawing made see-through, to look at the real moon behind it: the ring
+ * stays, and says where to look. Kept from one opening to the next while the
+ * app is open: who wants to see the sky through it wants it every time.
+ */
+export const moonSeeThrough = ref(false);
