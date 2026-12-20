@@ -122,7 +122,8 @@ October 2026). The line sits above the text, followed by the AI notice when
 the translation is one, so the reader knows whose words they read before
 reading them; it was at the foot of the text until December 2026, when the
 owner asked for it at the top. The study panel puts it above the
-commentaries, and the daily reading above its texts.
+commentaries, and the daily reading above its texts: the three draw the
+same pair, credit then notice, with `TranslationAbout.vue`.
 
 The name is a link to the translation on Sefaria, whose page gives the
 edition, the publisher and the license. That is what keeps us compliant: CC
@@ -239,7 +240,7 @@ and a sentence tells them so. The translation sits under each verse; in the
 Talmud, the gemara then goes from its block per daf to a series of
 sentences, each followed by its own. The daily reading and the chnei mikra
 follow the same setting, Rachi included. At the head of the text, the
-translator's name (`TranslationCredit.vue`, see "Crediting a translation").
+translator's name (`TranslationAbout.vue`, see "Crediting a translation").
 No translation on a tefila.
 
 The commentaries follow it too: in the study panel (`CommentaryPanel.vue`),

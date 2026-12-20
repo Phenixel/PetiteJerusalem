@@ -52,8 +52,7 @@ import {
   translationShown,
 } from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
-import TranslationCredit from "../../components/TranslationCredit.vue";
-import TranslationAiNotice from "../../components/TranslationAiNotice.vue";
+import TranslationAbout from "../../components/TranslationAbout.vue";
 import {
   activeOccasions,
   getWeekdayTorahParasha,
@@ -3282,10 +3281,11 @@ watch(textId, (_, previousTextId) => {
         </p>
         <!-- Where the translation read comes from, at the head of the text:
              its translator, then the AI notice when it applies. -->
-        <div v-if="showTranslation && trLines.length" class="mb-5 space-y-1">
-          <TranslationCredit v-if="translation?.sources.length" :sources="translation.sources" />
-          <TranslationAiNotice :sources="translation?.sources" />
-        </div>
+        <TranslationAbout
+          v-if="showTranslation && trLines.length"
+          class="mb-5"
+          :sources="translation?.sources"
+        />
 
         <!-- Marque-pages du texte (ouvert depuis l'icône de la barre d'outils).
              Pas sur une tefila : une brakha ou un office se lisent du début,

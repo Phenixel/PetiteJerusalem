@@ -26,8 +26,7 @@ import {
   translationShown,
 } from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
-import TranslationAiNotice from "../../components/TranslationAiNotice.vue";
-import TranslationCredit from "../../components/TranslationCredit.vue";
+import TranslationAbout from "../../components/TranslationAbout.vue";
 import { isEntryAvailableOffline } from "../../services/offlineLibraryService";
 import { ensureManifestLoaded } from "../../services/offlineTextStore";
 import { useOnline } from "../../composables/useOnline";
@@ -556,10 +555,7 @@ onUnmounted(() => {
 
       <!-- A translation shown (the text, or Rachi): who translated it, and
            that it was made by AI when it was. -->
-      <div v-if="shownTranslationSources.length" class="space-y-1">
-        <TranslationCredit :sources="shownTranslationSources" />
-        <TranslationAiNotice :sources="shownTranslationSources" />
-      </div>
+      <TranslationAbout :sources="shownTranslationSources" />
 
       <!-- Option Rachi active mais fichier introuvable (hors ligne, par exemple) -->
       <p

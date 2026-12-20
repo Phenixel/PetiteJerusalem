@@ -4,8 +4,7 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import BottomSheet from "./BottomSheet.vue";
 import PanelResizer from "./PanelResizer.vue";
-import TranslationAiNotice from "./TranslationAiNotice.vue";
-import TranslationCredit from "./TranslationCredit.vue";
+import TranslationAbout from "./TranslationAbout.vue";
 import TranslationText from "./TranslationText.vue";
 import { sideBySide } from "../composables/useSideBySide";
 import { useSideRail } from "../composables/useSideRail";
@@ -302,10 +301,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <!-- The translation's translator, then the AI notice, above the
              comments they concern. -->
-        <div v-if="shownSources.length" class="commentary-translation">
-          <TranslationCredit :sources="shownSources" />
-          <TranslationAiNotice :sources="shownSources" />
-        </div>
+        <TranslationAbout :sources="shownSources" class="commentary-translation" />
         <section
           v-for="group in groups"
           :key="group.source"
@@ -559,8 +555,6 @@ onBeforeUnmount(() => {
 }
 
 .commentary-translation {
-  display: grid;
-  gap: 0.25rem;
   margin-bottom: 1rem;
 }
 
