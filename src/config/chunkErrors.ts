@@ -56,14 +56,13 @@ export function isChunkLoadError(error: unknown): boolean {
 }
 
 /**
- * The file the message quotes, for the tracking; null when it quotes none.
- *
- * Two shapes, because Vite's CSS message gives a path and not an address: a
- * full URL (the browsers' messages) or a path from the root of the site
- * (`/assets/<name>.css`, built from the base in the preload helper).
+ * A file quoted in two shapes, because Vite's CSS message gives a path and not
+ * an address: a full URL (the browsers' messages) or a path from the root of
+ * the site (`/assets/<name>.css`, built from the base in the preload helper).
  */
 const CHUNK_FILE_PATTERN = /(?:https?:\/\/\S+?|\/(?:\S*\/)?)([\w.-]+\.(?:js|mjs|css))/;
 
+/** The file the message quotes, for the tracking; null when it quotes none. */
 export function chunkNameFrom(error: unknown): string | null {
   return messageOf(error).match(CHUNK_FILE_PATTERN)?.[1] ?? null;
 }
