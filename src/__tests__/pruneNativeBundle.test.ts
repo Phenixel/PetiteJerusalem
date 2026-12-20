@@ -50,6 +50,9 @@ describe("prune-native-bundle", () => {
     write(root, "texts/talmud/berakhot.json", "{}");
     write(root, "texts/traductions/index.json", "{}");
     write(root, "texts/traductions/en/talmud/berakhot.json", "{}");
+    write(root, "texts/traductions/fr/tehilim.json", "{}");
+    write(root, "texts/rashi/328.json", "{}");
+    write(root, "texts/rashi/264.json", "{}");
     write(root, "texts/tehilim.json", "{}");
     write(root, "texts/tefila/chaharit.json", "{}");
     write(root, "texts/tefila/minha.json", "{}");
@@ -90,8 +93,18 @@ describe("prune-native-bundle", () => {
     expect(existsSync(join(root, "texts/talmud"))).toBe(false);
     // Les traductions se lisent en ligne : le Talmud anglais pèse plus que
     // tout l'hébreu (docs/traductions.md).
-    expect(existsSync(join(root, "texts/traductions"))).toBe(false);
+    expect(existsSync(join(root, "texts/traductions/en/talmud"))).toBe(false);
+    expect(existsSync(join(root, "texts/rashi/264.json"))).toBe(false);
     expect(existsSync(join(root, "texts/tehilim.json"))).toBe(true);
+    // The Tehilim go with their Rashi and their translation, and the index of
+    // the translations with them: the reader offers what the device holds.
+    for (const kept of [
+      "texts/rashi/328.json",
+      "texts/traductions/fr/tehilim.json",
+      "texts/traductions/index.json",
+    ]) {
+      expect(existsSync(join(root, kept))).toBe(true);
+    }
     expect(existsSync(join(root, "assets/app.js"))).toBe(true);
   });
 

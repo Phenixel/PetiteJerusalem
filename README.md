@@ -219,6 +219,7 @@ All of them are declared in `package.json`.
 | `npm run build` | Full site build: `type-check`, `texts-manifest`, `build-only`, `prerender`, `well-known`. |
 | `npm run build-only` | `vite build` alone, without type-check or prerender. |
 | `npm run texts-manifest` | Writes `public/texts/manifest.json`, the fingerprint of each text file (`scripts/texts-manifest.mjs`). |
+| `npm run offline-companions` | Writes `src/datas/offlineCompanions.json`, what each book downloads with it in the app (`scripts/offline-companions.mjs`). |
 | `npm run prerender` | SEO prerender: one static HTML page per route, the sitemaps, `app.html` and `llms-full.txt` in `dist/` (`scripts/prerender-seo.mjs`). |
 | `npm run well-known` | Writes `dist/.well-known/` (Android App Links, iOS Universal Links) (`scripts/well-known.mjs`). |
 | `npm run indexnow` | Submits the sitemap URLs to IndexNow after a deployment (`scripts/indexnow.mjs`). |
@@ -254,6 +255,7 @@ The `scripts/*.mjs` scripts that have no npm command run with
 | `generate-talmud-chapters.mjs` | Generates `public/texts/talmud-chapters.json` from the « הדרן עלך » markers of the local Talmud files (`--check` in the tests). |
 | `generate-torah-weekday.mjs` | Writes `src/datas/torahWeekday.json`, the Monday and Thursday morning Torah reading, portion by portion. |
 | `texts-manifest.mjs` | Writes `public/texts/manifest.json`; `--check` fails if the manifest no longer matches the files. |
+| `offline-companions.mjs` | Writes `src/datas/offlineCompanions.json`, the commentaries and translations downloaded with each book in the app; `--check` fails if it no longer matches `public/texts`. |
 | `release-notes.mjs` | Release notes ("What's new") shared by both stores: the GitHub release body, otherwise the default sentence. |
 | `asc-auth-check.mjs` | App Store Connect authentication probe: signs a JWT with the ASC secrets and calls the API, for a clear diagnostic in CI. |
 | `prune-spm-providers.mjs` | Removes from `@capacitor-firebase/authentication` the OAuth providers the app does not offer (the Facebook SDK, ~15 MB on iOS). |

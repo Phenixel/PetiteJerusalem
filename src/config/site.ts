@@ -19,3 +19,25 @@ export const OG_IMAGE = `${SITE_URL}/og/site-fr.png`;
  *  favicon, which is the star alone (the logo is a smudge at tab size), nor
  *  the og-image, a wide 1200×630 banner unfit for the `logo` field. */
 export const LOGO_IMAGE = `${SITE_URL}/logo.png`;
+
+/**
+ * Au-delà de 70 caractères, Bing signale le titre comme trop long (« Titre
+ * trop long », gravité élevée) et les moteurs le coupent dans leurs
+ * résultats. Le nom du site, en fin de titre, est alors ce qui part en
+ * premier : le moteur l'affiche déjà au-dessus du résultat, alors que le
+ * sujet de la page est ce que le visiteur cherche.
+ */
+export const MAX_TITLE_LENGTH = 70;
+const SITE_NAME_SUFFIXES = [` | ${SITE_NAME}`, " | פטיט ירושלים"];
+
+/** Vrai si le titre tient sous la limite, comptée en caractères (l'hébreu compris). */
+export function fitsInTitle(title: string): boolean {
+  return [...title].length <= MAX_TITLE_LENGTH;
+}
+
+/** Le titre tel qu'il part dans `<title>` : sans le nom du site s'il est trop long. */
+export function searchTitle(title: string): string {
+  if (fitsInTitle(title)) return title;
+  const suffix = SITE_NAME_SUFFIXES.find((s) => title.endsWith(s));
+  return suffix ? title.slice(0, -suffix.length) : title;
+}

@@ -373,6 +373,9 @@ const covers = computed(() =>
    medium screen up, side by side, alternating. */
 .showcase-row {
   display: grid;
+  /* One column that never grows past the page: a drawing wider than the
+     phone (the six volumes) shrinks instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-items: center;
 }
@@ -480,10 +483,16 @@ const covers = computed(() =>
 /* --- Sharing: six volumes side by side, on a plank --- */
 .sedarim {
   display: flex;
+  width: 100%;
   justify-content: center;
 }
+/* Each volume shrinks with the others on a narrow screen (320 px): at their
+   full width the six of them are wider than the phone. The row takes the
+   column's width (above): the drawings have no width of their own, and a row
+   sized to its content would fold to nothing. */
 .seder {
-  width: 76px;
+  flex: 0 1 76px;
+  min-width: 0;
   margin-inline: -10px;
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.18));
 }
@@ -524,12 +533,15 @@ const covers = computed(() =>
 /* --- The chiourim: three covers fanned, the middle one in front --- */
 .covers {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: center;
 }
+/* Like the volumes, the covers shrink together where three of them are wider
+   than the column (a 320 px phone, the half column of a tablet). */
 .cover {
-  flex: none;
-  width: 112px;
+  flex: 0 1 112px;
+  min-width: 0;
   box-shadow: var(--shadow-card-hover);
 }
 .cover:nth-child(1) {
@@ -541,6 +553,14 @@ const covers = computed(() =>
 }
 .cover:nth-child(3) {
   transform: rotate(8deg) translateX(-18px);
+}
+/* In Hebrew the first cover stands on the right: the fan is mirrored, each
+   side cover leaning in toward the middle one, not out past the screen. */
+[dir="rtl"] .cover:nth-child(1) {
+  transform: rotate(8deg) translateX(-18px);
+}
+[dir="rtl"] .cover:nth-child(3) {
+  transform: rotate(-8deg) translateX(18px);
 }
 
 /* The wood of the shelves: the library's plank, flat. */
@@ -572,10 +592,10 @@ const covers = computed(() =>
     order: 2;
   }
   .seder {
-    width: 92px;
+    flex-basis: 92px;
   }
   .cover {
-    width: 136px;
+    flex-basis: 136px;
   }
 }
 </style>

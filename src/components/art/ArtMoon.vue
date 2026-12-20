@@ -318,6 +318,7 @@ const RAY_PATHS = RAYS.map((end) => {
  * que sur la part éclairée.
  */
 import { computed, useId } from "vue";
+import { SYNODIC_MONTH } from "../../services/moonSky";
 
 const props = defineProps<{
   /** L'âge de la lune, en jours depuis le molad. */
@@ -325,7 +326,6 @@ const props = defineProps<{
 }>();
 
 const id = useId();
-const SYNODIC_MONTH = 29.530589;
 
 const lit = computed(() => {
   const phase = (((props.age / SYNODIC_MONTH) % 1) + 1) % 1;

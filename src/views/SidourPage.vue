@@ -44,9 +44,11 @@ import SidourLine from "../components/sidour/SidourLine.vue";
 import KotelCompass from "../components/KotelCompass.vue";
 import NaanouimCompass from "../components/NaanouimCompass.vue";
 import TefilinMirror from "../components/TefilinMirror.vue";
+import MoonFinder from "../components/MoonFinder.vue";
 import { openKotelCompass } from "../composables/useKotelCompass";
 import { openNaanouimCompass } from "../composables/useNaanouimCompass";
 import { openTefilinMirror } from "../composables/useTefilinMirror";
+import { openMoonFinder } from "../composables/useMoonFinder";
 import { useNow } from "../composables/useNow";
 import { useOfficesDone } from "../composables/useOfficesDone";
 import { dragStyle, MARK_SWIPE_THRESHOLD, swipeCue, useSwipe } from "../composables/useSwipe";
@@ -358,6 +360,7 @@ const TOOL_OPENERS: Record<SidourToolId, () => void> = {
   kotel: () => openKotelCompass("sidour"),
   tefilin: () => openTefilinMirror("sidour"),
   naanouim: () => openNaanouimCompass("sidour"),
+  moon: () => openMoonFinder("sidour"),
 };
 
 // --- Mesure d'audience -------------------------------------------------------
@@ -644,6 +647,7 @@ onMounted(() => {
     <KotelCompass />
     <TefilinMirror />
     <NaanouimCompass v-if="offersNaanouim" />
+    <MoonFinder />
   </main>
 </template>
 

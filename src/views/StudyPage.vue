@@ -29,6 +29,7 @@ import {
   formatDownloadSize,
   isBookBundled,
   isBookDownloaded,
+  isBookOnDevice,
   missingBooksOfCorpus,
   offlineBooks,
   offlineCorpora,
@@ -583,7 +584,7 @@ function downloadAllInTab() {
 // endroit et avec la même portée, le corpus courant.
 // Un livre embarqué a pu être téléchargé par une version d'avant : sa copie
 // se libère avec les autres.
-const tabDownloadedBooks = computed(() => tabCorpusBooks.value.filter((b) => isBookDownloaded(b)));
+const tabDownloadedBooks = computed(() => tabCorpusBooks.value.filter((b) => isBookOnDevice(b)));
 
 const removingAll = ref(false);
 
