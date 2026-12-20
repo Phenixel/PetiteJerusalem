@@ -3203,6 +3203,9 @@ const fr = {
       emptyHint:
         "Dans un texte, touchez un verset puis « Marque-page » : le livre viendra se ranger ici.",
       browse: "Ouvrir la bibliothèque",
+      remove: "Retirer",
+      openAt: "Ouvrir ici",
+      previewFailed: "Le passage n'a pas pu être chargé.",
     },
     // Les livres du rayon Halakha, une carte chacun sur sa page (StudyPage).
     halakhaWorks: {

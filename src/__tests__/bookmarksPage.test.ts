@@ -3,6 +3,7 @@ import { createApp, h, nextTick, type Component } from "vue";
 import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter } from "vue-router";
 import fr from "../locales/fr";
+import { runToastAction, useToast } from "../composables/useToast";
 import StudyPage from "../views/StudyPage.vue";
 import BookmarksPage from "../views/Library/BookmarksPage.vue";
 
@@ -11,6 +12,17 @@ import BookmarksPage from "../views/Library/BookmarksPage.vue";
 
 vi.mock("../services/authService", () => ({
   authService: { onAuthChanged: () => () => {} },
+}));
+
+// The look at a verse reads the text file: Avot 2, its fourth michna.
+vi.mock("../services/textService", async (original) => ({
+  ...(await original<typeof import("../services/textService")>()),
+  loadText: async () => ({
+    title: "Avot",
+    type: "Mishna",
+    sections: [{ index: 2, label: "Chapitre 2", he: ["א", "ב", "ג", "רבן גמליאל אומר"] }],
+  }),
+  translationLangs: async () => [],
 }));
 
 const PAGE = "/bibliotheque/marque-pages";
@@ -78,5 +90,43 @@ describe("the bookmarks, from the library", () => {
     const host = await mount(BookmarksPage, PAGE);
     expect(host.querySelector("a[data-book]")).toBeNull();
     expect(host.textContent).toContain(fr.study.bookmarks.empty);
+  });
+
+  it("takes a book away from the keyboard, and « Annuler » puts it back", async () => {
+    localStorage.setItem(
+      "pj-bookmarks",
+      JSON.stringify([place("78", 2, 3, 1), place("125", null, 4, 2)]),
+    );
+    const host = await mount(BookmarksPage, PAGE);
+    const psalm = host.querySelector<HTMLAnchorElement>('a[data-book="125#0#4"]')!;
+    psalm.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    await nextTick();
+    expect(
+      [...host.querySelectorAll("a[data-book]")].map((a) => a.getAttribute("data-book")),
+    ).toEqual(["78#2#3"]);
+    const { toasts } = useToast();
+    const message = toasts.value.at(-1)!;
+    expect(message.message).toBe(fr.textReading.bookmarkRemoved);
+    runToastAction(message.id);
+    await nextTick();
+    expect(host.querySelectorAll("a[data-book]")).toHaveLength(2);
+  });
+
+  it("opens a book a little on its verse, from its context menu", async () => {
+    localStorage.setItem("pj-bookmarks", JSON.stringify([place("78", 2, 3, 1)]));
+    const host = await mount(BookmarksPage, PAGE);
+    host
+      .querySelector("a[data-book]")!
+      .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(document.body.querySelector(".leaf-he")?.textContent).toBe("רבן גמליאל אומר"),
+    );
+    const leaf = document.body.querySelector(".leaf")!;
+    expect(leaf.textContent).toContain(fr.study.bookmarks.openAt);
+    [...leaf.querySelectorAll("button")]
+      .find((button) => button.textContent?.includes(fr.study.bookmarks.remove))!
+      .click();
+    await nextTick();
+    expect(host.querySelector("a[data-book]")).toBeNull();
   });
 });

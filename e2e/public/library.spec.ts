@@ -74,6 +74,19 @@ test.describe("bibliothèque", () => {
     await expect(page.locator('[data-line="8"]').first()).toBeInViewport({ timeout: 5_000 });
     await page.goBack();
     await expect(books).toHaveCount(2);
+
+    // The book in front, pulled out of the wheel, is taken away; « Annuler »
+    // puts it back.
+    const front = page.locator('a[data-book="331#3#8"]');
+    const box = (await front.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 160, y, { steps: 12 });
+    await page.mouse.up();
+    await expect(books).toHaveCount(1);
+    await page.getByRole("button", { name: "Annuler" }).click();
+    await expect(books).toHaveCount(2);
   });
 });
 

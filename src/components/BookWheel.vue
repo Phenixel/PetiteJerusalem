@@ -12,12 +12,22 @@
  *
  * The bindings are the library shelf's (config/bindings.ts): the same book,
  * turned to its spine, with the ribbon of its bookmark coming out of it.
+ *
+ * The book in front answers the hand like a row of a list (useSwipe): pulled
+ * out of the wheel to one side or the other, it is taken away (`remove`);
+ * held, it opens a little on its verse (`preview`). The keyboard has both:
+ * Delete takes the focused book away, the context menu key opens it. Each
+ * book that comes to the front ticks under the finger, like a notch.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { RouteLocationRaw } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { bindingOf } from "../config/bindings";
 import { prefersLessMotion, prefersReducedMotion } from "../composables/useMotion";
+import { MARK_SWIPE_THRESHOLD, swipeCue, useSwipe } from "../composables/useSwipe";
 import { bookTouched } from "../router/bookOpening";
+import { haptic } from "../services/haptics";
+import AppIcon from "./icons/AppIcon.vue";
 import {
   bookAt,
   wayTo,
@@ -44,10 +54,16 @@ const props = defineProps<{
   startId?: string | null;
 }>();
 
+const { t } = useI18n();
+
 const emit = defineEmits<{
   /** The book in the middle has changed. */
   focus: [index: number];
   open: [index: number];
+  /** The book was pulled out of the wheel (or Delete was pressed on it). */
+  remove: [index: number];
+  /** The book was held (or its context menu asked for): a look at its verse. */
+  preview: [index: number];
 }>();
 
 /** The turn of the wheel on arrival: the length of `--motion-spring`. */
@@ -136,6 +152,9 @@ function layOut(): void {
   });
   const book = bookAt(notch, count);
   if (book !== focused) {
+    // A book that comes to the front ticks, as a notch would; not the first
+    // one, placed by the page itself.
+    if (focused !== -1) haptic("tick");
     focused = book;
     emit("focus", book);
   }
@@ -162,6 +181,15 @@ const KEYS: Record<string, () => number> = {
   End: () => notchOf(props.books.length - 1),
 };
 function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Delete" || event.key === "Backspace") {
+    const index = spines.indexOf(event.target as HTMLElement);
+    if (index === -1) return;
+    event.preventDefault();
+    // The keyboard goes to the book that takes its place.
+    refocus = true;
+    emit("remove", index);
+    return;
+  }
   const target = KEYS[event.key];
   if (!target || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
@@ -171,6 +199,88 @@ function onKeydown(event: KeyboardEvent): void {
 /** The keyboard walks from book to book: the wheel follows. */
 function onFocus(event: FocusEvent, index: number): void {
   if ((event.target as HTMLElement).matches(":focus-visible")) goTo(notchOf(index));
+}
+
+// --- The hand on the book in front: pulled out, or held ---
+
+/** The book the gesture started on: only the one in front moves. */
+const gestureIndex = ref<number | null>(null);
+/** The book let go past the threshold, on its way out, and to which side. */
+const leaving = ref<{ index: number; side: 1 | -1 } | null>(null);
+/** How long a book takes to leave the wheel before it is gone. */
+const LEAVE_MS = 220;
+let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Delete was pressed on a book: the keyboard follows to the next one. */
+let refocus = false;
+
+const swipe = useSwipe({
+  x: true,
+  threshold: MARK_SWIPE_THRESHOLD,
+  onSwipe(direction) {
+    const index = gestureIndex.value;
+    if (index === null || (direction !== "left" && direction !== "right")) return;
+    haptic("undo");
+    if (prefersReducedMotion()) {
+      emit("remove", index);
+      return;
+    }
+    leaving.value = { index, side: direction === "right" ? 1 : -1 };
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => {
+      leaving.value = null;
+      emit("remove", index);
+    }, LEAVE_MS);
+  },
+  onLongPress() {
+    const index = gestureIndex.value;
+    if (index === null) return;
+    haptic("press");
+    emit("preview", index);
+  },
+});
+
+function onSpinePointerdown(event: PointerEvent, index: number): void {
+  // The books on the sides lean: they open when touched, nothing more.
+  if (index !== focused || leaving.value) return;
+  gestureIndex.value = index;
+  swipe.listeners.onPointerdown(event);
+}
+
+/** How far the book in front follows the finger, while it is pulled. */
+const pulled = computed(() =>
+  gestureIndex.value !== null && swipe.dragging.value && swipe.axis.value === "x"
+    ? swipe.dx.value
+    : 0,
+);
+/** What letting go will do, said where the book leaves its place. */
+const cue = computed(() => swipeCue(Math.abs(pulled.value)));
+watch(
+  () => cue.value?.armed ?? false,
+  (armed) => {
+    if (armed) haptic("tick");
+  },
+);
+
+/** The book that moves: under the finger, or on its way out. */
+function bodyStyle(index: number): Record<string, string> | undefined {
+  if (leaving.value?.index === index) {
+    return { transform: `translateX(${leaving.value.side * 115}%)`, opacity: "0" };
+  }
+  if (index !== gestureIndex.value || !pulled.value) return undefined;
+  const fade = Math.min(0.55, Math.abs(pulled.value) / (size.value.width * 1.2));
+  return { transform: `translateX(${pulled.value}px)`, opacity: String(1 - fade) };
+}
+
+/**
+ * The context menu: the mouse's right button and the keyboard's menu key open
+ * the book a little. Under a finger the menu comes from the long press, which
+ * already did it.
+ */
+function onContextmenu(event: MouseEvent, index: number): void {
+  event.preventDefault();
+  const type = (event as PointerEvent).pointerType;
+  if (type === "touch" || type === "pen") return;
+  emit("preview", index);
 }
 
 /** The page opens from the spine that was touched (router/bookOpening). */
@@ -209,20 +319,42 @@ onMounted(async () => {
   }
 });
 
+/**
+ * The book to put in front once some were taken away: the same one if it is
+ * still there, else the one that followed it on the wheel.
+ */
+function keptAfterRemoval(before: string[], now: string[], front: number): number {
+  for (let step = 0; step < before.length; step++) {
+    const index = now.indexOf(before[(front + step) % before.length]);
+    if (index !== -1) return index;
+  }
+  return 0;
+}
+
 // Bookmarks that arrive from the account, after the page is shown: the latest
-// one in front.
+// one in front. A book taken away leaves the next one in its place.
 watch(
-  () => props.books.map((book) => book.id).join(),
-  async () => {
+  () => props.books.map((book) => book.id).join("\n"),
+  async (nowIds, beforeIds) => {
+    const now = nowIds ? nowIds.split("\n") : [];
+    const before = beforeIds ? beforeIds.split("\n") : [];
+    const removal = now.length > 0 && now.every((id) => before.includes(id));
+    const start = removal ? keptAfterRemoval(before, now, Math.max(0, focused)) : 0;
+    gestureIndex.value = null;
     await nextTick();
-    goTo(firstNotch.value, false);
+    goTo(firstNotch.value + start, false);
     focused = -1;
     layOut();
+    if (refocus) {
+      refocus = false;
+      spines[start]?.focus({ preventScroll: true });
+    }
   },
 );
 
 onBeforeUnmount(() => {
   observer?.disconnect();
+  clearTimeout(leaveTimer);
   if (frame) cancelAnimationFrame(frame);
 });
 </script>
@@ -246,10 +378,34 @@ onBeforeUnmount(() => {
           :data-book="book.id"
           :aria-label="book.ariaLabel"
           draggable="false"
+          @pointerdown="onSpinePointerdown($event, index)"
+          @pointermove="swipe.listeners.onPointermove"
+          @pointerup="swipe.listeners.onPointerup"
+          @pointercancel="swipe.listeners.onPointercancel"
+          @click.capture="swipe.listeners.onClickCapture"
           @click="onOpen($event, index)"
+          @contextmenu="onContextmenu($event, index)"
           @focus="onFocus($event, index)"
         >
-          <span class="spine-body">
+          <!-- Where the book leaves its place: what letting go will do. -->
+          <span
+            v-if="cue && index === gestureIndex"
+            class="spine-cue"
+            :class="{ 'is-armed': cue.armed, 'is-right': pulled < 0 }"
+            :style="{ opacity: cue.strength }"
+            aria-hidden="true"
+          >
+            <AppIcon name="trash" :size="Math.round(size.height * 0.24)" />
+            {{ t("study.bookmarks.remove") }}
+          </span>
+          <span
+            class="spine-body"
+            :class="{
+              'is-pulled': index === gestureIndex && pulled !== 0,
+              'is-leaving': leaving?.index === index,
+            }"
+            :style="bodyStyle(index)"
+          >
             <!-- The ribbon of the bookmark: it comes out of the pages at the
                  foot of the book, and hangs. -->
             <svg class="spine-ribbon" viewBox="0 0 30 64" aria-hidden="true">
@@ -315,6 +471,8 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   user-select: none;
+  /* The wheel keeps scrolling up and down; the sides are the book's (useSwipe). */
+  touch-action: pan-y;
 }
 .spine:focus-visible {
   outline-color: #ecdfc4;
@@ -336,6 +494,39 @@ onBeforeUnmount(() => {
 }
 .spine:active .spine-body {
   transform: scale(0.98);
+}
+/* Under the finger, the book follows it at once; let go, it goes back or
+   leaves the wheel (bodyStyle). */
+.spine-body.is-pulled {
+  transition: none;
+}
+.spine-body.is-leaving {
+  transition:
+    transform var(--motion-mid) var(--ease-exit),
+    opacity var(--motion-mid) ease;
+}
+/* What letting go will do, in the place the book leaves: on its left when it
+   goes to the right, and the other way. */
+.spine-cue {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding-inline: 1em;
+  font-size: calc(var(--spine-height) * 0.2);
+  font-weight: 800;
+  color: #b5a78f;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.spine-cue.is-right {
+  left: auto;
+  right: 0;
+}
+.spine-cue.is-armed {
+  color: var(--color-ribbon);
 }
 .spine-cover {
   position: relative;

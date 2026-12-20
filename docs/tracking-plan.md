@@ -1572,3 +1572,20 @@ The head's bookmark button sends the same values as the bubble's:
 `bookmark_added` or `bookmark_removed` for `action`, no new property. The
 bookmark itself is still counted by `bookmark_added` / `bookmark_removed`,
 sent by the bookmark store whatever the button.
+
+## Bookmarks page: taking away and looking (December 2026)
+
+The bookmarks page now only shows the library's bookmarks, and lets one take
+a bookmark away (the book in front pulled out of the wheel, Delete, or
+« Retirer » in the look at its verse) and look at its verse (a long press, a
+right click or the context menu key). See `docs/design.md`, « Your
+bookmarks, a wheel of books ».
+
+| Event                | Property  | Values                                                        | Status  |
+| -------------------- | --------- | ------------------------------------------------------------- | ------- |
+| `bookmark_removed`   | `source`  | `bookmarks_page`: taken away from the wheel or its look       | **new** |
+| `bookmark_removed`   | `text_id` | the text's id in the catalog, as from the reader              |         |
+| `bookmark_removed`   | `corpus`  | `tehilim`, `michna`, `talmud`, `tanakh`...                    |         |
+| `removal_undone`     | `what`    | `bookmark`, as in the reader: « Annuler » put it back          |         |
+| `bookmark_previewed` | `text_id` | the text's id in the catalog                                  | **new** |
+| `bookmark_previewed` | `corpus`  | `tehilim`, `michna`, `talmud`, `tanakh`...                    | **new** |

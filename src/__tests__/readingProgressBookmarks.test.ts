@@ -43,3 +43,61 @@ describe("un marque-page par livre", () => {
     expect(readingProgressService.getBookmarks("berechit")).toEqual([]);
   });
 });
+
+describe("putting back a bookmark just removed", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("brings it back alone, the other bookmarks of its book untouched", () => {
+    // Two bookmarks in one book, as an earlier version could leave them.
+    const old = (line: number, at: number) => ({
+      id: `berechit#1#${line}`,
+      textId: "berechit",
+      section: 1,
+      line,
+      path: "/bibliotheque/tanakh/berechit",
+      label: "Berechit",
+      at,
+    });
+    localStorage.setItem("pj-bookmarks", JSON.stringify([old(3, 2), old(9, 1)]));
+    const [removed] = readingProgressService.getBookmarks("berechit");
+    mark("berechit", removed.line);
+    readingProgressService.restoreBookmark(removed);
+    const lines = readingProgressService.getBookmarks("berechit").map((b) => b.line);
+    expect(lines).toEqual([3, 9]);
+    // Dated now: the removal's tombstone does not take it away at the merge.
+    const back = readingProgressService.getBookmarks("berechit").find((b) => b.line === 3)!;
+    const tombstones = JSON.parse(localStorage.getItem("pj-bookmark-tombstones")!);
+    expect(back.at).toBeGreaterThanOrEqual(tombstones["berechit#1#3"]);
+  });
+
+  it("takes one bookmark away as it is stored, with its tombstone", () => {
+    localStorage.setItem(
+      "pj-bookmarks",
+      JSON.stringify([
+        {
+          id: "berechit#1#3",
+          textId: "berechit",
+          section: 1,
+          line: 3,
+          path: "/p",
+          label: "B",
+          at: 2,
+        },
+        {
+          id: "berechit#1#9",
+          textId: "berechit",
+          section: 1,
+          line: 9,
+          path: "/p",
+          label: "B",
+          at: 1,
+        },
+      ]),
+    );
+    const [first] = readingProgressService.getBookmarks("berechit");
+    readingProgressService.removeBookmark(first);
+    expect(readingProgressService.getBookmarks("berechit").map((b) => b.line)).toEqual([9]);
+    const tombstones = JSON.parse(localStorage.getItem("pj-bookmark-tombstones")!);
+    expect(tombstones["berechit#1#3"]).toBeGreaterThan(0);
+  });
+});

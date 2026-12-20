@@ -305,7 +305,7 @@ class ReadingProgressService {
 
   /**
    * Every bookmark, of the library and of the daily reading, the latest first
-   * (the page of the bookmarks, see bookmarkShelf.ts).
+   * (the page of the bookmarks keeps the library's, see bookmarkShelf.ts).
    */
   getAllBookmarks(): Bookmark[] {
     return this.bookmarksAll().sort((a, b) => b.at - a.at);
@@ -361,6 +361,36 @@ class ReadingProgressService {
     writeJson(BOOKMARKS_KEY, all);
     void this.pushToCloud();
     return !exists;
+  }
+
+  /**
+   * Takes one bookmark away, as it is stored (the list of a text, the
+   * bookmarks page), and leaves its tombstone for the merge with the account.
+   */
+  removeBookmark(bookmark: Bookmark): void {
+    const all = this.bookmarksAll();
+    if (!all.some((b) => b.id === bookmark.id)) return;
+    writeJson(TOMBSTONES_KEY, pruneTombstones({ ...this.tombstones(), [bookmark.id]: Date.now() }));
+    writeJson(
+      BOOKMARKS_KEY,
+      all.filter((b) => b.id !== bookmark.id),
+    );
+    void this.pushToCloud();
+  }
+
+  /**
+   * Puts back a bookmark that `removeBookmark` just took away (« Annuler »),
+   * and nothing else: unlike `toggleBookmark`, the other bookmarks of its
+   * book stay. It is dated now, so that the removal's tombstone, already on
+   * its way to the account, does not take it away again at the next merge.
+   */
+  restoreBookmark(bookmark: Bookmark): void {
+    const all = [
+      { ...bookmark, at: Date.now() },
+      ...this.bookmarksAll().filter((b) => b.id !== bookmark.id),
+    ].slice(0, MAX_BOOKMARKS);
+    writeJson(BOOKMARKS_KEY, all);
+    void this.pushToCloud();
   }
 
   // ---- Synchronisation cloud ----

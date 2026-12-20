@@ -18,6 +18,10 @@ let lastOpened: string | null = null;
  * The page takes the whole screen, over the site's header and the app's bar
  * (`meta.fullPage`, App.vue), on a dark background whatever the theme: the books
  * are what is lit.
+ *
+ * A bookmark is taken away from here too: the book in front pulled out of
+ * the wheel, or « Retirer » in the look at its verse that a long press opens
+ * (BookmarkPreview). The message that says so carries « Annuler ».
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -27,6 +31,7 @@ import { SITE_URL } from "../../config/site";
 import { isNativeApp } from "../../composables/useNativeApp";
 import { PINNABLE_SECTIONS } from "../../composables/useHomePinned";
 import { useTextLabels } from "../../composables/useTextLabels";
+import { useToast } from "../../composables/useToast";
 import { analyticsService } from "../../services/analyticsService";
 import { bookmarkShelf, spineTitle, type ShelvedBookmark } from "../../services/bookmarkShelf";
 import { dateTimeFormat } from "../../services/intlCache";
@@ -34,12 +39,14 @@ import { readingProgressService } from "../../services/readingProgressService";
 import { pageTitle, seoService } from "../../services/seoService";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import BookWheel, { type WheelBook } from "../../components/BookWheel.vue";
+import BookmarkPreview from "../../components/BookmarkPreview.vue";
 
 const LIBRARY = "/bibliotheque";
 
 const { t, locale } = useI18n();
 const { headingLabel } = useTextLabels();
 const router = useRouter();
+const toast = useToast();
 
 const shelf = ref<ShelvedBookmark[]>(bookmarkShelf());
 const focused = ref(0);
@@ -112,6 +119,67 @@ function onOpen(index: number): void {
   });
 }
 
+// --- Taking a bookmark away, and the look at its verse ---
+
+/** The book held: its verse is shown (BookmarkPreview). */
+const previewed = ref<ShelvedBookmark | null>(null);
+
+function onPreview(index: number): void {
+  const book = shelf.value[index];
+  if (!book) return;
+  previewed.value = book;
+  analyticsService.capture("bookmark_previewed", {
+    text_id: String(book.entry.id),
+    corpus: book.entry.type,
+  });
+}
+
+/** Opened from the preview: the wheel brings that book back on the way back. */
+function onPreviewOpen(): void {
+  const index = shelf.value.findIndex((book) => book.id === previewed.value?.id);
+  if (index !== -1) onOpen(index);
+}
+
+function trackRemoval(book: ShelvedBookmark, event: "bookmark_removed" | "removal_undone"): void {
+  analyticsService.capture(
+    event,
+    event === "removal_undone"
+      ? { what: "bookmark" }
+      : { text_id: String(book.entry.id), corpus: book.entry.type, source: "bookmarks_page" },
+  );
+}
+
+/**
+ * The bookmark goes at once, without asking: the message that says so
+ * carries « Annuler », which puts it back, in front of the wheel.
+ */
+function remove(book: ShelvedBookmark): void {
+  const { bookmark } = book;
+  readingProgressService.removeBookmark(bookmark);
+  shelf.value = bookmarkShelf();
+  trackRemoval(book, "bookmark_removed");
+  toast.undoable(t("textReading.bookmarkRemoved"), () => {
+    readingProgressService.restoreBookmark(bookmark);
+    shelf.value = bookmarkShelf();
+    trackRemoval(book, "removal_undone");
+  });
+}
+
+function onRemove(index: number): void {
+  const book = shelf.value[index];
+  if (book) remove(book);
+}
+
+function removePreviewed(): void {
+  const book = previewed.value;
+  previewed.value = null;
+  if (book) remove(book);
+}
+
+const previewTitle = computed(() =>
+  previewed.value ? spineTitle(previewed.value.entry, locale.value) : "",
+);
+
 /** Back to the library as it was left, its scrolling included. */
 function leave(event: MouseEvent): void {
   if (router.options.history.state.back !== LIBRARY) return;
@@ -159,7 +227,14 @@ onMounted(() => {
 
     <template v-if="books.length">
       <div class="min-h-0 flex-1">
-        <BookWheel :books="books" :start-id="startId" @focus="focused = $event" @open="onOpen" />
+        <BookWheel
+          :books="books"
+          :start-id="startId"
+          @focus="focused = $event"
+          @open="onOpen"
+          @remove="onRemove"
+          @preview="onPreview"
+        />
       </div>
 
       <!-- Where the bookmark of the book in front is. -->
@@ -180,6 +255,16 @@ onMounted(() => {
         {{ t("study.bookmarks.browse") }}
       </RouterLink>
     </div>
+    <BookmarkPreview
+      :book="previewed"
+      :title="previewTitle"
+      :shelf="previewed ? shelfName(previewed.corpus) : ''"
+      :place="previewed ? placeOf(previewed) : ''"
+      :placed-on="previewed ? t('study.bookmarks.placedOn', { date: dateOf(previewed.at) }) : ''"
+      @close="previewed = null"
+      @open="onPreviewOpen"
+      @remove="removePreviewed"
+    />
   </main>
 </template>
 
