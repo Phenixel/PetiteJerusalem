@@ -1,7 +1,8 @@
 /**
  * Les outils du Sidour : de petits instruments qui servent pendant qu'on
  * prie, à côté des textes. La direction du Kotel, le miroir des téfilines,
- * les six côtés du na'anou'a.
+ * les six côtés du na'anou'a, and « Trouver la lune » on the nights of
+ * Birkat halevana.
  *
  * Chacun s'ouvre aussi depuis le texte où il sert (le titre de la 'Amida, la
  * pose des téfilines, les brahot du loulav) ; la page du Sidour les réunit,
@@ -16,7 +17,7 @@
  */
 import type { IconName } from "../components/icons/registry";
 
-export type SidourToolId = "kotel" | "tefilin" | "naanouim";
+export type SidourToolId = "kotel" | "tefilin" | "naanouim" | "moon";
 
 export interface SidourTool {
   id: SidourToolId;
@@ -36,6 +37,9 @@ export const SIDOUR_TOOLS: readonly SidourTool[] = [
   { id: "kotel", icon: "compass", labelKey: "textReading.kotel.title", seasonal: false },
   { id: "tefilin", icon: "mirror", labelKey: "textReading.mirror.title", seasonal: false },
   { id: "naanouim", icon: "compass", labelKey: "textReading.naanouim.title", seasonal: true },
+  // Last of the registry: at the end of the row, except on the nights of
+  // the moon (see `momentTools`).
+  { id: "moon", icon: "moon", labelKey: "textReading.moon.title", seasonal: false },
 ];
 
 /**

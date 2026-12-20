@@ -379,6 +379,11 @@ function havdalaEvening(
  *   Cha'harit en cours, ou qui s'ouvre dans l'heure. Pas le Chabbat ni un Yom
  *   Tov, pas à 'Hol hamoed (les Séfarades, et toute la Terre d'Israël, ne les
  *   y mettent pas), pas le 9 Av, où on les met à Min'ha.
+ * - « Trouver la lune » serves a few nights a month: the rest of the time,
+ *   and once the moon is blessed, it stays at the end of the row. On the
+ *   nights Birkat halevana can be said (from nightfall until the period
+ *   closes), while the moon is still owed, it comes second: the compass
+ *   keeps the lead it has at every 'Amida.
  * - La boussole du Kotel sert à chaque 'Amida : elle n'a pas de moment, et
  *   tient la tête le reste du temps.
  */
@@ -387,6 +392,7 @@ function momentTools(
   now: Date,
   office: { tefila: TefilaKey; start: Date; current: boolean } | null,
   day: boolean,
+  moon: { night: boolean; owed: boolean },
 ): SidourToolId[] {
   const first: SidourToolId[] = [];
   const inSeason = new Set<SidourToolId>();
@@ -409,7 +415,11 @@ function momentTools(
     if (soon && !withoutTefilin) first.push("tefilin");
   }
 
-  return orderTools(first, inSeason);
+  const row = orderTools(first, inSeason);
+  if (!moon.night || !moon.owed) return row;
+  // Second, behind whatever leads.
+  const rest = row.filter((id) => id !== "moon");
+  return [...rest.slice(0, 1), "moon", ...rest.slice(1)];
 }
 
 /**
@@ -581,8 +591,18 @@ export function sidourMoment(
       now,
       window ? { tefila: window.tefila, start: window.start, current: window === live } : null,
       day,
+      { night: moonNight(place, now, evening, night), owed: moon !== null },
     ),
   };
+}
+
+/**
+ * A night of the moon's period, said or not: from nightfall, until the
+ * instant the period closes.
+ */
+function moonNight(place: ZmanimPlace, now: Date, evening: HDate, night: boolean): boolean {
+  if (!night || !saysBirkatHalevana(place, evening)) return false;
+  return now.getTime() <= birkatHalevanaWindow(evening).end.getTime();
 }
 
 /**
@@ -596,8 +616,7 @@ function moonOf(
   night: boolean,
   blessed: ((until: HDate) => boolean) | undefined,
 ): SidourMoon | null {
-  if (!night || !saysBirkatHalevana(place, evening)) return null;
-  if (now.getTime() > birkatHalevanaWindow(evening).end.getTime()) return null;
+  if (!moonNight(place, now, evening, night)) return null;
   const until = birkatHalevanaLastDay(place, evening);
   if (blessed?.(until)) return null;
   return { until, moonAge: moonAge(evening, now) };
