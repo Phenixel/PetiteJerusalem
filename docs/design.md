@@ -1085,7 +1085,10 @@ camera over the whole screen and places the moon on it.
   side turned toward the sun as the real one is, in a ring of the brand
   color. It is drawn far larger than the real one (half a degree, a few
   pixels): it must be seen at once. Behind a building or a cloud the
-  drawing still shows where it is, and the reader knows to step aside.
+  drawing still shows where it is. Nothing looks at the picture to find
+  what hides the moon: the line under it only says, when the moon is in
+  the frame, « Vous ne la voyez pas ? Un immeuble ou des nuages la cachent
+  peut-être : décalez-vous. »
 - **The drawing can be seen through.** Once the real moon is found, the
   drawing covers it: a button under the picture, « Voir à travers le
   dessin » (eye and name, pressed in the brand color), fades the drawing to

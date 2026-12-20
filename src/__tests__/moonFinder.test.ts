@@ -220,6 +220,14 @@ describe("the finder window", () => {
     expect(track.stop).toHaveBeenCalled();
   });
 
+  /** Aim at the moon: the view eases toward the new aim over a few frames. */
+  async function aimAtMoon(moon: { azimuth: number; altitude: number }) {
+    for (let i = 0; i < 6; i++) {
+      orient(aimedAt(moon.azimuth, moon.altitude));
+      await settle();
+    }
+  }
+
   it("aimed elsewhere, an arrow on the edge; aimed at the moon, the moon itself", async () => {
     mount();
     openMoonFinder("sidour");
@@ -232,11 +240,7 @@ describe("the finder window", () => {
     expect(document.querySelector('[data-testid="moon-marker"]')).toBeNull();
     expect(document.body.textContent).toContain("Suivez la flèche");
 
-    // The view eases toward the new aim over a few frames.
-    for (let i = 0; i < 6; i++) {
-      orient(aimedAt(moon.azimuth, moon.altitude));
-      await settle();
-    }
+    await aimAtMoon(moon);
     expect(document.querySelector('[data-testid="moon-marker"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="moon-arrow"]')).toBeNull();
     expect(document.body.textContent).toContain("La lune est là");
@@ -247,10 +251,7 @@ describe("the finder window", () => {
     openMoonFinder("title");
     await settle();
     const moon = moonSky(new Date(), DEFAULT_PLACE.latitude, DEFAULT_PLACE.longitude);
-    for (let i = 0; i < 6; i++) {
-      orient(aimedAt(moon.azimuth, moon.altitude));
-      await settle();
-    }
+    await aimAtMoon(moon);
     const marker = () => document.querySelector('[data-testid="moon-marker"]')!;
     const button = () =>
       document.querySelector<HTMLButtonElement>('[data-testid="moon-see-through"]')!;
@@ -267,10 +268,7 @@ describe("the finder window", () => {
     await settle();
     openMoonFinder("title");
     await settle();
-    for (let i = 0; i < 6; i++) {
-      orient(aimedAt(moon.azimuth, moon.altitude));
-      await settle();
-    }
+    await aimAtMoon(moon);
     expect(marker().classList.contains("moon-marker-see-through")).toBe(true);
     button().click();
     await settle();
