@@ -15,6 +15,7 @@ import android.util.SizeF;
 import android.widget.RemoteViews;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -154,9 +155,7 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
             if (sizes != null && !sizes.isEmpty()) {
                 Map<SizeF, RemoteViews> views = new HashMap<>();
                 long tickAt = 0;
-                for (SizeF size : sizes) {
-                    // RemoteViews takes at most 16 sizes; a launcher lists 2 to 4.
-                    if (views.size() == 16) break;
+                for (SizeF size : withShorterSizes(sizes)) {
                     Rendered rendered = render(context,
                         new Size(Math.round(size.getWidth()), Math.round(size.getHeight())));
                     views.put(size, rendered.views);
@@ -166,6 +165,37 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
             }
         }
         return render(context, sizeOf(options));
+    }
+
+    /**
+     * Shares of the announced height the renderings also cover, besides the
+     * height itself.
+     */
+    private static final float[] SHORTER = {0.9f, 0.8f, 0.7f};
+
+    /**
+     * The sizes to render: the ones the launcher announced, then the same
+     * widths at shorter heights (`SHORTER`), as long as RemoteViews takes
+     * them (16 at most; a launcher lists 2 to 4).
+     *
+     * The launcher picks, among the renderings, the largest that fits the
+     * frame it really draws, measured by itself. Several launchers announce
+     * a frame taller than that one: with the announced sizes alone, the only
+     * rendering left would hold more lines than the frame, and the last ones
+     * would be cut. The shorter renderings give it one that fits.
+     */
+    static List<SizeF> withShorterSizes(List<SizeF> announced) {
+        List<SizeF> sizes = new ArrayList<>();
+        for (SizeF size : announced) {
+            if (sizes.size() < 16 && !sizes.contains(size)) sizes.add(size);
+        }
+        for (float share : SHORTER) {
+            for (SizeF size : announced) {
+                SizeF shorter = new SizeF(size.getWidth(), Math.round(size.getHeight() * share));
+                if (sizes.size() < 16 && !sizes.contains(shorter)) sizes.add(shorter);
+            }
+        }
+        return sizes;
     }
 
     @SuppressWarnings("deprecation")
