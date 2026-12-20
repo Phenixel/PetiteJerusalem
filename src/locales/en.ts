@@ -1980,7 +1980,7 @@ const en: LocaleMessages = {
         tomorrow: "tomorrow at {time}",
         on: "on {day} at {time}",
       },
-      hint: "Behind a building or clouds, it is under the drawing: step aside to see it.",
+      hint: "Can't see it? A building or clouds may hide it: step aside.",
       notice: {
         orientationDenied: "Orientation denied: the line above says where to look.",
         noCompass: "This device does not tell where it points: the line above says where to look.",
@@ -1989,6 +1989,7 @@ const en: LocaleMessages = {
         cameraUnavailable: "No back camera: the moon is placed on a drawn sky.",
       },
       enable: "Turn on orientation",
+      seeThrough: "See through the drawing",
     },
     hazara: {
       open: "Chazara",

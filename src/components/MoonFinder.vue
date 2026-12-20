@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import AppModal from "./AppModal.vue";
 import ArtMoon from "./art/ArtMoon.vue";
-import { closeMoonFinder, moonFinderOpen } from "../composables/useMoonFinder";
+import { closeMoonFinder, moonFinderOpen, moonSeeThrough } from "../composables/useMoonFinder";
 import { useDeviceAttitude } from "../composables/useDeviceAttitude";
 import { useCameraStream } from "../composables/useCameraStream";
 import { screenAngle } from "../composables/useCompassHeading";
@@ -41,7 +41,8 @@ import { analyticsService } from "../services/analyticsService";
  *   inside a ring in the brand color. It is drawn larger than the real one
  *   (half a degree, a few pixels): it must be seen at once. Behind a
  *   building or a cloud, the drawing still shows where the moon is, and the
- *   reader knows to step aside.
+ *   reader knows to step aside. A button under the picture makes the
+ *   drawing see-through, to look at the real moon inside the ring.
  *
  * Under the picture, one line says what to do, the next where the moon is
  * (side, height), then the place of the computation, which can be changed:
@@ -370,7 +371,7 @@ function enableOrientation(): void {
       <div
         v-if="marker"
         class="moon-marker"
-        :class="{ 'moon-marker-found': centered }"
+        :class="{ 'moon-marker-found': centered, 'moon-marker-see-through': moonSeeThrough }"
         :style="{ transform: `translate(${marker.x}px, ${marker.y}px)` }"
         data-testid="moon-marker"
       >
@@ -408,6 +409,18 @@ function enableOrientation(): void {
       <p class="moon-status">{{ status }}</p>
       <p class="moon-facts">{{ facts }}</p>
       <p v-if="marker && !belowHorizon" class="moon-hint">{{ t("textReading.moon.hint") }}</p>
+      <!-- The drawing made see-through, to see the real moon behind it. -->
+      <button
+        v-if="marker"
+        type="button"
+        class="moon-see-through"
+        :aria-pressed="moonSeeThrough"
+        data-testid="moon-see-through"
+        @click="moonSeeThrough = !moonSeeThrough"
+      >
+        <AppIcon name="eye" :size="15" />
+        {{ t("textReading.moon.seeThrough") }}
+      </button>
       <p v-if="notice" class="moon-hint">{{ notice }}</p>
       <button
         v-if="attitudeStatus === 'locked'"
@@ -552,6 +565,16 @@ function enableOrientation(): void {
   transition: transform 0.25s ease;
 }
 
+/* See-through: a ghost of the phase, the real moon visible inside the ring. */
+.moon-marker .moon-art {
+  transition: opacity 0.2s ease;
+}
+
+.moon-marker-see-through .moon-art {
+  opacity: 0.2;
+  filter: none;
+}
+
 .moon-marker-found .moon-ring {
   transform: scale(1.12);
   border-width: 4px;
@@ -625,6 +648,25 @@ function enableOrientation(): void {
   gap: 0.4rem;
 }
 
+.moon-see-through {
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.moon-see-through[aria-pressed="true"] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
 .moon-place {
   margin-top: 0.4rem;
   display: flex;
@@ -650,7 +692,8 @@ function enableOrientation(): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .moon-ring {
+  .moon-ring,
+  .moon-marker .moon-art {
     transition: none;
   }
 }

@@ -2051,7 +2051,7 @@ const fr = {
         tomorrow: "demain à {time}",
         on: "le {day} à {time}",
       },
-      hint: "Derrière un immeuble ou des nuages, elle est sous le dessin : décalez-vous pour la voir.",
+      hint: "Vous ne la voyez pas ? Un immeuble ou des nuages la cachent peut-être : décalez-vous.",
       notice: {
         orientationDenied: "Orientation refusée : la ligne ci-dessus dit où regarder.",
         noCompass: "Cet appareil ne dit pas où il pointe : la ligne ci-dessus dit où regarder.",
@@ -2060,6 +2060,7 @@ const fr = {
         cameraUnavailable: "Pas de caméra arrière : la lune est placée sur un ciel dessiné.",
       },
       enable: "Activer l'orientation",
+      seeThrough: "Voir à travers le dessin",
     },
     hazara: {
       open: "'Hazara",
