@@ -131,7 +131,64 @@ const CREDITS = {
     by: "Rivon Krygier",
     year: "2023",
   },
+  // Halakha: the Kitzur in full, then the published translations of parts
+  // of the Shulchan Arukh (rabbinical theses, Denburg's code, Feinberg's
+  // laws of charity), then what volunteers translated (docs/traductions.md,
+  // "Halakha").
+  "Kitzur Shulchan Aruch, trans. Rabbi Avrohom Davis, Metsudah Pub., 1996": {
+    name: "Metsudah Kitzur Shulchan Aruch",
+    by: "Avrohom Davis",
+    year: "1996",
+    publisher: "Metsudah Publications",
+  },
+  "Hilkhot Yom ha-Kippurim, trans. by Jan M. Brahms. HUC, 1976": {
+    name: "Hilkhot Yom ha-Kippurim",
+    by: "Jan M. Brahms",
+    year: "1976",
+    publisher: "Hebrew Union College",
+  },
+  "Hilchot Kidushin, trans. by Steven H. Garten. HUC, 1975": {
+    name: "Hilchot Kidushin",
+    by: "Steven H. Garten",
+    year: "1975",
+    publisher: "Hebrew Union College",
+  },
+  "Hupah veKiddushin, trans. by Norman T. Roman. HUC, 1975": {
+    name: "Hupah veKiddushin",
+    by: "Norman T. Roman",
+    year: "1975",
+    publisher: "Hebrew Union College",
+  },
+  "Code of Hebrew Law by Chaim N. Denburg, Montreal, 1955": {
+    name: "Code of Hebrew Law",
+    by: "Chaim N. Denburg",
+    year: "1955",
+  },
+  "Section on Charity, trans. Louis Feinberg. N.Y. School of Philanthropy, 1915": {
+    name: "Section on Charity",
+    by: "Louis Feinberg",
+    year: "1915",
+    publisher: "New York School of Philanthropy",
+  },
+  // The translation carries the call numbers of its notes, « (1) [1] »,
+  // whose notes Sefaria does not have.
+  "Laws of Salting Meat -- Rabbi Ari Enkin": {
+    name: "Laws of Salting Meat",
+    by: "Ari Enkin",
+    strip: /\s*[([]\d+[)\]]/g,
+  },
+  // CC-BY-SA for Orach Chayim and Even HaEzer, "unknown" for the others.
+  "Wikisource Shulchan Aruch": { name: "Wikisource", by: "Wikisource", licenseByBook: true },
+  "Wikisource English Shulchan Aruch": { name: "Wikisource", by: "Wikisource" },
+  "Wikisource Shulchan Aruch - English": { name: "Wikisource", by: "Wikisource" },
+  "Sefaria Community Translation": {
+    name: "Sefaria Community Translation",
+    by: "Sefaria Community",
+  },
 };
+
+/** How a translator's name reads in the credit of the French made from it by AI. */
+const FRENCH_NAMES = { "Sefaria Community": "Communauté Sefaria" };
 
 /**
  * Les versions retenues, par langue et par corpus, dans l'ordre où elles se
@@ -155,6 +212,22 @@ const VERSIONS = {
       "Duties of the Heart, trans. Rabbi Yosef Sebag",
       "Duties of the Heart, trans. by Rabbi Moses Hyamson, New York, 1925",
     ],
+    // The Sefaria Community Translation, anonymous and unreviewed, comes
+    // last: for the Shulchan Arukh it is the only one that covers much
+    // (owner's decision, December 2026; docs/traductions.md).
+    halakha: [
+      "Kitzur Shulchan Aruch, trans. Rabbi Avrohom Davis, Metsudah Pub., 1996",
+      "Hilkhot Yom ha-Kippurim, trans. by Jan M. Brahms. HUC, 1976",
+      "Hilchot Kidushin, trans. by Steven H. Garten. HUC, 1975",
+      "Hupah veKiddushin, trans. by Norman T. Roman. HUC, 1975",
+      "Code of Hebrew Law by Chaim N. Denburg, Montreal, 1955",
+      "Section on Charity, trans. Louis Feinberg. N.Y. School of Philanthropy, 1915",
+      "Laws of Salting Meat -- Rabbi Ari Enkin",
+      "Wikisource Shulchan Aruch",
+      "Wikisource English Shulchan Aruch",
+      "Wikisource Shulchan Aruch - English",
+      "Sefaria Community Translation",
+    ],
   },
   fr: {
     tanakh: ["Bible du Rabbinat 1899 [fr]"],
@@ -167,6 +240,10 @@ const VERSIONS = {
     // Pas de traduction française humaine : seul le dépôt IA les remplit.
     rashi: [],
     moussar: [],
+    // Jean de Pavly's « Rituel du judaïsme » (1898, Yoreh De'ah 1 to 220)
+    // is in the public domain but was set aside (owner's decision,
+    // December 2026): the French comes from the English, by AI.
+    halakha: [],
   },
 };
 
@@ -195,6 +272,19 @@ const isBavli = (b) =>
   /^Seder /.test(b.categories[2] ?? "");
 const RASHI = new Set(
   ["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy"].map((b) => `Rashi on ${b}`),
+);
+const HALAKHA_BOOKS = new Set([
+  "Kitzur Shulchan Arukh",
+  "Shulchan Arukh, Orach Chayim",
+  "Shulchan Arukh, Yoreh De'ah",
+  "Shulchan Arukh, Even HaEzer",
+  "Shulchan Arukh, Choshen Mishpat",
+]);
+/** The Sefaria link of each halakha entry of the catalog: it names its book. */
+const HALAKHA_LINKS = new Map(
+  JSON.parse(readFileSync(join(ROOT, "src", "datas", "textStudies.json"), "utf8"))
+    .textStudies.filter((t) => t.type === "Halakha")
+    .map((t) => [String(t.id), t.link]),
 );
 
 /** Les fichiers d'un dossier de public/texts, en chemin relatif à public/texts. */
@@ -244,6 +334,24 @@ const CORPORA = {
     files: () => filesIn("moussar").filter((f) => Number(f.match(/(\d+)\.json$/)?.[1]) <= 410),
     titles: (b) => b.title === "Duties of the Heart",
     root: (data) => data.sections.map((s) => s.he),
+  },
+  halakha: {
+    files: () => filesIn("halakha"),
+    titles: (b) => HALAKHA_BOOKS.has(b.title),
+    root: (data) => data.sections.map((s) => s.he),
+    // Our files keep Sefaria's simanim and seifim as they are (siman `n`,
+    // seif k on line k), but the first seif of a siman of the Shulchan
+    // Arukh loses its heading: found by its letters, it would no longer
+    // match. Each line is therefore placed by its siman and seif.
+    place: (rel, data) => {
+      const id = rel.match(/(\d+)\.json$/)[1];
+      const link = decodeURIComponent(HALAKHA_LINKS.get(id) ?? "");
+      const book = link.match(/sefaria\.org\/(.+)\.\d+$/)?.[1].replace(/_/g, " ");
+      if (!book) throw new Error(`${rel} : pas d'entrée de halakha au catalogue`);
+      return data.sections.flatMap((s) =>
+        s.he.map((_, k) => ({ title: book, path: `${s.n - 1}/${k}` })),
+      );
+    },
   },
 };
 
@@ -472,14 +580,35 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
   const titles = new Set(hebrew.map((b) => b.title));
 
   // Nos fichiers, et pour chacun le segment de Sefaria de chaque ligne.
+  // A corpus that keeps Sefaria's positions says where each line is; the
+  // default node of a complex text (Even HaEzer) adds a leading "/".
+  const byPlace = new Map(sequence.seq.map((seg, i) => [`${seg.title}|${seg.path}`, i]));
   const ours = corpus.files().map((rel) => {
     const data = JSON.parse(readFileSync(join(TEXTS, rel), "utf8"));
     const root = corpus.root(data);
     const lines = leaves(root);
-    const segs = alignKeys(
-      lines.map((l) => letters(l.text)),
-      sequence,
-    );
+    const segs = corpus.place
+      ? corpus
+          .place(rel, data)
+          .map(
+            ({ title, path }) =>
+              byPlace.get(`${title}|${path}`) ?? byPlace.get(`${title}|/${path}`) ?? -1,
+          )
+      : alignKeys(
+          lines.map((l) => letters(l.text)),
+          sequence,
+        );
+    if (segs.length !== lines.length) {
+      throw new Error(`${rel} : ${segs.length} places, ${lines.length} lignes`);
+    }
+    // A line placed by position must still be found in its segment: a
+    // Hebrew file built from an older Sefaria would otherwise take the
+    // translation of a neighbouring seif.
+    if (corpus.place) {
+      segs.forEach((p, i) => {
+        if (p >= 0 && !sequence.seq[p].key.includes(letters(lines[i].text))) segs[i] = -1;
+      });
+    }
     return { rel, root, lines, segs };
   });
 
@@ -497,12 +626,24 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
         data: await fetchJson(b.json_url),
       }));
       const byTitle = new Map();
+      const { strip, licenseByBook } = CREDITS[versionTitle] ?? {};
       let license = CREDITS[versionTitle]?.license ?? null;
       for (const { title, data } of files) {
+        // One title can name versions of several books under different
+        // licenses (« Wikisource Shulchan Aruch »): with `licenseByBook`, a
+        // book whose own file has no license from the list is left out,
+        // the others stay.
+        if (licenseByBook && !(data.license in LICENSES)) {
+          console.warn(
+            `  ⚠ ${versionTitle}, ${title} : licence « ${data.license} », livre écarté`,
+          );
+          continue;
+        }
         license ??= data.license;
         const byPath = new Map();
         for (const { path, text } of leaves(data.text)) {
-          const clean = cleanTranslation(text);
+          let clean = cleanTranslation(text);
+          if (strip) clean = clean.replace(strip, "").replace(/\s+/g, " ").trim();
           if (clean) byPath.set(path.join("/"), clean);
         }
         byTitle.set(title, byPath);
@@ -588,7 +729,7 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
           sources.push({
             ...source,
             name: `${source.name} (traduction française par IA)`,
-            by: `${source.by ?? source.name} (traduit de l'anglais par IA)`,
+            by: `${FRENCH_NAMES[source.by] ?? source.by ?? source.name} (traduit de l'anglais par IA)`,
             // Ce que le lecteur lit pour avertir que la traduction vient
             // d'une IA et peut contenir des erreurs.
             ai: true,
