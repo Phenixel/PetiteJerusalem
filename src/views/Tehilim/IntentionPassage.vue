@@ -6,22 +6,16 @@
  * of a tefila text (the Kaddish, the hachkava).
  *
  * The text is read from the library, as the reader serves it: the same file,
- * downloaded with its book in the app. Only the part the step names is shown.
+ * downloaded with its book in the app, loaded as the psalms around it are
+ * (useEntryText). Only the part the step names is shown.
  */
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { IntentionStep } from "../../content/seoPages";
 import { entryByCorpusSlug, latinName } from "../../content/etudeTexts";
-import {
-  loadText,
-  MissingTextFileError,
-  type TextBlock,
-  type TextContent,
-} from "../../services/textService";
+import type { TextBlock } from "../../services/textService";
 import { stanzasFor } from "../../services/psalm119Letters";
-import { isEntryAvailableOffline } from "../../services/offlineLibraryService";
-import { ensureManifestLoaded } from "../../services/offlineTextStore";
-import { useOnline } from "../../composables/useOnline";
+import { useEntryText } from "../../composables/useEntryText";
 import { useReadingSize } from "../../composables/useReadingSize";
 import { analyticsService } from "../../services/analyticsService";
 import LiturgyText from "../TextReading/LiturgyText.vue";
@@ -37,7 +31,6 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const online = useOnline();
 // The A− / A+ setting of the reader: these passages read at the size of the
 // psalms around them.
 const readingSize = useReadingSize();
@@ -48,40 +41,8 @@ const entry = computed(() => {
   return entryByCorpusSlug(corpus, slug);
 });
 
-const loading = ref(true);
-const failed = ref(false);
-const notDownloaded = ref(false);
-// shallowRef: a whole parsed text, always replaced as a whole.
-const content = shallowRef<TextContent | null>(null);
-
-async function load() {
-  const target = entry.value;
-  loading.value = true;
-  failed.value = false;
-  notDownloaded.value = false;
-  try {
-    if (!target) throw new MissingTextFileError();
-    // Offline, a text that is not on the device will not come from the
-    // network: say so rather than wait for the failure.
-    await ensureManifestLoaded();
-    if (!online.value && !isEntryAvailableOffline(target)) {
-      notDownloaded.value = true;
-      return;
-    }
-    content.value = await loadText(target);
-  } catch {
-    if (!online.value) notDownloaded.value = true;
-    else failed.value = true;
-  } finally {
-    loading.value = false;
-  }
-}
-
+const { loading, error, missing, notDownloaded, content, load } = useEntryText(() => entry.value);
 onMounted(load);
-// Back online: a text left on its "not downloaded" message loads at last.
-watch(online, (isOnline) => {
-  if (isOnline && (notDownloaded.value || failed.value)) void load();
-});
 
 // --- Mishnayot: the lines of a chapter, each with its place ---
 const mishnayot = computed(() => {
@@ -166,7 +127,7 @@ const noOccasions = new Set<string>();
       {{ t("dailyReading.offline.notDownloaded") }}
     </p>
 
-    <p v-else-if="failed || !content" class="py-2 text-sm text-text-secondary">
+    <p v-else-if="missing || error || !content" class="py-2 text-sm text-text-secondary">
       {{ t("dailyReading.loadError") }}
       <button type="button" class="ms-2 text-primary hover:underline" @click="load">
         {{ t("textReading.retry") }}

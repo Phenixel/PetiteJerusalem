@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, onMounted, onUnmounted, useId, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { TextStudyJsonEntry } from "../../models/models";
 import {
   loadParashaRashi,
-  loadText,
   loadTranslation,
-  MissingTextFileError,
   placeLabel,
   translationLangs,
   translationLangsOfPath,
@@ -15,7 +13,6 @@ import {
 import type {
   RashiComment,
   TextBlock,
-  TextContent,
   TextSection,
   TextTranslation,
   TranslationSource,
@@ -27,9 +24,7 @@ import {
 } from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
 import TranslationAiNotice from "../../components/TranslationAiNotice.vue";
-import { isEntryAvailableOffline } from "../../services/offlineLibraryService";
-import { ensureManifestLoaded } from "../../services/offlineTextStore";
-import { useOnline } from "../../composables/useOnline";
+import { useEntryText } from "../../composables/useEntryText";
 import { anchorToElement } from "../../composables/scrollAnchor";
 import { useReadingSize } from "../../composables/useReadingSize";
 import { useVerseBookmarks } from "../../composables/useVerseBookmarks";
@@ -104,16 +99,15 @@ const { t, locale } = useI18n();
 const { sectionLabel, headingLabel } = useTextLabels();
 // Taille de lecture partagée avec le lecteur de la bibliothèque (A− / A+).
 const readingSize = useReadingSize();
-const online = useOnline();
-
-const loading = ref(true);
-const error = ref(false);
-const missing = ref(false);
-// Hors connexion et texte absent de l'appareil : ce n'est pas une erreur, mais
-// un texte qui n'a pas été téléchargé, on le dit tel quel.
-const notDownloaded = ref(false);
-// shallowRef: a whole parsed text, always replaced as a whole (see TextReadingPage).
-const content = shallowRef<TextContent | null>(null);
+const { loading, error, missing, notDownloaded, content, load } = useEntryText(
+  () => props.entry,
+  // The parent needs the real indexes to know when everything is read.
+  (loaded) =>
+    emit(
+      "sections-loaded",
+      loaded.sections.map((s) => s.index),
+    ),
+);
 
 // Reference texts (more than one section) get verse numbers, and so do texts
 // cut into titled blocks (the aliyot of a parasha). Tehilim never do, as in
@@ -441,41 +435,6 @@ function onToggleSection(section: TextSection) {
     anchorToElement(sectionEls.get(section.index) ?? null);
   }
 }
-
-async function load() {
-  loading.value = true;
-  error.value = false;
-  missing.value = false;
-  notDownloaded.value = false;
-  content.value = null;
-  try {
-    // Hors ligne, un texte qui n'est pas sur l'appareil ne viendra pas du
-    // réseau : on l'annonce au lieu d'attendre l'échec.
-    await ensureManifestLoaded();
-    if (!online.value && !isEntryAvailableOffline(props.entry)) {
-      notDownloaded.value = true;
-      return;
-    }
-    content.value = await loadText(props.entry);
-    // Le parent a besoin des index réels pour savoir quand tout est lu.
-    emit(
-      "sections-loaded",
-      content.value.sections.map((s) => s.index),
-    );
-  } catch (e) {
-    if (!online.value) notDownloaded.value = true;
-    else if (e instanceof MissingTextFileError) missing.value = true;
-    else error.value = true;
-  } finally {
-    loading.value = false;
-  }
-}
-
-// Connexion revenue : un texte resté sur son message « pas téléchargé » (ou en
-// erreur réseau) se charge enfin, sans que l'utilisateur ait à quitter la page.
-watch(online, (isOnline) => {
-  if (isOnline && (notDownloaded.value || error.value)) void load();
-});
 
 /*
  * Chargement à la visibilité, pas au montage : chaque entrée charge le fichier

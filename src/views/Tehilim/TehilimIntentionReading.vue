@@ -93,7 +93,7 @@ function goTo(id: string) {
       </h1>
       <p class="mt-3 text-text-secondary leading-relaxed" v-html="intro"></p>
 
-      <p v-if="!isNativeApp" class="mt-5">
+      <p v-if="!isNativeApp" class="mt-3">
         <a class="seo-cta-button" href="/share-reading/new-session">
           {{ t("tehilimIntentions.shareCta") }}
         </a>
@@ -189,16 +189,6 @@ function goTo(id: string) {
 }
 .intention-chip:hover {
   color: var(--color-primary);
-}
-
-/* The share button of the website, as the prerendered page draws it (.seo-cta). */
-.seo-cta-button {
-  display: inline-block;
-  padding: 0.75rem 1.5rem;
-  border-radius: var(--radius-btn);
-  background: var(--color-brand);
-  color: var(--color-on-brand);
-  font-weight: 700;
 }
 
 /* The prerendered article's styles, without its own page margins: it sits

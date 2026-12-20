@@ -1872,15 +1872,6 @@ type Intention = {
   h1: string;
   /** Intro paragraph(s), inline HTML. */
   lead: string;
-  /** Recommended psalm numbers, in reading order. */
-  psalms: number[];
-  /** Optional extra note shown under the psalm list (inline HTML). */
-  psalmsNote?: string;
-  /**
-   * What is read, step by step, when it is more than the psalms above (the
-   * psalms and their note then make the first step, see `intentionSteps`).
-   */
-  steps?: IntentionStep[];
   /**
    * In the app, where the SEO lead is not shown: one sentence saying what the
    * page holds. Without it, the page names its psalms.
@@ -1892,7 +1883,21 @@ type Intention = {
   /** Slugs of related intentions for internal linking (unknown slugs are ignored). */
   related: string[];
   faq: { q: string; a: string }[];
-};
+} & (
+  | {
+      /** Recommended psalm numbers, in reading order: the whole reading. */
+      psalms: number[];
+      /** Optional extra note shown under the psalm list (inline HTML). */
+      psalmsNote?: string;
+      steps?: never;
+    }
+  | {
+      /** What is read, step by step, when it is more than psalms alone. */
+      steps: IntentionStep[];
+      psalms?: never;
+      psalmsNote?: never;
+    }
+);
 
 const INTENTIONS: Intention[] = [
   {
@@ -1902,9 +1907,6 @@ const INTENTIONS: Intention[] = [
       "Quels Tehilim lire pour la refoua chelema (guérison d'un malade) : psaumes 20, 121, 6, 30 et 38, à lire seul ou à plusieurs pour aller plus vite.",
     h1: "Tehilim pour la guérison d'un malade (refoua chelema)",
     lead: "La <strong>refoua chelema</strong> est la prière pour la guérison complète d'un malade. On a coutume de lire certains Tehilim (Psaumes) en pensant à la personne souffrante. Lus à plusieurs, en se répartissant les chapitres, ils se terminent bien plus vite.",
-    psalms: [20, 121, 6, 30, 38],
-    psalmsNote:
-      "L'usage est de prier pour la personne avec son prénom hébraïque suivi de celui de sa mère (par ex. «&nbsp;Untel ben Unetelle&nbsp;»). Beaucoup ajoutent le psaume 119 selon les lettres du prénom du malade.",
     steps: [
       {
         kind: "psalms",
@@ -2032,9 +2034,6 @@ const INTENTIONS: Intention[] = [
       "Ce qu'on lit pour un défunt : les Tehilim 33, 16, 17, 72, 91, 104 et 130, le psaume 119 selon le prénom, la Michna (Mikvaot 7), le Kaddich et la Hachkava.",
     h1: "Tehilim et prières à la mémoire d'un défunt (ilouï nechama)",
     lead: "L'<strong>ilouï nechama</strong> est l'élévation de l'âme d'un défunt. Sur la tombe, à la hiloula (l'anniversaire du décès) ou pendant le deuil, on lit des Tehilim (Psaumes), on étudie la Michna à sa mémoire, puis on dit le Kaddich et la Hachkava. Tout est ici, dans l'ordre, les textes les uns sous les autres.",
-    psalms: [33, 16, 17, 72, 91, 104, 130],
-    psalmsNote:
-      "On lit aussi le psaume 119 (le plus long) en choisissant les sections (huit versets par lettre) qui forment les lettres du prénom du défunt, puis celles du mot נשמה (Nechama).",
     appIntro:
       "Ce qu'on lit à la mémoire d'un défunt, dans l'ordre&nbsp;: les Tehilim, le psaume 119 selon son prénom, la Michna, le Kaddich et la Hachkava.",
     steps: [
@@ -2198,11 +2197,10 @@ const intentionBySlug = new Map(INTENTIONS.map((i) => [i.slug, i]));
 export type TehilimIntention = Intention;
 export const tehilimIntentionBySlug: ReadonlyMap<string, TehilimIntention> = intentionBySlug;
 
-/** The steps of an intention: its own, or its psalms (with their note) alone. */
+/** The steps of an intention: its own, or its psalms (with their note) as the one step. */
 export function intentionSteps(it: Intention): IntentionStep[] {
-  return (
-    it.steps ?? [{ kind: "psalms", title: "Les Tehilim", psalms: it.psalms, note: it.psalmsNote }]
-  );
+  if (it.steps) return it.steps;
+  return [{ kind: "psalms", title: "Les Tehilim", psalms: it.psalms, note: it.psalmsNote }];
 }
 
 /** « 20, 121, 6, 30 et 38 »: numbers listed the French way. */
