@@ -943,7 +943,7 @@ const fr = {
       minchaKetana: "Moment privilégié pour Min'ha",
       plagHaMincha: "Limite pour anticiper Arvit",
       sunset: "Coucher du soleil : fin du jour",
-      tzeit: "Nuit : Arvit et sortie de Chabbat",
+      tzeit: "Nuit : Arvit. Certains attendent une dizaine de minutes de plus",
       chatzotNight: "Milieu de la nuit qui vient",
     },
     /* L'avis suivi pour le calcul des horaires (voir services/zmanimOpinions) :

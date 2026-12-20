@@ -508,6 +508,13 @@ Decision, in `src/services/zmanimOpinions.ts`:
 - end of Chabbat and festivals (`restEnd`, Kippour included) and the second
   evening of a Yom Tov (`yomTovLighting`): 8.5°, unchanged.
 
+Under the nightfall of the list, its hint says so: « Nuit : Arvit. Certains
+attendent une dizaine de minutes de plus » (`zmanim.hints.tzeit`, three
+locales), the owner's choice once the sources were set side by side:
+Choulhan Aroukh, Ora'h 'Haïm 235:1 has the evening Chéma wait for three
+small stars, the calendars he uses print the three medium ones. The hint
+no longer says "sortie de Chabbat": in both opinions it comes later.
+
 Paris, 21 March 2027: nightfall 19:42:38, end of Chabbat 19:51:23. Held by
 `zmanimOpinions.test.ts` ("keeps the margin of Chabbat out of ordinary
 nightfall") and `zmanimFasts.test.ts` ("leaves the end of Kippour where it

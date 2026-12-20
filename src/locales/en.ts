@@ -906,7 +906,7 @@ const en: LocaleMessages = {
       minchaKetana: "Preferred time for Mincha",
       plagHaMincha: "Cutoff for an early Arvit",
       sunset: "Sunset: the day ends",
-      tzeit: "Nightfall: Arvit and the end of Shabbat",
+      tzeit: "Nightfall: Arvit. Some wait about ten minutes more",
       chatzotNight: "Middle of the coming night",
     },
     /* Zmanim reminders (native app): set by tapping a time in the list,
