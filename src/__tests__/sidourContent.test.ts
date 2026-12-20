@@ -820,7 +820,12 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
   });
 
   it("lit un passage par jour à 'Hanouka, dans l'ordre des nessiim", () => {
-    const jours = blocks.filter((b) => /^hanouka-\d/.test(b.when ?? ""));
+    // Un bloc par jour ; à partir du deuxième, deux options du même choix
+    // (voir « laisse choisir ce que lit Israël », plus bas) : on garde la
+    // première de chaque jour.
+    const jours = blocks.filter(
+      (b) => /^hanouka-\d/.test(b.when ?? "") && (b.choice?.id ?? "relit") === "relit",
+    );
     expect(jours.map((b) => b.when)).toEqual(
       Array.from({ length: 8 }, (_, i) => `hanouka-${i + 1}`),
     );
@@ -909,30 +914,68 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
   });
 
   // The owner's report of December 2026: on Hanukkah, from the second day,
-  // the day's nasi came as one paragraph with no aliyah marked. The source
-  // siddur's instruction (segment 7 of its Hanukkah Shacharit): the Cohen up
-  // to "mele'a ketoret", the Levi to the end of the nasi, and Yisrael reads
-  // it again from the beginning; on the eighth day, on to the menorah.
+  // the day's nasi came as one paragraph with no aliyah marked. Shulchan
+  // Aruch, Orach Chayim 684, 1 (and the source siddur's instruction, segment
+  // 7 of its Hanukkah Shacharit): the Cohen up to "par e'had", the Levi to
+  // the end of the nasi.
+  const optionsHanouka = blocks.filter((b) => /^hanouka-[2-8]$/.test(b.when ?? ""));
+
   it("marque les trois montées de chaque jour de 'Hanouka", () => {
-    const jours = blocks.filter((b) => /^hanouka-[2-8]$/.test(b.when ?? ""));
-    expect(jours).toHaveLength(7);
-    for (const jour of jours) {
-      expect(jour.label).toBe("");
-      const rubrics = jour.paragraphs!.map((p) => p.rubric?.fr ?? "");
+    expect(optionsHanouka).toHaveLength(14);
+    for (const option of optionsHanouka) {
+      expect(option.label).toBe("");
+      expect(option.labelText).toBeUndefined();
+      const rubrics = option.paragraphs!.map((p) => p.rubric?.fr ?? "");
       expect(rubrics[0]).toBe("Cohen\u00a0:");
       expect(rubrics[1]).toBe("Lévi\u00a0:");
-      expect(rubrics[2]).toMatch(/^Israël, qui relit depuis le début/);
-      const [cohen, levi, israel] = jour.lines.map(sansSignes);
+      expect(rubrics[2]).toMatch(/^Israël, qui /);
+      expect(rubrics).toHaveLength(3);
+      const [cohen, levi] = option.lines.map(sansSignes);
       expect(cohen).toMatch(/^ביום ה/);
       expect(cohen).toMatch(/מלאה קטרת\S*$/);
       expect(levi).toMatch(/^פר אחד/);
       expect(levi).toMatch(/זה קרבן \S+ בן\S+$/);
-      // Israël relit le passage du jour depuis son premier verset.
-      expect(israel.startsWith(cohen.slice(0, 20))).toBe(true);
     }
-    const huitieme = jours[6];
-    expect(sansSignes(huitieme.lines[2])).toMatch(/כן עשה אתהמנרה\S*$/);
-    expect(sansSignes(huitieme.lines[1])).not.toContain("ביום התשיעי");
+  });
+
+  // The owner's choice of December 20, 2026: the Shulchan Aruch has Yisrael
+  // read the day's nasi again; the Rema there brings the custom of reading
+  // him the next day's. Both are offered, one choice for all the days.
+  it("laisse choisir ce que lit Israël à 'Hanouka : relire le jour, ou lire le lendemain", () => {
+    for (let jour = 2; jour <= 8; jour++) {
+      const [relit, suivant] = optionsHanouka.filter((b) => b.when === `hanouka-${jour}`);
+      expect(relit.choice).toMatchObject({ key: "torah-hanouka", id: "relit" });
+      expect(suivant.choice).toMatchObject({ key: "torah-hanouka", id: "suivant" });
+      expect(relit.halakhot![0].fr).toContain("Ora'h 'Hayim 684, 1");
+      // Les deux options ne diffèrent que par Israël.
+      expect(suivant.lines.slice(0, 2)).toEqual(relit.lines.slice(0, 2));
+      const cohen = sansSignes(relit.lines[0]);
+      const israelRelit = sansSignes(relit.lines[2]);
+      const israelSuivant = sansSignes(suivant.lines[2]);
+      // « relit » : Israël reprend au premier verset du jour.
+      expect(israelRelit.startsWith(cohen.slice(0, 20))).toBe(true);
+      // « suivant » : il lit le nassi du lendemain, et au 8e jour il continue
+      // au neuvième ; jamais le début du jour.
+      expect(israelSuivant.startsWith(cohen.slice(0, 20))).toBe(false);
+      expect(israelSuivant).toMatch(/^ביום ה/);
+    }
+    // Le 2e jour, Israël lit (« suivant ») le nassi de Zevouloun, celui du 3e.
+    const suivant2 = optionsHanouka.find(
+      (b) => b.when === "hanouka-2" && b.choice?.id === "suivant",
+    )!;
+    expect(sansSignes(suivant2.lines[2])).toMatch(/^ביום השלישי.*אליאב בןחלן\S*$/);
+    // Le 7e jour, il lit le nassi de Menaché, sans aller plus loin.
+    const suivant7 = optionsHanouka.find(
+      (b) => b.when === "hanouka-7" && b.choice?.id === "suivant",
+    )!;
+    expect(sansSignes(suivant7.lines[2])).toMatch(/^ביום השמיני.*גמליאל בןפדהצור\S*$/);
+    // Le 8e jour, les deux options vont jusqu'à la ménora.
+    const huitieme = optionsHanouka.filter((b) => b.when === "hanouka-8");
+    for (const option of huitieme) {
+      expect(sansSignes(option.lines[2])).toMatch(/כן עשה אתהמנרה\S*$/);
+      expect(sansSignes(option.lines[1])).not.toContain("ביום התשיעי");
+    }
+    expect(sansSignes(huitieme[1].lines[2])).toMatch(/^ביום התשיעי/);
   });
 
   it("donne à chaque lecture de la Torah un seul titre, et ses montées en didascalies", () => {

@@ -1040,9 +1040,17 @@ report, December 2026). Every reading is cut into its aliyot, including
 the days of Hanukkah after the first (the source siddur's own instruction)
 and the morning of Tisha b'Av.
 
+Where communities read it differently, the reading is a choice, under the
+same selector as the haftara of a fast's Min'ha: from the second day of
+Hanukkah, Yisrael reads the day's nasi again (Shulchan Aruch, Orach Chayim
+684, 1) or the next day's (the custom the Rema brings there). The options
+carry no heading either, and the answer, kept on the device, holds for
+every day (owner's request, December 20, 2026).
+
 Held by `src/__tests__/sidourContent.test.ts` (« donne à chaque lecture de
 la Torah un seul titre », « marque les trois montées de chaque jour de
-'Hanouka », « ne fait pas des montées de la semaine des titres du menu »).
+'Hanouka », « laisse choisir ce que lit Israël à 'Hanouka », « ne fait pas
+des montées de la semaine des titres du menu »).
 
 ### A Hebrew title is not letter-spaced
 

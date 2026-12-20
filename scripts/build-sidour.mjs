@@ -196,29 +196,113 @@ const HANOUKA_JOURS = [
 ];
 
 /**
- * The three aliyot of a day of Hanukkah after the first (see HANOUKA_JOURS):
- * the Cohen up to "par e'had" (the verse after "mele'a ketoret"), the Levi
- * from there to the end of the nasi, then Yisrael, who reads the whole
- * passage again (on the eighth day, to the menorah).
+ * Who reads what for Yisrael, from the second day of Hanukkah: the Shulchan
+ * Aruch (Orach Chayim 684, 1) has him read the day's nasi again ("וישראל
+ * חוזר וקורא ביום השני"), which is the source siddur's instruction; the
+ * Rema there brings the custom of reading him the next day's ("וי"א
+ * שישראל קורא ביום שלאחריו... וכן נוהגין"). Both are offered, as a choice
+ * the reader makes once (owner's request, December 20, 2026).
  */
-function hanoukaMontees(seg, fin) {
-  return [
+// A function: R is defined further down the file.
+const noteHanoukaIsrael = () =>
+  R(
+    "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
+    "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
+    'מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים.',
+  );
+
+/**
+ * The reading of a day of Hanukkah after the first (see HANOUKA_JOURS), as
+ * the two options of one choice, `torah-hanouka`, whose stored answer holds
+ * from one day to the next. Both start the same: the Cohen up to "par
+ * e'had" (the verse after "mele'a ketoret"), the Levi from there to the end
+ * of the nasi. Then, under "relit", Yisrael reads the whole passage again
+ * (on the eighth day, on to the menorah); under "suivant", he reads the
+ * next day's nasi (on the eighth day, he goes on from the ninth to the
+ * menorah). On the eighth day the Shulchan Aruch only says that the whole
+ * passage is finished: its two options name no authority. Neither option
+ * carries a heading: the title of the reading is the block above them.
+ */
+function hanoukaOptions(i) {
+  const { jour, seg, fin } = HANOUKA_JOURS[i];
+  const debut = [
     { seg, until: "פר אחד", rubric: R("Cohen :", "Kohen:", "כהן:") },
     { seg, from: "פר אחד", ...(fin ? { until: fin } : {}), rubric: R("Lévi :", "Levi:", "לוי:") },
-    {
-      seg,
-      rubric: fin
+  ];
+  const lendemain = HANOUKA_JOURS[i + 1];
+  const relit = {
+    seg,
+    rubric: fin
+      ? R(
+          "Israël, qui relit depuis le début et continue jusqu'à la ménora (Bamidbar 8, 4) :",
+          "Yisrael, who reads again from the beginning and goes on to the menorah (Numbers 8:4):",
+          "ישראל, חוזר וקורא מתחילה עד המנורה (במדבר ח, ד):",
+        )
+      : R(
+          "Israël, qui relit depuis le début :",
+          "Yisrael, who reads it again from the beginning:",
+          "ישראל, חוזר וקורא מתחילה:",
+        ),
+  };
+  const suivant = fin
+    ? {
+        seg,
+        from: fin,
+        rubric: R(
+          "Israël, qui continue jusqu'à la ménora (Bamidbar 8, 4) :",
+          "Yisrael, who goes on to the menorah (Numbers 8:4):",
+          "ישראל, ממשיך עד המנורה (במדבר ח, ד):",
+        ),
+      }
+    : {
+        seg: lendemain.seg,
+        ...(lendemain.fin ? { until: lendemain.fin } : {}),
+        rubric: R(
+          "Israël, qui lit le passage du lendemain :",
+          "Yisrael, who reads the next day's passage:",
+          "ישראל, קורא את קרבן יום המחרת:",
+        ),
+      };
+  const option = (id, label, israel) => ({
+    src: "Hanouka.Shaharit",
+    when: `hanouka-${jour}`,
+    unless: "rosh-chodesh",
+    plain: true,
+    choice: { key: "torah-hanouka", id, label },
+    halakha: noteHanoukaIsrael(),
+    lines: [...debut, israel],
+  });
+  return [
+    option(
+      "relit",
+      fin
         ? R(
-            "Israël, qui relit depuis le début et continue jusqu'à la ménora (Bamidbar 8, 4) :",
-            "Yisrael, who reads again from the beginning and goes on to the menorah (Numbers 8:4):",
-            "ישראל, חוזר וקורא מתחילה עד המנורה (במדבר ח, ד):",
+            "Israël relit depuis le début du jour",
+            "Yisrael reads again from the beginning of the day",
+            "ישראל חוזר וקורא מתחילת היום",
           )
         : R(
-            "Israël, qui relit depuis le début :",
-            "Yisrael, who reads it again from the beginning:",
-            "ישראל, חוזר וקורא מתחילה:",
+            "Israël relit le passage du jour (Choul'han Aroukh)",
+            "Yisrael reads the day's passage again (Shulchan Aruch)",
+            "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)",
           ),
-    },
+      relit,
+    ),
+    option(
+      "suivant",
+      fin
+        ? R(
+            "Israël continue là où le Lévi s'arrête",
+            "Yisrael goes on where the Levi stops",
+            "ישראל ממשיך ממקום שסיים הלוי",
+          )
+        : R(
+            "Israël lit le passage du lendemain (Rema)",
+            "Yisrael reads the next day's passage (Rema)",
+            'ישראל קורא את קרבן יום המחרת (רמ"א)',
+          ),
+      suivant,
+    ),
   ];
 }
 
@@ -3269,18 +3353,11 @@ function chaharitRecipe() {
       },
       // Days 2 to 8: three aliyot in the day's nasi, as the source's own
       // instruction for the second day gives them, "and so on the other days
-      // of Hanukkah" (segment 7): the Cohen up to "mele'a ketoret", the Levi
-      // to the end of the nasi, and Yisrael reads the day's passage again
-      // from its first verse. On the eighth day (segment 20), Yisrael goes on
-      // to "ken 'asa et hamenora" (Bamidbar 8, 4). hanoukaMontees builds
-      // each day's lines.
-      ...HANOUKA_JOURS.map(({ jour, seg, fin }) => ({
-        src: "Hanouka.Shaharit",
-        when: `hanouka-${jour}`,
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: hanoukaMontees(seg, fin),
-      })),
+      // of Hanukkah" (segment 7), and as the Shulchan Aruch (684, 1) does:
+      // the Cohen up to "mele'a ketoret", the Levi to the end of the nasi.
+      // Yisrael then reads the day's passage again, or the next day's, at
+      // the reader's choice (see hanoukaOptions).
+      ...HANOUKA_JOURS.flatMap((_, i) => hanoukaOptions(i)),
       // Pourim : trois montées dans « Vayavo Amalek », après le demi-Kaddich
       // qui suit la 'Amida.
       {
