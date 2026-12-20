@@ -29,15 +29,21 @@ import { logger } from "firebase-functions/v2";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import ffmpegStatic from "ffmpeg-static";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createWriteStream, existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import {
   audioFormat,
   audioFromMessage,
   converse,
+  downloadMax,
   EMPTY_STATE,
+  fileDownloadPath,
+  HOSTED_API_BASE,
   parseFfmpegDuration,
   TEXTS,
   webhookSecret,
@@ -57,13 +63,29 @@ import {
 } from "./studio";
 
 const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
-/** The Bot API; TELEGRAM_API_BASE swaps it for a fake server in local trials. */
-const API_BASE = process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
 
 // ---- Telegram's Bot API -----------------------------------------------------
 
+let apiBaseCache: { value: string; readAt: number } | null = null;
+
+/**
+ * Where the Bot API answers: Telegram's hosted one, or our own server once
+ * `telegram:installer --serveur` has moved the bot there (`config/telegram`,
+ * read again after a minute, so a move needs no redeploy).
+ * TELEGRAM_API_BASE swaps it for a fake server in local trials.
+ */
+async function apiBase(): Promise<string> {
+  if (process.env.TELEGRAM_API_BASE) return process.env.TELEGRAM_API_BASE;
+  if (apiBaseCache && Date.now() - apiBaseCache.readAt < 60_000) return apiBaseCache.value;
+  const config = await getFirestore().collection("config").doc("telegram").get();
+  const saved = config.get("apiBase");
+  const value = typeof saved === "string" && saved ? saved : HOSTED_API_BASE;
+  apiBaseCache = { value, readAt: Date.now() };
+  return value;
+}
+
 async function bot<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
-  const response = await fetch(`${API_BASE}/bot${TELEGRAM_BOT_TOKEN.value()}/${method}`, {
+  const response = await fetch(`${await apiBase()}/bot${TELEGRAM_BOT_TOKEN.value()}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
@@ -271,11 +293,11 @@ async function handleUpdate(update: TelegramUpdate): Promise<void> {
   if (query) {
     input = { type: "button", data: query.data ?? "" };
   } else if (message) {
-    const reading = audioFromMessage(message);
+    const reading = audioFromMessage(message, downloadMax(await apiBase()));
     if (reading && "error" in reading) {
       const text =
         reading.error === "tooBig"
-          ? TEXTS.tooBig(reading.sizeMb)
+          ? TEXTS.tooBig(reading.sizeMb, reading.maxMb)
           : reading.error === "video"
             ? TEXTS.video
             : TEXTS.notAudio;
@@ -445,14 +467,21 @@ async function prepareAudio(
 ): Promise<{ path: string; ext: string; duration: number | null }> {
   const file = await bot<{ file_path?: string }>("getFile", { file_id: draft.audio.fileId });
   if (!file.file_path) throw new Error("Telegram returned no file path.");
+  const token = TELEGRAM_BOT_TOKEN.value();
   const response = await fetch(
-    `${API_BASE}/file/bot${TELEGRAM_BOT_TOKEN.value()}/${file.file_path}`,
-    { signal: AbortSignal.timeout(120_000) },
+    `${await apiBase()}/file/bot${token}/${fileDownloadPath(file.file_path, token)}`,
+    { signal: AbortSignal.timeout(300_000) },
   );
-  if (!response.ok) throw new Error(`Telegram refused the download (${response.status}).`);
+  if (!response.ok || !response.body) {
+    throw new Error(`Telegram refused the download (${response.status}).`);
+  }
   const format = audioFormat(draft.audio, file.file_path);
   const input = join(dir, `source.${format.source}`);
-  await writeFile(input, Buffer.from(await response.arrayBuffer()));
+  // Streamed to disk: a 200 MB lesson is never held whole in memory.
+  await pipeline(
+    Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>),
+    createWriteStream(input),
+  );
 
   let duration = draft.audio.duration;
   if (format.transcode) {
@@ -538,12 +567,11 @@ export const onTelegramSubmission = onDocumentCreated(
       const serieId = await serieFor(draft, author);
       const slug = await availableChiourSlug(name);
       const audioPath = `chiourim/${slug}/audio.${audio.ext}`;
-      await bucket()
-        .file(audioPath)
-        .save(await readFile(audio.path), {
-          resumable: false,
-          metadata: { contentType: CONTENT_TYPES[audio.ext] ?? "application/octet-stream" },
-        });
+      await bucket().upload(audio.path, {
+        destination: audioPath,
+        resumable: false,
+        metadata: { contentType: CONTENT_TYPES[audio.ext] ?? "application/octet-stream" },
+      });
       const { mediaUrl, fileSize } = await grantDownloadUrl(audioPath);
 
       // The same document as studioSubmitChiour (studio.ts), plus where it came from.

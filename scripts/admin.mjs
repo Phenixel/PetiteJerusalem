@@ -117,6 +117,7 @@ const OPTIONS = {
   compte: { type: "string" },
   // Telegram
   url: { type: "string" },
+  serveur: { type: "string" },
 };
 
 const { values: opts, positionals } = parseArgs({
@@ -1194,10 +1195,45 @@ commands["serie:creer"] = async ([auteurId, ...words]) => {
 
 // ---- Telegram bot (docs/telegram.md) -------------------------------------------
 
+/** Telegram's hosted Bot API, until the bot moves to our own server (`--serveur`). */
+const TELEGRAM_HOSTED_API = "https://api.telegram.org";
+
+/** What telegram:installer saved in `config/telegram`; {} until it is installed. */
+async function telegramConfig() {
+  const snap = await firebase().db.collection("config").doc("telegram").get();
+  return snap.exists ? snap.data() : {};
+}
+
 /** The bot's username, saved by telegram:installer; null until it is installed. */
 async function telegramBot() {
-  const snap = await firebase().db.collection("config").doc("telegram").get();
-  return snap.exists ? (snap.data().botUsername ?? null) : null;
+  return (await telegramConfig()).botUsername ?? null;
+}
+
+/** The Bot API the bot answers through: ours if `config/telegram` names it, else Telegram's. */
+function telegramApiBase(config) {
+  return config.apiBase || TELEGRAM_HOSTED_API;
+}
+
+/**
+ * `--serveur`: "cloud" for Telegram's servers, else the https address of
+ * ours, possibly under a path when it shares a domain with other services
+ * (https://cloudixel.phenixel.fr/telegram-bot-api). No trailing slash: the
+ * functions append `/bot<token>/...`.
+ */
+function parseApiServer(value) {
+  if (value === "cloud") return TELEGRAM_HOSTED_API;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    url = null;
+  }
+  if (url?.protocol !== "https:" || url.search || url.hash) {
+    fail(
+      `--serveur attend « cloud » ou l'adresse https du serveur Bot API (https://cloudixel.phenixel.fr/telegram-bot-api), pas « ${value} ».`,
+    );
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
 /** The bot token BotFather gives: from the environment, never as an argument. */
@@ -1211,17 +1247,26 @@ function botToken() {
   return token;
 }
 
-async function telegramApi(token, method, params = {}) {
-  const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+/** A Bot API call; with `optional`, a refusal returns null instead of stopping. */
+async function telegramApi(
+  token,
+  method,
+  params = {},
+  base = TELEGRAM_HOSTED_API,
+  optional = false,
+) {
+  const response = await fetch(`${base}/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
-  if (!response) fail("api.telegram.org injoignable (réseau filtré ?) : lancer depuis le poste.");
-  const body = await response.json().catch(() => null);
-  if (!body?.ok) fail(`Telegram refuse ${method} : ${body?.description ?? response.status}.`);
-  return body.result;
+  const body = response ? await response.json().catch(() => null) : null;
+  if (body?.ok) return body.result;
+  if (optional) return null;
+  if (!response)
+    fail(`${base} injoignable (réseau filtré ? serveur arrêté ?) : lancer depuis le poste.`);
+  fail(`Telegram refuse ${method} (${base}) : ${body?.description ?? response.status}.`);
 }
 
 // What Telegram shows of the bot, in French (non-breaking spaces included).
@@ -1237,41 +1282,68 @@ const BOT_SHORT_DESCRIPTION = "Le dépôt des cours des auteurs de Petite Jérus
 /**
  * Ties the bot to its Cloud Function: webhook (with its secret), commands,
  * description, and its username in `config/telegram` for the authors' links.
+ * `--serveur` moves the bot to our own Bot API server (or back with
+ * « cloud »): logged out of the old one, then set up on the new one, whose
+ * address the functions read in `config/telegram`.
  */
 commands["telegram:installer"] = async () => {
   const token = botToken();
-  const me = await telegramApi(token, "getMe");
   const url = opts.url ?? TELEGRAM_WEBHOOK_URL;
+  const from = telegramApiBase(await telegramConfig());
+  const to = opts.serveur ? parseApiServer(opts.serveur) : from;
+  const moving = from !== to;
+  // Already logged out of the old server (a move that stopped halfway): ask the new one.
+  const me =
+    (moving && (await telegramApi(token, "getMe", {}, from, true))) ||
+    (await telegramApi(token, "getMe", {}, to));
   const { db, FieldValue } = firebase();
   const done = await write(
-    `Relier le bot @${me.username} au webhook ${url}, poser ses commandes et sa description, et l'enregistrer dans config/telegram.`,
+    [
+      ...(moving ? [`Déconnecter le bot de ${from} (logOut) pour le passer sur ${to}.`] : []),
+      `Relier le bot @${me.username} au webhook ${url} par ${to}, poser ses commandes et sa description, et l'enregistrer dans config/telegram.`,
+    ].join(" "),
     async () => {
-      await telegramApi(token, "setWebhook", {
-        url,
-        secret_token: telegramWebhookSecret(token),
-        allowed_updates: ["message", "callback_query"],
-        max_connections: 10,
-      });
-      await telegramApi(token, "setMyCommands", { commands: BOT_COMMANDS });
-      await telegramApi(token, "setMyDescription", { description: BOT_DESCRIPTION });
-      await telegramApi(token, "setMyShortDescription", {
-        short_description: BOT_SHORT_DESCRIPTION,
-      });
-      await db.collection("config").doc("telegram").set({
-        botUsername: me.username,
-        webhookUrl: url,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedVia: VIA,
-      });
+      if (moving) await telegramApi(token, "logOut", {}, from, true);
+      await telegramApi(
+        token,
+        "setWebhook",
+        {
+          url,
+          secret_token: telegramWebhookSecret(token),
+          allowed_updates: ["message", "callback_query"],
+          max_connections: 10,
+        },
+        to,
+      );
+      await telegramApi(token, "setMyCommands", { commands: BOT_COMMANDS }, to);
+      await telegramApi(token, "setMyDescription", { description: BOT_DESCRIPTION }, to);
+      await telegramApi(
+        token,
+        "setMyShortDescription",
+        {
+          short_description: BOT_SHORT_DESCRIPTION,
+        },
+        to,
+      );
+      await db
+        .collection("config")
+        .doc("telegram")
+        .set({
+          botUsername: me.username,
+          webhookUrl: url,
+          apiBase: to === TELEGRAM_HOSTED_API ? null : to,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedVia: VIA,
+        });
     },
   );
   if (done) {
     out(
       [
-        `Bot @${me.username} installé, webhook ${url}.`,
+        `Bot @${me.username} installé, webhook ${url}, serveur Bot API ${to}.`,
         "Lien d'un auteur : node scripts/admin.mjs auteur:telegram <auteurId>",
       ],
-      { botUsername: me.username, webhookUrl: url },
+      { botUsername: me.username, webhookUrl: url, apiBase: to },
     );
   }
 };
@@ -1279,13 +1351,15 @@ commands["telegram:installer"] = async () => {
 /** The bot seen from here: linked chats, latest submissions, and the webhook when the token is given. */
 commands["telegram:etat"] = async () => {
   const { db } = firebase();
-  const [bot, linkedChats, recent] = await Promise.all([
-    telegramBot(),
+  const [config, linkedChats, recent] = await Promise.all([
+    telegramConfig(),
     db.collection("telegramChats").get(),
     db.collection("telegramSubmissions").orderBy("createdAt", "desc").limit(15).get(),
   ]);
+  const bot = config.botUsername ?? null;
+  const apiBase = telegramApiBase(config);
   const webhook = process.env.TELEGRAM_BOT_TOKEN?.trim()
-    ? await telegramApi(botToken(), "getWebhookInfo")
+    ? await telegramApi(botToken(), "getWebhookInfo", {}, apiBase)
     : null;
   const chatsRows = linkedChats.docs.map((d) => {
     const c = d.data();
@@ -1313,6 +1387,7 @@ commands["telegram:etat"] = async () => {
   out(
     [
       `Bot : ${bot ? `@${bot}` : "pas installé (telegram:installer)"}`,
+      `Serveur Bot API : ${apiBase}${apiBase === TELEGRAM_HOSTED_API ? " (celui de Telegram, 20 Mo par fichier)" : " (le nôtre, 200 Mo par fichier)"}`,
       ...(webhook
         ? [
             `Webhook : ${webhook.url || "(aucun)"}, ${webhook.pending_update_count} message(s) en attente` +
@@ -1334,7 +1409,7 @@ commands["telegram:etat"] = async () => {
           )
         : ["  (aucun)"]),
     ],
-    { bot, webhook, chats: chatsRows, submissions: subs },
+    { bot, apiBase, webhook, chats: chatsRows, submissions: subs },
   );
 };
 
@@ -1672,7 +1747,7 @@ Auteurs et séries
   serie:creer <auteurId> "Nom de la série"
 
 Bot Telegram (docs/telegram.md)
-  telegram:installer [--url …]   (TELEGRAM_BOT_TOKEN dans l'environnement)
+  telegram:installer [--url …] [--serveur https://…|cloud]   (TELEGRAM_BOT_TOKEN dans l'environnement)
   telegram:etat
 
 Sessions

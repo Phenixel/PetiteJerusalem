@@ -1,0 +1,28 @@
+# In front of telegram-bot-api (compose.yaml), plain HTTP on the loopback:
+# the VPS's own reverse proxy (nginx with certbot, nginx.conf) terminates
+# HTTPS and passes everything under its path here. Only the bot's own token
+# gets through: any other address answers 404, so the server is nobody
+# else's Bot API.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	# The Bot API methods (getFile, sendMessage, setWebhook...).
+	handle /bot{$TELEGRAM_BOT_TOKEN}/* {
+		reverse_proxy telegram-bot-api:8081
+	}
+
+	# The files: in --local mode, getFile gives their absolute path on disk,
+	# under the bot's directory; the functions fetch them here
+	# (fileDownloadPath in functions/src/telegramFlow.ts).
+	handle_path /file/bot{$TELEGRAM_BOT_TOKEN}/* {
+		root * /var/lib/telegram-bot-api/{$TELEGRAM_BOT_TOKEN}
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
+}
