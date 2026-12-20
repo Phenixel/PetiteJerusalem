@@ -820,12 +820,21 @@ function festivalBlock(entry: CalendarEntry, def: SeoFestival, locale: SeoLocale
   if (!first || !last || !entry.period) {
     return { first: entry.first, last: entry.last, start: null, end: null };
   }
+  // Inside the block, a festival starts and ends at the lighting of the
+  // evening between two holy days, the one the times page gives
+  // (RestPeriod.lightings): not at ordinary nightfall, which falls earlier
+  // since the margin of Chabbat left it (December 2026), and which the
+  // opinion of Rav Ovadia never used for that lighting.
+  const lightingOf = (day: HDate): Date | null =>
+    entry.period?.lightings.find((l) => l.day.abs() === day.abs())?.at ?? null;
   const start =
     first.abs() === entry.first.abs()
       ? entry.period.start
-      : nightfallOf(CALENDAR_PLACE[locale], first.prev());
+      : (lightingOf(first) ?? nightfallOf(CALENDAR_PLACE[locale], first.prev()));
   const end =
-    last.abs() === entry.last.abs() ? entry.period.end : nightfallOf(CALENDAR_PLACE[locale], last);
+    last.abs() === entry.last.abs()
+      ? entry.period.end
+      : (lightingOf(last.next()) ?? nightfallOf(CALENDAR_PLACE[locale], last));
   return { first, last, start, end };
 }
 

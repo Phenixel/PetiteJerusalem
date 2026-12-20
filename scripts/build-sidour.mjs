@@ -180,6 +180,22 @@ const HANOUKA_1_LEVI = "ויאמר יהוה אל־משה לאמר";
 const HANOUKA_1_ISRAEL = "ויהי המקריב ביום הראשון";
 
 /**
+ * The three aliyot of a weekday reading, named as the rubrics of every
+ * Torah reading of the sidour name them (« Cohen : », « Lévi : », « Israël : »):
+ * one spelling for all of them, as src/services/sidourService.ts gives the
+ * Monday and Thursday reading. `aliyah` is the rubric that opens one.
+ */
+const ALIYOT = {
+  cohen: { fr: "Cohen", en: "Kohen", he: "כהן" },
+  levi: { fr: "Lévi", en: "Levi", he: "לוי" },
+  israel: { fr: "Israël", en: "Yisrael", he: "ישראל" },
+};
+function aliyah(name) {
+  const { fr, en, he } = ALIYOT[name];
+  return { fr: `${fr} :`, en: `${en}:`, he: `${he}:` };
+}
+
+/**
  * The days of Hanukkah from the second to the eighth, with the source
  * segment of each day's nasi. On the eighth day the segment runs on to
  * Bamidbar 8, 4, and the Levi stops at the end of the nasi (`fin`, the
@@ -224,8 +240,8 @@ const noteHanoukaIsraelHuitieme = () =>
 function hanoukaOptions(i) {
   const { jour, seg, fin } = HANOUKA_JOURS[i];
   const debut = [
-    { seg, until: "פר אחד", rubric: R("Cohen :", "Kohen:", "כהן:") },
-    { seg, from: "פר אחד", ...(fin ? { until: fin } : {}), rubric: R("Lévi :", "Levi:", "לוי:") },
+    { seg, until: "פר אחד", rubric: aliyah("cohen") },
+    { seg, from: "פר אחד", ...(fin ? { until: fin } : {}), rubric: aliyah("levi") },
   ];
   const lendemain = HANOUKA_JOURS[i + 1];
   const relit = {
@@ -283,9 +299,9 @@ function hanoukaOptions(i) {
  * premier verset, que le mode « full » affichait.
  */
 const POURIM_MONTEES = [
-  { fr: "Cohen", en: "Kohen", he: "כהן", until: "והיה כאשר ירים" },
-  { fr: "Lévi", en: "Levi", he: "לוי", from: "והיה כאשר ירים", until: "ויאמר יהוה אל־משה כתב" },
-  { fr: "Israël", en: "Yisrael", he: "ישראל", from: "ויאמר יהוה אל־משה כתב" },
+  { aliyah: "cohen", until: "והיה כאשר ירים" },
+  { aliyah: "levi", from: "והיה כאשר ירים", until: "ויאמר יהוה אל־משה כתב" },
+  { aliyah: "israel", from: "ויאמר יהוה אל־משה כתב" },
 ];
 
 /**
@@ -769,6 +785,11 @@ const HALAKHA = {
     "Un jour de jeûne public, on lit « Vaye'hal Moché » (Chemot 32, 11 à 14, puis 34, 1 à 10), en trois montées, le matin comme à Min'ha.",
     "On a public fast, “Vayechal Moshe” (Exodus 32:11-14, then 34:1-10) is read in three aliyot, in the morning and at Mincha.",
     "בתענית ציבור קוראים « ויחל משה » (שמות לב, יא-יד; לד, א-י) בשלושה עולים, בשחרית ובמנחה.",
+  ),
+  kiTolid: R(
+    "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23).",
+    "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23).",
+    "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג).",
   ),
   hallel: R(
     "Le Hallel se dit debout. Les jours où on le dit en entier ('Hanouka, 'Hol haMoed de Souccot), il s'ouvre sur sa bénédiction ; les jours où on l'abrège (Roch Hodech, 'Hol haMoed de Pessah), l'usage séfarade d'Erets Israël le dit sans bénédiction. Hors d'Israël, on a pris l'habitude de le bénir, au début et à la fin : le 'hazan seul dit les bénédictions, et l'assemblée répond amen ; qui prie seul les omet.",
@@ -1767,15 +1788,9 @@ function benedictionApresLecture(when) {
  * deux mots en retrait (לוי, ישראל) que le fil ne garde pas.
  */
 const VAYEHAL_MONTEES = [
-  { fr: "Cohen", en: "Kohen", he: "כהן", until: "ויאמר יהוה אל־משה פסל" },
-  {
-    fr: "Lévi",
-    en: "Levi",
-    he: "לוי",
-    from: "ויאמר יהוה אל־משה פסל",
-    until: "ויפסל שני־לחת",
-  },
-  { fr: "Israël", en: "Yisrael", he: "ישראל", from: "ויפסל שני־לחת" },
+  { aliyah: "cohen", until: "ויאמר יהוה אל־משה פסל" },
+  { aliyah: "levi", from: "ויאמר יהוה אל־משה פסל", until: "ויפסל שני־לחת" },
+  { aliyah: "israel", from: "ויפסל שני־לחת" },
 ];
 
 /**
@@ -1793,7 +1808,7 @@ function vayehalBlock(when) {
       seg: 1,
       from: montee.from,
       until: montee.until,
-      rubric: R(`${montee.fr} :`, `${montee.en}:`, `${montee.he}:`),
+      rubric: aliyah(montee.aliyah),
     })),
   };
 }
@@ -3294,6 +3309,11 @@ function chaharitRecipe() {
         unless: "rosh-chodesh",
         plain: true,
         labelText: R("Lecture de la Torah", "Torah reading", "קריאת התורה"),
+        halakha: R(
+          "À 'Hanouka, on lit en trois montées, dans la paracha Nasso, le passage du nassi du jour (Bamidbar 7).",
+          "On Hanukkah, the passage of the day's nasi is read from Parashat Naso (Numbers 7), in three aliyot.",
+          "בחנוכה קוראים בפרשת נשא את קרבן הנשיא של היום (במדבר ז), בשלושה עולים.",
+        ),
         lines: [
           {
             seg: 2,
@@ -3309,16 +3329,16 @@ function chaharitRecipe() {
         when: "hanouka-1",
         plain: true,
         lines: [
-          { seg: 5, until: "ויהי ביום כלות", rubric: R("Cohen :", "Kohen:", "כהן:") },
+          { seg: 5, until: "ויהי ביום כלות", rubric: aliyah("cohen") },
           { he: VESSAMOU, tight: true },
           { seg: 5, from: "ויהי ביום כלות", until: HANOUKA_1_LEVI, tight: true },
           {
             seg: 5,
             from: HANOUKA_1_LEVI,
             until: HANOUKA_1_ISRAEL,
-            rubric: R("Lévi :", "Levi:", "לוי:"),
+            rubric: aliyah("levi"),
           },
-          { seg: 5, from: HANOUKA_1_ISRAEL, rubric: R("Israël :", "Yisrael:", "ישראל:") },
+          { seg: 5, from: HANOUKA_1_ISRAEL, rubric: aliyah("israel") },
         ],
       },
       // Days 2 to 8: three aliyot in the day's nasi, as the source's own
@@ -3335,6 +3355,11 @@ function chaharitRecipe() {
         when: "pourim",
         plain: true,
         labelText: R("Lecture de la Torah", "Torah reading", "קריאת התורה"),
+        halakha: R(
+          "À Pourim, on lit « Vayavo 'Amalek » (Chemot 17, 8 à 16), en trois montées.",
+          "On Purim, “Vayavo Amalek” (Exodus 17:8-16) is read in three aliyot.",
+          "בפורים קוראים « ויבא עמלק » (שמות יז, ח-טז) בשלושה עולים.",
+        ),
         lines: [
           {
             seg: 1,
@@ -3346,7 +3371,7 @@ function chaharitRecipe() {
             seg: 2,
             from: montee.from,
             until: montee.until,
-            rubric: R(`${montee.fr} :`, `${montee.en}:`, `${montee.he}:`),
+            rubric: aliyah(montee.aliyah),
           })),
         ],
       },
@@ -3355,6 +3380,26 @@ function chaharitRecipe() {
         when: "rosh-chodesh",
         plain: true,
         labelText: R("Lecture de la Torah", "Torah reading", "קריאת התורה"),
+        // What is read, above the reading as on the other days (the week,
+        // the fasts, 'Hol haMoed); on Rosh Hodesh Tevet, the next block reads.
+        halakha: [
+          {
+            ...R(
+              "On lit quatre montées dans la paracha des moussafim (Bamidbar 28).",
+              "Four aliyot are read from the portion of the musaf offerings (Numbers 28).",
+              "מוציאים ספר תורה וקוראים ארבעה עולים (במדבר כח).",
+            ),
+            unless: "hanouka",
+          },
+          {
+            ...R(
+              "À Roch Hodech Tévet, on lit trois montées dans la paracha des moussafim (Bamidbar 28), puis une quatrième dans celle de 'Hanouka.",
+              "On Rosh Chodesh Tevet, three aliyot are read from the portion of the musaf offerings (Numbers 28), then a fourth from the Hanukkah reading.",
+              "בראש חודש טבת קוראים שלושה עולים בפרשת המוספים (במדבר כח), והרביעי בקריאת חנוכה.",
+            ),
+            when: "hanouka",
+          },
+        ],
         lines: [
           {
             seg: 35,
@@ -3386,11 +3431,7 @@ function chaharitRecipe() {
           ...[
             {
               ...ROCH_HODECH_VERSETS.v1,
-              rubric: R(
-                "On lit quatre montées dans la paracha des moussafim (Bamidbar 28). Cohen :",
-                "Four aliyot are read from the portion of the musaf offerings (Numbers 28). Kohen:",
-                "מוציאים ספר תורה וקוראים ארבעה עולים (במדבר כח). כהן:",
-              ),
+              rubric: aliyah("cohen"),
             },
             { ...ROCH_HODECH_VERSETS.v3, tight: true },
             {
@@ -3402,7 +3443,7 @@ function chaharitRecipe() {
               ),
             },
             { ...ROCH_HODECH_VERSETS.v4, tight: true },
-            { ...ROCH_HODECH_VERSETS.v6, rubric: R("Israël :", "Yisrael:", "ישראל:") },
+            { ...ROCH_HODECH_VERSETS.v6, rubric: aliyah("israel") },
             {
               ...ROCH_HODECH_VERSETS.v11,
               rubric: R("Quatrième montée :", "Fourth aliyah:", "רביעי:"),
@@ -3423,16 +3464,12 @@ function chaharitRecipe() {
         lines: [
           {
             ...ROCH_HODECH_VERSETS.v1,
-            rubric: R(
-              "À Roch Hodech Tévet, on lit trois montées dans la paracha des moussafim (Bamidbar 28), puis une quatrième dans celle de 'Hanouka. Cohen :",
-              "On Rosh Chodesh Tevet, three aliyot are read from the portion of the musaf offerings (Numbers 28), then a fourth from the Hanukkah reading. Kohen:",
-              "בראש חודש טבת קוראים שלושה עולים בפרשת המוספים (במדבר כח), והרביעי בקריאת חנוכה. כהן:",
-            ),
+            rubric: aliyah("cohen"),
           },
           { ...ROCH_HODECH_VERSETS.v3, tight: true },
           { ...ROCH_HODECH_VERSETS.v4, tight: true },
-          { ...ROCH_HODECH_VERSETS.v6, rubric: R("Lévi :", "Levi:", "לוי:") },
-          { ...ROCH_HODECH_VERSETS.v11, rubric: R("Israël :", "Yisrael:", "ישראל:") },
+          { ...ROCH_HODECH_VERSETS.v6, rubric: aliyah("levi") },
+          { ...ROCH_HODECH_VERSETS.v11, rubric: aliyah("israel") },
         ],
       },
       {
@@ -3585,7 +3622,12 @@ function chaharitRecipe() {
         when: "taanit",
         tahanoun: "tahanoun",
         sansTahanoun: "sans-tahanoun",
-        halakha: { ...HALAKHA.vayehal, when: "selihot-tsom" },
+        // The fast's reading is said above it, the same way every fast: on
+        // Tisha b'Av, "Ki tolid banim" in place of "Vayechal".
+        halakha: [
+          { ...HALAKHA.vayehal, when: "selihot-tsom" },
+          { ...HALAKHA.kiTolid, when: "tisha-beav" },
+        ],
       }),
       {
         when: "torah-semaine",
@@ -3601,16 +3643,9 @@ function chaharitRecipe() {
         when: "tisha-beav",
         plain: true,
         lines: [
-          {
-            he: KI_TOLID_BANIM[0],
-            rubric: R(
-              "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23). Cohen :",
-              "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23). Kohen:",
-              "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג). כהן:",
-            ),
-          },
-          { he: KI_TOLID_BANIM[1], rubric: R("Lévi :", "Levi:", "לוי:") },
-          { he: KI_TOLID_BANIM[2], rubric: R("Israël :", "Yisrael:", "ישראל:") },
+          { he: KI_TOLID_BANIM[0], rubric: aliyah("cohen") },
+          { he: KI_TOLID_BANIM[1], rubric: aliyah("levi") },
+          { he: KI_TOLID_BANIM[2], rubric: aliyah("israel") },
         ],
       },
       benedictionApresLecture("torah-semaine"),

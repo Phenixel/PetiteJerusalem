@@ -1032,8 +1032,13 @@ and only once, the holidays that move up).
 
 Every Torah reading of the Sidour is drawn the same way, whatever the day:
 one heading, « Lecture de la Torah » ("Torah reading"), which is the one
-entry the reading menu keeps, then the verses, each aliyah opening on a
-rubric (« Cohen : », « Lévi : », « Israël : », « Quatrième montée : »).
+entry the reading menu keeps; under it, in the small line of the halakhot,
+what is read that day (« Un jour de jeûne public, on lit « Vaye'hal
+Moché »… »); then the verses, each aliyah opening on a bare rubric
+(« Cohen : », « Lévi : », « Israël : », « Quatrième montée : »), spelled
+once for the whole recipe (`aliyah` in build-sidour.mjs). Only the weekday
+reading names its parasha in the Cohen's rubric (« Parachat Vayechi.
+Cohen : »), the one thing the line above cannot know.
 The aliyot are never headings: on Monday and Thursday they used to be one
 each, and showed in the menu, while a fast day's did not (the owner's
 report, December 2026). Every reading is cut into its aliyot, including

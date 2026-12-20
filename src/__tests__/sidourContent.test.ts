@@ -847,13 +847,17 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
       .filter(({ p }) => saidOn(p.when, occ, p.unless))
       .slice(2);
     expect(montees.map(({ p }) => p.rubric?.fr ?? "")).toEqual([
-      "On lit quatre montées dans la paracha des moussafim (Bamidbar 28). Cohen\u00a0:",
+      "Cohen\u00a0:",
       "",
       "Lévi, qui reprend au verset 3\u00a0:",
       "",
       "Israël\u00a0:",
       "Quatrième montée\u00a0:",
     ]);
+    // Ce qui se lit est dit en tête du bloc, comme les autres jours.
+    expect(lecture.halakhot!.filter((h) => saidOn(h.when, occ, h.unless)).map((h) => h.fr)).toEqual(
+      ["On lit quatre montées dans la paracha des moussafim (Bamidbar 28)."],
+    );
     const debuts = montees.map(({ texte }) => texte.slice(0, 12));
     expect(debuts[0]).toContain("וידבר");
     // Le Cohen finit au verset 3, que le Lévi reprend.
@@ -904,7 +908,7 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
       (b) => b.when === "tisha-beav" && sansSignes(b.lines[0] ?? "").startsWith("כיתוליד"),
     )!;
     expect(neufAv.label).toBe("");
-    expect(neufAv.paragraphs!.map((p) => p.rubric?.fr.replace(/^.*\. /, ""))).toEqual([
+    expect(neufAv.paragraphs!.map((p) => p.rubric?.fr)).toEqual([
       "Cohen\u00a0:",
       "Lévi\u00a0:",
       "Israël\u00a0:",
@@ -993,6 +997,18 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
     );
     expect(montees.length).toBeGreaterThan(10);
     for (const bloc of montees) expect(["", "Lecture de la Torah"]).toContain(bloc.label);
+    // Et toutes de la même façon : la montée s'ouvre sur « Cohen : » seul,
+    // et ce qui se lit ce jour-là est dit en tête de la lecture, en halakha
+    // du bloc « Lecture de la Torah » (December 2026, the owner's coherence
+    // pass: Roch Hodech and Tich'a beAv said it in the Cohen's rubric).
+    for (const bloc of montees) {
+      for (const p of bloc.paragraphs ?? []) {
+        if (/Cohen\u00a0:$/.test(p.rubric?.fr ?? "")) expect(p.rubric!.fr).toBe("Cohen\u00a0:");
+      }
+    }
+    const lectures = blocks.filter((b) => b.label === "Lecture de la Torah");
+    expect(lectures.length).toBeGreaterThanOrEqual(6);
+    for (const lecture of lectures) expect(lecture.halakhot?.length ?? 0).toBeGreaterThan(0);
   });
 
   it("remplace le tahanoun par les sli'hot du jeûne, chacun les siennes", () => {

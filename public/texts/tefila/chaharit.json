@@ -2869,6 +2869,11 @@
       "when": "hanouka",
       "unless": "rosh-chodesh",
       "plain": true,
+      "halakha": {
+        "fr": "À 'Hanouka, on lit en trois montées, dans la paracha Nasso, le passage du nassi du jour (Bamidbar 7).",
+        "en": "On Hanukkah, the passage of the day's nasi is read from Parashat Naso (Numbers 7), in three aliyot.",
+        "he": "בחנוכה קוראים בפרשת נשא את קרבן הנשיא של היום (במדבר ז), בשלושה עולים."
+      },
       "lines": [
         {
           "rubric": {
@@ -3580,6 +3585,11 @@
       },
       "when": "pourim",
       "plain": true,
+      "halakha": {
+        "fr": "À Pourim, on lit « Vayavo 'Amalek » (Chemot 17, 8 à 16), en trois montées.",
+        "en": "On Purim, “Vayavo Amalek” (Exodus 17:8-16) is read in three aliyot.",
+        "he": "בפורים קוראים « ויבא עמלק » (שמות יז, ח-טז) בשלושה עולים."
+      },
       "lines": [
         {
           "rubric": {
@@ -3625,6 +3635,20 @@
       },
       "when": "rosh-chodesh",
       "plain": true,
+      "halakha": [
+        {
+          "fr": "On lit quatre montées dans la paracha des moussafim (Bamidbar 28).",
+          "en": "Four aliyot are read from the portion of the musaf offerings (Numbers 28).",
+          "he": "מוציאים ספר תורה וקוראים ארבעה עולים (במדבר כח).",
+          "unless": "hanouka"
+        },
+        {
+          "fr": "À Roch Hodech Tévet, on lit trois montées dans la paracha des moussafim (Bamidbar 28), puis une quatrième dans celle de 'Hanouka.",
+          "en": "On Rosh Chodesh Tevet, three aliyot are read from the portion of the musaf offerings (Numbers 28), then a fourth from the Hanukkah reading.",
+          "he": "בראש חודש טבת קוראים שלושה עולים בפרשת המוספים (במדבר כח), והרביעי בקריאת חנוכה.",
+          "when": "hanouka"
+        }
+      ],
       "lines": [
         {
           "rubric": {
@@ -3653,9 +3677,9 @@
         },
         {
           "rubric": {
-            "fr": "On lit quatre montées dans la paracha des moussafim (Bamidbar 28). Cohen :",
-            "en": "Four aliyot are read from the portion of the musaf offerings (Numbers 28). Kohen:",
-            "he": "מוציאים ספר תורה וקוראים ארבעה עולים (במדבר כח). כהן:"
+            "fr": "Cohen :",
+            "en": "Kohen:",
+            "he": "כהן:"
           },
           "he": "וַיְדַבֵּ֥ר יְהֹוָ֖ה אֶל־מֹשֶׁ֥ה לֵּאמֹֽר׃ צַ֚ו אֶת־בְּנֵ֣י יִשְׂרָאֵ֔ל וְאָמַרְתָּ֖ אֲלֵהֶ֑ם אֶת־קׇרְבָּנִ֨י לַחְמִ֜י לְאִשַּׁ֗י רֵ֚יחַ נִֽיחֹחִ֔י תִּשְׁמְר֕וּ לְהַקְרִ֥יב לִ֖י בְּמוֹעֲדֽוֹ׃",
           "unless": "hanouka"
@@ -3705,9 +3729,9 @@
       "lines": [
         {
           "rubric": {
-            "fr": "À Roch Hodech Tévet, on lit trois montées dans la paracha des moussafim (Bamidbar 28), puis une quatrième dans celle de 'Hanouka. Cohen :",
-            "en": "On Rosh Chodesh Tevet, three aliyot are read from the portion of the musaf offerings (Numbers 28), then a fourth from the Hanukkah reading. Kohen:",
-            "he": "בראש חודש טבת קוראים שלושה עולים בפרשת המוספים (במדבר כח), והרביעי בקריאת חנוכה. כהן:"
+            "fr": "Cohen :",
+            "en": "Kohen:",
+            "he": "כהן:"
           },
           "he": "וַיְדַבֵּ֥ר יְהֹוָ֖ה אֶל־מֹשֶׁ֥ה לֵּאמֹֽר׃ צַ֚ו אֶת־בְּנֵ֣י יִשְׂרָאֵ֔ל וְאָמַרְתָּ֖ אֲלֵהֶ֑ם אֶת־קׇרְבָּנִ֨י לַחְמִ֜י לְאִשַּׁ֗י רֵ֚יחַ נִֽיחֹחִ֔י תִּשְׁמְר֕וּ לְהַקְרִ֥יב לִ֖י בְּמוֹעֲדֽוֹ׃"
         },
@@ -4265,12 +4289,20 @@
       },
       "when": "taanit",
       "plain": true,
-      "halakha": {
-        "fr": "Un jour de jeûne public, on lit « Vaye'hal Moché » (Chemot 32, 11 à 14, puis 34, 1 à 10), en trois montées, le matin comme à Min'ha.",
-        "en": "On a public fast, “Vayechal Moshe” (Exodus 32:11-14, then 34:1-10) is read in three aliyot, in the morning and at Mincha.",
-        "he": "בתענית ציבור קוראים « ויחל משה » (שמות לב, יא-יד; לד, א-י) בשלושה עולים, בשחרית ובמנחה.",
-        "when": "selihot-tsom"
-      },
+      "halakha": [
+        {
+          "fr": "Un jour de jeûne public, on lit « Vaye'hal Moché » (Chemot 32, 11 à 14, puis 34, 1 à 10), en trois montées, le matin comme à Min'ha.",
+          "en": "On a public fast, “Vayechal Moshe” (Exodus 32:11-14, then 34:1-10) is read in three aliyot, in the morning and at Mincha.",
+          "he": "בתענית ציבור קוראים « ויחל משה » (שמות לב, יא-יד; לד, א-י) בשלושה עולים, בשחרית ובמנחה.",
+          "when": "selihot-tsom"
+        },
+        {
+          "fr": "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23).",
+          "en": "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23).",
+          "he": "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג).",
+          "when": "tisha-beav"
+        }
+      ],
       "lines": [
         {
           "rubric": {
@@ -4406,9 +4438,9 @@
       "lines": [
         {
           "rubric": {
-            "fr": "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23). Cohen :",
-            "en": "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23). Kohen:",
-            "he": "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג). כהן:"
+            "fr": "Cohen :",
+            "en": "Kohen:",
+            "he": "כהן:"
           },
           "he": "כִּֽי־תוֹלִ֤יד בָּנִים֙ וּבְנֵ֣י בָנִ֔ים וְנוֹשַׁנְתֶּ֖ם בָּאָ֑רֶץ וְהִשְׁחַתֶּ֗ם וַעֲשִׂ֤יתֶם פֶּ֙סֶל֙ תְּמ֣וּנַת כֹּ֔ל וַעֲשִׂיתֶ֥ם הָרַ֛ע בְּעֵינֵ֥י יְהֹוָה־אֱלֹהֶ֖יךָ לְהַכְעִיסֽוֹ׃ הַעִידֹ֩תִי֩ בָכֶ֨ם הַיּ֜וֹם אֶת־הַשָּׁמַ֣יִם וְאֶת־הָאָ֗רֶץ כִּֽי־אָבֹ֣ד תֹּאבֵדוּן֮ מַהֵר֒ מֵעַ֣ל הָאָ֔רֶץ אֲשֶׁ֨ר אַתֶּ֜ם עֹבְרִ֧ים אֶת־הַיַּרְדֵּ֛ן שָׁ֖מָּה לְרִשְׁתָּ֑הּ לֹֽא־תַאֲרִיכֻ֤ן יָמִים֙ עָלֶ֔יהָ כִּ֥י הִשָּׁמֵ֖ד תִּשָּׁמֵדֽוּן׃ וְהֵפִ֧יץ יְהֹוָ֛ה אֶתְכֶ֖ם בָּעַמִּ֑ים וְנִשְׁאַרְתֶּם֙ מְתֵ֣י מִסְפָּ֔ר בַּגּוֹיִ֕ם אֲשֶׁ֨ר יְנַהֵ֧ג יְהֹוָ֛ה אֶתְכֶ֖ם שָֽׁמָּה׃ וַעֲבַדְתֶּם־שָׁ֣ם אֱלֹהִ֔ים מַעֲשֵׂ֖ה יְדֵ֣י אָדָ֑ם עֵ֣ץ וָאֶ֔בֶן אֲשֶׁ֤ר לֹֽא־יִרְאוּן֙ וְלֹ֣א יִשְׁמְע֔וּן וְלֹ֥א יֹֽאכְל֖וּן וְלֹ֥א יְרִיחֻֽן׃ וּבִקַּשְׁתֶּ֥ם מִשָּׁ֛ם אֶת־יְהֹוָ֥ה אֱלֹהֶ֖יךָ וּמָצָ֑אתָ כִּ֣י תִדְרְשֶׁ֔נּוּ בְּכׇל־לְבָבְךָ֖ וּבְכׇל־נַפְשֶֽׁךָ׃"
         },
