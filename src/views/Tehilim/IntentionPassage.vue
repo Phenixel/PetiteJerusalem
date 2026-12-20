@@ -11,7 +11,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { IntentionStep } from "../../content/seoPages";
+import type { PassageStep } from "../../content/seoPages";
 import { entryByCorpusSlug, latinName } from "../../content/etudeTexts";
 import type { TextBlock } from "../../services/textService";
 import { stanzasFor } from "../../services/psalm119Letters";
@@ -21,8 +21,6 @@ import { analyticsService } from "../../services/analyticsService";
 import LiturgyText from "../TextReading/LiturgyText.vue";
 import SegmentedControl from "../../components/SegmentedControl.vue";
 import Psalm119NameField from "./Psalm119NameField.vue";
-
-type PassageStep = Exclude<IntentionStep, { kind: "psalms" }>;
 
 const props = defineProps<{
   step: PassageStep;
@@ -44,28 +42,41 @@ const entry = computed(() => {
 const { loading, error, missing, notDownloaded, content, load } = useEntryText(() => entry.value);
 onMounted(load);
 
-// --- Mishnayot: the lines of a chapter, each with its place ---
-const mishnayot = computed(() => {
-  const step = props.step;
-  if (step.kind !== "mishna" || !content.value || !entry.value) return [];
-  const section = content.value.sections.find((s) => s.index === step.chapter);
-  if (!section) return [];
-  const name = latinName(entry.value);
-  return section.he.slice(step.from - 1, step.to).map((text, i) => ({
-    place: `${name} ${step.chapter}, ${step.from + i}`,
-    text,
-  }));
-});
+/** A passage drawn as on the psalms' page: its place above, its Hebrew lines. */
+interface Passage {
+  key: string;
+  label: string;
+  lines: string[];
+}
 
-// --- Psalm 119: the stanzas of the name, then of the suffix ---
+// --- Psalm 119: the name, whose letters choose the stanzas ---
 const name = ref("");
-const stanzas = computed(() => {
+
+/**
+ * The mishnayot of the step, each with its place, or the stanzas of psalm
+ * 119 for the name and then for the suffix, each with its letter.
+ */
+const passages = computed<Passage[]>(() => {
   const step = props.step;
-  if (step.kind !== "psalm119" || !content.value) return [];
-  const blocks = content.value.sections[0]?.blocks ?? [];
-  return stanzasFor(name.value, step.suffix)
-    .map((stanza, rank) => ({ ...stanza, rank, block: blocks[stanza.index] }))
-    .filter((stanza): stanza is typeof stanza & { block: TextBlock } => Boolean(stanza.block));
+  if (!content.value || !entry.value) return [];
+  if (step.kind === "mishna") {
+    const section = content.value.sections.find((s) => s.index === step.chapter);
+    const book = latinName(entry.value);
+    return (section?.he ?? []).slice(step.from - 1, step.to).map((text, i) => {
+      const place = `${book} ${step.chapter}, ${step.from + i}`;
+      return { key: place, label: place, lines: [text] };
+    });
+  }
+  if (step.kind === "psalm119") {
+    const blocks = content.value.sections[0]?.blocks ?? [];
+    return stanzasFor(name.value, step.suffix).flatMap((stanza, rank) => {
+      const block = blocks[stanza.index];
+      return block
+        ? [{ key: `${stanza.part}-${rank}`, label: block.label, lines: block.lines }]
+        : [];
+    });
+  }
+  return [];
 });
 
 // Typing a name is the step being used: measured once per page, without the
@@ -134,25 +145,14 @@ const noOccasions = new Set<string>();
       </button>
     </p>
 
-    <template v-else-if="step.kind === 'mishna'">
-      <div v-for="mishna in mishnayot" :key="mishna.place" class="mb-5">
+    <template v-else-if="step.kind !== 'tefila'">
+      <div v-for="passage in passages" :key="passage.key" class="mb-5">
         <p class="mb-2 text-xs font-semibold text-primary/70 dark:text-primary text-center">
-          {{ mishna.place }}
+          {{ passage.label }}
         </p>
         <p dir="rtl" lang="he" class="font-hebrew text-text-primary passage-he">
-          {{ mishna.text }}
-        </p>
-      </div>
-    </template>
-
-    <template v-else-if="step.kind === 'psalm119'">
-      <div v-for="stanza in stanzas" :key="`${stanza.part}-${stanza.rank}`" class="mb-5">
-        <p class="mb-2 text-xs font-semibold text-primary/70 dark:text-primary text-center">
-          {{ stanza.block.label }}
-        </p>
-        <p dir="rtl" lang="he" class="font-hebrew text-text-primary passage-he">
-          <template v-for="(line, index) in stanza.block.lines" :key="index">
-            {{ line }}<br />
+          <template v-for="(line, index) in passage.lines" :key="index">
+            {{ line }}<br v-if="index < passage.lines.length - 1" />
           </template>
         </p>
       </div>

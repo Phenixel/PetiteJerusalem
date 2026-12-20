@@ -17,7 +17,7 @@
  */
 import textStudiesJson from "../datas/textStudies.json";
 import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
-import { aliasesOf } from "../services/catalogSearch";
+import { searchFields } from "../services/catalogSearch";
 import { searchItems, type SearchField } from "../services/fuzzySearch";
 import { corpusOf, hubPath, latinName, slugOf } from "./etudeTexts";
 import { MOADIM_BOOK_BY_THEME } from "./moadimNow";
@@ -262,6 +262,5 @@ export function searchSidour(term: string, sections: SidourSection[]): SidourIte
  */
 function searchFieldsOf(item: SidourItem): SearchField[] {
   if (item.entry === null) return [item.hebrew, item.latin, ...item.aliases];
-  const text = { name: item.entry.name, livre: item.entry.livre };
-  return [text.name, text.livre, ...aliasesOf(text)];
+  return searchFields(item.entry);
 }

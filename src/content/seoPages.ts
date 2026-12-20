@@ -1864,6 +1864,9 @@ export type IntentionStep =
       note?: string;
     };
 
+/** A step that reads part of a text rather than whole psalms (IntentionPassage.vue). */
+export type PassageStep = Exclude<IntentionStep, { kind: "psalms" }>;
+
 type Intention = {
   /** URL slug, lowercase and without accents (e.g. "refoua-chelema"). */
   slug: string;
@@ -2217,11 +2220,10 @@ export function intentionAppIntro(it: Intention): string {
 }
 
 /** Where a step's text is read in the library (the prerendered body links to it). */
-function stepTextHref(step: IntentionStep): string {
+function stepTextHref(step: PassageStep): string {
   if (step.kind === "psalm119") return tehilimReaderHref(119);
   if (step.kind === "mishna") return `/bibliotheque/${step.text}/${step.chapter}`;
-  if (step.kind === "tefila") return `/bibliotheque/${step.text}`;
-  return tehilimReaderHref(step.psalms[0]);
+  return `/bibliotheque/${step.text}`;
 }
 
 /** One step in the prerendered body: its title, its note, and where its text is read. */
