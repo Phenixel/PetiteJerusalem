@@ -26,7 +26,7 @@ import {
   translationShown,
 } from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
-import TranslationAiNotice from "../../components/TranslationAiNotice.vue";
+import TranslationAbout from "../../components/TranslationAbout.vue";
 import { isEntryAvailableOffline } from "../../services/offlineLibraryService";
 import { ensureManifestLoaded } from "../../services/offlineTextStore";
 import { useOnline } from "../../composables/useOnline";
@@ -553,8 +553,9 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- Une traduction affichée (le texte, ou Rachi) faite par IA : on le dit. -->
-      <TranslationAiNotice :sources="shownTranslationSources" />
+      <!-- A translation shown (the text, or Rachi): who translated it, and
+           that it was made by AI when it was. -->
+      <TranslationAbout :sources="shownTranslationSources" />
 
       <!-- Option Rachi active mais fichier introuvable (hors ligne, par exemple) -->
       <p

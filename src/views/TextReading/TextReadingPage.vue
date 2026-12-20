@@ -52,8 +52,7 @@ import {
   translationShown,
 } from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
-import TranslationCredit from "../../components/TranslationCredit.vue";
-import TranslationAiNotice from "../../components/TranslationAiNotice.vue";
+import TranslationAbout from "../../components/TranslationAbout.vue";
 import {
   activeOccasions,
   getWeekdayTorahParasha,
@@ -3280,7 +3279,9 @@ watch(textId, (_, previousTextId) => {
         <p v-if="showTranslation && translationFailed" class="mb-5 text-sm text-text-secondary">
           {{ t("textReading.translation.unavailable") }}
         </p>
-        <TranslationAiNotice
+        <!-- Where the translation read comes from, at the head of the text:
+             its translator, then the AI notice when it applies. -->
+        <TranslationAbout
           v-if="showTranslation && trLines.length"
           class="mb-5"
           :sources="translation?.sources"
@@ -3485,12 +3486,6 @@ watch(textId, (_, previousTextId) => {
             </div>
           </template>
         </div>
-
-        <!-- D'où vient la traduction lue : son auteur, sa licence. -->
-        <TranslationCredit
-          v-if="trLines.length && translation?.sources.length"
-          :sources="translation.sources"
-        />
 
         <!-- Ce qui se dit après la lecture, au bas du texte. -->
         <ReadingEncadrement
