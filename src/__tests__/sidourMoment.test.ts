@@ -70,12 +70,12 @@ describe("la carte du moment", () => {
   });
 
   it("un soir de 'Hanouka : l'allumage passe devant Arvit, qui suit", () => {
-    // Mardi 8 décembre 2026 : le cinquième soir. Between sunset (16:54) and
-    // nightfall (17:48), the lighting has not come yet.
-    const dusk = sidourMoment(DEFAULT_PLACE, at("2026-12-08T17:40:00+01:00"));
+    // Tuesday 8 December 2026: the fifth evening. Between sunset (16:54) and
+    // nightfall (17:38:15 at 7.083°, so 17:39), the lighting has not come yet.
+    const dusk = sidourMoment(DEFAULT_PLACE, at("2026-12-08T17:30:00+01:00"));
     expect(dusk.hero?.kind).not.toBe("hanouka");
     // From nightfall (tseit hakokhavim), the lighting leads, Arvit after it.
-    const night = sidourMoment(DEFAULT_PLACE, at("2026-12-08T17:50:00+01:00"));
+    const night = sidourMoment(DEFAULT_PLACE, at("2026-12-08T17:40:00+01:00"));
     expect(night.hero?.kind).toBe("hanouka");
     expect(night.hero?.night).toBe(5);
     expect(night.feast).toBe("hanouka");

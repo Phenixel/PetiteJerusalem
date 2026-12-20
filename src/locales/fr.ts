@@ -943,7 +943,7 @@ const fr = {
       minchaKetana: "Moment privilégié pour Min'ha",
       plagHaMincha: "Limite pour anticiper Arvit",
       sunset: "Coucher du soleil : fin du jour",
-      tzeit: "Nuit : Arvit et sortie de Chabbat",
+      tzeit: "Nuit : Arvit. Certains attendent une dizaine de minutes de plus",
       chatzotNight: "Milieu de la nuit qui vient",
     },
     /* L'avis suivi pour le calcul des horaires (voir services/zmanimOpinions) :
@@ -958,7 +958,7 @@ const fr = {
       posen: {
         name: "Rav Meïr Posen (Ohr Meïr)",
         short: "Rav Posen",
-        hint: "Le calcul par degrés du soleil sous l'horizon, celui des calendriers d'Europe : aube et Maguen Avraham à 16,1°, talith à 11,5°, sortie des étoiles à 8,5°, fin des jeûnes à 7,08°, Rabbénou Tam 72 minutes après la chkia.",
+        hint: "Le calcul par degrés du soleil sous l'horizon, celui des calendriers d'Europe : aube et Maguen Avraham à 16,1°, talith à 11,5°, sortie des étoiles et fin des jeûnes à 7,08°, sortie du Chabbat à 8,5°, Rabbénou Tam 72 minutes après la chkia.",
       },
       ovadia: {
         name: "Rav Ovadia Yossef (Or Ha'Haïm en Israël, Amudei Horaah ailleurs)",

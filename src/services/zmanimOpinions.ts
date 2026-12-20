@@ -8,13 +8,13 @@ import { devicePreference } from "./devicePreference";
  * pas la même. Deux familles se partagent le public de l'application, et ce
  * module les tient toutes deux, avec leurs paramètres, à un seul endroit :
  *
- *  - **Rav Meïr Posen** (`Ohr Meïr`), le calcul par DEGRÉS du soleil sous
- *    l'horizon. C'est celui des calendriers d'Europe, imprimé en France dans
- *    le Patah Eliyahou, et c'est celui que l'application suit depuis toujours
- *    (ce sont les valeurs par défaut de hebcal) : l'aube quand le soleil est
- *    à 16,1° sous l'horizon, le talith à 11,5°, la sortie des étoiles à 8,5°,
- *    le Maguen Avraham sur ce même 16,1°, de l'aube à la nuit, et l'avis de
- *    Rabbénou Tam 72 minutes fixes après la chkia.
+ *  - **Rav Meïr Posen** (`Ohr Meïr`), the calculation by DEGREES of the sun
+ *    below the horizon. It is that of European calendars, printed in France
+ *    in the Patah Eliyahou, and the one the app has always followed: dawn
+ *    when the sun is 16.1° below the horizon, the tallit at 11.5°, nightfall
+ *    at 7.083° (three medium stars), the end of Chabbat and festivals at 8.5°
+ *    (three small stars), the Maguen Avraham on the same 16.1°, from dawn to
+ *    night, and Rabbénou Tam 72 fixed minutes after the chkia.
  *  - **Rav Ovadia Yossef**, qui n'est pas un jeu de paramètres mais une
  *    SOURCE : le calendrier `Rabbi Ovadiah Yosef` d'Elyahu Jacobi, écrit avec
  *    le Rav Benizri. Et cette source change de luah selon le pays, parce que
@@ -44,11 +44,11 @@ import { devicePreference } from "./devicePreference";
  * fin du Chéma et de la Amida selon le Gaon de Vilna, min'ha ketana) ne sont
  * pas repris ici : `zmanimService` les lit directement de hebcal.
  *
- * Trois sorties, et non une seule : la sortie des étoiles ordinaire, celle du
- * Chabbat et celle des jeûnes ne tombent pas ensemble. Le Chabbat se relâche
- * tard, on ne joue pas avec un interdit de la Torah ; un jeûne, lui, finit à
- * la nuit sans cette marge. Chaque opinion donne donc ses trois heures, et
- * confondre les deux dernières fait attendre dix minutes de trop à jeun.
+ * Three exits, not one: ordinary nightfall, the end of Chabbat and the end
+ * of fasts do not always fall together. Chabbat is released late, one does
+ * not play with a Torah prohibition; a fast, and an ordinary evening, end at
+ * night without that margin. Each opinion therefore gives its three times,
+ * and mixing them up makes one wait ten minutes too long, fasting or not.
  *
  * Les fonctions Java correspondantes du calendrier source, pour qui veut
  * recouper : `getAlotHashachar`, `getMisheyakir60ZmaniyotMinutes`,
@@ -224,14 +224,17 @@ const POSEN: OpinionZmanim = {
   sofZmanBiurChametzMGA: (z) => posenMgaHours(z, 5),
   minchaGedola: (z) => z.minchaGedola(),
   plagHaMincha: (z) => z.plagHaMincha(),
-  tzeit: (z) => z.tzeit(), // 8,5°, trois petites étoiles selon le Ohr Meïr
+  // Three medium stars: the night of every day. The three small stars (8.5°)
+  // are the margin of Chabbat, and only its end waits for them.
+  tzeit: (z) => z.tzeit(POSEN_TZEIT_DEGREES),
   rabbenouTam: (z) => rabbenouTamFixed(z),
-  restEnd: (z) => z.tzeit(),
+  restEnd: (z) => z.tzeit(POSEN_REST_END_DEGREES),
   fastEnd: (z) => z.tzeit(POSEN_FAST_END_DEGREES),
-  // Le deuxième soir d'un Yom Tov s'allume à la nuit : cette opinion n'a
-  // qu'une nuit, celle des trois petites étoiles.
-  yomTovLighting: (z) => z.tzeit(),
-  restEndRule: () => ({ kind: "degrees", degrees: POSEN_TZEIT_DEGREES }),
+  // The second evening of a Yom Tov is lit once the first day is out: it
+  // waits for the same night as the end of a holy day (hebcal's
+  // `havdalahDeg: 8.5` too), not for the ordinary nightfall.
+  yomTovLighting: (z) => z.tzeit(POSEN_REST_END_DEGREES),
+  restEndRule: () => ({ kind: "degrees", degrees: POSEN_REST_END_DEGREES }),
   fastEndRule: () => ({ kind: "degrees", degrees: POSEN_FAST_END_DEGREES }),
   rabbenouTamRule: () => "fixed",
 };
@@ -253,8 +256,22 @@ function rabbenouTamFixed(z: Zmanim): Date {
 /** Les degrés du jour du Maguen Avraham de cette opinion, matin et soir. */
 const POSEN_MGA_DEGREES = 16.1;
 
-/** Degrés de la sortie des étoiles : trois PETITES étoiles, le défaut de hebcal. */
-const POSEN_TZEIT_DEGREES = 8.5;
+/**
+ * Degrees of the end of Chabbat and festivals: three SMALL stars, hebcal's
+ * default. The Choulhan Aroukh makes Chabbat wait for them, for want of
+ * telling the medium ones apart for sure: a margin for a Torah prohibition.
+ */
+const POSEN_REST_END_DEGREES = 8.5;
+
+/**
+ * Degrees of ordinary nightfall: three MEDIUM stars, the night itself.
+ *
+ * Until December 2026 the daily list showed nightfall at 8.5°, the angle of
+ * the end of Chabbat, and every evening of the week carried its margin of
+ * about ten minutes (owner's report, December 20, 2026). The margin belongs
+ * to the end of Chabbat alone.
+ */
+const POSEN_TZEIT_DEGREES = 7.083;
 
 /**
  * Une heure du jour du Maguen Avraham compté en degrés.
@@ -272,16 +289,15 @@ function posenMgaHours(z: Zmanim, hours: number): Date {
 }
 
 /**
- * Degrés du soleil sous l'horizon à la fin des jeûnes : trois étoiles
- * MOYENNES, là où la sortie du Chabbat en attend trois petites (8,5°).
+ * Degrees of the sun below the horizon at the end of fasts: three MEDIUM
+ * stars, ordinary nightfall, where the end of Chabbat waits for three small
+ * ones (8.5°).
  *
- * Le Choulhan Aroukh fait attendre les trois petites étoiles pour relâcher le
- * Chabbat, faute de savoir reconnaître les moyennes à coup sûr ; pour un jeûne,
- * qui n'est pas un interdit de la Torah, les trois moyennes suffisent. C'est
- * l'heure que donnent les calendriers, une dizaine de minutes plus tôt sous
- * nos latitudes : dix minutes à jeun pour rien, sinon.
+ * For a fast, which is not a Torah prohibition, the three medium stars are
+ * enough. It is the time calendars give, about ten minutes earlier at our
+ * latitudes: ten minutes of fasting for nothing, otherwise.
  */
-const POSEN_FAST_END_DEGREES = 7.083;
+const POSEN_FAST_END_DEGREES = POSEN_TZEIT_DEGREES;
 
 // ---- Rav Ovadia Yossef : l'Or Ha'Haïm en Israël, l'Amudei Horaah ailleurs -
 

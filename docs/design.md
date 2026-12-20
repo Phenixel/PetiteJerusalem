@@ -1033,6 +1033,40 @@ Held by `src/__tests__/sidourMoment.test.ts` (what the card offers, at the
 current time) and `src/__tests__/sidourGroups.test.ts` (each text filed once
 and only once, the holidays that move up).
 
+### A Torah reading has one title, its aliyot are rubrics
+
+Every Torah reading of the Sidour is drawn the same way, whatever the day:
+one heading, « Lecture de la Torah » ("Torah reading"), which is the one
+entry the reading menu keeps; under it, in the small line of the halakhot,
+what is read that day (« Un jour de jeûne public, on lit « Vaye'hal
+Moché »… »); then the verses, each aliyah opening on a bare rubric
+(« Cohen : », « Lévi : », « Israël : », « Quatrième montée : »), spelled
+once for the whole recipe (`aliyah` in build-sidour.mjs). Only the weekday
+reading names its parasha in the Cohen's rubric (« Parachat Vayechi.
+Cohen : »), the one thing the line above cannot know.
+The aliyot are never headings: on Monday and Thursday they used to be one
+each, and showed in the menu, while a fast day's did not (the owner's
+report, December 2026). Every reading is cut into its aliyot, including
+the days of Hanukkah after the first (the source siddur's own instruction)
+and the morning of Tisha b'Av.
+
+Where communities read it differently, the reading is a choice: from the
+second day of Hanukkah, Yisrael reads the day's nasi again (Shulchan Aruch,
+Orach Chayim 684, 1) or the next day's (the custom the Rema brings there).
+A choice of two short names is drawn as two tabs side by side at the head
+of the reading, the segmented control of "One drawing for short choices"
+(`TextChoice.tabs`), named « Choul'han Aroukh » and « Rema », the first
+taken by default (the custom of France); the haftara of a fast's Min'ha,
+whose options are long titles with their references, keeps its list. The
+options carry no heading either, and the answer, kept on the device, holds
+for every day (owner's request, December 20, 2026).
+
+Held by `src/__tests__/sidourContent.test.ts` (« donne à chaque lecture de
+la Torah un seul titre », « marque les trois montées de chaque jour de
+'Hanouka », « laisse choisir ce que lit Israël à 'Hanouka », « ne fait pas
+des montées de la semaine des titres du menu ») and
+`src/__tests__/liturgyChoice.test.ts` (« un choix en onglets »).
+
 ### Finding the moon: an arrow on the edge, then the moon itself
 
 Birkat halevana is said outside, under the moon, and the moon is not always
@@ -5493,6 +5527,12 @@ so do portrait, phones and the site.
   bubble opens as usual, and its "Commentaires" brings the tab. A text without
   commentaries has two tabs, and so has the page of Vilna, which carries them
   around the text.
+- **The bookmark follows them.** The bubble that carries it does not open
+  while the commentaries follow the reading, so their head carries
+  "Marque-page" (its icon and its name), for the passage studied, next to
+  its place; tinted once it is put down. The phone's sheet has it too. The
+  owner did not want the reading menu's bar back for it: the volet already
+  holds the rest.
 - **Two books side by side.** The one in the volet is there to be read: its
   chapters, the translation when it is on. Commentaries and bookmarks belong
   to the one on the text's side; one button makes them change sides, each at

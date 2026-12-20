@@ -13,6 +13,7 @@ import type {
 import { rubricText, saidOn } from "../../services/textService";
 import { transliterate } from "../../services/hebrewTransliteration";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import SegmentedControl from "../../components/SegmentedControl.vue";
 import FoldChevron from "../../components/icons/FoldChevron.vue";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import KlafViewer from "../../components/KlafViewer.vue";
@@ -418,6 +419,13 @@ function choose(option: TextBlock): void {
 }
 /** Le choix d'un bloc option : le gabarit ne sait pas qu'il est toujours là. */
 const choiceOf = (option: TextBlock): TextChoice => option.choice as TextChoice;
+/** A choice drawn as tabs (see TextChoice.tabs): its options for the control. */
+const tabsOf = (options: TextBlock[]): { id: string; label: string }[] =>
+  options.map((option) => ({ id: choiceOf(option).id, label: say(choiceOf(option).label) }));
+function chooseTab(options: TextBlock[], id: string): void {
+  const option = options.find((candidate) => choiceOf(candidate).id === id);
+  if (option) choose(option);
+}
 function chosenAmong(options: TextBlock[]): TextBlock {
   const stored = chosen.value.get(choiceOf(options[0]).key);
   return (
@@ -681,6 +689,17 @@ const phoneticOf = computed(() => {
             block.numbered ? 'reading-numbered divide-y divide-line' : '',
           ]"
         >
+          <!-- A choice of two short names (TextChoice.tabs): tabs side by
+               side, at the head of the passage, before its note. -->
+          <SegmentedControl
+            v-if="options.length > 0 && choiceOf(options[0]).tabs"
+            class="reading-choice-tabs"
+            block
+            :options="tabsOf(options)"
+            :model-value="choiceOf(text).id"
+            :label="t('textReading.choice')"
+            @update:model-value="(id: string) => chooseTab(options, id)"
+          />
           <!-- La halakha du passage (« en cas d'erreur, on reprend… »), dans la
                langue du lecteur, avant le texte qu'elle encadre : une simple
                ligne en petit, dans le registre des didascalies. -->
@@ -690,7 +709,7 @@ const phoneticOf = computed(() => {
           <!-- Un choix laissé au lecteur : les options, l'une prise, sous la
                note qui dit qui lit quoi. Le texte de l'option prise suit. -->
           <div
-            v-if="options.length > 0"
+            v-if="options.length > 0 && !choiceOf(options[0]).tabs"
             class="reading-choice"
             role="group"
             :aria-label="t('textReading.choice')"
@@ -910,6 +929,12 @@ const phoneticOf = computed(() => {
   border-radius: var(--radius-btn);
   background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
   font-family: var(--font-sans);
+}
+
+/* The tabs of a choice of two short names: apart from the text above, which
+   ends the previous passage, and close to the reading they open. */
+.reading-choice-tabs {
+  margin: 1rem 0 0.25rem;
 }
 
 .reading-choice-label {

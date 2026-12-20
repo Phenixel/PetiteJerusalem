@@ -10,8 +10,10 @@ import {
   DEFAULT_PLACE,
   localCandleLightingMinutes,
   placeFromCity,
+  restPeriodAt,
   type City,
 } from "../services/zmanimService";
+import { HDate, months } from "@hebcal/core";
 import citiesJson from "../datas/cities.json";
 
 /**
@@ -288,6 +290,26 @@ describe("zmanimSeoPages pages par fête", () => {
       expect(page!.file).toBe(`calendrier/${festival.slugs.fr}.html`);
       expect(page!.title).toContain(festival.labels.fr);
     }
+  });
+
+  // A festival that opens inside a block (Simhat Torah after Chemini
+  // Atseret, in the diaspora) enters at the lighting of that evening, the
+  // one the times page gives (RestPeriod.lightings), not at ordinary
+  // nightfall: since December 2026 nightfall leaves out the margin of
+  // Chabbat, and the page said 20:04 where the times page lights at 20:13.
+  it("fait entrer une fête prise dans un bloc à l'allumage de la page des horaires", () => {
+    const simhatTorah = pages.find((p) => p.path === "/calendrier/simhat-torah")!;
+    const day = new HDate(23, months.TISHREI, 5787);
+    const lighting = restPeriodAt(DEFAULT_PLACE, day, "fr")!.lightings.find(
+      (l) => l.day.abs() === day.abs(),
+    )!;
+    const heure = lighting.at.toLocaleTimeString("fr-FR", {
+      timeZone: DEFAULT_PLACE.tzid,
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const texte = simhatTorah.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(texte).toContain(`entrée à ${heure} à Paris`);
   });
 
   it("le titre d'une fête donne ses dates, sans répéter l'année", () => {

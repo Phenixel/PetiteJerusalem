@@ -1559,3 +1559,16 @@ A window showed, or one of Google's update flows was started.
 Gains `source`: `banner` (the banner at the head of the app), `sheet` (the
 window at the foot of the screen) or `required` (the screen of a major
 update).
+
+## Bookmark from the commentaries (December 2026)
+
+On the study desk, while the commentaries are open, a touch on a verse no
+longer brings the bubble of commands: the head of the commentaries carries
+the bookmark of the passage studied instead.
+
+### `passage_action` (existing, sent from one more place)
+
+The head's bookmark button sends the same values as the bubble's:
+`bookmark_added` or `bookmark_removed` for `action`, no new property. The
+bookmark itself is still counted by `bookmark_added` / `bookmark_removed`,
+sent by the bookmark store whatever the button.
