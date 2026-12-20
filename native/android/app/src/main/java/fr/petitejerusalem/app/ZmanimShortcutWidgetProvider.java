@@ -1,7 +1,6 @@
 package fr.petitejerusalem.app;
 
 import android.content.Context;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -36,24 +35,6 @@ public class ZmanimShortcutWidgetProvider extends PjWidgetProvider {
     }
 
     @Override
-    protected boolean responsive() {
-        return true;
-    }
-
-    /**
-     * The size of the time, in dp: as large as the tile allows once the
-     * name under it has its line, and "10:40" kept whole across the width.
-     * 0 when the launcher gave no size: the template's 42sp then stays.
-     */
-    static float timeSizeDp(Size size, float fontScale) {
-        if (size.widthDp <= 0 || size.heightDp <= 0) return 0;
-        // 10dp of padding on each side; the name, 11sp, takes a 15sp line.
-        float byHeight = (size.heightDp - 20 - 15 * fontScale) / 1.2f;
-        float byWidth = (size.widthDp - 20) / 3.1f;
-        return clamp(Math.min(byHeight, byWidth), 28, 84);
-    }
-
-    @Override
     protected Rendered render(Context context, Size size) {
         RemoteViews views =
             new RemoteViews(context.getPackageName(), R.layout.widget_zmanim_shortcut);
@@ -76,11 +57,8 @@ public class ZmanimShortcutWidgetProvider extends PjWidgetProvider {
         views.setViewVisibility(R.id.pj_zmanim_message, View.GONE);
         views.setViewVisibility(R.id.pj_zmanim_time, View.VISIBLE);
         views.setViewVisibility(R.id.pj_zmanim_label, View.VISIBLE);
+        // The template sizes the time to the tile (autoSize).
         views.setTextViewText(R.id.pj_zmanim_time, next.time);
-        float timeSize = timeSizeDp(size, fontScale(context));
-        if (timeSize > 0) {
-            views.setTextViewTextSize(R.id.pj_zmanim_time, TypedValue.COMPLEX_UNIT_DIP, timeSize);
-        }
         views.setTextColor(R.id.pj_zmanim_time, parseAccent(payload.accent));
         views.setTextViewText(R.id.pj_zmanim_label, next.label);
         return new Rendered(views, payload.refreshAt(now));
