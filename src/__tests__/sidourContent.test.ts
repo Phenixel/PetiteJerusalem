@@ -921,25 +921,45 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
     const guedalia = blocks.find((b) => b.label === "Sli'hot du jeûne de Guedalia")!;
     expect(sansSignes(guedalia.lines.join(" "))).toContain("יקם דם עבדיך");
     expect(sansSignes(guedalia.lines.at(-1)!)).toContain("נספר תהלתך");
-    // Puis les textes communs aux quatre, le vidouy, la nefilat apayim…
-    // (les montées de « Vaye'hal Moché », plus loin, portent la même clé).
+    // The order of the Ari zal, the owner's (December 20, 2026): what every
+    // day says first, the vidouy and the nefilat apayim; then what is proper
+    // to the fast, its sli'hot and its piyout; then what is common to the
+    // four, down to « Chouv mé'harone » (the « Vaye'hal Moché » readings,
+    // further on, carry the same key).
     const yehiChem = blocks.findIndex((b) => b.when === "sans-tahanoun");
     const communs = blocks.filter((b, i) => b.when === "selihot-tsom" && i < yehiChem);
     expect(communs.map((b) => b.label).filter(Boolean)).toEqual([
-      "Sli'hot communes aux quatre jeûnes",
+      "Vidouy",
       "Nefilat apayim",
+      "Sli'hot communes aux quatre jeûnes",
     ]);
-    expect(sansSignes(communs[0].lines[0])).toContain("אנשי אמונה");
-    expect(sansSignes(communs.at(-1)!.lines[0])).toContain("שוב מחרון אפך");
-    // …et, dans la nefilat apayim, le piyout du jour, un par jeûne.
+    expect(sansSignes(communs[0].lines[0])).toContain("אנא יהוה");
+    expect(communs[0].paragraphs![0].rubric!.fr).toContain("comme chaque jour");
     const nefila = blocks.findIndex((b) => b.label === "Nefilat apayim");
-    expect(blocks.slice(nefila + 1, nefila + 5).map((b) => b.when)).toEqual([
+    expect(sansSignes(blocks[nefila].lines[1])).toContain("לדוד אליך");
+    // The sli'hot of the day come after the nefilat apayim, and before what
+    // is common to the four.
+    const communes = blocks.findIndex((b) => b.label === "Sli'hot communes aux quatre jeûnes");
+    for (const [, label] of propres) {
+      const at = blocks.findIndex((b) => b.label === label);
+      expect(at).toBeGreaterThan(nefila);
+      expect(at).toBeLessThan(communes);
+    }
+    // The piyout of each fast follows the sli'hot of the four, one per fast.
+    const tamouz = blocks.findIndex((b) => b.label === "Sli'hot du 17 Tamouz");
+    expect(blocks.slice(tamouz + 1, tamouz + 5).map((b) => b.when)).toEqual([
       "tsom-guedalia",
       "tsom-tevet",
       "tsom-esther",
       "tsom-tamouz",
     ]);
-    expect(sansSignes(blocks[nefila + 3].lines[0])).toContain("אויב גבר");
+    expect(sansSignes(blocks[tamouz + 3].lines[0])).toContain("אויב גבר");
+    // The vidouy and Vaya'avor are said once: in the common part, only the
+    // vidouy of the sli'hot (« Achamnou mikol 'am »), and the end.
+    const commun = blocks.slice(communes, yehiChem).map((b) => sansSignes(JSON.stringify(b.lines)));
+    expect(commun.join(" ")).toContain("אשמנו מכל");
+    expect(commun.join(" ")).not.toContain("אל ארך אפים אתה ובעל הרחמים");
+    expect(sansSignes(communs.at(-1)!.lines[0])).toContain("שוב מחרון אפך");
     // Le tout entre le tahanoun ordinaire et « Yehi chem », que le Kaddich
     // suit quel que soit le jour.
     const ordinaireIndex = blocks.indexOf(ordinaire);

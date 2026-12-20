@@ -1696,23 +1696,38 @@ function vayehalBlock(when) {
 }
 
 /**
- * Les sli'hot des quatre jeûnes publics à Cha'harit (Guedalia, 10 Tévet,
- * Esther, 17 Tamouz), après la répétition de la 'Amida, à la place du
- * tahanoun ordinaire : elles en contiennent le vidouy, la nefilat apayim et
- * les supplications longues du lundi et du jeudi. L'ordre est celui du
- * sidour imprimé : les sli'hot propres au jeûne, puis les textes communs aux
- * quatre, puis la nefilat apayim avec son piyout, un par jeûne, et sa fin.
+ * The sli'hot of the four public fasts at Cha'harit (Guedalia, 10 Tévet,
+ * Esther, 17 Tamouz), after the repetition of the 'Amida, in place of the
+ * ordinary tahanoun: they hold its vidouy, its nefilat apayim and the long
+ * supplications of Monday and Thursday.
  *
- * La source Sefaria porte les quatre jeûnes, chacun suivi des textes communs
- * (ceux du jeûne de Guedalia servent pour tous) ; ce qu'elle ne porte pas
- * vient du sidour imprimé (scripts/lib/selihot-tsom.mjs). Tout se lit dans le
- * fil (plain) : ce sont les prières du jour, pas un ajout à signaler.
+ * The order is the owner's (December 20, 2026), that of the Ari zal: first
+ * what is said every day, the vidouy, El érekh apayim and Vaya'avor, then the
+ * nefilat apayim; then what is proper to the fast, its sli'hot and its
+ * piyout; then what is common to the four, the common sli'hot, the vidouy of
+ * the sli'hot (« Achamnou mikol 'am »), « Vehou ra'houm » to « Hapotéa'h
+ * yad », and the end, « Chouv mé'harone », Avinou malkénou, « Zekhor ». The
+ * vidouy and Vaya'avor are not said twice. The printed siddur, which says the
+ * sli'hot first, is named in the first rubric as what some communities do.
+ *
+ * The Sefaria source carries the four fasts, each followed by the common
+ * texts (those of the fast of Guedalia serve for all); what it does not carry
+ * comes from the printed siddur (scripts/lib/selihot-tsom.mjs). Everything is
+ * read in the flow (plain): these are the prayers of the day, not an
+ * addition to point out.
  */
 function selihotTsomBlocks() {
+  // What every day says first: the vidouy, standing.
+  const vidouy = R(
+    "Après la répétition de la 'Amida, en restant debout, on dit le vidouy, comme chaque jour (dans certaines communautés, on dit d'abord les sli'hot du jeûne, puis le vidouy et la nefilat apayim). En le récitant, on incline légèrement la tête et, du poing droit, on se frappe la poitrine du côté du cœur :",
+    "After the repetition of the Amidah, still standing, say the viduy, as every day (in some communities, the selichot of the fast come first, then the viduy and nefilat apayim). While saying it, bow the head slightly and strike the chest over the heart with the right fist:",
+    "אחר חזרת הש״ץ, מעומד, אומרים וידוי כבכל יום (יש קהילות שמקדימות את סליחות התענית לווידוי ולנפילת אפים). באמירתו מרכינים מעט את הראש ומכים באגרוף ימין על הלב:",
+  );
+  // Then the sli'hot of the day, standing again after the nefilat apayim.
   const debout = R(
-    "Après la répétition de la 'Amida, en restant debout, on dit (dans certaines communautés, on commence par le vidouy et la nefilat apayim, suivant l'opinion de l'Ari zal) :",
-    "After the repetition of the Amidah, still standing, say (in some communities, the viduy and nefilat apayim come first, following the Ari zal):",
-    "אחר חזרת הש״ץ, מעומד, אומרים (יש קהילות שמקדימות וידוי ונפילת אפים, כדעת האר״י):",
+    "On se relève pour les sli'hot du jeûne :",
+    "Stand up again for the selichot of the fast:",
+    "קמים לסליחות התענית:",
   );
   const certainsNeDisentPas = R(
     "Certaines communautés ne récitent pas les versets du paragraphe suivant :",
@@ -1748,7 +1763,40 @@ function selihotTsomBlocks() {
   });
 
   return [
-    // --- Le jeûne de Guedalia ------------------------------------------
+    // --- What every day says: the vidouy and the nefilat apayim -------------
+    {
+      src: "Vidui",
+      when: "selihot-tsom",
+      plain: true,
+      labelText: R("Vidouy", "Viduy", "וידוי"),
+      lines: [{ seg: 1, rubric: vidouy }],
+    },
+    {
+      src: "Vidui",
+      when: "selihot-tsom",
+      plain: true,
+      lines: [{ seg: 2 }, ...vaavor(3)],
+    },
+    {
+      src: "Vidui",
+      when: "selihot-tsom",
+      plain: true,
+      labelText: R("Nefilat apayim", "Nefilat apayim", "נפילת אפים"),
+      lines: [
+        {
+          seg: 4,
+          rubric: R(
+            "On s'assoit pour dire la nefilat apayim. Certains se penchent en avant et inclinent la tête sur le bras gauche :",
+            "Sit down for nefilat apayim. Some lean forward and rest the head on the left arm:",
+            "יושבים לנפילת אפים. יש שמטים את הראש על זרוע שמאל:",
+          ),
+        },
+        { seg: 6, tight: true },
+        { seg: 7 },
+      ],
+    },
+    // --- What is proper to the fast: its sli'hot, then its piyout ---------
+    // The fast of Guedalia
     {
       src: "Tsom.Guedalia",
       when: "tsom-guedalia",
@@ -1780,7 +1828,7 @@ function selihotTsomBlocks() {
         ),
       }),
     },
-    // --- Le 10 Tévet -----------------------------------------------------
+    // The 10th of Tévet
     {
       src: "Tsom.Tevet",
       when: "tsom-tevet",
@@ -1801,7 +1849,7 @@ function selihotTsomBlocks() {
         { seg: 12, tight: true },
       ],
     },
-    // --- Le jeûne d'Esther ----------------------------------------------
+    // The fast of Esther
     {
       src: "Tsom.Esther",
       when: "tsom-esther",
@@ -1828,7 +1876,7 @@ function selihotTsomBlocks() {
         { seg: 10 },
       ],
     },
-    // --- Le 17 Tamouz ----------------------------------------------------
+    // The 17th of Tamouz
     {
       src: "Tsom.Tamouz",
       when: "tsom-tamouz",
@@ -1855,7 +1903,26 @@ function selihotTsomBlocks() {
         { seg: 15, tight: true },
       ],
     },
-    // --- Les textes communs aux quatre jeûnes ----------------------------
+    nefila(
+      "guedalia",
+      "Au jeûne de Guedalia, on dit :",
+      "On the Fast of Gedaliah, say:",
+      "בצום גדליה אומרים:",
+    ),
+    nefila("tevet", "Au 10 Tévet, on dit :", "On the Tenth of Tevet, say:", "בעשרה בטבת אומרים:"),
+    nefila(
+      "esther",
+      "Au jeûne d'Esther, on dit :",
+      "On the Fast of Esther, say:",
+      "בתענית אסתר אומרים:",
+    ),
+    nefila(
+      "tamouz",
+      "Au 17 Tamouz, on dit :",
+      "On the Seventeenth of Tammuz, say:",
+      "בי״ז בתמוז אומרים:",
+    ),
+    // --- What is common to the four ------------------------------------------
     {
       src: "Tsom.Guedalia",
       when: "selihot-tsom",
@@ -1885,40 +1952,19 @@ function selihotTsomBlocks() {
       ],
     },
     {
-      src: "Vidui",
-      when: "selihot-tsom",
-      plain: true,
-      lines: [
-        {
-          seg: 1,
-          rubric: R(
-            "En récitant le passage suivant, on incline légèrement la tête et, du poing droit, on se frappe la poitrine du côté du cœur. (Dans les communautés qui suivent l'Ari zal, on saute ce passage, déjà récité, pour reprendre à « Achamnou mikol 'am ».)",
-            "While saying the following, bow the head slightly and strike the chest over the heart with the right fist. (In communities following the Ari zal, this passage, already said, is skipped, resuming at “Ashamnu mikol am”.)",
-            "באמירת הקטע הבא מרכינים מעט את הראש ומכים באגרוף ימין על הלב. (הנוהגים כדעת האר״י מדלגים על קטע זה, שכבר נאמר, וממשיכים ב« אשמנו מכל עם ».)",
-          ),
-        },
-      ],
-    },
-    {
       src: "Tsom.Guedalia",
       when: "selihot-tsom",
       plain: true,
-      lines: [{ parts: [{ seg: 20 }, { he: AVAL_HATANOU }] }, { seg: 21 }],
-    },
-    {
-      src: "Vidui",
-      when: "selihot-tsom",
-      plain: true,
       lines: [
         {
-          seg: 2,
+          parts: [{ seg: 20 }, { he: AVAL_HATANOU }],
           rubric: R(
-            "(Dans les communautés qui suivent l'Ari zal, on saute ce passage, déjà récité, pour reprendre à « Vehou ra'houm ».)",
-            "(In communities following the Ari zal, this passage, already said, is skipped, resuming at “Vehu rachum”.)",
-            "(הנוהגים כדעת האר״י מדלגים על קטע זה, שכבר נאמר, וממשיכים ב« והוא רחום ».)",
+            "Le vidouy des sli'hot, en se frappant la poitrine comme plus haut :",
+            "The viduy of the selichot, striking the chest as above:",
+            "וידוי הסליחות, ומכים על הלב כלמעלה:",
           ),
         },
-        ...vaavor(3),
+        { seg: 21 },
       ],
     },
     {
@@ -1940,51 +1986,6 @@ function selihotTsomBlocks() {
         { seg: 28 },
       ],
     },
-    // --- La nefilat apayim, avec le piyout du jeûne ------------------------
-    {
-      src: "Vidui",
-      when: "selihot-tsom",
-      plain: true,
-      labelText: R("Nefilat apayim", "Nefilat apayim", "נפילת אפים"),
-      lines: [
-        {
-          seg: 4,
-          rubric: R(
-            "On se rassoit pour dire la nefilat apayim. Certains se penchent en avant et inclinent la tête sur le bras gauche :",
-            "Sit down for nefilat apayim. Some lean forward and rest the head on the left arm:",
-            "יושבים לנפילת אפים. יש שמטים את הראש על זרוע שמאל:",
-          ),
-        },
-        { seg: 6, tight: true },
-        {
-          seg: 7,
-          rubric: R(
-            "(Pour les communautés qui suivent l'Ari zal, le tahanoun se termine ici, et le 'hazan dit le Kaddich.)",
-            "(For communities following the Ari zal, the tachanun ends here, and the chazan says the Kaddish.)",
-            "(לנוהגים כדעת האר״י התחנון מסתיים כאן, והחזן אומר קדיש.)",
-          ),
-        },
-      ],
-    },
-    nefila(
-      "guedalia",
-      "Au jeûne de Guedalia, on dit :",
-      "On the Fast of Gedaliah, say:",
-      "בצום גדליה אומרים:",
-    ),
-    nefila("tevet", "Au 10 Tévet, on dit :", "On the Tenth of Tevet, say:", "בעשרה בטבת אומרים:"),
-    nefila(
-      "esther",
-      "Au jeûne d'Esther, on dit :",
-      "On the Fast of Esther, say:",
-      "בתענית אסתר אומרים:",
-    ),
-    nefila(
-      "tamouz",
-      "Au 17 Tamouz, on dit :",
-      "On the Seventeenth of Tammuz, say:",
-      "בי״ז בתמוז אומרים:",
-    ),
     {
       src: "Vidui",
       when: "selihot-tsom",
