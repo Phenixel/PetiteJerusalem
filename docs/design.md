@@ -1280,6 +1280,13 @@ answered at the touch (held by `harmonizedControls.test.ts`). Nothing beats on a
 the bottom bar, a scroll, a window that opens or closes, a hover or a
 focus.
 
+**A keyboard of our own beats on each key.** Where the page draws its own
+keys instead of the phone's keyboard (the twenty-two letters under the
+name field of psalm 119, `Psalm119NameField`), each key, the erase key
+included, gives one light beat (`threshold`), as the phone's keyboard does
+for its own keys. The field typed with the phone's keyboard adds none: the
+system already answers. Held by `src/__tests__/psalm119NameField.test.ts`.
+
 In the app, it is the phone's motor (`@capacitor/haptics`), which follows
 the system setting; on the site, the browser's vibration where it exists
 (Android), nothing on iPhone, which does not offer it to the web. Feedback

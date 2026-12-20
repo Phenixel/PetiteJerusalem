@@ -6,10 +6,15 @@
  * without a Hebrew keyboard.
  *
  * The name stays on the page: it is neither kept nor sent.
+ *
+ * Each key of these letters answers the finger with one light beat, as a
+ * phone's own keyboard does (docs/design.md, "Touch answers"); the phone's
+ * keyboard typing in the field beats by itself, so the field does not.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { ALEPH_BET, hebrewLetters } from "../../services/psalm119Letters";
+import { haptic } from "../../services/haptics";
 import AppIcon from "../../components/icons/AppIcon.vue";
 
 const props = defineProps<{
@@ -24,11 +29,13 @@ const nameLetters = computed(() => hebrewLetters(name.value));
 const suffixLetters = computed(() => hebrewLetters(props.suffix));
 
 function type(letter: string) {
+  haptic("tick");
   name.value += letter;
 }
 
 /** The last letter goes, with whatever follows it (a space, a vowel). */
 function erase() {
+  haptic("tick");
   const chars = [...name.value];
   while (chars.length > 0) {
     const removed = chars.pop()!;
