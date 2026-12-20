@@ -15,10 +15,22 @@ describe("la liste du Sidour", () => {
 
   it("montre chaque texte une fois et une seule, fête en cours ou non", () => {
     for (const feast of [null, "tichri", "souccot", "hanouka"] as const) {
-      const keys = sidourSections(feast).flatMap((section) => section.items.map((t) => t.key));
+      const items = sidourSections(feast).flatMap((section) => section.items);
+      const keys = items.filter((t) => t.entry !== null).map((t) => t.key);
       expect(keys.length).toBe(sidourTexts.length);
       expect(new Set(keys).size).toBe(sidourTexts.length);
     }
+  });
+
+  it("lists the page for a deceased person once, among the stages of life", () => {
+    // A page of the site, not a text of the catalog: what is read for a
+    // deceased person, from the Tehilim to the hachkava (/tehilim/iloui-nechama).
+    const sections = sidourSections(null);
+    const life = sections.find((section) => section.id === "vie")!;
+    const page = life.items.find((item) => item.key === "page/iloui-nechama");
+    expect(page).toMatchObject({ entry: null, path: "/tehilim/iloui-nechama" });
+    const all = sections.flatMap((section) => section.items.map((t) => t.key));
+    expect(all.filter((key) => key === "page/iloui-nechama")).toHaveLength(1);
   });
 
   it("garde les fêtes en bas le reste de l'année", () => {
@@ -60,6 +72,13 @@ describe("the Sidour search", () => {
     // The names everyone types, whatever the spelling.
     expect(keys("bensch")).toContain("brahot/birkat-hamazon");
     expect(keys("bentcher")).toContain("brahot/birkat-hamazon");
+  });
+
+  it("finds the page for a deceased person by its names and what one types", () => {
+    expect(keys("iloui nechama")).toContain("page/iloui-nechama");
+    expect(keys("לעילוי נשמה")).toContain("page/iloui-nechama");
+    expect(keys("défunt")).toContain("page/iloui-nechama");
+    expect(keys("azkara")).toContain("page/iloui-nechama");
   });
 
   it("answers nothing to an empty term, and keeps the order of the list", () => {

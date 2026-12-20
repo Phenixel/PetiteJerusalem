@@ -2201,6 +2201,15 @@ const he: LocaleMessages = {
     notFoundTitle: "הכוונה לא נמצאה",
     notFoundDescription: "כוונה זו אינה קיימת (עדיין).",
     notFoundLink: "לכל הכוונות של „תהילים לפי כוונה”",
+    shareCta: "לארגן חלוקת תהילים לכוונה זו",
+    contents: "מה בדף",
+    nameField: {
+      label: "השם, באותיות עבריות",
+      placeholder: "לדוגמה משה",
+      letters: "אותיות עבריות",
+      erase: "מחיקה",
+      order: "הבתים שנקראים, לפי הסדר:",
+    },
   },
   sidour: {
     title: "סידור",

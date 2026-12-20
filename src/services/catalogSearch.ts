@@ -58,7 +58,8 @@ export function aliasesOf(text: SearchableText): string[] {
   return aliases;
 }
 
-function searchFields(text: SearchableText): SearchField[] {
+/** What a catalog text answers to: its name, its book and their other names. */
+export function searchFields(text: SearchableText): SearchField[] {
   return [text.name, text.livre, ...aliasesOf(text)];
 }
 

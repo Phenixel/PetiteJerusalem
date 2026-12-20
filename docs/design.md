@@ -1288,6 +1288,13 @@ answered at the touch (held by `harmonizedControls.test.ts`). Nothing beats on a
 the bottom bar, a scroll, a window that opens or closes, a hover or a
 focus.
 
+**A keyboard of our own beats on each key.** Where the page draws its own
+keys instead of the phone's keyboard (the twenty-two letters under the
+name field of psalm 119, `Psalm119NameField`), each key, the erase key
+included, gives one light beat (`threshold`), as the phone's keyboard does
+for its own keys. The field typed with the phone's keyboard adds none: the
+system already answers. Held by `src/__tests__/psalm119NameField.test.ts`.
+
 In the app, it is the phone's motor (`@capacitor/haptics`), which follows
 the system setting; on the site, the browser's vibration where it exists
 (Android), nothing on iPhone, which does not offer it to the web. Feedback
@@ -2854,6 +2861,33 @@ title, the same as those for the moments of the day, and names.
 
 Some days carry nineteen. Four are shown, the rest expands: the page ends on
 a line, not on a directory.
+
+### A page of what to read is the reading
+
+A page that says what to read for an occasion gives the texts, one under the
+other, rather than their numbers to open one by one: the Tehilim of the
+day, and the Tehilim by intention (`/tehilim/:slug`). One came to read the
+psalms for a sick person; seven round trips to the library stood between
+the page and the reading. For a deceased person, the page goes through the
+whole order, a numbered step after the other (the blessing of the cemetery,
+the Tehilim, psalm 119 by the letters of the name, the Kaddish, the Mishna,
+the hachkava), with the contents at the top to go to a step: a step says in
+one or two lines when it is said, then gives its text.
+
+The website opens with the paragraph search engines read; the app opens
+with one sentence saying what the page holds (`intentionAppIntro`). The
+page for a deceased person is also a row of the Sidour, among the stages of
+life: that is where one looks for it in the app.
+
+### In the app, a reading ends with its text
+
+On the website, the end of a page links to the pages around it (other
+intentions, sharing Tehilim, the library, "Go further" under a festival):
+search engines follow them, and a visitor who came from one finds the rest
+of the site. In the app, one came to read: the page ends with the last
+text, with no links to other pages under it. The library reader, the
+festival pages of the calendar and the Tehilim pages drop these blocks in
+the app (`isNativeApp`, or the `seo-web-only` class for prerendered markup).
 
 ### Writing to the team is offered where you finish, not where you start
 

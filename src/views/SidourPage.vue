@@ -71,8 +71,8 @@ import {
   searchSidour,
   sidourSections,
   sidourText,
+  type SidourItem,
   type SidourSection,
-  type SidourText,
 } from "../content/sidourGroups";
 import { SIDOUR_HUB_PATH, SIDOUR_SEO } from "../content/sidourSeo";
 import { SIDOUR_TOOLS, type SidourToolId } from "../content/sidourTools";
@@ -157,7 +157,7 @@ function additionLabel(addition: SidourAddition): string {
 
 const tefilaName = (tefila: TefilaKey) => t(`home.sidourNow.names.${tefila}`);
 /** Le nom d'un texte sur la carte : l'hébreu du catalogue en hébreu, sinon le latin. */
-const textName = (text: SidourText) => (locale.value === "he" ? text.hebrew : text.latin);
+const textName = (text: SidourItem) => (locale.value === "he" ? text.hebrew : text.latin);
 
 const hero = computed(() => {
   const h = moment.value.hero;
@@ -373,7 +373,7 @@ function heroValue(h: SidourHero | null): string | null {
 }
 
 function trackOpen(
-  text: SidourText | { key: string },
+  text: SidourItem | { key: string },
   source: "hero" | "extra" | "moon" | "list" | "search",
   section?: string,
 ) {
@@ -411,7 +411,7 @@ async function runFeastDownload(): Promise<void> {
   ]);
   await store.ensureManifestLoaded();
   const books = feastSection.items
-    .map((text) => library.bookForEntry(text.entry))
+    .map((text) => (text.entry ? library.bookForEntry(text.entry) : null))
     .filter((book): book is NonNullable<typeof book> => !!book)
     .filter((book) => !library.isBookBundled(book) && !library.isBookDownloaded(book));
   if (books.length === 0 || !(await store.backgroundDownloadAllowed())) return;

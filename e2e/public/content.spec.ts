@@ -32,3 +32,16 @@ test("une intention de Tehilim inconnue ne casse pas la page", async ({ page }) 
   await gotoApp(page, "/tehilim/intention-inconnue");
   await expect(page.locator("#app")).not.toBeEmpty();
 });
+
+test("la page pour un défunt se lit d'un trait, le psaume 119 suit le prénom", async ({ page }) => {
+  await gotoApp(page, "/tehilim/iloui-nechama");
+  // The steps, one under the other, from the Tehilim to the hachkava.
+  await expect(page.getByRole("heading", { level: 2, name: /Les Tehilim/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /La Hachkava/ })).toBeAttached();
+  await expect(page.getByRole("heading", { level: 3, name: /^Tehilim 33/ })).toBeAttached();
+  // Without a name, the stanzas of נשמה; a name adds its own before them.
+  const stanza = (label: string) => page.getByText(label, { exact: true });
+  await expect(stanza("ש · Chin")).toHaveCount(1);
+  await page.getByLabel("Le prénom, en lettres hébraïques").fill("משה");
+  await expect(stanza("ש · Chin")).toHaveCount(2);
+});

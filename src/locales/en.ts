@@ -2256,6 +2256,15 @@ const en: LocaleMessages = {
     notFoundTitle: "Intention not found",
     notFoundDescription: "This intention does not exist (yet).",
     notFoundLink: "See all the “Tehilim by intention” pages",
+    shareCta: "Organize a shared Tehilim reading for this intention",
+    contents: "Contents",
+    nameField: {
+      label: "The name, in Hebrew letters",
+      placeholder: "For example משה",
+      letters: "Hebrew letters",
+      erase: "Erase",
+      order: "Stanzas read, in order:",
+    },
   },
   sidour: {
     title: "Siddur",
