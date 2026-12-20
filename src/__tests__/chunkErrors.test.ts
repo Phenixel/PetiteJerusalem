@@ -19,6 +19,12 @@ const CHROME_MIME =
   'Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of "text/html".';
 const FIREFOX_MIME =
   "Loading module from “https://petite-jerusalem.fr/assets/index-Ab12Cd34.js” was blocked because of a disallowed MIME type (“text/html”).";
+// Vite's own wording, when it is the stylesheet of the chunk and not the
+// module that cannot be loaded. Observed on 13/12/2026 on Mobile Safari
+// (iOS 18.7, v4.1.0) on /bibliotheque/tehilim/20, a few minutes after the
+// evening's releases: the chiourim block of the reader stayed away. The path
+// has no origin, unlike the browsers' messages.
+const VITE_CSS_PRELOAD = "Unable to preload CSS for /assets/ChiourTrackRow-CcrlupWu.css";
 
 describe("isChunkLoadError", () => {
   it("reconnaît le module jugé introuvable", () => {
@@ -31,6 +37,10 @@ describe("isChunkLoadError", () => {
     expect(isChunkLoadError(new TypeError(SAFARI_MIME))).toBe(true);
     expect(isChunkLoadError(new TypeError(CHROME_MIME))).toBe(true);
     expect(isChunkLoadError(new Error(FIREFOX_MIME))).toBe(true);
+  });
+
+  it("recognises the stylesheet of the chunk that Vite could not preload", () => {
+    expect(isChunkLoadError(new Error(VITE_CSS_PRELOAD))).toBe(true);
   });
 
   it("accepte une erreur qui n'en est pas une, sans casser", () => {
@@ -52,6 +62,10 @@ describe("isChunkLoadError", () => {
 describe("chunkNameFrom", () => {
   it("retient le fichier cité par le message", () => {
     expect(chunkNameFrom(new Error(FETCH_FAILED))).toBe("ShareReading-CqA1b2c3.js");
+  });
+
+  it("keeps the stylesheet quoted by a path, with no origin", () => {
+    expect(chunkNameFrom(new Error(VITE_CSS_PRELOAD))).toBe("ChiourTrackRow-CcrlupWu.css");
   });
 
   it("renvoie null quand le message n'en cite aucun", () => {
