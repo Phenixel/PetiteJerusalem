@@ -3554,9 +3554,13 @@ watch(textId, (_, previousTextId) => {
         <ReadingNav v-else-if="prevText || nextText" v-bind="siblingNavProps" class="mt-12" />
       </div>
 
-      <!-- Internal links (public /bibliotheque reading pages only). Pas sous un
-           texte de tefila : on y vient prier, pas naviguer. -->
-      <section v-if="isEtudeRoute && !isLiturgyText" class="mt-14 text-sm text-text-secondary">
+      <!-- Internal links (public /bibliotheque reading pages only), for the
+           website: not under a tefila text (one comes to pray, not to browse),
+           and not in the app, where the reading ends with the text. -->
+      <section
+        v-if="isEtudeRoute && !isLiturgyText && !isNativeApp"
+        class="mt-14 text-sm text-text-secondary"
+      >
         <nav class="flex flex-wrap gap-x-5 gap-y-2">
           <RouterLink to="/bibliotheque" class="hover:text-primary transition-colors">
             {{ t("textReading.links.library") }}

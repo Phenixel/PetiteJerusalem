@@ -621,9 +621,11 @@ onMounted(() => {
       </li>
     </ul>
 
-    <!-- Une fête ouverte depuis un moteur : ce qu'on dit et ce qu'on lit ce
-         jour-là, puis l'app. Sans ce bloc, la page ne menait nulle part. -->
-    <section v-if="goFurther.length" class="card mt-8 p-5">
+    <!-- A festival opened from a search engine: what is said and read that
+         day, then the app. Without this block the page led nowhere. The
+         website only: in the app the page ends with the festival, without
+         links to other pages under it. -->
+    <section v-if="goFurther.length && !isNativeApp" class="card mt-8 p-5">
       <h2 class="font-semibold text-text-primary">{{ t("calendar.goFurther") }}</h2>
       <ul class="mt-3 flex flex-col gap-2">
         <li v-for="link in goFurther" :key="link.id">
