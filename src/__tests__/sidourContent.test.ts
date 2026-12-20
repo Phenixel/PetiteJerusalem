@@ -944,8 +944,14 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
   it("laisse choisir ce que lit Israël à 'Hanouka : relire le jour, ou lire le lendemain", () => {
     for (let jour = 2; jour <= 8; jour++) {
       const [relit, suivant] = optionsHanouka.filter((b) => b.when === `hanouka-${jour}`);
-      expect(relit.choice).toMatchObject({ key: "torah-hanouka", id: "relit" });
-      expect(suivant.choice).toMatchObject({ key: "torah-hanouka", id: "suivant" });
+      // Deux onglets nommés d'après leur auteur, le Choul'han Aroukh d'abord
+      // (l'option prise par défaut, l'usage de France).
+      expect(relit.choice).toMatchObject({ key: "torah-hanouka", id: "relit", tabs: true });
+      expect(suivant.choice).toMatchObject({ key: "torah-hanouka", id: "suivant", tabs: true });
+      expect(relit.choice!.label.fr).toBe("Choul'han Aroukh");
+      expect(suivant.choice!.label.fr).toBe("Rema");
+      expect(relit.choice!.preferred).toBeUndefined();
+      expect(suivant.choice!.preferred).toBeUndefined();
       expect(relit.halakhot![0].fr).toContain("Ora'h 'Hayim 684, 1");
       // Les deux options ne diffèrent que par Israël.
       expect(suivant.lines.slice(0, 2)).toEqual(relit.lines.slice(0, 2));

@@ -198,31 +198,29 @@ const HANOUKA_JOURS = [
 /**
  * Who reads what for Yisrael, from the second day of Hanukkah: the Shulchan
  * Aruch (Orach Chayim 684, 1) has him read the day's nasi again ("וישראל
- * חוזר וקורא ביום השני"), which is the source siddur's instruction; the
- * Rema there brings the custom of reading him the next day's ("וי"א
- * שישראל קורא ביום שלאחריו... וכן נוהגין"). Both are offered, as a choice
- * the reader makes once (owner's request, December 20, 2026).
+ * חוזר וקורא ביום השני"), which is the source siddur's instruction and the
+ * custom of the Sephardim, in France as elsewhere; the Rema there brings the
+ * custom of reading him the next day's ("וי"א שישראל קורא ביום שלאחריו...
+ * וכן נוהגין"), which the Ashkenazim follow. Both are offered as two tabs
+ * named after them, the Shulchan Aruch first and taken by default (owner's
+ * request, December 20, 2026). On the eighth day the Shulchan Aruch only
+ * says that the whole passage is read, to the menorah: the note says what
+ * each custom does then.
  */
-// A function: R is defined further down the file.
+// Functions: R is defined further down the file.
 const noteHanoukaIsrael = () =>
   R(
-    "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-    "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-    'מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים.',
+    "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+    "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+    'לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ"א, הוא קורא את קרבן יום המחרת.',
+  );
+const noteHanoukaIsraelHuitieme = () =>
+  R(
+    "Le dernier jour, on lit jusqu'à la ménora (Choul'han Aroukh, Ora'h 'Hayim 684, 1) : selon l'usage séfarade, Israël relit depuis le début du jour ; selon l'usage achkenaze, il continue là où le Lévi s'arrête.",
+    "On the last day, the reading goes on to the menorah (Shulchan Aruch, Orach Chayim 684:1): in the Sephardi custom, Yisrael reads again from the beginning of the day; in the Ashkenazi custom, he goes on where the Levi stops.",
+    "ביום האחרון קוראים עד המנורה (שולחן ערוך, אורח חיים תרפד, א): במנהג הספרדים ישראל חוזר וקורא מתחילת היום, ובמנהג האשכנזים הוא ממשיך ממקום שסיים הלוי.",
   );
 
-/**
- * The reading of a day of Hanukkah after the first (see HANOUKA_JOURS), as
- * the two options of one choice, `torah-hanouka`, whose stored answer holds
- * from one day to the next. Both start the same: the Cohen up to "par
- * e'had" (the verse after "mele'a ketoret"), the Levi from there to the end
- * of the nasi. Then, under "relit", Yisrael reads the whole passage again
- * (on the eighth day, on to the menorah); under "suivant", he reads the
- * next day's nasi (on the eighth day, he goes on from the ninth to the
- * menorah). On the eighth day the Shulchan Aruch only says that the whole
- * passage is finished: its two options name no authority. Neither option
- * carries a heading: the title of the reading is the block above them.
- */
 function hanoukaOptions(i) {
   const { jour, seg, fin } = HANOUKA_JOURS[i];
   const debut = [
@@ -268,41 +266,13 @@ function hanoukaOptions(i) {
     when: `hanouka-${jour}`,
     unless: "rosh-chodesh",
     plain: true,
-    choice: { key: "torah-hanouka", id, label },
-    halakha: noteHanoukaIsrael(),
+    choice: { key: "torah-hanouka", id, label, tabs: true },
+    halakha: fin ? noteHanoukaIsraelHuitieme() : noteHanoukaIsrael(),
     lines: [...debut, israel],
   });
   return [
-    option(
-      "relit",
-      fin
-        ? R(
-            "Israël relit depuis le début du jour",
-            "Yisrael reads again from the beginning of the day",
-            "ישראל חוזר וקורא מתחילת היום",
-          )
-        : R(
-            "Israël relit le passage du jour (Choul'han Aroukh)",
-            "Yisrael reads the day's passage again (Shulchan Aruch)",
-            "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)",
-          ),
-      relit,
-    ),
-    option(
-      "suivant",
-      fin
-        ? R(
-            "Israël continue là où le Lévi s'arrête",
-            "Yisrael goes on where the Levi stops",
-            "ישראל ממשיך ממקום שסיים הלוי",
-          )
-        : R(
-            "Israël lit le passage du lendemain (Rema)",
-            "Yisrael reads the next day's passage (Rema)",
-            'ישראל קורא את קרבן יום המחרת (רמ"א)',
-          ),
-      suivant,
-    ),
+    option("relit", R("Choul'han Aroukh", "Shulchan Aruch", "שולחן ערוך"), relit),
+    option("suivant", R("Rema", "Rema", 'רמ"א'), suivant),
   ];
 }
 

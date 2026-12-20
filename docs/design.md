@@ -1040,17 +1040,22 @@ report, December 2026). Every reading is cut into its aliyot, including
 the days of Hanukkah after the first (the source siddur's own instruction)
 and the morning of Tisha b'Av.
 
-Where communities read it differently, the reading is a choice, under the
-same selector as the haftara of a fast's Min'ha: from the second day of
-Hanukkah, Yisrael reads the day's nasi again (Shulchan Aruch, Orach Chayim
-684, 1) or the next day's (the custom the Rema brings there). The options
-carry no heading either, and the answer, kept on the device, holds for
-every day (owner's request, December 20, 2026).
+Where communities read it differently, the reading is a choice: from the
+second day of Hanukkah, Yisrael reads the day's nasi again (Shulchan Aruch,
+Orach Chayim 684, 1) or the next day's (the custom the Rema brings there).
+A choice of two short names is drawn as two tabs side by side at the head
+of the reading, the segmented control of "One drawing for short choices"
+(`TextChoice.tabs`), named « Choul'han Aroukh » and « Rema », the first
+taken by default (the custom of France); the haftara of a fast's Min'ha,
+whose options are long titles with their references, keeps its list. The
+options carry no heading either, and the answer, kept on the device, holds
+for every day (owner's request, December 20, 2026).
 
 Held by `src/__tests__/sidourContent.test.ts` (« donne à chaque lecture de
 la Torah un seul titre », « marque les trois montées de chaque jour de
 'Hanouka », « laisse choisir ce que lit Israël à 'Hanouka », « ne fait pas
-des montées de la semaine des titres du menu »).
+des montées de la semaine des titres du menu ») and
+`src/__tests__/liturgyChoice.test.ts` (« un choix en onglets »).
 
 ### A Hebrew title is not letter-spaced
 

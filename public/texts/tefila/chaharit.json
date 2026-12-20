@@ -2932,18 +2932,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit le passage du jour (Choul'han Aroukh)",
-          "en": "Yisrael reads the day's passage again (Shulchan Aruch)",
-          "he": "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -2977,18 +2978,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël lit le passage du lendemain (Rema)",
-          "en": "Yisrael reads the next day's passage (Rema)",
-          "he": "ישראל קורא את קרבן יום המחרת (רמ\"א)"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3022,18 +3024,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit le passage du jour (Choul'han Aroukh)",
-          "en": "Yisrael reads the day's passage again (Shulchan Aruch)",
-          "he": "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3067,18 +3070,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël lit le passage du lendemain (Rema)",
-          "en": "Yisrael reads the next day's passage (Rema)",
-          "he": "ישראל קורא את קרבן יום המחרת (רמ\"א)"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3112,18 +3116,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit le passage du jour (Choul'han Aroukh)",
-          "en": "Yisrael reads the day's passage again (Shulchan Aruch)",
-          "he": "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3157,18 +3162,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël lit le passage du lendemain (Rema)",
-          "en": "Yisrael reads the next day's passage (Rema)",
-          "he": "ישראל קורא את קרבן יום המחרת (רמ\"א)"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3202,18 +3208,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit le passage du jour (Choul'han Aroukh)",
-          "en": "Yisrael reads the day's passage again (Shulchan Aruch)",
-          "he": "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3247,18 +3254,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël lit le passage du lendemain (Rema)",
-          "en": "Yisrael reads the next day's passage (Rema)",
-          "he": "ישראל קורא את קרבן יום המחרת (רמ\"א)"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3292,18 +3300,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit le passage du jour (Choul'han Aroukh)",
-          "en": "Yisrael reads the day's passage again (Shulchan Aruch)",
-          "he": "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3337,18 +3346,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël lit le passage du lendemain (Rema)",
-          "en": "Yisrael reads the next day's passage (Rema)",
-          "he": "ישראל קורא את קרבן יום המחרת (רמ\"א)"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3382,18 +3392,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit le passage du jour (Choul'han Aroukh)",
-          "en": "Yisrael reads the day's passage again (Shulchan Aruch)",
-          "he": "ישראל חוזר וקורא את קרבן היום (שולחן ערוך)"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3427,18 +3438,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+        "en": "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+        "he": "לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ\"א, הוא קורא את קרבן יום המחרת."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël lit le passage du lendemain (Rema)",
-          "en": "Yisrael reads the next day's passage (Rema)",
-          "he": "ישראל קורא את קרבן יום המחרת (רמ\"א)"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3472,18 +3484,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Le dernier jour, on lit jusqu'à la ménora (Choul'han Aroukh, Ora'h 'Hayim 684, 1) : selon l'usage séfarade, Israël relit depuis le début du jour ; selon l'usage achkenaze, il continue là où le Lévi s'arrête.",
+        "en": "On the last day, the reading goes on to the menorah (Shulchan Aruch, Orach Chayim 684:1): in the Sephardi custom, Yisrael reads again from the beginning of the day; in the Ashkenazi custom, he goes on where the Levi stops.",
+        "he": "ביום האחרון קוראים עד המנורה (שולחן ערוך, אורח חיים תרפד, א): במנהג הספרדים ישראל חוזר וקורא מתחילת היום, ובמנהג האשכנזים הוא ממשיך ממקום שסיים הלוי."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "relit",
         "label": {
-          "fr": "Israël relit depuis le début du jour",
-          "en": "Yisrael reads again from the beginning of the day",
-          "he": "ישראל חוזר וקורא מתחילת היום"
-        }
+          "fr": "Choul'han Aroukh",
+          "en": "Shulchan Aruch",
+          "he": "שולחן ערוך"
+        },
+        "tabs": true
       },
       "lines": [
         {
@@ -3517,18 +3530,19 @@
       "unless": "rosh-chodesh",
       "plain": true,
       "halakha": {
-        "fr": "Qui lit quoi : selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; c'est l'usage séfarade. Le Rema y rapporte l'usage de lui lire le passage du lendemain, que suivent les Achkenazim.",
-        "en": "Who reads what: according to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; this is the Sephardi custom. The Rema there brings the custom of reading him the next day's passage, which Ashkenazim follow.",
-        "he": "מי קורא מה: לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום, וכן מנהג הספרדים. הרמ\"א שם מביא את המנהג שישראל קורא את קרבן יום המחרת, וכן נוהגים האשכנזים."
+        "fr": "Le dernier jour, on lit jusqu'à la ménora (Choul'han Aroukh, Ora'h 'Hayim 684, 1) : selon l'usage séfarade, Israël relit depuis le début du jour ; selon l'usage achkenaze, il continue là où le Lévi s'arrête.",
+        "en": "On the last day, the reading goes on to the menorah (Shulchan Aruch, Orach Chayim 684:1): in the Sephardi custom, Yisrael reads again from the beginning of the day; in the Ashkenazi custom, he goes on where the Levi stops.",
+        "he": "ביום האחרון קוראים עד המנורה (שולחן ערוך, אורח חיים תרפד, א): במנהג הספרדים ישראל חוזר וקורא מתחילת היום, ובמנהג האשכנזים הוא ממשיך ממקום שסיים הלוי."
       },
       "choice": {
         "key": "torah-hanouka",
         "id": "suivant",
         "label": {
-          "fr": "Israël continue là où le Lévi s'arrête",
-          "en": "Yisrael goes on where the Levi stops",
-          "he": "ישראל ממשיך ממקום שסיים הלוי"
-        }
+          "fr": "Rema",
+          "en": "Rema",
+          "he": "רמ\"א"
+        },
+        "tabs": true
       },
       "lines": [
         {

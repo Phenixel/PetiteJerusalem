@@ -280,6 +280,14 @@ export interface TextChoice {
   id: string;
   label: Rubric;
   preferred?: string;
+  /**
+   * The options are drawn as tabs side by side, at the head of the passage
+   * (the segmented control), rather than as a list under its note: for a
+   * choice of two short names ("Choul'han Aroukh", "Rema"), which the
+   * Torah reading of Hanukkah offers. A version that does not know the
+   * field draws the list, which still works.
+   */
+  tabs?: boolean;
 }
 
 /**
