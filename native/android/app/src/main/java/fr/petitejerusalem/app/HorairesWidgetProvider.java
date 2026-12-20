@@ -76,12 +76,6 @@ public class HorairesWidgetProvider extends PjWidgetProvider {
     }
 
     /**
-     * Height of a text line, in dp per sp of text at the default font size:
-     * a line with its font padding is about 1.33 times its size, and the
-     * fallback font of Hebrew text sets it a little higher.
-     */
-    private static final float LINE = 1.4f;
-    /**
      * The box the next time needs at the least (20sp) and at ease (30sp): a
      * line of digits is about 1.33 times their size.
      */

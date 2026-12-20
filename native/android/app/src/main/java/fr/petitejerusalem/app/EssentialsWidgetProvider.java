@@ -69,12 +69,6 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
         return "https://petite-jerusalem.fr/horaires";
     }
 
-    /**
-     * Width of "10:40" for 1dp of bold text, with a little to spare: the
-     * times are always five characters (two-digit hours, 24 h).
-     */
-    private static final float TIME_WIDTH = 2.9f;
-
     @Override
     protected boolean responsive() {
         return true;

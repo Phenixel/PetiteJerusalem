@@ -59,12 +59,8 @@ public class ShemaWidgetProvider extends PjWidgetProvider {
         return true;
     }
 
-    /** Height of a text line, in dp per sp: about 1.4 times its size. */
-    private static final float LINE = 1.4f;
     /** Height of a time's line per sp of text, without its font padding. */
     private static final float TIME_LINE = 1.2f;
-    /** Width of "10:40" per sp of bold text, with a little to spare. */
-    private static final float TIME_WIDTH = 2.9f;
 
     /**
      * True when the two times go side by side: from four columns, where the

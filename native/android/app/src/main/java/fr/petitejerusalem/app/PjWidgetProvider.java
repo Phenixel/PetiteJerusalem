@@ -263,6 +263,19 @@ public abstract class PjWidgetProvider extends AppWidgetProvider {
         return context.getResources().getConfiguration().fontScale;
     }
 
+    /**
+     * Height of a line of text, in dp per sp of its size at the default
+     * font size: about 1.33 with its font padding, a little more for the
+     * fallback font of Hebrew text. Used to count the lines a frame holds.
+     */
+    protected static final float LINE = 1.4f;
+
+    /**
+     * Width of a time ("10:40") per dp of bold text, with a little to spare:
+     * the times are always five characters (two-digit hours, 24 h).
+     */
+    protected static final float TIME_WIDTH = 2.9f;
+
     /** A size kept between two bounds: legible, and never a poster. */
     protected static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(value, max));
