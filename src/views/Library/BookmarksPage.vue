@@ -155,14 +155,7 @@ function trackRemoval(book: ShelvedBookmark, event: "bookmark_removed" | "remova
  */
 function remove(book: ShelvedBookmark): void {
   const { bookmark } = book;
-  readingProgressService.toggleBookmark({
-    textId: bookmark.textId,
-    section: bookmark.section,
-    line: bookmark.line,
-    path: bookmark.path,
-    label: bookmark.label,
-    scope: "library",
-  });
+  readingProgressService.removeBookmark(bookmark);
   shelf.value = bookmarkShelf();
   trackRemoval(book, "bookmark_removed");
   toast.undoable(t("textReading.bookmarkRemoved"), () => {

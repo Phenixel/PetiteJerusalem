@@ -69,4 +69,35 @@ describe("putting back a bookmark just removed", () => {
     const tombstones = JSON.parse(localStorage.getItem("pj-bookmark-tombstones")!);
     expect(back.at).toBeGreaterThanOrEqual(tombstones["berechit#1#3"]);
   });
+
+  it("takes one bookmark away as it is stored, with its tombstone", () => {
+    localStorage.setItem(
+      "pj-bookmarks",
+      JSON.stringify([
+        {
+          id: "berechit#1#3",
+          textId: "berechit",
+          section: 1,
+          line: 3,
+          path: "/p",
+          label: "B",
+          at: 2,
+        },
+        {
+          id: "berechit#1#9",
+          textId: "berechit",
+          section: 1,
+          line: 9,
+          path: "/p",
+          label: "B",
+          at: 1,
+        },
+      ]),
+    );
+    const [first] = readingProgressService.getBookmarks("berechit");
+    readingProgressService.removeBookmark(first);
+    expect(readingProgressService.getBookmarks("berechit").map((b) => b.line)).toEqual([9]);
+    const tombstones = JSON.parse(localStorage.getItem("pj-bookmark-tombstones")!);
+    expect(tombstones["berechit#1#3"]).toBeGreaterThan(0);
+  });
 });
