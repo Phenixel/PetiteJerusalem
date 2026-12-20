@@ -1,5 +1,4 @@
-import { computed, ref } from "vue";
-import { analyticsService } from "../services/analyticsService";
+import { toolWindow } from "./toolWindow";
 
 /**
  * La boussole du Kotel, ouverte de trois endroits : le titre d'un passage qui
@@ -13,39 +12,21 @@ import { analyticsService } from "../services/analyticsService";
  * par la page du Sidour.
  */
 
-const open = ref(false);
-
-/** La fenêtre est ouverte. */
-export const kotelCompassOpen = computed(() => open.value);
-
 /** D'où l'on ouvre la boussole : pour savoir laquelle des portes sert. */
 export type KotelCompassSource = "title" | "menu" | "sidour";
 
-export function openKotelCompass(source: KotelCompassSource): void {
-  open.value = true;
-  analyticsService.capture("kotel_compass_opened", { source });
-}
+const kotel = toolWindow<KotelCompassSource>("kotel_compass_opened");
 
-export function closeKotelCompass(): void {
-  open.value = false;
-}
-
-// Lecteurs à l'écran qui portent un passage dit face à Jérusalem : un
-// compteur plutôt qu'un drapeau, le temps qu'une page de lecture remplace
-// l'autre (la suivante se monte avant que la précédente ne se démonte).
-const offering = ref(0);
-
-export function addKotelOffer(): void {
-  offering.value += 1;
-}
-
-export function removeKotelOffer(): void {
-  offering.value = Math.max(0, offering.value - 1);
-}
+/** La fenêtre est ouverte. */
+export const kotelCompassOpen = kotel.isOpen;
+export const openKotelCompass = kotel.open;
+export const closeKotelCompass = kotel.close;
+export const addKotelOffer = kotel.addOffer;
+export const removeKotelOffer = kotel.removeOffer;
 
 /**
  * Le texte lu se dit face à Jérusalem : le menu de lecture propose alors la
  * boussole. Ailleurs (les Tehilim, une guemara), elle n'aurait rien à y
  * faire.
  */
-export const kotelCompassOffered = computed(() => offering.value > 0);
+export const kotelCompassOffered = kotel.offered;

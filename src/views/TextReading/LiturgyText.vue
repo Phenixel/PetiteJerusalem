@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onUnmounted, ref, vShow, watch, withDirectives } from "vue";
-import type { FunctionalComponent } from "vue";
+import type { ComputedRef, FunctionalComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type {
@@ -20,6 +20,7 @@ import KlafViewer from "../../components/KlafViewer.vue";
 import KotelCompass from "../../components/KotelCompass.vue";
 import NaanouimCompass from "../../components/NaanouimCompass.vue";
 import TefilinMirror from "../../components/TefilinMirror.vue";
+import MoonFinder from "../../components/MoonFinder.vue";
 import { KLAF_ICONS, KLAF_LABELS, openKlaf } from "../../composables/useKlaf";
 import {
   addKotelOffer,
@@ -32,6 +33,7 @@ import {
   removeMirrorOffer,
 } from "../../composables/useTefilinMirror";
 import { openNaanouimCompass } from "../../composables/useNaanouimCompass";
+import { addMoonOffer, openMoonFinder, removeMoonOffer } from "../../composables/useMoonFinder";
 import { halakhotHidden } from "../../composables/useHalakhot";
 import { entryByCorpusSlug, hubPath } from "../../content/etudeTexts";
 import { stripQuery } from "../../composables/readingBack";
@@ -230,9 +232,14 @@ function sectionClass(block: TextBlock): string {
 }
 
 /** Titre du fil du texte : filet de séparation, sauf au tout premier bloc. */
-/** Un titre porte-t-il une commande (boussole du Kotel, miroir des téfilines) ? */
+/**
+ * Does a title carry a command (the Kotel compass, the tefillin mirror, the
+ * moon finder)? A block without a title that carries one still gets the
+ * line, holding the command alone: Birkat halevana opens on its psalm, and
+ * the finder is wanted before the first word.
+ */
 const hasTitleAction = (block: TextBlock): boolean =>
-  Boolean(block.kotel || block.mirror || block.naanouim);
+  Boolean(block.kotel || block.mirror || block.naanouim || block.moon);
 
 function titleClass(block: TextBlock, index: number): string {
   if (block.variants) return "mb-3 text-sm font-semibold text-text-secondary";
@@ -303,23 +310,33 @@ const halakhotOf = (block: TextBlock): Rubric[] =>
   halakhotHidden.value ? [] : (block.halakhot ?? []).filter((halakha) => saidToday(halakha));
 
 /**
- * La boussole du Kotel, ouverte depuis le titre d'un passage qui se dit face
- * à Jérusalem (la 'Amida, Moussaf). Une seule fenêtre pour toute la page : le
- * cap ne dépend pas du passage d'où on l'ouvre.
+ * A tool window this text offers to the reading menu: it is announced while
+ * the text carries a passage that opens it, and withdrawn when the text
+ * leaves the page. The window counts offers (see toolWindow), so this text
+ * adds at most one, and takes back only its own.
+ */
+function offerWhile(offered: ComputedRef<boolean>, add: () => void, remove: () => void): void {
+  let on = false;
+  const sync = (value: boolean): void => {
+    if (value === on) return;
+    on = value;
+    if (value) add();
+    else remove();
+  };
+  watch(offered, sync, { immediate: true });
+  onUnmounted(() => sync(false));
+}
+
+/**
+ * The Kotel compass, opened from the title of a passage said facing
+ * Jerusalem (the 'Amida, Moussaf). One window for the whole page: the
+ * bearing does not depend on the passage it is opened from.
  *
- * Le texte qui en porte un le signale au menu de lecture, qui offre alors la
- * même boussole sous le pouce, sans remonter au titre.
+ * A text that carries one tells the reading menu, which then offers the same
+ * compass under the thumb, without going back up to the title.
  */
 const offersKotel = computed(() => props.blocks.some((block) => block.kotel));
-let offering = false;
-function syncKotelOffer(offered: boolean): void {
-  if (offered === offering) return;
-  offering = offered;
-  if (offered) addKotelOffer();
-  else removeKotelOffer();
-}
-watch(offersKotel, syncKotelOffer, { immediate: true });
-onUnmounted(() => syncKotelOffer(false));
+offerWhile(offersKotel, addKotelOffer, removeKotelOffer);
 
 /**
  * Le cadran des na'anou'im : les brahot du loulav le portent à leur titre, et
@@ -344,20 +361,20 @@ const naanouimAbove = (paragraph: TextParagraph): boolean =>
   props.showPhonetic && visibleRuns(paragraph).some(naanouimRun);
 
 /**
- * Le miroir des téfilines, sur le même modèle que la boussole : le passage qui
- * les pose le porte à son titre, et le signale au menu de lecture, qui l'offre
- * alors sous le pouce. Cha'harit est le seul office à le porter.
+ * The tefilin mirror, on the same model as the compass: the passage that lays
+ * them carries it at its title, and tells the reading menu, which then offers
+ * it under the thumb. Cha'harit is the only service to carry it.
  */
 const offersMirror = computed(() => props.blocks.some((block) => block.mirror));
-let offeringMirror = false;
-function syncMirrorOffer(offered: boolean): void {
-  if (offered === offeringMirror) return;
-  offeringMirror = offered;
-  if (offered) addMirrorOffer();
-  else removeMirrorOffer();
-}
-watch(offersMirror, syncMirrorOffer, { immediate: true });
-onUnmounted(() => syncMirrorOffer(false));
+offerWhile(offersMirror, addMirrorOffer, removeMirrorOffer);
+
+/**
+ * The moon finder, opened from the start of Birkat halevana, and offered by
+ * the reading menu while the text is read: the reader is outside, the phone
+ * already in hand, and the title is far once the reading has begun.
+ */
+const offersMoon = computed(() => props.blocks.some((block) => block.moon));
+offerWhile(offersMoon, addMoonOffer, removeMoonOffer);
 
 /**
  * Les parchemins : le paragraphe d'où l'on dit le pitoum haketoret ou le
@@ -605,7 +622,7 @@ const phoneticOf = computed(() => {
         />
       </button>
       <p
-        v-else-if="blockTitle(block)"
+        v-else-if="blockTitle(block) || hasTitleAction(block)"
         :class="[
           titleClass(block, index),
           hasTitleAction(block) ? 'flex items-center justify-between gap-3' : '',
@@ -649,6 +666,17 @@ const phoneticOf = computed(() => {
           >
             <AppIcon name="mirror" :size="15" class="flex-shrink-0" />
             {{ t("textReading.mirror.open") }}
+          </button>
+          <!-- Birkat halevana is said under the moon: the finder shows where
+               it is, behind the buildings or the clouds. -->
+          <button
+            v-if="block.moon"
+            type="button"
+            class="title-action"
+            @click="openMoonFinder('title')"
+          >
+            <AppIcon name="moon" :size="15" class="flex-shrink-0" />
+            {{ t("textReading.moon.open") }}
           </button>
         </span>
       </p>
@@ -852,6 +880,7 @@ const phoneticOf = computed(() => {
     <KotelCompass v-if="offersKotel" />
     <NaanouimCompass v-if="offersNaanouim" />
     <TefilinMirror v-if="offersMirror" />
+    <MoonFinder v-if="offersMoon" />
     <KlafViewer v-if="offersKlaf" />
   </div>
 </template>

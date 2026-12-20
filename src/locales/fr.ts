@@ -2028,6 +2028,39 @@ const fr = {
         "L'accès à la caméra a été refusé. Vous pouvez l'autoriser dans les réglages de votre appareil, puis rouvrir le miroir.",
       unavailable: "Cet appareil ne donne pas accès à sa caméra frontale.",
     },
+    // Birkat halevana: the moon placed on the back camera's picture, with an
+    // arrow on the edge while it is off the screen (see MoonFinder.vue).
+    moon: {
+      open: "Trouver la lune",
+      title: "Trouver la lune",
+      status: {
+        searching: "Recherche de l'orientation…",
+        locked: "Activez l'orientation pour que la flèche vous guide",
+        unguided: "Cherchez-la à l'œil nu",
+        follow: "Suivez la flèche",
+        found: "La lune est là",
+        belowFound: "La lune est là, sous l'horizon",
+      },
+      facts: {
+        above: "{point}, à {deg}° au-dessus de l'horizon",
+        below: "Sous l'horizon ({point})",
+        belowRise: "Sous l'horizon ({point}) : elle se lève {when}",
+      },
+      rise: {
+        today: "à {time}",
+        tomorrow: "demain à {time}",
+        on: "le {day} à {time}",
+      },
+      hint: "Derrière un immeuble ou des nuages, elle est sous le dessin : décalez-vous pour la voir.",
+      notice: {
+        orientationDenied: "Orientation refusée : la ligne ci-dessus dit où regarder.",
+        noCompass: "Cet appareil ne dit pas où il pointe : la ligne ci-dessus dit où regarder.",
+        cameraDenied:
+          "Caméra refusée : la lune est placée sur un ciel dessiné. Vous pouvez l'autoriser dans les réglages de l'appareil.",
+        cameraUnavailable: "Pas de caméra arrière : la lune est placée sur un ciel dessiné.",
+      },
+      enable: "Activer l'orientation",
+    },
     hazara: {
       open: "'Hazara",
       hint: "Remonter au début de la 'Amida, les passages de la répétition du 'hazan dépliés",

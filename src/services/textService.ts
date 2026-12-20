@@ -413,6 +413,12 @@ export interface TextBlock {
    */
   naanouim?: boolean;
   /**
+   * Birkat halevana: the passage is said under the moon. The reader places
+   * « Trouver la lune » next to the title (MoonFinder.vue), the back camera
+   * with the moon drawn where it is in the sky.
+   */
+  moon?: boolean;
+  /**
    * Sidour : à cet endroit s'insère la lecture de la Torah de la semaine (la
    * 1re montée de la paracha), que le lecteur charge et injecte lui-même :
    * elle change chaque semaine, le fichier ne peut pas la porter.
@@ -1142,6 +1148,7 @@ interface TefilaFileBlock {
   hazara?: boolean;
   mirror?: boolean;
   naanouim?: boolean;
+  moon?: boolean;
   torahWeekly?: boolean;
   /** Le repère du bloc, quand un renvoi d'un autre texte y mène. */
   anchor?: string;
@@ -1289,6 +1296,7 @@ export function parseTefilaBlocks(rawBlocks: unknown): TextBlock[] {
     if (raw.hazara) block.hazara = true;
     if (raw.naanouim) block.naanouim = true;
     if (raw.mirror) block.mirror = true;
+    if (raw.moon) block.moon = true;
     if (raw.torahWeekly) block.torahWeekly = true;
     blocks.push(block);
     offset += block.lines.length;

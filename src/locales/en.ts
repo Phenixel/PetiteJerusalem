@@ -1959,6 +1959,37 @@ const en: LocaleMessages = {
         "Camera access was denied. You can allow it in your device settings, then open the mirror again.",
       unavailable: "This device gives no access to its front camera.",
     },
+    moon: {
+      open: "Find the moon",
+      title: "Find the moon",
+      status: {
+        searching: "Finding the orientation…",
+        locked: "Turn on orientation so the arrow can guide you",
+        unguided: "Look for it with your eyes",
+        follow: "Follow the arrow",
+        found: "The moon is here",
+        belowFound: "The moon is here, below the horizon",
+      },
+      facts: {
+        above: "{point}, {deg}° above the horizon",
+        below: "Below the horizon ({point})",
+        belowRise: "Below the horizon ({point}): it rises {when}",
+      },
+      rise: {
+        today: "at {time}",
+        tomorrow: "tomorrow at {time}",
+        on: "on {day} at {time}",
+      },
+      hint: "Behind a building or clouds, it is under the drawing: step aside to see it.",
+      notice: {
+        orientationDenied: "Orientation denied: the line above says where to look.",
+        noCompass: "This device does not tell where it points: the line above says where to look.",
+        cameraDenied:
+          "Camera denied: the moon is placed on a drawn sky. You can allow the camera in your device settings.",
+        cameraUnavailable: "No back camera: the moon is placed on a drawn sky.",
+      },
+      enable: "Turn on orientation",
+    },
     hazara: {
       open: "Chazara",
       hint: "Back to the start of the Amidah, with the passages of the chazan's repetition unfolded",

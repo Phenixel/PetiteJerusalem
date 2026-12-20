@@ -1,5 +1,4 @@
-import { computed, ref } from "vue";
-import { analyticsService } from "../services/analyticsService";
+import { toolWindow } from "./toolWindow";
 
 /**
  * Le miroir des téfilines, ouvert depuis le titre du passage où on les pose,
@@ -16,35 +15,17 @@ import { analyticsService } from "../services/analyticsService";
  * elle-même vivent dans deux arbres de composants séparés.
  */
 
-const open = ref(false);
-
-/** La fenêtre est ouverte. */
-export const tefilinMirrorOpen = computed(() => open.value);
-
 /** D'où l'on ouvre le miroir : le titre du passage, le menu de lecture, le Sidour. */
 export type TefilinMirrorSource = "title" | "menu" | "sidour";
 
-export function openTefilinMirror(source: TefilinMirrorSource): void {
-  open.value = true;
-  analyticsService.capture("tefilin_mirror_opened", { source });
-}
+const mirror = toolWindow<TefilinMirrorSource>("tefilin_mirror_opened");
 
-export function closeTefilinMirror(): void {
-  open.value = false;
-}
-
-// Lecteurs à l'écran qui portent le passage des téfilines : un compteur
-// plutôt qu'un drapeau, le temps qu'une page de lecture remplace l'autre (la
-// suivante se monte avant que la précédente ne se démonte).
-const offering = ref(0);
-
-export function addMirrorOffer(): void {
-  offering.value += 1;
-}
-
-export function removeMirrorOffer(): void {
-  offering.value = Math.max(0, offering.value - 1);
-}
+/** La fenêtre est ouverte. */
+export const tefilinMirrorOpen = mirror.isOpen;
+export const openTefilinMirror = mirror.open;
+export const closeTefilinMirror = mirror.close;
+export const addMirrorOffer = mirror.addOffer;
+export const removeMirrorOffer = mirror.removeOffer;
 
 /**
  * Le texte lu contient la pose des téfilines : le menu de lecture propose
@@ -52,4 +33,4 @@ export function removeMirrorOffer(): void {
  * qu'on a commencé à lire, et c'est les mains prises qu'on cherche à se voir.
  * Ailleurs (Min'ha, Arvit, une guemara), il n'aurait rien à y faire.
  */
-export const tefilinMirrorOffered = computed(() => offering.value > 0);
+export const tefilinMirrorOffered = mirror.offered;
