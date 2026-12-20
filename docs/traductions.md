@@ -330,10 +330,11 @@ alone, carries it.
 - **The Choulhan Aroukh**: 85% of 'Hochen Michpat and 60% of Yoré Déa
   have no free English, hence no French either. The community English is
   to be replaced by a published translation as soon as a free one exists.
-- **Offline**: downloading a book does not download its translation.
-  Offline, the command is not offered (its index cannot be read); if it was
-  turned on before the connection dropped, a sentence says that the
-  translation is read online.
+- **Offline, one language**: downloading a book in the app downloads its
+  translation in the reading language only (see "Offline reading" in
+  `docs/app-native.md`). Offline, the reader offers the languages on the
+  device; after a change of language, the library offers to complete the
+  book.
 - **The prerendering** of the library pages (search indexing) only carries
   the Hebrew.
 

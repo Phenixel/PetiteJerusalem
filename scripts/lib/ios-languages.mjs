@@ -26,18 +26,18 @@ export const PURPOSES = {
     location:
       "Votre position sert à calculer les horaires du jour (zmanim) sur votre appareil. Elle n’est envoyée nulle part.",
     camera:
-      "La caméra frontale sert de miroir pour placer les téfilines de la tête. L’image reste sur votre appareil, rien n’est enregistré ni envoyé.",
+      "La caméra sert de miroir pour placer les téfilines de la tête, et à trouver la lune dans le ciel pour Birkat Halevana. L’image reste sur votre appareil, rien n’est enregistré ni envoyé.",
   },
   en: {
     location:
       "Your location is used to compute the times of the day (zmanim) on your device. It is never sent anywhere.",
     camera:
-      "The front camera is used as a mirror to place the head tefillin. The picture stays on your device: nothing is recorded or sent.",
+      "The camera is used as a mirror to place the head tefillin, and to find the moon in the sky for Birkat Halevana. The picture stays on your device: nothing is recorded or sent.",
   },
   he: {
     location: "המיקום שלכם משמש לחישוב זמני היום במכשיר עצמו. הוא אינו נשלח לשום מקום.",
     camera:
-      "המצלמה הקדמית משמשת כמראה להנחת תפילין של ראש. התמונה נשארת במכשיר שלכם, ודבר אינו מוקלט או נשלח.",
+      "המצלמה משמשת כמראה להנחת תפילין של ראש, ולמציאת הלבנה בשמיים לברכת הלבנה. התמונה נשארת במכשיר שלכם, ודבר אינו מוקלט או נשלח.",
   },
 };
 

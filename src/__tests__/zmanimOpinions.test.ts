@@ -88,7 +88,10 @@ describe("opinion par défaut", () => {
 
     expect(posen.alotHaShachar(z, ctx).getTime()).toBe(z.alotHaShachar().getTime()); // 16,1°
     expect(posen.misheyakir(z, ctx).getTime()).toBe(z.misheyakir().getTime()); // 11,5°
-    expect(posen.tzeit(z, ctx).getTime()).toBe(z.tzeit().getTime()); // 8,5°
+    // Nightfall at three medium stars (7.083°); the end of Chabbat waits for
+    // three small ones (8.5°, hebcal's default).
+    expect(posen.tzeit(z, ctx).getTime()).toBe(z.tzeit(7.083).getTime());
+    expect(posen.restEnd(z, ctx).getTime()).toBe(z.tzeit().getTime());
     // Rabbénou Tam : 72 minutes FIXES après la chkia, en toute saison. hebcal
     // arrondit l'heure décalée à la minute, d'où l'arrondi ici.
     for (const day of [new Date(2027, 2, 21, 12), new Date(2027, 5, 21, 12)]) {
@@ -135,7 +138,21 @@ describe("opinion par défaut", () => {
     expect(posen.fastEnd(z, ctx).getTime()).toBe(z.tzeit(7.083).getTime());
     // La marge du Chabbat, celle qui faisait attendre dix minutes de trop.
     expect(posen.fastEnd(z, ctx).getTime()).toBeLessThan(posen.restEnd(z, ctx).getTime());
-    expect(minutesBetween(posen.fastEnd(z, ctx), posen.tzeit(z, ctx))).toBeGreaterThan(4);
+    expect(minutesBetween(posen.fastEnd(z, ctx), posen.restEnd(z, ctx))).toBeGreaterThan(4);
+  });
+
+  it("keeps the margin of Chabbat out of ordinary nightfall", () => {
+    // Owner's report, December 20, 2026: every evening of the week carried
+    // the ten minutes that only the end of Chabbat waits for. Paris, 21 March
+    // 2027: nightfall 19:42:38 (7.083°), end of Chabbat 19:51:23 (8.5°).
+    const z = zmanimAt(new Date(2027, 2, 21, 12));
+    const posen = opinionZmanim("posen");
+    const margin = minutesBetween(posen.tzeit(z, ctx), posen.restEnd(z, ctx));
+
+    expect(margin).toBeGreaterThan(8);
+    expect(margin).toBeLessThan(10);
+    // The second evening of a Yom Tov is lit once the first day is out.
+    expect(posen.yomTovLighting(z, ctx).getTime()).toBe(posen.restEnd(z, ctx).getTime());
   });
 });
 

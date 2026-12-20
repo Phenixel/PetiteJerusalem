@@ -4,6 +4,7 @@ import { Directory, Filesystem } from "@capacitor/filesystem";
 import { FileTransfer } from "@capacitor/file-transfer";
 import { Preferences } from "@capacitor/preferences";
 import bundledTexts from "../datas/bundledTexts.json";
+import { BUNDLED_TEXT_PATHS } from "./bundledTextPaths";
 import { APP_SITE_URL } from "../config/environment";
 
 /**
@@ -228,6 +229,18 @@ function remoteUrl(webPath: string): string {
 
 export function isDownloaded(webPath: string): boolean {
   return webPath in downloadManifest.value.files;
+}
+
+/**
+ * Can this file be read with no connection right now? Always on the web,
+ * where nothing is promised offline and the site answers or not. In the app,
+ * only while the device is offline, and then only a file it carries (in its
+ * binary or downloaded): what the reader offers offline, it can open.
+ */
+export function readableNow(webPath: string): boolean {
+  if (!isNative) return true;
+  if (typeof navigator === "undefined" || navigator.onLine !== false) return true;
+  return BUNDLED_TEXT_PATHS.has(webPath) || isDownloaded(webPath);
 }
 
 /** Le manifeste du site : chemin d'un texte, empreinte de son contenu. */

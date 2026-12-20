@@ -37,6 +37,7 @@ vi.mock("../services/offlineLibraryService", () => ({
   bookForEntry: () => null,
   isBookBundled: () => false,
   isBookDownloaded: (book: { path: string }) => downloaded.has(book.path),
+  isBookOnDevice: (book: { path: string }) => downloaded.has(book.path),
   downloadingPaths: new Set<string>(),
   downloadBook,
   removeBook: vi.fn(),

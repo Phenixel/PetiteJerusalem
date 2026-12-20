@@ -24,6 +24,7 @@
         android:textStyle="bold" />
 
     <LinearLayout
+        android:id="@+id/pj_shema_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -50,8 +51,7 @@
     </LinearLayout>
 
     <!-- The times, and the message in their place: this block takes all the
-         height the header leaves, the provider sizes the times to fill it, and
-         what is left over goes above and below them. -->
+         height the header leaves, and the times size their text to it. -->
     <LinearLayout
         android:id="@+id/pj_shema_body"
         android:layout_width="match_parent"
@@ -62,17 +62,19 @@
         android:orientation="vertical">
 
         <!-- From four columns, the width is there for the two times side by
-             side, in larger type. -->
+             side, in larger type: each sizes its text to the room under its
+             name (autoSize, from 10sp to 64sp). -->
         <LinearLayout
+            android:id="@+id/pj_shema_times"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="horizontal">
 
             <!-- Magen Avraham. -->
             <LinearLayout
                 android:id="@+id/pj_shema_row1"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -87,8 +89,14 @@
 
                 <TextView
                     android:id="@+id/pj_shema_row1_time"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="64sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center_vertical|start"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textSize="22sp"
@@ -99,7 +107,7 @@
             <LinearLayout
                 android:id="@+id/pj_shema_row2"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
@@ -115,8 +123,14 @@
 
                 <TextView
                     android:id="@+id/pj_shema_row2_time"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="64sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center_vertical|start"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textSize="22sp"

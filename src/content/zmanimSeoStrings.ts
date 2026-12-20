@@ -121,10 +121,18 @@ export type ZmanimStrings = {
   /**
    * Le titre porte l'année civile de la prochaine occurrence (« Roch Hachana
    * 2026 ») : c'est ainsi que la question se tape, et ce sont les titres
-   * datés qui sortent sur « quand tombe Roch Hachana 2026 ».
+   * datés qui sortent sur « quand tombe Roch Hachana 2026 ». Il porte aussi
+   * ses dates (« 10-11 octobre », festivalShortDates) : la réponse se lit
+   * dès la page de résultats, et c'est elle qu'on clique.
    */
-  festivalTitle: (label: string, year: number) => string;
-  festivalDescription: (label: string, years: number, from: number, hasTimes: boolean) => string;
+  festivalTitle: (label: string, year: number, dates: string) => string;
+  festivalDescription: (
+    label: string,
+    years: number,
+    from: number,
+    hasTimes: boolean,
+    dates: string,
+  ) => string;
   festivalH1: (label: string) => string;
   festivalWhenTitle: (label: string) => string;
   festivalHead: [string, string, string];
@@ -190,7 +198,7 @@ const FR: ZmanimStrings = {
   cityLink: (city) => `Horaires de Chabbat à ${city}`,
   distance: (km) => `(à ${km} km)`,
 
-  hubTitle: "Horaires de Chabbat : allumage, sortie et zmanim du jour | Petite Jérusalem",
+  hubTitle: "Horaires de Chabbat : allumage, sortie et zmanim | Petite Jérusalem",
   hubDescription:
     "L'heure d'allumage des bougies et de sortie de Chabbat semaine par semaine, et tous les zmanim du jour (alot, netz, fin du Chéma, chkia, tsét haKokhavim), calculés pour votre ville. Gratuit, hors ligne.",
   hubH1: "Horaires de Chabbat : allumage des bougies et sortie",
@@ -244,7 +252,7 @@ const FR: ZmanimStrings = {
   hubFaqHeading: "Questions fréquentes sur les horaires de Chabbat",
 
   cityTitle: (city) =>
-    `Horaires de Chabbat à ${city} : allumage, sortie et zmanim | Petite Jérusalem`,
+    `Horaires de Chabbat à ${city} : allumage, sortie, zmanim | Petite Jérusalem`,
   cityDescription: (city) =>
     `L'heure d'allumage des bougies (entrée de Chabbat) et l'heure de sortie de Chabbat à ${city}, semaine par semaine, et tous les zmanim du jour : netz, fin du Chéma, chkia, tsét haKokhavim. Gratuit, hors ligne.`,
   cityH1: (city) => `Horaires de Chabbat à ${city}`,
@@ -322,8 +330,7 @@ const FR: ZmanimStrings = {
     a: `La chkia est le coucher du soleil (${shkia} le ${day} ${where}), le tsét haKokhavim la sortie des étoiles, quand la nuit est faite (${tzeit}). Entre les deux se place le bein hachmachot, dont le statut est douteux : c'est pourquoi Chabbat commence avant la chkia et se termine au tsét.`,
   }),
 
-  calendarTitle:
-    "Calendrier des fêtes juives : dates, entrée et sortie de chaque fête | Petite Jérusalem",
+  calendarTitle: "Calendrier des fêtes juives : dates, entrée, sortie | Petite Jérusalem",
   calendarDescription: (from, to) =>
     `Les dates des fêtes juives ${from}-${to} : Roch Hachana, Yom Kippour, Souccot, Hanouka, Pourim, Pessah, Chavouot et les jeûnes, avec l'heure d'entrée et de sortie de chaque fête.`,
   calendarH1: (fromYear, toYear, from, to) =>
@@ -350,12 +357,13 @@ const FR: ZmanimStrings = {
       Chabbat</a>, ville par ville, et <a href="${links.zmanim}">les zmanim expliqués</a>.</p>`,
   calendarFaqHeading: "Dates des prochaines fêtes juives",
 
-  festivalTitle: (label, year) =>
-    `${label} ${year} : dates, heure d'entrée et de sortie | Petite Jérusalem`,
-  festivalDescription: (label, years, from, hasTimes) =>
-    hasTimes
+  festivalTitle: (label, year, dates) =>
+    `${label} ${year} : ${dates}, entrée et sortie | Petite Jérusalem`,
+  festivalDescription: (label, years, from, hasTimes, dates) =>
+    `${label} ${from} : ${dates}. ` +
+    (hasTimes
       ? `Quand tombe ${label} ? Les dates de ${label} sur ${years} ans à partir de ${from}, avec l'heure d'entrée et de sortie de la fête, et ce qu'on y fait.`
-      : `Quand tombe ${label} ? Les dates de ${label} sur ${years} ans à partir de ${from}, en dates civiles et hébraïques, et ce qu'on y fait.`,
+      : `Quand tombe ${label} ? Les dates de ${label} sur ${years} ans à partir de ${from}, en dates civiles et hébraïques, et ce qu'on y fait.`),
   festivalH1: (label) => `${label} : dates, entrée et sortie`,
   festivalWhenTitle: (label) => `Quand tombe ${label} ?`,
   festivalHead: ["Année", "Dates", "Date hébraïque"],
@@ -477,7 +485,7 @@ const EN: ZmanimStrings = {
   cityLink: (city) => `Shabbat times in ${city}`,
   distance: (km) => `(${km} km away)`,
 
-  hubTitle: "Shabbat times: candle lighting, havdalah and the day's zmanim | Petite Jérusalem",
+  hubTitle: "Shabbat times: candle lighting, havdalah and zmanim | Petite Jérusalem",
   hubDescription:
     "Candle lighting and Shabbat end times week by week, plus all the zmanim of the day (alot, sunrise, latest Shema, shkia, tzeit hakochavim), computed for your city. Free, works offline.",
   hubH1: "Shabbat times: candle lighting and havdalah",
@@ -528,7 +536,7 @@ const EN: ZmanimStrings = {
   hubFaqHeading: "Frequently asked questions about Shabbat times",
 
   cityTitle: (city) =>
-    `Shabbat times in ${city}: candle lighting, havdalah and zmanim | Petite Jérusalem`,
+    `${city} Shabbat times: candle lighting, havdalah, zmanim | Petite Jérusalem`,
   cityDescription: (city) =>
     `Candle lighting (the start of Shabbat) and havdalah times in ${city}, week by week, plus all the zmanim of the day: sunrise, latest Shema, shkia, tzeit hakochavim. Free, works offline.`,
   cityH1: (city) => `Shabbat times in ${city}`,
@@ -630,11 +638,13 @@ const EN: ZmanimStrings = {
       <a href="${links.zmanim}">zmanim explained</a>.</p>`,
   calendarFaqHeading: "Dates of the coming Jewish festivals",
 
-  festivalTitle: (label, year) => `${label} ${year}: dates, start and end times | Petite Jérusalem`,
-  festivalDescription: (label, years, from, hasTimes) =>
-    hasTimes
+  festivalTitle: (label, year, dates) =>
+    `${label} ${year}: ${dates}, start and end times | Petite Jérusalem`,
+  festivalDescription: (label, years, from, hasTimes, dates) =>
+    `${label} ${from}: ${dates}. ` +
+    (hasTimes
       ? `When is ${label}? The dates of ${label} over ${years} years from ${from}, with the start and end time of the festival, and what is done on it.`
-      : `When is ${label}? The dates of ${label} over ${years} years from ${from}, in civil and Hebrew dates, and what is done on it.`,
+      : `When is ${label}? The dates of ${label} over ${years} years from ${from}, in civil and Hebrew dates, and what is done on it.`),
   festivalH1: (label) => `${label}: dates, start and end`,
   festivalWhenTitle: (label) => `When is ${label}?`,
   festivalHead: ["Year", "Dates", "Hebrew date"],
@@ -901,11 +911,13 @@ const HE: ZmanimStrings = {
       ההלכתיים</a>.</p>`,
   calendarFaqHeading: "תאריכי החגים הקרובים",
 
-  festivalTitle: (label, year) => `${label} ${year}: תאריכים, זמני כניסה ויציאה | פטיט ירושלים`,
-  festivalDescription: (label, years, from, hasTimes) =>
-    hasTimes
+  festivalTitle: (label, year, dates) =>
+    `${label} ${year}: ${dates}, זמני כניסה ויציאה | פטיט ירושלים`,
+  festivalDescription: (label, years, from, hasTimes, dates) =>
+    `${label} ${from}: ${dates}. ` +
+    (hasTimes
       ? `מתי חל ${label}? התאריכים של ${label} ל־${years} שנים החל מ־${from}, עם זמני הכניסה והיציאה של החג, ומה נוהגים בו.`
-      : `מתי חל ${label}? התאריכים של ${label} ל־${years} שנים החל מ־${from}, בתאריכים לועזיים ועבריים, ומה נוהגים בו.`,
+      : `מתי חל ${label}? התאריכים של ${label} ל־${years} שנים החל מ־${from}, בתאריכים לועזיים ועבריים, ומה נוהגים בו.`),
   festivalH1: (label) => `${label}: תאריכים, כניסה ויציאה`,
   festivalWhenTitle: (label) => `מתי חל ${label}?`,
   festivalHead: ["שנה", "תאריכים", "תאריך עברי"],

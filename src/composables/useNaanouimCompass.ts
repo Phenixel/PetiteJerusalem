@@ -1,5 +1,4 @@
-import { computed, ref } from "vue";
-import { analyticsService } from "../services/analyticsService";
+import { toolWindow } from "./toolWindow";
 
 /**
  * Le cadran des na'anou'im, ouvert depuis le titre des brahot du loulav, les
@@ -17,22 +16,15 @@ import { analyticsService } from "../services/analyticsService";
  * deux arbres de composants séparés.
  */
 
-const open = ref(false);
-
-/** La fenêtre est ouverte. */
-export const naanouimCompassOpen = computed(() => open.value);
-
 /**
  * D'où l'on ouvre le cadran : le titre des brahot, une consigne du Hallel, le
  * Sidour.
  */
 export type NaanouimCompassSource = "title" | "rubric" | "sidour";
 
-export function openNaanouimCompass(source: NaanouimCompassSource): void {
-  open.value = true;
-  analyticsService.capture("naanouim_compass_opened", { source });
-}
+const naanouim = toolWindow<NaanouimCompassSource>("naanouim_compass_opened");
 
-export function closeNaanouimCompass(): void {
-  open.value = false;
-}
+/** La fenêtre est ouverte. */
+export const naanouimCompassOpen = naanouim.isOpen;
+export const openNaanouimCompass = naanouim.open;
+export const closeNaanouimCompass = naanouim.close;

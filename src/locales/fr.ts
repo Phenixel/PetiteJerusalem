@@ -943,7 +943,7 @@ const fr = {
       minchaKetana: "Moment privilégié pour Min'ha",
       plagHaMincha: "Limite pour anticiper Arvit",
       sunset: "Coucher du soleil : fin du jour",
-      tzeit: "Nuit : Arvit et sortie de Chabbat",
+      tzeit: "Nuit : Arvit. Certains attendent une dizaine de minutes de plus",
       chatzotNight: "Milieu de la nuit qui vient",
     },
     /* L'avis suivi pour le calcul des horaires (voir services/zmanimOpinions) :
@@ -958,7 +958,7 @@ const fr = {
       posen: {
         name: "Rav Meïr Posen (Ohr Meïr)",
         short: "Rav Posen",
-        hint: "Le calcul par degrés du soleil sous l'horizon, celui des calendriers d'Europe : aube et Maguen Avraham à 16,1°, talith à 11,5°, sortie des étoiles à 8,5°, fin des jeûnes à 7,08°, Rabbénou Tam 72 minutes après la chkia.",
+        hint: "Le calcul par degrés du soleil sous l'horizon, celui des calendriers d'Europe : aube et Maguen Avraham à 16,1°, talith à 11,5°, sortie des étoiles et fin des jeûnes à 7,08°, sortie du Chabbat à 8,5°, Rabbénou Tam 72 minutes après la chkia.",
       },
       ovadia: {
         name: "Rav Ovadia Yossef (Or Ha'Haïm en Israël, Amudei Horaah ailleurs)",
@@ -1570,7 +1570,7 @@ const fr = {
     remaining: "Restants",
   },
   seo: {
-    homeTitle: "Petite Jérusalem {'|'} Partager l'étude de la Torah et finir le Chass à plusieurs",
+    homeTitle: "Petite Jérusalem {'|'} Partager l'étude de la Torah et finir le Chass",
     homeDescription:
       "Plateforme gratuite pour étudier et partager la Torah à plusieurs : répartissez le Talmud pour finir le Chass, lisez les Tehilim à plusieurs pour une refoua chelema ou à la mémoire d'un proche, suivez la progression jusqu'au siyoum.",
     loginTitle: "Connexion {'|'} Petite Jérusalem",
@@ -1579,29 +1579,29 @@ const fr = {
     profileTitle: "Mon profil {'|'} Petite Jérusalem",
     profileDescription:
       "Gérez vos informations, consultez vos sessions d'étude participées et créées.",
-    zmanimTitle: "Horaires de Chabbat : allumage, sortie et zmanim du jour {'|'} Petite Jérusalem",
-    calendarTitle:
-      "Calendrier des fêtes juives : dates, entrée et sortie de chaque fête {'|'} Petite Jérusalem",
+    zmanimTitle: "Horaires de Chabbat : allumage, sortie et zmanim {'|'} Petite Jérusalem",
+    calendarTitle: "Calendrier des fêtes juives : dates, entrée, sortie {'|'} Petite Jérusalem",
     calendarDescription:
       "Les dates des fêtes juives (Roch Hachana, Kippour, Souccot, Hanouka, Pourim, Pessah, Chavouot) et des jeûnes, avec l\u2019heure d\u2019entrée et de sortie de chaque fête, calculées pour votre position.",
     zmanimDescription:
       "L\u2019heure d\u2019allumage des bougies et de sortie de Chabbat semaine par semaine, et tous les zmanim du jour (alot, netz, fin du Chéma, chkia, tsét haKokhavim), calculés pour votre ville. Gratuit, hors ligne.",
     zmanimCityTitle:
-      "Horaires de Chabbat à {city} : allumage, sortie et zmanim {'|'} Petite Jérusalem",
+      "Horaires de Chabbat à {city} : allumage, sortie, zmanim {'|'} Petite Jérusalem",
     zmanimCityDescription:
       "L\u2019heure d\u2019allumage des bougies (entrée de Chabbat) et l\u2019heure de sortie de Chabbat à {city}, semaine par semaine, et tous les zmanim du jour : netz, fin du Chéma, chkia, tsét haKokhavim. Gratuit, hors ligne.",
-    parashaTitle:
-      "Paracha de la semaine : le calendrier des parachiot et leurs textes {'|'} Petite Jérusalem",
+    parashaTitle: "Paracha de la semaine : calendrier des parachiot {'|'} Petite Jérusalem",
     parashaDescription:
       "La paracha lue ce Chabbat, le calendrier daté des 54 parachiot, et le texte de chacune en hébreu et en phonétique.",
-    festivalTitle:
+    festivalTitle: "{festival} {year} : {dates}, entrée et sortie {'|'} Petite Jérusalem",
+    festivalTitleUndated:
       "{festival} {year} : dates, heure d\u2019entrée et de sortie {'|'} Petite Jérusalem",
     festivalDescription:
+      "{festival} {year} : {dates}. Quand tombe {festival} ? Les dates de {festival} sur plusieurs années, avec l\u2019heure d\u2019entrée et de sortie, calculées pour votre position.",
+    festivalDescriptionUndated:
       "Quand tombe {festival} ? Les dates de {festival} sur plusieurs années, avec l\u2019heure d\u2019entrée et de sortie, calculées pour votre position.",
     notFoundTitle: "Page non trouvée {'|'} Petite Jérusalem",
     notFoundDescription: "La page demandée n'existe pas.",
-    shareReadingTitle:
-      "Partage de lectures : organiser une étude de Torah à plusieurs {'|'} Petite Jérusalem",
+    shareReadingTitle: "Partage de lectures : étudier la Torah à plusieurs {'|'} Petite Jérusalem",
     shareReadingDescription:
       "Créez une session de partage : choisissez un texte (Talmud, Tehilim, Michna, Tanakh), répartissez les passages entre les participants, partagez le lien et suivez la progression du limoud jusqu'au siyoum.",
     newSessionTitle: "Créer une session de partage de lecture {'|'} Petite Jérusalem",
@@ -2027,6 +2027,39 @@ const fr = {
       denied:
         "L'accès à la caméra a été refusé. Vous pouvez l'autoriser dans les réglages de votre appareil, puis rouvrir le miroir.",
       unavailable: "Cet appareil ne donne pas accès à sa caméra frontale.",
+    },
+    // Birkat halevana: the moon placed on the back camera's picture, with an
+    // arrow on the edge while it is off the screen (see MoonFinder.vue).
+    moon: {
+      open: "Trouver la lune",
+      title: "Trouver la lune",
+      status: {
+        searching: "Recherche de l'orientation…",
+        locked: "Activez l'orientation pour que la flèche vous guide",
+        unguided: "Cherchez-la à l'œil nu",
+        follow: "Suivez la flèche",
+        found: "La lune est là",
+        belowFound: "La lune est là, sous l'horizon",
+      },
+      facts: {
+        above: "{point}, à {deg}° au-dessus de l'horizon",
+        below: "Sous l'horizon ({point})",
+        belowRise: "Sous l'horizon ({point}) : elle se lève {when}",
+      },
+      rise: {
+        today: "à {time}",
+        tomorrow: "demain à {time}",
+        on: "le {day} à {time}",
+      },
+      hint: "Derrière un immeuble ou des nuages, elle est sous le dessin : décalez-vous pour la voir.",
+      notice: {
+        orientationDenied: "Orientation refusée : la ligne ci-dessus dit où regarder.",
+        noCompass: "Cet appareil ne dit pas où il pointe : la ligne ci-dessus dit où regarder.",
+        cameraDenied:
+          "Caméra refusée : la lune est placée sur un ciel dessiné. Vous pouvez l'autoriser dans les réglages de l'appareil.",
+        cameraUnavailable: "Pas de caméra arrière : la lune est placée sur un ciel dessiné.",
+      },
+      enable: "Activer l'orientation",
     },
     hazara: {
       open: "'Hazara",

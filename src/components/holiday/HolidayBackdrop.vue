@@ -3,15 +3,22 @@ import { useHolidayTheme } from "../../composables/useHolidayTheme";
 import { HOLIDAY_ORNAMENTS } from "./ornaments";
 
 /**
- * Les ornements de la fête posés dans les coins hauts de la page, en filigrane
- * à la couleur du thème, derrière tout le reste : c'est ce qui habille le
- * site et l'app d'une page à l'autre sans que chaque page ait à s'en
- * occuper. Discrets à dessein (une transparence forte) : ils colorent le
- * fond, ils ne se lisent pas ; la page reste ce qu'on regarde.
+ * The ornaments of the holiday laid in the top corners of the page, as a
+ * watermark in the theme's color, behind everything else: they dress the
+ * site and the app from one page to the next without each page having to see
+ * to it. Discreet on purpose (strong transparency): they tint the background,
+ * they are not read; the page stays what one looks at.
  *
- * Fixes, comme le mur de pierre : ils ne défilent pas avec la page. App.vue
- * les retire là où le mur se retire (les pages de lecture, où le texte est
- * seul sur le fond) et sur l'accueil, qui porte déjà la fête en tête.
+ * Fixed, like the stone wall: they do not scroll with the page. App.vue
+ * removes them where the wall steps aside (the reading pages, where the text
+ * is alone on the background) and on the home page, which already carries the
+ * holiday at its head.
+ *
+ * The layer covers the screen and clips what sticks out of it: the ornament
+ * of the end side hangs past the edge (inset -1rem, rotated, 24 px out on a
+ * phone), and nothing drawn may reach past the side of the screen, where a
+ * WebView could offer to scroll to it (docs/design.md, "No page scrolls
+ * sideways").
  */
 const { activeHolidayTheme } = useHolidayTheme();
 </script>
@@ -19,7 +26,7 @@ const { activeHolidayTheme } = useHolidayTheme();
 <template>
   <div
     v-if="activeHolidayTheme"
-    class="holiday-backdrop pointer-events-none fixed inset-x-0 top-0 z-[-1] text-primary"
+    class="holiday-backdrop pointer-events-none fixed inset-0 z-[-1] overflow-hidden text-primary"
     aria-hidden="true"
   >
     <span class="ornament ornament-start">

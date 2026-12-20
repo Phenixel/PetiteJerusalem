@@ -35,7 +35,7 @@ export type GuideStrings = {
 
 const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
   lang: "fr",
-  title: "Les zmanim expliqués : alot, netz, fin du Chéma, chkia, tsét | Petite Jérusalem",
+  title: "Les zmanim expliqués : alot, netz, chkia, tsét | Petite Jérusalem",
   description:
     "Ce que marque chaque zman : alot haCha'har, misheyakir, le netz, la fin du Chéma et de la Amida (Maguen Avraham et Gaon de Vilna), 'hatsot, min'ha, le plag, la chkia et le tsét haKokhavim.",
   h1: "Les zmanim expliqués : tous les horaires halakhiques de la journée",
@@ -93,11 +93,12 @@ const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
       <p><strong>Bein hachmachot</strong> : l'intervalle entre la chkia et la nuit, de statut
       douteux. C'est pour l'enjamber que Chabbat commence avant la chkia et ne se termine qu'à
       la nuit faite.</p>
-      <p><strong>Tsét haKokhavim</strong> : la sortie des étoiles, le soleil à 8,5° sous
-      l'horizon. C'est l'heure d'Arvit, et la fin de Chabbat et des fêtes.</p>
-      <p><strong>Fin des jeûnes</strong> : plus tôt, le soleil à 7,08° sous l'horizon. Trois
-      étoiles moyennes suffisent à clore un jeûne, quand le Chabbat, lui, attend trois petites
-      étoiles ; d'où une dizaine de minutes d'écart entre les deux sorties.</p>
+      <p><strong>Tsét haKokhavim</strong> : la sortie des étoiles, le soleil à 7,08° sous
+      l'horizon, quand paraissent trois étoiles moyennes. C'est l'heure d'Arvit, et la fin des
+      jeûnes.</p>
+      <p><strong>Sortie de Chabbat et des fêtes</strong> : plus tard, le soleil à 8,5° sous
+      l'horizon. Le Chabbat attend trois petites étoiles, faute de savoir reconnaître les
+      moyennes à coup sûr ; d'où une dizaine de minutes d'écart entre les deux sorties.</p>
       <p><strong>'Hatsot de la nuit</strong> : le milieu de la nuit, le moment des Sli'hot et du
       Tikoun 'Hatsot.</p>`,
     },
@@ -105,7 +106,7 @@ const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
       h2: "Chabbat et les fêtes",
       html: `<p>L'entrée de Chabbat est fixée <strong>18 minutes avant la chkia</strong> dans la plupart
       des communautés, et <strong>40 minutes à Jérusalem</strong>, où l'usage local est plus
-      large. La sortie est au tsét haKokhavim, le moment de la havdala.</p>
+      large. La sortie attend la nuit faite, trois petites étoiles, le moment de la havdala.</p>
       <p>Les heures de votre ville sont sur la page des <a href="${links.horaires}">horaires de
       Chabbat</a>, semaine par semaine et ville par ville, et les dates des fêtes sur le
       <a href="${links.calendrier}">calendrier des fêtes juives</a>.</p>`,
@@ -158,7 +159,7 @@ const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
     },
     {
       q: "Comment ces horaires sont-ils calculés ?",
-      a: "Par la position du soleil à vos coordonnées, au niveau de la mer : l'aube et la sortie des étoiles par la hauteur du soleil sous l'horizon (16,1° pour alot, 11,5° pour misheyakir, 8,5° pour le tsét), les limites du matin et de l'après-midi en heures zmaniot. Tout le calcul se fait sur votre appareil, sans connexion, et votre position ne part nulle part. Pour la pratique, suivez les horaires de votre communauté.",
+      a: "Par la position du soleil à vos coordonnées, au niveau de la mer : l'aube et la sortie des étoiles par la hauteur du soleil sous l'horizon (16,1° pour alot, 11,5° pour misheyakir, 7,08° pour le tsét, 8,5° pour la sortie de Chabbat), les limites du matin et de l'après-midi en heures zmaniot. Tout le calcul se fait sur votre appareil, sans connexion, et votre position ne part nulle part. Pour la pratique, suivez les horaires de votre communauté.",
     },
   ],
   breadcrumbHome: "Accueil",
@@ -168,7 +169,7 @@ const ZMANIM_GUIDE_FR = (links: GuideLinks): GuideStrings => ({
 
 const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
   lang: "en",
-  title: "Zmanim explained: alot, sunrise, sof zman Shema, shkia, tzeit | Petite Jérusalem",
+  title: "Zmanim explained: alot, sunrise, shkia, tzeit | Petite Jérusalem",
   description:
     "What each zman marks: alot hashachar, misheyakir, sunrise, sof zman Shema and Tefillah (Magen Avraham and the Vilna Gaon), chatzot, mincha, plag, shkia and tzeit hakochavim.",
   h1: "Zmanim explained: every halachic time of the day",
@@ -223,10 +224,10 @@ const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
       <p><strong>Bein hashmashot</strong>: the interval between shkia and nightfall, of doubtful
       status. It is to clear it that Shabbat starts before shkia and only ends once night has
       fallen.</p>
-      <p><strong>Tzeit hakochavim</strong>: nightfall, the sun 8.5° below the horizon. This is
-      the time for Maariv and the end of Shabbat and festivals.</p>
-      <p><strong>End of fasts</strong>: earlier, the sun 7.08° below the horizon. Three
-      medium-sized stars are enough to end a fast, while Shabbat waits for three small ones:
+      <p><strong>Tzeit hakochavim</strong>: nightfall, the sun 7.08° below the horizon, when three
+      medium-sized stars are out. This is the time for Maariv, and the end of fasts.</p>
+      <p><strong>End of Shabbat and festivals</strong>: later, the sun 8.5° below the horizon.
+      Shabbat waits for three small stars, for want of telling the medium ones apart for sure:
       hence the ten minutes or so between the two.</p>
       <p><strong>Chatzot halayla</strong>: midnight in the halachic sense, the time for Selichot
       and Tikkun Chatzot.</p>`,
@@ -234,8 +235,8 @@ const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
     {
       h2: "Shabbat and festivals",
       html: `<p>Shabbat is brought in <strong>18 minutes before shkia</strong> in most communities, and
-      <strong>40 minutes in Jerusalem</strong>, where the local custom is wider. It ends at tzeit
-      hakochavim, the time for havdalah.</p>
+      <strong>40 minutes in Jerusalem</strong>, where the local custom is wider. It ends once night
+      has fully fallen, at three small stars, the time for havdalah.</p>
       <p>The times for your own city are on the <a href="${links.horaires}">Shabbat times
       page</a>, week by week and city by city, and the festival dates on the
       <a href="${links.calendrier}">Jewish holiday calendar</a>.</p>`,
@@ -288,7 +289,7 @@ const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
     },
     {
       q: "How are these times calculated?",
-      a: "From the position of the sun at your coordinates, at sea level: dawn and nightfall from the sun's depression below the horizon (16.1° for alot, 11.5° for misheyakir, 8.5° for tzeit), the morning and afternoon deadlines in seasonal hours. The whole computation runs on your device, offline, and your location goes nowhere. For practice, follow your community's published times.",
+      a: "From the position of the sun at your coordinates, at sea level: dawn and nightfall from the sun's depression below the horizon (16.1° for alot, 11.5° for misheyakir, 7.08° for tzeit, 8.5° for the end of Shabbat), the morning and afternoon deadlines in seasonal hours. The whole computation runs on your device, offline, and your location goes nowhere. For practice, follow your community's published times.",
     },
   ],
   breadcrumbHome: "Home",
@@ -298,7 +299,7 @@ const ZMANIM_GUIDE_EN = (links: GuideLinks): GuideStrings => ({
 
 const ZMANIM_GUIDE_HE = (links: GuideLinks): GuideStrings => ({
   lang: "he",
-  title: "זמני היום ההלכתיים: עלות, נץ, סוף זמן שמע, שקיעה, צאת הכוכבים | פטיט ירושלים",
+  title: "זמני היום: עלות, נץ, סוף זמן שמע, שקיעה, צאת הכוכבים | פטיט ירושלים",
   description:
     "מה מציין כל זמן: עלות השחר, משיכיר, הנץ, סוף זמן קריאת שמע ותפילה (מגן אברהם והגר״א), חצות, מנחה גדולה וקטנה, פלג המנחה, השקיעה וצאת הכוכבים.",
   h1: "זמני היום ההלכתיים, מוסברים",
@@ -345,17 +346,16 @@ const ZMANIM_GUIDE_HE = (links: GuideLinks): GuideStrings => ({
       html: `<p><strong>שקיעה</strong>: שקיעת השמש, סוף היום.</p>
       <p><strong>בין השמשות</strong>: הזמן שבין השקיעה לצאת הכוכבים, שספק יום ספק לילה. משום כך
       השבת נכנסת לפני השקיעה ואינה יוצאת אלא משחשכה.</p>
-      <p><strong>צאת הכוכבים</strong>: השמש 8.5 מעלות מתחת לאופק. זהו זמן ערבית וצאת השבת
-      והחג.</p>
-      <p><strong>סיום הצומות</strong>: מוקדם יותר, השמש 7.08 מעלות מתחת לאופק. שלושה כוכבים
-      בינוניים מספיקים לסיום צום, ואילו השבת ממתינה לשלושה קטנים: מכאן הפרש של כעשר דקות
-      בין השניים.</p>
+      <p><strong>צאת הכוכבים</strong>: השמש 7.08 מעלות מתחת לאופק, כשנראים שלושה כוכבים
+      בינוניים. זהו זמן ערבית וסיום הצומות.</p>
+      <p><strong>צאת השבת והחג</strong>: מאוחר יותר, השמש 8.5 מעלות מתחת לאופק. השבת ממתינה
+      לשלושה כוכבים קטנים, שמא לא יבחינו בבינוניים: מכאן הפרש של כעשר דקות בין השניים.</p>
       <p><strong>חצות הלילה</strong>: אמצע הלילה, זמן הסליחות ותיקון חצות.</p>`,
     },
     {
       h2: "שבת וחגים",
       html: `<p>כניסת השבת נקבעת <strong>18 דקות לפני השקיעה</strong> ברוב הקהילות, ו<strong>40 דקות
-      בירושלים</strong>, שם המנהג מוקדם יותר. היציאה היא בצאת הכוכבים, זמן ההבדלה.</p>
+      בירושלים</strong>, שם המנהג מוקדם יותר. היציאה היא בצאת שלושה כוכבים קטנים, זמן ההבדלה.</p>
       <p>הזמנים של העיר שלך נמצאים בעמוד <a href="${links.horaires}">זמני שבת</a>, שבוע אחר שבוע
       ועיר אחר עיר, ותאריכי החגים ב<a href="${links.calendrier}">לוח החגים</a>.</p>`,
     },
@@ -406,7 +406,7 @@ const ZMANIM_GUIDE_HE = (links: GuideLinks): GuideStrings => ({
     },
     {
       q: "כיצד מחושבים הזמנים הללו?",
-      a: "לפי מיקום השמש בנקודות הציון שלך, בגובה פני הים: עלות השחר וצאת הכוכבים לפי מעלות השמש מתחת לאופק (16.1 לעלות, 11.5 למשיכיר, 8.5 לצאת), וזמני הבוקר ואחר הצהריים בשעות זמניות. כל החישוב נעשה במכשיר שלך, גם ללא חיבור לאינטרנט, והמיקום שלך אינו נשלח לשום מקום. למעשה, לכו אחרי הזמנים של הקהילה שלכם.",
+      a: "לפי מיקום השמש בנקודות הציון שלך, בגובה פני הים: עלות השחר וצאת הכוכבים לפי מעלות השמש מתחת לאופק (16.1 לעלות, 11.5 למשיכיר, 7.08 לצאת הכוכבים, 8.5 לצאת השבת), וזמני הבוקר ואחר הצהריים בשעות זמניות. כל החישוב נעשה במכשיר שלך, גם ללא חיבור לאינטרנט, והמיקום שלך אינו נשלח לשום מקום. למעשה, לכו אחרי הזמנים של הקהילה שלכם.",
     },
   ],
   breadcrumbHome: "דף הבית",

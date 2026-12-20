@@ -29,6 +29,7 @@ import {
   approxBytesOfBooks,
   downloadedBytesOf,
   isBookDownloaded,
+  isBookOnDevice,
   removeBooks,
   type OfflineBook,
 } from "../services/offlineLibraryService";
@@ -138,7 +139,7 @@ function start() {
 const removing = ref(false);
 async function removeAll() {
   if (removing.value) return;
-  const books = removable.value.filter((book) => isBookDownloaded(book));
+  const books = removable.value.filter((book) => isBookOnDevice(book));
   if (books.length === 0) return;
   // La corbeille est discrète : c'est la fenêtre qui dit ce qui va partir, et
   // ce qui reste accessible ensuite.

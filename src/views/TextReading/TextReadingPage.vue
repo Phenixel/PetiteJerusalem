@@ -1713,6 +1713,19 @@ const studyLeads = computed(() =>
       },
 );
 
+/**
+ * The bookmark of the passage studied, for the head of the commentaries:
+ * while they are open, a touch on a verse no longer brings the bubble that
+ * carries it. Null where the text takes none (a tefila is read from the top).
+ */
+const studyBookmarked = computed(() => {
+  if (studyLine.value === null || isLiturgyText.value) return null;
+  return isLineBookmarked(studyLine.value);
+});
+function toggleStudyBookmark(): void {
+  if (studyLine.value !== null) toggleBookmarkAt(studyLine.value);
+}
+
 function commentarySummary(line: number): CommentarySummary {
   const state = commentaries.state.value;
   if (state === "error") return { state: "none" };
@@ -3610,9 +3623,11 @@ watch(textId, (_, previousTextId) => {
           :groups="studyGroups"
           :state="commentaries.state.value"
           :sources="commentaries.sources.value"
+          :bookmarked="studyBookmarked"
           class="reading-scaled"
           :style="{ '--reading-scale': readingSize.scale.value }"
           @close="closeStudy"
+          @toggle-bookmark="toggleStudyBookmark"
         />
       </Transition>
     </template>
@@ -3654,8 +3669,10 @@ watch(textId, (_, previousTextId) => {
         :groups="studyGroups"
         :state="commentaries.state.value"
         :sources="commentaries.sources.value"
+        :bookmarked="studyBookmarked"
         class="reading-scaled"
         :style="{ '--reading-scale': readingSize.scale.value }"
+        @toggle-bookmark="toggleStudyBookmark"
       />
       <StudyTable v-else-if="voletTab === 'table'" />
     </StudyVolet>

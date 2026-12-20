@@ -46,6 +46,7 @@ import {
   type SeoFestival,
 } from "../../content/zmanimFestivals";
 import { festivalLinks } from "../../content/festivalLinks";
+import { festivalShortDates } from "../../content/festivalDates";
 import { isSectionPath, localeOfPath, sectionPath, type SeoLocale } from "../../content/seoLocales";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import PageTabs from "../../components/PageTabs.vue";
@@ -301,10 +302,22 @@ const festivalKey = computed(() => {
  * 2026 ») : la même que porte la page prérendue (zmanimSeoPages), qui date
  * son titre de la première occurrence à venir.
  */
-const festivalYear = computed(() => {
+const festivalEntry = computed(() => {
   const key = festivalKey.value;
-  const entry = key ? entries.value.find((e) => e.key === key) : null;
-  return entry ? entry.first.greg().getFullYear() : new Date().getFullYear();
+  return key ? (entries.value.find((e) => e.key === key) ?? null) : null;
+});
+const festivalYear = computed(() =>
+  festivalEntry.value ? festivalEntry.value.first.greg().getFullYear() : new Date().getFullYear(),
+);
+/**
+ * Les dates courtes de cette occurrence (« 10-11 octobre »), celles que le
+ * prérendu met dans le titre. Vide tant que l'occurrence n'est pas calculée :
+ * le titre retombe alors sur sa forme sans dates.
+ */
+const festivalDates = computed(() => {
+  const entry = festivalEntry.value;
+  if (!entry) return "";
+  return festivalShortDates(entry.first.greg(), entry.last.greg(), calendarLocale.value);
 });
 
 /**
@@ -331,10 +344,22 @@ function applyMeta(): void {
   const label = wanted?.labels[calendarLocale.value] ?? "";
   seoService.setMeta({
     title: wanted
-      ? t("seo.festivalTitle", { festival: label, year: festivalYear.value })
+      ? festivalDates.value
+        ? t("seo.festivalTitle", {
+            festival: label,
+            year: festivalYear.value,
+            dates: festivalDates.value,
+          })
+        : t("seo.festivalTitleUndated", { festival: label, year: festivalYear.value })
       : t("seo.calendarTitle"),
     description: wanted
-      ? t("seo.festivalDescription", { festival: label })
+      ? festivalDates.value
+        ? t("seo.festivalDescription", {
+            festival: label,
+            year: festivalYear.value,
+            dates: festivalDates.value,
+          })
+        : t("seo.festivalDescriptionUndated", { festival: label })
       : t("seo.calendarDescription"),
     canonical: url,
     og: { url },
