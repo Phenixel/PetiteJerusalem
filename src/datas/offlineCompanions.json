@@ -2838,7 +2838,12 @@
       "/texts/halakha-meforshim/500/0.json": 171279,
       "/texts/halakha-meforshim/500/1.json": 51014
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/500.json": {
+        "en": 17592,
+        "fr": 18493
+      }
+    }
   },
   "/texts/halakha/501.json": {
     "bytes": 32111,
@@ -2848,7 +2853,12 @@
       "/texts/halakha-meforshim/501/3.json": 73836,
       "/texts/halakha-meforshim/501/4.json": 43699
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/501.json": {
+        "en": 38184,
+        "fr": 40730
+      }
+    }
   },
   "/texts/halakha/502.json": {
     "bytes": 57580,
@@ -2859,7 +2869,12 @@
       "/texts/halakha-meforshim/502/8.json": 94704,
       "/texts/halakha-meforshim/502/9.json": 63407
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/502.json": {
+        "en": 71208,
+        "fr": 77028
+      }
+    }
   },
   "/texts/halakha/503.json": {
     "bytes": 27207,
@@ -2868,7 +2883,12 @@
       "/texts/halakha-meforshim/503/10.json": 141999,
       "/texts/halakha-meforshim/503/11.json": 92867
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/503.json": {
+        "en": 32319,
+        "fr": 34518
+      }
+    }
   },
   "/texts/halakha/504.json": {
     "bytes": 51502,
@@ -2881,7 +2901,12 @@
       "/texts/halakha-meforshim/504/16.json": 65872,
       "/texts/halakha-meforshim/504/17.json": 36618
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/504.json": {
+        "en": 68251,
+        "fr": 72308
+      }
+    }
   },
   "/texts/halakha/505.json": {
     "bytes": 76923,
@@ -2896,7 +2921,12 @@
       "/texts/halakha-meforshim/505/24.json": 79444,
       "/texts/halakha-meforshim/505/25.json": 39749
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/505.json": {
+        "en": 105450,
+        "fr": 112298
+      }
+    }
   },
   "/texts/halakha/506.json": {
     "bytes": 31334,
@@ -2905,7 +2935,12 @@
       "/texts/halakha-meforshim/506/26.json": 114596,
       "/texts/halakha-meforshim/506/27.json": 54909
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/506.json": {
+        "en": 39872,
+        "fr": 42454
+      }
+    }
   },
   "/texts/halakha/507.json": {
     "bytes": 23282,
@@ -2914,7 +2949,12 @@
       "/texts/halakha-meforshim/507/28.json": 91690,
       "/texts/halakha-meforshim/507/29.json": 49791
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/507.json": {
+        "en": 31564,
+        "fr": 33475
+      }
+    }
   },
   "/texts/halakha/508.json": {
     "bytes": 24857,
@@ -2922,7 +2962,12 @@
       "/texts/halakha-meforshim/508/30.json": 243407,
       "/texts/halakha-meforshim/508/31.json": 37183
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/508.json": {
+        "en": 30208,
+        "fr": 32794
+      }
+    }
   },
   "/texts/halakha/509.json": {
     "bytes": 30087,
@@ -2931,7 +2976,12 @@
       "/texts/halakha-meforshim/509/32.json": 146248,
       "/texts/halakha-meforshim/509/33.json": 14758
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/509.json": {
+        "en": 27673,
+        "fr": 30234
+      }
+    }
   },
   "/texts/halakha/510.json": {
     "bytes": 86577,
@@ -2945,7 +2995,12 @@
       "/texts/halakha-meforshim/510/39.json": 75951,
       "/texts/halakha-meforshim/510/40.json": 32759
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/510.json": {
+        "en": 79978,
+        "fr": 87619
+      }
+    }
   },
   "/texts/halakha/511.json": {
     "bytes": 35041,
@@ -2954,7 +3009,12 @@
       "/texts/halakha-meforshim/511/41.json": 168572,
       "/texts/halakha-meforshim/511/42.json": 115389
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/511.json": {
+        "en": 26478,
+        "fr": 28752
+      }
+    }
   },
   "/texts/halakha/512.json": {
     "bytes": 52974,
@@ -2966,7 +3026,12 @@
       "/texts/halakha-meforshim/512/47.json": 75212,
       "/texts/halakha-meforshim/512/48.json": 34214
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/512.json": {
+        "en": 35320,
+        "fr": 39213
+      }
+    }
   },
   "/texts/halakha/513.json": {
     "bytes": 372726,
@@ -2993,7 +3058,12 @@
       "/texts/halakha-meforshim/513/67.json": 120859,
       "/texts/halakha-meforshim/513/68.json": 102315
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/513.json": {
+        "en": 361615,
+        "fr": 393532
+      }
+    }
   },
   "/texts/halakha/514.json": {
     "bytes": 144070,
@@ -3010,7 +3080,12 @@
       "/texts/halakha-meforshim/514/78.json": 48433,
       "/texts/halakha-meforshim/514/79.json": 4131
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/514.json": {
+        "en": 133002,
+        "fr": 147909
+      }
+    }
   },
   "/texts/halakha/515.json": {
     "bytes": 28422,
@@ -3019,7 +3094,12 @@
       "/texts/halakha-meforshim/515/80.json": 29774,
       "/texts/halakha-meforshim/515/81.json": 35961
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/515.json": {
+        "en": 32444,
+        "fr": 35438
+      }
+    }
   },
   "/texts/halakha/516.json": {
     "bytes": 23474,
@@ -3028,7 +3108,12 @@
       "/texts/halakha-meforshim/516/82.json": 17552,
       "/texts/halakha-meforshim/516/83.json": 19929
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/516.json": {
+        "en": 24315,
+        "fr": 27339
+      }
+    }
   },
   "/texts/halakha/517.json": {
     "bytes": 17123,
@@ -3037,7 +3122,12 @@
       "/texts/halakha-meforshim/517/84.json": 52662,
       "/texts/halakha-meforshim/517/85.json": 59004
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/517.json": {
+        "en": 16955,
+        "fr": 18249
+      }
+    }
   },
   "/texts/halakha/518.json": {
     "bytes": 134576,
@@ -3057,7 +3147,12 @@
       "/texts/halakha-meforshim/518/97.json": 94298,
       "/texts/halakha-meforshim/518/98.json": 76847
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/518.json": {
+        "en": 138798,
+        "fr": 151584
+      }
+    }
   },
   "/texts/halakha/519.json": {
     "bytes": 78060,
@@ -3070,7 +3165,12 @@
       "/texts/halakha-meforshim/519/104.json": 20244,
       "/texts/halakha-meforshim/519/105.json": 143669
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/519.json": {
+        "en": 72678,
+        "fr": 80409
+      }
+    }
   },
   "/texts/halakha/520.json": {
     "bytes": 45504,
@@ -3080,7 +3180,12 @@
       "/texts/halakha-meforshim/520/108.json": 47586,
       "/texts/halakha-meforshim/520/109.json": 103685
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/520.json": {
+        "en": 45819,
+        "fr": 51232
+      }
+    }
   },
   "/texts/halakha/521.json": {
     "bytes": 33388,
@@ -3090,7 +3195,12 @@
       "/texts/halakha-meforshim/521/111.json": 70518,
       "/texts/halakha-meforshim/521/112.json": 31879
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/521.json": {
+        "en": 37067,
+        "fr": 41078
+      }
+    }
   },
   "/texts/halakha/522.json": {
     "bytes": 49562,
@@ -3101,7 +3211,12 @@
       "/texts/halakha-meforshim/522/115.json": 38737,
       "/texts/halakha-meforshim/522/116.json": 14509
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/522.json": {
+        "en": 44817,
+        "fr": 49413
+      }
+    }
   },
   "/texts/halakha/523.json": {
     "bytes": 36338,
@@ -3112,7 +3227,12 @@
       "/texts/halakha-meforshim/523/119.json": 27050,
       "/texts/halakha-meforshim/523/120.json": 32194
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/523.json": {
+        "en": 42109,
+        "fr": 46730
+      }
+    }
   },
   "/texts/halakha/524.json": {
     "bytes": 35908,
@@ -3123,7 +3243,12 @@
       "/texts/halakha-meforshim/524/123.json": 67801,
       "/texts/halakha-meforshim/524/124.json": 59897
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/524.json": {
+        "en": 48224,
+        "fr": 51544
+      }
+    }
   },
   "/texts/halakha/525.json": {
     "bytes": 48498,
@@ -3133,7 +3258,12 @@
       "/texts/halakha-meforshim/525/127.json": 143985,
       "/texts/halakha-meforshim/525/128.json": 79048
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/525.json": {
+        "en": 54287,
+        "fr": 59921
+      }
+    }
   },
   "/texts/halakha/526.json": {
     "bytes": 48691,
@@ -3144,7 +3274,12 @@
       "/texts/halakha-meforshim/526/132.json": 42111,
       "/texts/halakha-meforshim/526/133.json": 52201
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/526.json": {
+        "en": 50581,
+        "fr": 56617
+      }
+    }
   },
   "/texts/halakha/527.json": {
     "bytes": 23660,
@@ -3154,7 +3289,12 @@
       "/texts/halakha-meforshim/527/136.json": 41028,
       "/texts/halakha-meforshim/527/137.json": 17762
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/527.json": {
+        "en": 27584,
+        "fr": 29907
+      }
+    }
   },
   "/texts/halakha/528.json": {
     "bytes": 28611,
@@ -3163,7 +3303,12 @@
       "/texts/halakha-meforshim/528/138.json": 100491,
       "/texts/halakha-meforshim/528/139.json": 62509
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/528.json": {
+        "en": 30056,
+        "fr": 31460
+      }
+    }
   },
   "/texts/halakha/540.json": {
     "bytes": 82626,
@@ -3175,7 +3320,12 @@
       "/texts/halakha-meforshim/540/4.json": 154539,
       "/texts/halakha-meforshim/540/5.json": 93653
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/540.json": {
+        "en": 21419,
+        "fr": 22665
+      }
+    }
   },
   "/texts/halakha/541.json": {
     "bytes": 123393,
@@ -3189,7 +3339,12 @@
       "/texts/halakha-meforshim/541/11.json": 241356,
       "/texts/halakha-meforshim/541/12.json": 12879
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/541.json": {
+        "en": 32513,
+        "fr": 35227
+      }
+    }
   },
   "/texts/halakha/542.json": {
     "bytes": 8074,
@@ -3203,28 +3358,48 @@
     "files": {
       "/texts/halakha-meforshim/543/12.json": 18230
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/543.json": {
+        "en": 1769,
+        "fr": 2034
+      }
+    }
   },
   "/texts/halakha/544.json": {
     "bytes": 1742,
     "files": {
       "/texts/halakha-meforshim/544/12.json": 26425
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/544.json": {
+        "en": 2075,
+        "fr": 2389
+      }
+    }
   },
   "/texts/halakha/545.json": {
     "bytes": 10153,
     "files": {
       "/texts/halakha-meforshim/545/12.json": 31319
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/545.json": {
+        "en": 1008,
+        "fr": 1077
+      }
+    }
   },
   "/texts/halakha/546.json": {
     "bytes": 21819,
     "files": {
       "/texts/halakha-meforshim/546/13.json": 108042
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/546.json": {
+        "en": 5486,
+        "fr": 6081
+      }
+    }
   },
   "/texts/halakha/547.json": {
     "bytes": 42719,
@@ -3233,7 +3408,12 @@
       "/texts/halakha-meforshim/547/14.json": 176813,
       "/texts/halakha-meforshim/547/15.json": 71853
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/547.json": {
+        "en": 39589,
+        "fr": 42620
+      }
+    }
   },
   "/texts/halakha/548.json": {
     "bytes": 4198,
@@ -3241,28 +3421,48 @@
       "/texts/halakha-meforshim/548/15.json": 9321,
       "/texts/halakha-meforshim/548/16.json": 4208
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/548.json": {
+        "en": 2788,
+        "fr": 3100
+      }
+    }
   },
   "/texts/halakha/549.json": {
     "bytes": 5533,
     "files": {
       "/texts/halakha-meforshim/549/16.json": 52138
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/549.json": {
+        "en": 403,
+        "fr": 492
+      }
+    }
   },
   "/texts/halakha/550.json": {
     "bytes": 2841,
     "files": {
       "/texts/halakha-meforshim/550/16.json": 26163
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/550.json": {
+        "en": 3218,
+        "fr": 3363
+      }
+    }
   },
   "/texts/halakha/551.json": {
     "bytes": 6206,
     "files": {
       "/texts/halakha-meforshim/551/16.json": 56541
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/551.json": {
+        "en": 6489,
+        "fr": 7366
+      }
+    }
   },
   "/texts/halakha/552.json": {
     "bytes": 9669,
@@ -3270,14 +3470,24 @@
       "/texts/halakha-meforshim/552/16.json": 96240,
       "/texts/halakha-meforshim/552/17.json": 3171
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/552.json": {
+        "en": 3323,
+        "fr": 3919
+      }
+    }
   },
   "/texts/halakha/553.json": {
     "bytes": 5807,
     "files": {
       "/texts/halakha-meforshim/553/17.json": 47178
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/553.json": {
+        "en": 6878,
+        "fr": 7360
+      }
+    }
   },
   "/texts/halakha/554.json": {
     "bytes": 51254,
@@ -3286,7 +3496,12 @@
       "/texts/halakha-meforshim/554/18.json": 334324,
       "/texts/halakha-meforshim/554/19.json": 119462
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/554.json": {
+        "en": 54730,
+        "fr": 60765
+      }
+    }
   },
   "/texts/halakha/555.json": {
     "bytes": 67748,
@@ -3296,7 +3511,12 @@
       "/texts/halakha-meforshim/555/21.json": 208938,
       "/texts/halakha-meforshim/555/22.json": 276594
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/555.json": {
+        "en": 41867,
+        "fr": 45564
+      }
+    }
   },
   "/texts/halakha/556.json": {
     "bytes": 47288,
@@ -3304,21 +3524,36 @@
       "/texts/halakha-meforshim/556/22.json": 99450,
       "/texts/halakha-meforshim/556/23.json": 295305
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/556.json": {
+        "en": 39295,
+        "fr": 42828
+      }
+    }
   },
   "/texts/halakha/557.json": {
     "bytes": 11273,
     "files": {
       "/texts/halakha-meforshim/557/24.json": 116627
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/557.json": {
+        "en": 11429,
+        "fr": 12622
+      }
+    }
   },
   "/texts/halakha/558.json": {
     "bytes": 7053,
     "files": {
       "/texts/halakha-meforshim/558/24.json": 45113
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/558.json": {
+        "en": 2269,
+        "fr": 2577
+      }
+    }
   },
   "/texts/halakha/559.json": {
     "bytes": 85966,
@@ -3327,7 +3562,12 @@
       "/texts/halakha-meforshim/559/25.json": 243932,
       "/texts/halakha-meforshim/559/26.json": 153916
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/559.json": {
+        "en": 11139,
+        "fr": 12138
+      }
+    }
   },
   "/texts/halakha/560.json": {
     "bytes": 16455,
@@ -3345,7 +3585,12 @@
       "/texts/halakha-meforshim/561/30.json": 57716,
       "/texts/halakha-meforshim/561/31.json": 89810
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/561.json": {
+        "en": 16995,
+        "fr": 18304
+      }
+    }
   },
   "/texts/halakha/562.json": {
     "bytes": 109321,
@@ -3356,42 +3601,72 @@
       "/texts/halakha-meforshim/562/34.json": 191401,
       "/texts/halakha-meforshim/562/35.json": 147088
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/562.json": {
+        "en": 1598,
+        "fr": 1778
+      }
+    }
   },
   "/texts/halakha/563.json": {
     "bytes": 2203,
     "files": {
       "/texts/halakha-meforshim/563/35.json": 9912
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/563.json": {
+        "en": 2788,
+        "fr": 3140
+      }
+    }
   },
   "/texts/halakha/564.json": {
     "bytes": 5608,
     "files": {
       "/texts/halakha-meforshim/564/35.json": 26101
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/564.json": {
+        "en": 6485,
+        "fr": 7258
+      }
+    }
   },
   "/texts/halakha/565.json": {
     "bytes": 2121,
     "files": {
       "/texts/halakha-meforshim/565/36.json": 4412
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/565.json": {
+        "en": 2575,
+        "fr": 2961
+      }
+    }
   },
   "/texts/halakha/566.json": {
     "bytes": 2363,
     "files": {
       "/texts/halakha-meforshim/566/36.json": 10421
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/566.json": {
+        "en": 2851,
+        "fr": 3187
+      }
+    }
   },
   "/texts/halakha/567.json": {
     "bytes": 2217,
     "files": {
       "/texts/halakha-meforshim/567/36.json": 8947
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/567.json": {
+        "en": 2264,
+        "fr": 2662
+      }
+    }
   },
   "/texts/halakha/568.json": {
     "bytes": 129906,
@@ -3402,14 +3677,24 @@
       "/texts/halakha-meforshim/568/39.json": 307560,
       "/texts/halakha-meforshim/568/40.json": 24646
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/568.json": {
+        "en": 36805,
+        "fr": 40082
+      }
+    }
   },
   "/texts/halakha/569.json": {
     "bytes": 47013,
     "files": {
       "/texts/halakha-meforshim/569/40.json": 264094
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/569.json": {
+        "en": 43906,
+        "fr": 48468
+      }
+    }
   },
   "/texts/halakha/570.json": {
     "bytes": 161600,
@@ -3423,7 +3708,12 @@
       "/texts/halakha-meforshim/570/46.json": 223721,
       "/texts/halakha-meforshim/570/47.json": 26665
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/570.json": {
+        "en": 18687,
+        "fr": 20983
+      }
+    }
   },
   "/texts/halakha/571.json": {
     "bytes": 26667,
@@ -3437,35 +3727,60 @@
     "files": {
       "/texts/halakha-meforshim/572/48.json": 42458
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/572.json": {
+        "en": 13364,
+        "fr": 13897
+      }
+    }
   },
   "/texts/halakha/573.json": {
     "bytes": 19524,
     "files": {
       "/texts/halakha-meforshim/573/48.json": 123967
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/573.json": {
+        "en": 22276,
+        "fr": 24367
+      }
+    }
   },
   "/texts/halakha/574.json": {
     "bytes": 11478,
     "files": {
       "/texts/halakha-meforshim/574/48.json": 32406
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/574.json": {
+        "en": 5375,
+        "fr": 6183
+      }
+    }
   },
   "/texts/halakha/575.json": {
     "bytes": 8542,
     "files": {
       "/texts/halakha-meforshim/575/49.json": 15773
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/575.json": {
+        "en": 9385,
+        "fr": 9922
+      }
+    }
   },
   "/texts/halakha/576.json": {
     "bytes": 16219,
     "files": {
       "/texts/halakha-meforshim/576/49.json": 45452
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/576.json": {
+        "en": 18045,
+        "fr": 19315
+      }
+    }
   },
   "/texts/halakha/577.json": {
     "bytes": 56423,
@@ -3474,7 +3789,12 @@
       "/texts/halakha-meforshim/577/50.json": 88817,
       "/texts/halakha-meforshim/577/51.json": 126349
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/577.json": {
+        "en": 45972,
+        "fr": 50844
+      }
+    }
   },
   "/texts/halakha/578.json": {
     "bytes": 27010,
@@ -3482,21 +3802,36 @@
       "/texts/halakha-meforshim/578/52.json": 55039,
       "/texts/halakha-meforshim/578/53.json": 85378
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/578.json": {
+        "en": 13583,
+        "fr": 14637
+      }
+    }
   },
   "/texts/halakha/579.json": {
     "bytes": 34060,
     "files": {
       "/texts/halakha-meforshim/579/53.json": 107762
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/579.json": {
+        "en": 1023,
+        "fr": 1140
+      }
+    }
   },
   "/texts/halakha/580.json": {
     "bytes": 11772,
     "files": {
       "/texts/halakha-meforshim/580/53.json": 33664
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/580.json": {
+        "en": 10876,
+        "fr": 11574
+      }
+    }
   },
   "/texts/halakha/581.json": {
     "bytes": 34250,
@@ -3505,7 +3840,12 @@
       "/texts/halakha-meforshim/581/55.json": 169770,
       "/texts/halakha-meforshim/581/56.json": 87740
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/581.json": {
+        "en": 15524,
+        "fr": 16688
+      }
+    }
   },
   "/texts/halakha/582.json": {
     "bytes": 15175,
@@ -3513,28 +3853,48 @@
       "/texts/halakha-meforshim/582/57.json": 96832,
       "/texts/halakha-meforshim/582/58.json": 13215
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/582.json": {
+        "en": 16368,
+        "fr": 17840
+      }
+    }
   },
   "/texts/halakha/583.json": {
     "bytes": 3470,
     "files": {
       "/texts/halakha-meforshim/583/58.json": 16732
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/583.json": {
+        "en": 3772,
+        "fr": 4157
+      }
+    }
   },
   "/texts/halakha/584.json": {
     "bytes": 2145,
     "files": {
       "/texts/halakha-meforshim/584/58.json": 20404
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/584.json": {
+        "en": 2090,
+        "fr": 2325
+      }
+    }
   },
   "/texts/halakha/585.json": {
     "bytes": 12573,
     "files": {
       "/texts/halakha-meforshim/585/58.json": 71725
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/585.json": {
+        "en": 1600,
+        "fr": 1806
+      }
+    }
   },
   "/texts/halakha/586.json": {
     "bytes": 3686,
@@ -3563,14 +3923,24 @@
       "/texts/halakha-meforshim/589/59.json": 12765,
       "/texts/halakha-meforshim/589/60.json": 89182
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/589.json": {
+        "en": 500,
+        "fr": 588
+      }
+    }
   },
   "/texts/halakha/590.json": {
     "bytes": 13602,
     "files": {
       "/texts/halakha-meforshim/590/61.json": 98958
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/590.json": {
+        "en": 689,
+        "fr": 765
+      }
+    }
   },
   "/texts/halakha/591.json": {
     "bytes": 30681,
@@ -3596,42 +3966,72 @@
       "/texts/halakha-meforshim/593/65.json": 66666,
       "/texts/halakha-meforshim/593/66.json": 8828
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/593.json": {
+        "en": 5737,
+        "fr": 6329
+      }
+    }
   },
   "/texts/halakha/594.json": {
     "bytes": 53894,
     "files": {
       "/texts/halakha-meforshim/594/66.json": 105167
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/594.json": {
+        "en": 1449,
+        "fr": 1602
+      }
+    }
   },
   "/texts/halakha/595.json": {
     "bytes": 23762,
     "files": {
       "/texts/halakha-meforshim/595/66.json": 78279
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/595.json": {
+        "en": 1386,
+        "fr": 1586
+      }
+    }
   },
   "/texts/halakha/596.json": {
     "bytes": 9181,
     "files": {
       "/texts/halakha-meforshim/596/67.json": 30959
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/596.json": {
+        "en": 10520,
+        "fr": 11263
+      }
+    }
   },
   "/texts/halakha/597.json": {
     "bytes": 16493,
     "files": {
       "/texts/halakha-meforshim/597/68.json": 55408
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/597.json": {
+        "en": 20412,
+        "fr": 22466
+      }
+    }
   },
   "/texts/halakha/598.json": {
     "bytes": 4649,
     "files": {
       "/texts/halakha-meforshim/598/68.json": 32611
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/598.json": {
+        "en": 5921,
+        "fr": 6318
+      }
+    }
   },
   "/texts/halakha/599.json": {
     "bytes": 137280,
@@ -3650,7 +4050,12 @@
       "/texts/halakha-meforshim/599/79.json": 79970,
       "/texts/halakha-meforshim/599/80.json": 55504
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/599.json": {
+        "en": 182651,
+        "fr": 192244
+      }
+    }
   },
   "/texts/halakha/610.json": {
     "bytes": 53010,
@@ -3658,7 +4063,12 @@
       "/texts/halakha-meforshim/610/0.json": 495760,
       "/texts/halakha-meforshim/610/1.json": 239383
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/610.json": {
+        "en": 63666,
+        "fr": 70003
+      }
+    }
   },
   "/texts/halakha/611.json": {
     "bytes": 100571,
@@ -3669,7 +4079,12 @@
       "/texts/halakha-meforshim/611/4.json": 119548,
       "/texts/halakha-meforshim/611/5.json": 10934
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/611.json": {
+        "en": 117199,
+        "fr": 129077
+      }
+    }
   },
   "/texts/halakha/612.json": {
     "bytes": 160772,
@@ -3684,7 +4099,12 @@
       "/texts/halakha-meforshim/612/12.json": 190936,
       "/texts/halakha-meforshim/612/13.json": 11810
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/612.json": {
+        "en": 184323,
+        "fr": 200774
+      }
+    }
   },
   "/texts/halakha/613.json": {
     "bytes": 241315,
@@ -3701,7 +4121,12 @@
       "/texts/halakha-meforshim/613/22.json": 220786,
       "/texts/halakha-meforshim/613/23.json": 355007
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/613.json": {
+        "en": 279903,
+        "fr": 300556
+      }
+    }
   },
   "/texts/halakha/614.json": {
     "bytes": 228361,
@@ -3715,14 +4140,24 @@
       "/texts/halakha-meforshim/614/29.json": 140841,
       "/texts/halakha-meforshim/614/30.json": 190579
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/614.json": {
+        "en": 266022,
+        "fr": 286705
+      }
+    }
   },
   "/texts/halakha/615.json": {
     "bytes": 12070,
     "files": {
       "/texts/halakha-meforshim/615/31.json": 54859
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/615.json": {
+        "en": 15177,
+        "fr": 16511
+      }
+    }
   },
   "/texts/halakha/616.json": {
     "bytes": 46985,
@@ -3731,7 +4166,12 @@
       "/texts/halakha-meforshim/616/32.json": 104196,
       "/texts/halakha-meforshim/616/33.json": 92987
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/616.json": {
+        "en": 58171,
+        "fr": 61347
+      }
+    }
   },
   "/texts/halakha/617.json": {
     "bytes": 72735,
@@ -3740,7 +4180,12 @@
       "/texts/halakha-meforshim/617/34.json": 75557,
       "/texts/halakha-meforshim/617/35.json": 139210
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/617.json": {
+        "en": 85055,
+        "fr": 90174
+      }
+    }
   },
   "/texts/halakha/620.json": {
     "bytes": 92883,
@@ -3752,7 +4197,12 @@
       "/texts/halakha-meforshim/620/4.json": 196253,
       "/texts/halakha-meforshim/620/5.json": 359376
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/620.json": {
+        "en": 137751,
+        "fr": 141826
+      }
+    }
   },
   "/texts/halakha/621.json": {
     "bytes": 75022,
@@ -3761,7 +4211,12 @@
       "/texts/halakha-meforshim/621/6.json": 389453,
       "/texts/halakha-meforshim/621/7.json": 332788
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/621.json": {
+        "en": 78449,
+        "fr": 87326
+      }
+    }
   },
   "/texts/halakha/622.json": {
     "bytes": 270568,
@@ -3775,7 +4230,12 @@
       "/texts/halakha-meforshim/622/13.json": 1021564,
       "/texts/halakha-meforshim/622/14.json": 1205873
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/622.json": {
+        "en": 143719,
+        "fr": 151230
+      }
+    }
   },
   "/texts/halakha/623.json": {
     "bytes": 234703,
@@ -3788,7 +4248,12 @@
       "/texts/halakha-meforshim/623/20.json": 337102,
       "/texts/halakha-meforshim/623/21.json": 74572
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/623.json": {
+        "en": 2943,
+        "fr": 3080
+      }
+    }
   },
   "/texts/halakha/624.json": {
     "bytes": 31852,
@@ -3839,7 +4304,12 @@
       "/texts/halakha-meforshim/629/29.json": 319068,
       "/texts/halakha-meforshim/629/30.json": 76251
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/629.json": {
+        "en": 1777,
+        "fr": 1855
+      }
+    }
   },
   "/texts/halakha/630.json": {
     "bytes": 85916,
@@ -3847,7 +4317,12 @@
       "/texts/halakha-meforshim/630/30.json": 189328,
       "/texts/halakha-meforshim/630/31.json": 215819
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/630.json": {
+        "en": 13981,
+        "fr": 15378
+      }
+    }
   },
   "/texts/halakha/631.json": {
     "bytes": 58754,
@@ -3857,7 +4332,12 @@
       "/texts/halakha-meforshim/631/33.json": 20590,
       "/texts/halakha-meforshim/631/34.json": 9082
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/631.json": {
+        "en": 4367,
+        "fr": 4657
+      }
+    }
   },
   "/texts/halakha/632.json": {
     "bytes": 60679,
@@ -3889,7 +4369,12 @@
       "/texts/halakha-meforshim/634/44.json": 126458,
       "/texts/halakha-meforshim/634/45.json": 65809
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/634.json": {
+        "en": 1596,
+        "fr": 1700
+      }
+    }
   },
   "/texts/halakha/635.json": {
     "bytes": 85757,
@@ -3899,7 +4384,12 @@
       "/texts/halakha-meforshim/635/47.json": 171713,
       "/texts/halakha-meforshim/635/48.json": 18359
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/635.json": {
+        "en": 3714,
+        "fr": 4128
+      }
+    }
   },
   "/texts/halakha/636.json": {
     "bytes": 46411,
@@ -3925,7 +4415,12 @@
       "/texts/halakha-meforshim/638/53.json": 133700,
       "/texts/halakha-meforshim/638/54.json": 15544
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/638.json": {
+        "en": 2987,
+        "fr": 3439
+      }
+    }
   },
   "/texts/halakha/639.json": {
     "bytes": 7907,
@@ -3956,7 +4451,12 @@
     "files": {
       "/texts/halakha-meforshim/642/58.json": 104501
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/642.json": {
+        "en": 1345,
+        "fr": 1483
+      }
+    }
   },
   "/texts/halakha/643.json": {
     "bytes": 50271,
@@ -3965,7 +4465,12 @@
       "/texts/halakha-meforshim/643/59.json": 196197,
       "/texts/halakha-meforshim/643/60.json": 59167
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/643.json": {
+        "en": 1018,
+        "fr": 1176
+      }
+    }
   },
   "/texts/halakha/644.json": {
     "bytes": 12151,
@@ -4008,7 +4513,12 @@
       "/texts/halakha-meforshim/648/68.json": 141022,
       "/texts/halakha-meforshim/648/69.json": 60399
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/648.json": {
+        "en": 10673,
+        "fr": 11895
+      }
+    }
   },
   "/texts/halakha/649.json": {
     "bytes": 26026,
@@ -4017,7 +4527,12 @@
       "/texts/halakha-meforshim/649/70.json": 117492,
       "/texts/halakha-meforshim/649/71.json": 103930
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/649.json": {
+        "en": 1942,
+        "fr": 2057
+      }
+    }
   },
   "/texts/halakha/650.json": {
     "bytes": 60068,
@@ -4028,7 +4543,12 @@
       "/texts/halakha-meforshim/650/74.json": 38617,
       "/texts/halakha-meforshim/650/75.json": 29008
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/650.json": {
+        "en": 12788,
+        "fr": 13832
+      }
+    }
   },
   "/texts/halakha/651.json": {
     "bytes": 20159,
@@ -4037,7 +4557,12 @@
       "/texts/halakha-meforshim/651/76.json": 76610,
       "/texts/halakha-meforshim/651/77.json": 199284
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/651.json": {
+        "en": 4359,
+        "fr": 5090
+      }
+    }
   },
   "/texts/halakha/652.json": {
     "bytes": 13906,
@@ -4065,136 +4590,271 @@
       "/texts/halakha-meforshim/654/84.json": 124772,
       "/texts/halakha-meforshim/654/85.json": 34123
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha/654.json": {
+        "en": 5362,
+        "fr": 6054
+      }
+    }
   },
   "/texts/halakha/660.json": {
     "bytes": 81177,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/660.json": {
+        "en": 51851,
+        "fr": 56365
+      }
+    }
   },
   "/texts/halakha/661.json": {
     "bytes": 88135,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/661.json": {
+        "en": 63580,
+        "fr": 68484
+      }
+    }
   },
   "/texts/halakha/662.json": {
     "bytes": 212438,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/662.json": {
+        "en": 149388,
+        "fr": 158351
+      }
+    }
   },
   "/texts/halakha/663.json": {
     "bytes": 15459,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/663.json": {
+        "en": 10031,
+        "fr": 11087
+      }
+    }
   },
   "/texts/halakha/664.json": {
     "bytes": 90062,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/664.json": {
+        "en": 35310,
+        "fr": 38209
+      }
+    }
   },
   "/texts/halakha/665.json": {
     "bytes": 25935,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/665.json": {
+        "en": 16965,
+        "fr": 18562
+      }
+    }
   },
   "/texts/halakha/666.json": {
     "bytes": 171250,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/666.json": {
+        "en": 108824,
+        "fr": 121353
+      }
+    }
   },
   "/texts/halakha/667.json": {
     "bytes": 161691,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/667.json": {
+        "en": 111103,
+        "fr": 122805
+      }
+    }
   },
   "/texts/halakha/668.json": {
     "bytes": 86265,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/668.json": {
+        "en": 63195,
+        "fr": 68718
+      }
+    }
   },
   "/texts/halakha/669.json": {
     "bytes": 44127,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/669.json": {
+        "en": 28258,
+        "fr": 30598
+      }
+    }
   },
   "/texts/halakha/670.json": {
     "bytes": 404898,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/670.json": {
+        "en": 250925,
+        "fr": 274365
+      }
+    }
   },
   "/texts/halakha/671.json": {
     "bytes": 111908,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/671.json": {
+        "en": 70170,
+        "fr": 77116
+      }
+    }
   },
   "/texts/halakha/672.json": {
     "bytes": 138915,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/672.json": {
+        "en": 89342,
+        "fr": 98443
+      }
+    }
   },
   "/texts/halakha/673.json": {
     "bytes": 76223,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/673.json": {
+        "en": 52875,
+        "fr": 56623
+      }
+    }
   },
   "/texts/halakha/674.json": {
     "bytes": 113862,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/674.json": {
+        "en": 78900,
+        "fr": 84468
+      }
+    }
   },
   "/texts/halakha/675.json": {
     "bytes": 72926,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/675.json": {
+        "en": 51593,
+        "fr": 55528
+      }
+    }
   },
   "/texts/halakha/676.json": {
     "bytes": 64067,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/676.json": {
+        "en": 46721,
+        "fr": 49755
+      }
+    }
   },
   "/texts/halakha/677.json": {
     "bytes": 24593,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/677.json": {
+        "en": 16102,
+        "fr": 17534
+      }
+    }
   },
   "/texts/halakha/678.json": {
     "bytes": 68958,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/678.json": {
+        "en": 44255,
+        "fr": 48794
+      }
+    }
   },
   "/texts/halakha/679.json": {
     "bytes": 103610,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/679.json": {
+        "en": 66514,
+        "fr": 72401
+      }
+    }
   },
   "/texts/halakha/680.json": {
     "bytes": 27300,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/680.json": {
+        "en": 18547,
+        "fr": 20250
+      }
+    }
   },
   "/texts/halakha/681.json": {
     "bytes": 29931,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/681.json": {
+        "en": 19854,
+        "fr": 22058
+      }
+    }
   },
   "/texts/halakha/682.json": {
     "bytes": 31903,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/682.json": {
+        "en": 21732,
+        "fr": 23610
+      }
+    }
   },
   "/texts/halakha/683.json": {
     "bytes": 95238,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/683.json": {
+        "en": 63533,
+        "fr": 68831
+      }
+    }
   },
   "/texts/halakha/684.json": {
     "bytes": 31964,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/684.json": {
+        "en": 21032,
+        "fr": 22880
+      }
+    }
   },
   "/texts/halakha/685.json": {
     "bytes": 203578,
     "files": {},
-    "translations": {}
+    "translations": {
+      "/texts/halakha/685.json": {
+        "en": 134632,
+        "fr": 147645
+      }
+    }
   }
 }
