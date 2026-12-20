@@ -7,6 +7,7 @@ import {
   type DeviceTilt,
 } from "../services/compassReading";
 import { watchNativeCompassAccuracy } from "../services/nativeCompassAccuracy";
+import { askOrientation, orientationAccess } from "../services/orientationPermission";
 
 /**
  * The device's heading, in degrees: what the top of the screen points to, as
@@ -27,7 +28,7 @@ import { watchNativeCompassAccuracy } from "../services/nativeCompassAccuracy";
  * iOS exige un geste de l'utilisateur : `DeviceOrientationEvent.requestPermission`
  * n'aboutit que depuis un clic. Les fenêtres démarrent donc la boussole
  * dans le geste même qui les ouvre (un `watch` synchrone, comme le miroir des
- * téfilines), et `start` appelle `requestPermission` avant tout `await` : un
+ * téfilines), et `start` appelle `requestPermission` (services/orientationPermission) avant tout `await` : un
  * tour de boucle plus tard, Safari refuse sans rien demander, et la fenêtre
  * réclamait un second appui sur « Activer la boussole » alors qu'on venait
  * d'appuyer. Le bouton ne reste que pour le cas où ce premier geste n'a pas
@@ -45,26 +46,10 @@ import { watchNativeCompassAccuracy } from "../services/nativeCompassAccuracy";
  */
 export type CompassStatus = "idle" | "asking" | "locked" | "live" | "denied" | "unavailable";
 
-/** Le `requestPermission` d'iOS, absent des types du DOM. */
-interface OrientationPermission {
-  requestPermission?: () => Promise<"granted" | "denied" | "prompt">;
-}
-
 /** L'événement d'orientation, plus le cap déjà calculé de Safari et sa précision. */
 interface CompassEvent extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
   webkitCompassAccuracy?: number;
-}
-
-/**
- * Permission déjà accordée dans cette session : iOS ne la redemande pas, et
- * la fenêtre peut donc rallumer la boussole d'elle-même à la réouverture, au
- * lieu de réclamer un second appui sur le bouton.
- */
-let granted = false;
-
-function orientationApi(): OrientationPermission | undefined {
-  return (globalThis as { DeviceOrientationEvent?: OrientationPermission }).DeviceOrientationEvent;
 }
 
 /**
@@ -196,24 +181,19 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
    */
   async function start(retry = false): Promise<void> {
     if (listening) return;
-    const api = orientationApi();
-    if (!api || typeof window === "undefined") {
+    const access = orientationAccess();
+    if (access === "unavailable") {
       status.value = "unavailable";
       return;
     }
-    if (typeof api.requestPermission === "function" && !granted) {
+    if (access === "ask") {
       status.value = "asking";
-      try {
-        if ((await api.requestPermission()) !== "granted") {
-          status.value = "denied";
-          return;
-        }
-        granted = true;
-      } catch {
-        // Appel hors geste : Safari rejette au lieu de demander. La fenêtre
-        // propose alors le bouton ; depuis le bouton même, il n'y a plus
-        // rien à attendre, le cadran fixe reste juste.
-        status.value = retry ? "unavailable" : "locked";
+      // Outside a gesture, Safari rejects instead of asking: the window then
+      // offers the button; from the button itself, there is nothing left to
+      // wait for, and the fixed dial stays right.
+      const answer = await askOrientation(retry);
+      if (answer !== "granted") {
+        status.value = answer;
         return;
       }
     }

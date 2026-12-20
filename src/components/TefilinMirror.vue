@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from "vue";
+import { onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import AppModal from "./AppModal.vue";
 import { closeTefilinMirror, tefilinMirrorOpen } from "../composables/useTefilinMirror";
+import { useCameraStream } from "../composables/useCameraStream";
 
 /**
  * Le miroir des téfilines : la caméra frontale dans un carré posé au milieu de
@@ -23,54 +24,10 @@ import { closeTefilinMirror, tefilinMirrorOpen } from "../composables/useTefilin
  */
 const { t } = useI18n();
 
-type MirrorStatus = "idle" | "starting" | "live" | "denied" | "unavailable";
-
-const status = ref<MirrorStatus>("idle");
-const video = ref<HTMLVideoElement | null>(null);
-let stream: MediaStream | null = null;
-
-function stop(): void {
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
-  if (video.value) video.value.srcObject = null;
-  status.value = "idle";
-}
-
-async function start(): Promise<void> {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    status.value = "unavailable";
-    return;
-  }
-  status.value = "starting";
-  try {
-    // `facingMode: user` et non `exact` : un appareil sans caméra frontale
-    // (un ordinateur avec une webcam externe) donne alors celle qu'il a,
-    // plutôt qu'une erreur.
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user" },
-      audio: false,
-    });
-  } catch (error) {
-    const nom = error instanceof Error ? error.name : "";
-    status.value = nom === "NotAllowedError" || nom === "SecurityError" ? "denied" : "unavailable";
-    return;
-  }
-  // Fermée pendant que la caméra s'allumait : on n'affiche rien et on rend
-  // l'appareil.
-  if (!tefilinMirrorOpen.value) {
-    stop();
-    return;
-  }
-  status.value = "live";
-  // Le <video> n'existe qu'une fois le statut passé à « live ».
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  if (!video.value || !stream) return;
-  video.value.srcObject = stream;
-  // Sur iOS la lecture ne part pas toujours seule, même en muted/playsinline.
-  await video.value.play().catch(() => {
-    // Lecture refusée : l'image restera figée, l'utilisateur peut rouvrir.
-  });
-}
+// `facingMode: user` and not `exact`: a device without a front camera (a
+// computer with an external webcam) gives the one it has, rather than an
+// error.
+const { status, video, start, stop } = useCameraStream("user", () => tefilinMirrorOpen.value);
 
 /**
  * `flush: "sync"` : la demande de caméra doit partir dans le geste qui ouvre

@@ -3,7 +3,8 @@ import {
   moonAgeAt,
   moonSky,
   moonTopocentric,
-  nextMoonCrossing,
+  nextMoonrise,
+  SYNODIC_MONTH,
   refraction,
   sunPosition,
 } from "../services/moonSky";
@@ -61,38 +62,33 @@ describe("the moon from a place, against PyEphem", () => {
   });
 });
 
-describe("the moon's age and light", () => {
+describe("the moon's age", () => {
+  /** The lit fraction of the disc for an age, as ArtMoon draws it. */
+  const lit = (age: number) => (1 - Math.cos((2 * Math.PI * age) / SYNODIC_MONTH)) / 2;
+
   it("is full on 24 December 2026, and a thin crescent on 10 January 2027", () => {
     // PyEphem: 99.1 % lit, and 6.1 % lit.
-    const full = moonSky(new Date("2026-12-24T19:00:00Z"), ...PARIS);
-    expect(full.illumination).toBeGreaterThan(0.98);
-    const crescent = moonSky(new Date("2027-01-10T12:00:00Z"), ...PARIS);
-    expect(Math.abs(crescent.illumination - 0.061)).toBeLessThan(0.01);
+    expect(lit(moonAgeAt(new Date("2026-12-24T19:00:00Z")))).toBeGreaterThan(0.98);
+    const crescent = moonAgeAt(new Date("2027-01-10T12:00:00Z"));
+    expect(Math.abs(lit(crescent) - 0.061)).toBeLessThan(0.01);
     // Waxing: a day or two after the new moon of 7 January 2027.
-    expect(moonAgeAt(new Date("2027-01-10T12:00:00Z"))).toBeGreaterThan(2);
-    expect(moonAgeAt(new Date("2027-01-10T12:00:00Z"))).toBeLessThan(4);
+    expect(crescent).toBeGreaterThan(2);
+    expect(crescent).toBeLessThan(4);
   });
 });
 
-describe("when the moon rises and sets", () => {
+describe("when the moon rises", () => {
   const minutes = (a: Date | null, iso: string) =>
     Math.abs((a?.getTime() ?? NaN) - new Date(iso).getTime()) / 60_000;
 
   it("within two minutes of PyEphem (with its standard refraction)", () => {
-    const from = new Date("2026-12-24T19:00:00Z");
-    expect(minutes(nextMoonCrossing("rise", from, ...PARIS), "2026-12-25T17:41:46Z")).toBeLessThan(
-      2,
-    );
-    expect(minutes(nextMoonCrossing("set", from, ...PARIS), "2026-12-25T09:15:38Z")).toBeLessThan(
-      2,
-    );
-    const sydney = new Date("2026-12-20T12:00:00Z");
-    expect(
-      minutes(nextMoonCrossing("rise", sydney, ...SYDNEY), "2026-12-21T06:05:32Z"),
-    ).toBeLessThan(2);
+    const paris = nextMoonrise(new Date("2026-12-24T19:00:00Z"), ...PARIS);
+    expect(minutes(paris, "2026-12-25T17:41:46Z")).toBeLessThan(2);
+    const sydney = nextMoonrise(new Date("2026-12-20T12:00:00Z"), ...SYDNEY);
+    expect(minutes(sydney, "2026-12-21T06:05:32Z")).toBeLessThan(2);
   });
 
-  it("null when it does not cross in the time given", () => {
-    expect(nextMoonCrossing("rise", new Date("2026-12-24T19:00:00Z"), ...PARIS, 2)).toBeNull();
+  it("null when it does not rise in the time given", () => {
+    expect(nextMoonrise(new Date("2026-12-24T19:00:00Z"), ...PARIS, 2)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onUnmounted, ref, vShow, watch, withDirectives } from "vue";
-import type { FunctionalComponent } from "vue";
+import type { ComputedRef, FunctionalComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type {
@@ -309,23 +309,33 @@ const halakhotOf = (block: TextBlock): Rubric[] =>
   halakhotHidden.value ? [] : (block.halakhot ?? []).filter((halakha) => saidToday(halakha));
 
 /**
- * La boussole du Kotel, ouverte depuis le titre d'un passage qui se dit face
- * à Jérusalem (la 'Amida, Moussaf). Une seule fenêtre pour toute la page : le
- * cap ne dépend pas du passage d'où on l'ouvre.
+ * A tool window this text offers to the reading menu: it is announced while
+ * the text carries a passage that opens it, and withdrawn when the text
+ * leaves the page. The window counts offers (see toolWindow), so this text
+ * adds at most one, and takes back only its own.
+ */
+function offerWhile(offered: ComputedRef<boolean>, add: () => void, remove: () => void): void {
+  let on = false;
+  const sync = (value: boolean): void => {
+    if (value === on) return;
+    on = value;
+    if (value) add();
+    else remove();
+  };
+  watch(offered, sync, { immediate: true });
+  onUnmounted(() => sync(false));
+}
+
+/**
+ * The Kotel compass, opened from the title of a passage said facing
+ * Jerusalem (the 'Amida, Moussaf). One window for the whole page: the
+ * bearing does not depend on the passage it is opened from.
  *
- * Le texte qui en porte un le signale au menu de lecture, qui offre alors la
- * même boussole sous le pouce, sans remonter au titre.
+ * A text that carries one tells the reading menu, which then offers the same
+ * compass under the thumb, without going back up to the title.
  */
 const offersKotel = computed(() => props.blocks.some((block) => block.kotel));
-let offering = false;
-function syncKotelOffer(offered: boolean): void {
-  if (offered === offering) return;
-  offering = offered;
-  if (offered) addKotelOffer();
-  else removeKotelOffer();
-}
-watch(offersKotel, syncKotelOffer, { immediate: true });
-onUnmounted(() => syncKotelOffer(false));
+offerWhile(offersKotel, addKotelOffer, removeKotelOffer);
 
 /**
  * Le cadran des na'anou'im : les brahot du loulav le portent à leur titre, et
@@ -350,20 +360,12 @@ const naanouimAbove = (paragraph: TextParagraph): boolean =>
   props.showPhonetic && visibleRuns(paragraph).some(naanouimRun);
 
 /**
- * Le miroir des téfilines, sur le même modèle que la boussole : le passage qui
- * les pose le porte à son titre, et le signale au menu de lecture, qui l'offre
- * alors sous le pouce. Cha'harit est le seul office à le porter.
+ * The tefilin mirror, on the same model as the compass: the passage that lays
+ * them carries it at its title, and tells the reading menu, which then offers
+ * it under the thumb. Cha'harit is the only service to carry it.
  */
 const offersMirror = computed(() => props.blocks.some((block) => block.mirror));
-let offeringMirror = false;
-function syncMirrorOffer(offered: boolean): void {
-  if (offered === offeringMirror) return;
-  offeringMirror = offered;
-  if (offered) addMirrorOffer();
-  else removeMirrorOffer();
-}
-watch(offersMirror, syncMirrorOffer, { immediate: true });
-onUnmounted(() => syncMirrorOffer(false));
+offerWhile(offersMirror, addMirrorOffer, removeMirrorOffer);
 
 /**
  * The moon finder, opened from the start of Birkat halevana, and offered by
@@ -371,15 +373,7 @@ onUnmounted(() => syncMirrorOffer(false));
  * already in hand, and the title is far once the reading has begun.
  */
 const offersMoon = computed(() => props.blocks.some((block) => block.moon));
-let offeringMoon = false;
-function syncMoonOffer(offered: boolean): void {
-  if (offered === offeringMoon) return;
-  offeringMoon = offered;
-  if (offered) addMoonOffer();
-  else removeMoonOffer();
-}
-watch(offersMoon, syncMoonOffer, { immediate: true });
-onUnmounted(() => syncMoonOffer(false));
+offerWhile(offersMoon, addMoonOffer, removeMoonOffer);
 
 /**
  * Les parchemins : le paragraphe d'où l'on dit le pitoum haketoret ou le

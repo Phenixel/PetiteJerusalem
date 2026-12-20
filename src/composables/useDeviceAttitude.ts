@@ -1,5 +1,6 @@
 import { onUnmounted, ref, shallowRef, type Ref } from "vue";
 import { alphaOffset, easeAngle, type Attitude } from "../services/moonFinder";
+import { askOrientation, orientationAccess } from "../services/orientationPermission";
 
 /**
  * How the phone is held, the three angles of the orientation event with
@@ -22,21 +23,14 @@ import { alphaOffset, easeAngle, type Attitude } from "../services/moonFinder";
  * high to look, not which way to turn.
  *
  * Like the compass, the permission is asked in the very gesture that opens
- * the window (iOS refuses one loop turn later): `start` calls
- * `requestPermission` before any `await`.
+ * the window (iOS refuses one loop turn later), through the same
+ * services/orientationPermission.
  */
 export type AttitudeStatus = "idle" | "asking" | "locked" | "live" | "denied" | "unavailable";
-
-interface OrientationPermission {
-  requestPermission?: () => Promise<"granted" | "denied" | "prompt">;
-}
 
 interface CompassEvent extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
 }
-
-/** Granted once in this session: iOS does not ask again. */
-let granted = false;
 
 /** Past this long without any event, the device has no orientation to give. */
 const SILENCE_MS = 2000;
@@ -104,22 +98,16 @@ export function useDeviceAttitude(): {
 
   async function start(retry = false): Promise<void> {
     if (listening) return;
-    const api = (globalThis as { DeviceOrientationEvent?: OrientationPermission })
-      .DeviceOrientationEvent;
-    if (!api || typeof window === "undefined") {
+    const access = orientationAccess();
+    if (access === "unavailable") {
       status.value = "unavailable";
       return;
     }
-    if (typeof api.requestPermission === "function" && !granted) {
+    if (access === "ask") {
       status.value = "asking";
-      try {
-        if ((await api.requestPermission()) !== "granted") {
-          status.value = "denied";
-          return;
-        }
-        granted = true;
-      } catch {
-        status.value = retry ? "unavailable" : "locked";
+      const answer = await askOrientation(retry);
+      if (answer !== "granted") {
+        status.value = answer;
         return;
       }
     }

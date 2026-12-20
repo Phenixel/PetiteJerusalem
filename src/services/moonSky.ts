@@ -38,18 +38,17 @@ export interface SkyPosition {
 export interface MoonSky extends SkyPosition {
   /** Its age in days since the new moon (from the sun's and moon's longitudes). */
   age: number;
-  /** The lit fraction of its disc, from 0 (new) to 1 (full). */
-  illumination: number;
   /** The sun, to turn the lit side of the drawing toward it. */
   sun: SkyPosition;
 }
 
-const norm360 = (deg: number): number => ((deg % 360) + 360) % 360;
+/** An angle brought within 0 and 360 degrees. */
+export const norm360 = (deg: number): number => ((deg % 360) + 360) % 360;
 const sin = (deg: number): number => Math.sin(deg * RAD);
 const cos = (deg: number): number => Math.cos(deg * RAD);
 
 /** The Julian day of an instant. */
-export function julianDay(date: Date): number {
+function julianDay(date: Date): number {
   return date.getTime() / 86_400_000 + 2_440_587.5;
 }
 
@@ -172,7 +171,7 @@ function series(
 }
 
 /** The moon's geocentric ecliptic coordinates, in degrees and km. */
-export function moonEcliptic(jd: number): {
+function moonEcliptic(jd: number): {
   longitude: number;
   latitude: number;
   distance: number;
@@ -208,7 +207,7 @@ export function moonEcliptic(jd: number): {
 }
 
 /** The sun's geocentric ecliptic longitude, in degrees (chapter 25, low accuracy). */
-export function sunLongitude(jd: number): number {
+function sunLongitude(jd: number): number {
   const T = (jd - 2_451_545) / 36_525;
   const L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
   const M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
@@ -303,7 +302,7 @@ export function moonAgeAt(date: Date): number {
 
 /**
  * The moon as the finder draws it: where it is (refracted, as the eye sees
- * it), how old, how lit, and where the sun is.
+ * it), how old, and where the sun is.
  */
 export function moonSky(date: Date, latitude: number, longitude: number): MoonSky {
   const topocentric = moonTopocentric(date, latitude, longitude);
@@ -313,7 +312,6 @@ export function moonSky(date: Date, latitude: number, longitude: number): MoonSk
     azimuth: topocentric.azimuth,
     altitude: topocentric.altitude + refraction(topocentric.altitude),
     age,
-    illumination: (1 - Math.cos((2 * Math.PI * age) / SYNODIC_MONTH)) / 2,
     sun: { azimuth: sun.azimuth, altitude: sun.altitude + refraction(sun.altitude) },
   };
 }
@@ -327,13 +325,11 @@ const RISE_ALTITUDE = -0.833;
 const STEP_MS = 10 * 60_000;
 
 /**
- * The next instant the moon crosses the horizon going up (`rise`) or down
- * (`set`), within `withinHours`, or null. The moon is sought every ten
- * minutes, then the crossing narrowed down to the second: a minute either
- * way is all a reader needs to know when to go out.
+ * The next moonrise within `withinHours`, or null: when the reader can go
+ * out to bless a moon that is still below the horizon. The moon is sought
+ * every ten minutes, then the crossing narrowed down to the second.
  */
-export function nextMoonCrossing(
-  kind: "rise" | "set",
+export function nextMoonrise(
   from: Date,
   latitude: number,
   longitude: number,
@@ -343,21 +339,21 @@ export function nextMoonCrossing(
     moonTopocentric(new Date(t), latitude, longitude).altitude > RISE_ALTITUDE;
   const end = from.getTime() + withinHours * 3_600_000;
   let t0 = from.getTime();
-  let a0 = above(t0);
+  let wasAbove = above(t0);
   for (let t1 = t0 + STEP_MS; t1 <= end; t1 += STEP_MS) {
-    const a1 = above(t1);
-    if (a0 !== a1 && a1 === (kind === "rise")) {
+    const isAbove = above(t1);
+    if (!wasAbove && isAbove) {
       let lo = t0;
       let hi = t1;
       while (hi - lo > 1000) {
         const mid = (lo + hi) / 2;
-        if (above(mid) === a1) hi = mid;
+        if (above(mid)) hi = mid;
         else lo = mid;
       }
       return new Date(hi);
     }
     t0 = t1;
-    a0 = a1;
+    wasAbove = isAbove;
   }
   return null;
 }

@@ -15,7 +15,7 @@
  *
  * Everything here is pure, and held by src/__tests__/moonFinder.test.ts.
  */
-import type { SkyPosition } from "./moonSky";
+import { norm360, type SkyPosition } from "./moonSky";
 
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
@@ -38,7 +38,6 @@ export interface ScreenBasis {
 }
 
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const norm360 = (deg: number): number => ((deg % 360) + 360) % 360;
 
 /** A direction of the sky as a unit vector: east, north, up. */
 export function skyVector({ azimuth, altitude }: SkyPosition): Vec3 {
@@ -47,17 +46,8 @@ export function skyVector({ azimuth, altitude }: SkyPosition): Vec3 {
   return [Math.cos(h) * Math.sin(a), Math.cos(h) * Math.cos(a), Math.sin(h)];
 }
 
-/** A unit vector of the sky as a direction. */
-export function skyPosition(v: Vec3): SkyPosition {
-  const horizontal = Math.hypot(v[0], v[1]);
-  return {
-    azimuth: norm360(Math.atan2(v[0], v[1]) * DEG),
-    altitude: Math.atan2(v[2], horizontal) * DEG,
-  };
-}
-
 /** A vector of the phone's frame, carried into the sky's: Rz(alpha)·Rx(beta)·Ry(gamma). */
-export function toSky({ alpha, beta, gamma }: Attitude, v: Vec3): Vec3 {
+function toSky({ alpha, beta, gamma }: Attitude, v: Vec3): Vec3 {
   const [ca, sa] = [Math.cos(alpha * RAD), Math.sin(alpha * RAD)];
   const [cb, sb] = [Math.cos(beta * RAD), Math.sin(beta * RAD)];
   const [cg, sg] = [Math.cos(gamma * RAD), Math.sin(gamma * RAD)];
@@ -102,14 +92,13 @@ export function offAxis(basis: ScreenBasis, target: Vec3): number {
  * 64° (a 26 mm equivalent lens). The picture is shown cropped to fill the
  * screen (`object-fit: cover`), so its long side may run past the screen's.
  */
-export const CAMERA_FIELD_OF_VIEW = 64;
+const CAMERA_FIELD_OF_VIEW = 64;
 
 export function focalLength(
   view: { width: number; height: number },
   video: { width: number; height: number } | null,
-  fieldOfView = CAMERA_FIELD_OF_VIEW,
 ): number {
-  const half = Math.tan((fieldOfView / 2) * RAD);
+  const half = Math.tan((CAMERA_FIELD_OF_VIEW / 2) * RAD);
   if (!video || video.width <= 0 || video.height <= 0) {
     // No picture (the camera refused): the drawn sky takes the same field
     // along the screen's long side.

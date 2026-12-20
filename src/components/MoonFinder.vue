@@ -6,11 +6,12 @@ import AppModal from "./AppModal.vue";
 import ArtMoon from "./art/ArtMoon.vue";
 import { closeMoonFinder, moonFinderOpen } from "../composables/useMoonFinder";
 import { useDeviceAttitude } from "../composables/useDeviceAttitude";
+import { useCameraStream } from "../composables/useCameraStream";
 import { screenAngle } from "../composables/useCompassHeading";
 import { useZmanimLocation } from "../composables/useZmanimLocation";
 import { useZmanimPlaceLabel } from "../composables/useZmanimPlaceLabel";
 import { compassPoint } from "../services/kotelDirection";
-import { moonSky, nextMoonCrossing, SYNODIC_MONTH } from "../services/moonSky";
+import { moonSky, nextMoonrise, SYNODIC_MONTH } from "../services/moonSky";
 import {
   edgeArrow,
   focalLength,
@@ -72,9 +73,7 @@ const belowHorizon = computed(() => sky.value.altitude < -0.25);
 const waxing = computed(() => sky.value.age < SYNODIC_MONTH / 2);
 
 const rise = computed(() =>
-  belowHorizon.value
-    ? nextMoonCrossing("rise", now.value, place.value.latitude, place.value.longitude)
-    : null,
+  belowHorizon.value ? nextMoonrise(now.value, place.value.latitude, place.value.longitude) : null,
 );
 
 /** "à 18:42", "demain à 05:10": when it rises, in the place's time. */
@@ -108,54 +107,15 @@ const facts = computed(() => {
 
 // --- The camera ----------------------------------------------------------------
 
-type CameraStatus = "idle" | "starting" | "live" | "denied" | "unavailable";
-const camera = ref<CameraStatus>("idle");
-const video = ref<HTMLVideoElement | null>(null);
+// `ideal` and not `exact`: a computer with one webcam gives that one rather
+// than an error; the moon is then placed on its picture all the same.
+const {
+  status: camera,
+  video,
+  start: startCamera,
+  stop: stopCamera,
+} = useCameraStream({ ideal: "environment" }, () => moonFinderOpen.value);
 const videoSize = shallowRef<{ width: number; height: number } | null>(null);
-let stream: MediaStream | null = null;
-
-function stopCamera(): void {
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
-  if (video.value) video.value.srcObject = null;
-  videoSize.value = null;
-  camera.value = "idle";
-}
-
-async function startCamera(): Promise<void> {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    camera.value = "unavailable";
-    return;
-  }
-  camera.value = "starting";
-  try {
-    // `ideal` and not `exact`: a computer with one webcam gives that one
-    // rather than an error; the moon is then placed on its picture all the
-    // same.
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
-      audio: false,
-    });
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "";
-    camera.value =
-      name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
-    return;
-  }
-  // Closed while the camera was starting: give the device back.
-  if (!moonFinderOpen.value) {
-    stopCamera();
-    return;
-  }
-  camera.value = "live";
-  // The <video> only exists once the status is "live".
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  if (!video.value || !stream) return;
-  video.value.srcObject = stream;
-  await video.value.play().catch(() => {
-    // Refused: the picture stays still, the reader can reopen.
-  });
-}
 
 function onVideoSize(): void {
   const el = video.value;
@@ -331,6 +291,7 @@ function start(): void {
 
 function stop(): void {
   stopCamera();
+  videoSize.value = null;
   stopAttitude();
   if (clock) clearInterval(clock);
   clock = null;

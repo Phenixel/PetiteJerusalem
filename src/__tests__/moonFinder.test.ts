@@ -9,7 +9,6 @@ import {
   offAxis,
   project,
   screenBasis,
-  skyPosition,
   skyVector,
   type Attitude,
 } from "../services/moonFinder";
@@ -21,6 +20,12 @@ import { DEFAULT_PLACE } from "../services/zmanimService";
  * camera looks, where the moon falls on the screen, and the arrow on the
  * edge that leads to it while it is off the screen.
  */
+
+/** A unit vector of the sky as a direction (the inverse of skyVector). */
+const skyPosition = (v: readonly number[]) => ({
+  azimuth: ((((Math.atan2(v[0], v[1]) * 180) / Math.PI) % 360) + 360) % 360,
+  altitude: (Math.atan2(v[2], Math.hypot(v[0], v[1])) * 180) / Math.PI,
+});
 
 /** The attitude of a phone held upright, its back camera aimed at a direction. */
 const aimedAt = (azimuth: number, altitude: number): Attitude => ({
