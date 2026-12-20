@@ -61,6 +61,10 @@ const OUT = resolve(__dirname, "../public/texts/tefila");
  * beAv. L'export du siddour ne la porte pas ; elle vient du fichier de la
  * paracha Vaét'hanan (public/texts/tanakh/308.json, découpé en montées : la
  * seconde ouvre au 4, 5, le verset 25 est donc son vingt-et-unième).
+ *
+ * It comes in its three aliyot, 25 to 29, 30 to 35 and 36 to 40 (the
+ * division @hebcal/leyning gives for Tisha b'Av morning), so that each opens
+ * on its rubric, as on the other fasts.
  */
 const KI_TOLID_BANIM = (() => {
   const vaethanan = JSON.parse(
@@ -70,7 +74,9 @@ const KI_TOLID_BANIM = (() => {
   if (versets.length !== 16 || !/תוֹלִ/.test(versets[0])) {
     throw new Error("Vaét'hanan : le découpage de la 2e montée a changé");
   }
-  return versets.join(" ");
+  return [versets.slice(0, 5), versets.slice(5, 11), versets.slice(11)].map((montee) =>
+    montee.join(" "),
+  );
 })();
 
 /**
@@ -172,6 +178,49 @@ const VESSAMOU = (() => {
  */
 const HANOUKA_1_LEVI = "ויאמר יהוה אל־משה לאמר";
 const HANOUKA_1_ISRAEL = "ויהי המקריב ביום הראשון";
+
+/**
+ * The days of Hanukkah from the second to the eighth, with the source
+ * segment of each day's nasi. On the eighth day the segment runs on to
+ * Bamidbar 8, 4, and the Levi stops at the end of the nasi (`fin`, the
+ * ninth day's first words), as segment 20 of the source says.
+ */
+const HANOUKA_JOURS = [
+  { jour: 2, seg: 8 },
+  { jour: 3, seg: 10 },
+  { jour: 4, seg: 12 },
+  { jour: 5, seg: 14 },
+  { jour: 6, seg: 16 },
+  { jour: 7, seg: 18 },
+  { jour: 8, seg: 21, fin: "ביום התשיעי" },
+];
+
+/**
+ * The three aliyot of a day of Hanukkah after the first (see HANOUKA_JOURS):
+ * the Cohen up to "par e'had" (the verse after "mele'a ketoret"), the Levi
+ * from there to the end of the nasi, then Yisrael, who reads the whole
+ * passage again (on the eighth day, to the menorah).
+ */
+function hanoukaMontees(seg, fin) {
+  return [
+    { seg, until: "פר אחד", rubric: R("Cohen :", "Kohen:", "כהן:") },
+    { seg, from: "פר אחד", ...(fin ? { until: fin } : {}), rubric: R("Lévi :", "Levi:", "לוי:") },
+    {
+      seg,
+      rubric: fin
+        ? R(
+            "Israël, qui relit depuis le début et continue jusqu'à la ménora (Bamidbar 8, 4) :",
+            "Yisrael, who reads again from the beginning and goes on to the menorah (Numbers 8:4):",
+            "ישראל, חוזר וקורא מתחילה עד המנורה (במדבר ח, ד):",
+          )
+        : R(
+            "Israël, qui relit depuis le début :",
+            "Yisrael, who reads it again from the beginning:",
+            "ישראל, חוזר וקורא מתחילה:",
+          ),
+    },
+  ];
+}
 
 /**
  * Les trois montées de Pourim, « Vayavo 'Amalek » (Chemot 17, 8 à 16) : 8 à
@@ -3218,55 +3267,20 @@ function chaharitRecipe() {
           { seg: 5, from: HANOUKA_1_ISRAEL, rubric: R("Israël :", "Yisrael:", "ישראל:") },
         ],
       },
-      {
+      // Days 2 to 8: three aliyot in the day's nasi, as the source's own
+      // instruction for the second day gives them, "and so on the other days
+      // of Hanukkah" (segment 7): the Cohen up to "mele'a ketoret", the Levi
+      // to the end of the nasi, and Yisrael reads the day's passage again
+      // from its first verse. On the eighth day (segment 20), Yisrael goes on
+      // to "ken 'asa et hamenora" (Bamidbar 8, 4). hanoukaMontees builds
+      // each day's lines.
+      ...HANOUKA_JOURS.map(({ jour, seg, fin }) => ({
         src: "Hanouka.Shaharit",
-        when: "hanouka-2",
+        when: `hanouka-${jour}`,
         unless: "rosh-chodesh",
         plain: true,
-        lines: [{ seg: 8, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-3",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 10, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-4",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 12, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-5",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 14, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-6",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 16, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-7",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 18, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-8",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 21, mode: "full" }],
-      },
+        lines: hanoukaMontees(seg, fin),
+      })),
       // Pourim : trois montées dans « Vayavo Amalek », après le demi-Kaddich
       // qui suit la 'Amida.
       {
@@ -3541,13 +3555,15 @@ function chaharitRecipe() {
         plain: true,
         lines: [
           {
-            he: KI_TOLID_BANIM,
+            he: KI_TOLID_BANIM[0],
             rubric: R(
-              "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23) :",
-              "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23):",
-              "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג):",
+              "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23). Cohen :",
+              "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23). Kohen:",
+              "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג). כהן:",
             ),
           },
+          { he: KI_TOLID_BANIM[1], rubric: R("Lévi :", "Levi:", "לוי:") },
+          { he: KI_TOLID_BANIM[2], rubric: R("Israël :", "Yisrael:", "ישראל:") },
         ],
       },
       benedictionApresLecture("torah-semaine"),

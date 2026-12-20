@@ -1028,6 +1028,22 @@ Held by `src/__tests__/sidourMoment.test.ts` (what the card offers, at the
 current time) and `src/__tests__/sidourGroups.test.ts` (each text filed once
 and only once, the holidays that move up).
 
+### A Torah reading has one title, its aliyot are rubrics
+
+Every Torah reading of the Sidour is drawn the same way, whatever the day:
+one heading, « Lecture de la Torah » ("Torah reading"), which is the one
+entry the reading menu keeps, then the verses, each aliyah opening on a
+rubric (« Cohen : », « Lévi : », « Israël : », « Quatrième montée : »).
+The aliyot are never headings: on Monday and Thursday they used to be one
+each, and showed in the menu, while a fast day's did not (the owner's
+report, December 2026). Every reading is cut into its aliyot, including
+the days of Hanukkah after the first (the source siddur's own instruction)
+and the morning of Tisha b'Av.
+
+Held by `src/__tests__/sidourContent.test.ts` (« donne à chaque lecture de
+la Torah un seul titre », « marque les trois montées de chaque jour de
+'Hanouka », « ne fait pas des montées de la semaine des titres du menu »).
+
 ### A Hebrew title is not letter-spaced
 
 The titles of the drawn books (the library shelf, the volumes of Mon

@@ -893,9 +893,57 @@ describe("Cha'harit : le Hallel et les lectures des jours à lecture propre", ()
     // Les mots en retrait qui bornent les montées dans la source ne
     // traînent pas dans le fil.
     expect(sansSignes(vayehal.lines[0])).not.toContain(" לוי ");
-    // Tich'a beAv lit « Ki tolid banim » à leur place.
-    const neufAv = blocks.find((b) => b.when === "tisha-beav" && b.lines.length === 1)!;
-    expect(sansSignes(neufAv.lines[0])).toContain("כיתוליד בנים");
+    // Tich'a beAv lit « Ki tolid banim » à leur place, en trois montées
+    // elles aussi : Devarim 4, 25 à 29, 30 à 35, 36 à 40.
+    const neufAv = blocks.find(
+      (b) => b.when === "tisha-beav" && sansSignes(b.lines[0] ?? "").startsWith("כיתוליד"),
+    )!;
+    expect(neufAv.label).toBe("");
+    expect(neufAv.paragraphs!.map((p) => p.rubric?.fr.replace(/^.*\. /, ""))).toEqual([
+      "Cohen\u00a0:",
+      "Lévi\u00a0:",
+      "Israël\u00a0:",
+    ]);
+    expect(sansSignes(neufAv.lines[1]).slice(0, 12)).toContain("בצר לך");
+    expect(sansSignes(neufAv.lines[2]).slice(0, 12)).toContain("מןהשמים");
+  });
+
+  // The owner's report of December 2026: on Hanukkah, from the second day,
+  // the day's nasi came as one paragraph with no aliyah marked. The source
+  // siddur's instruction (segment 7 of its Hanukkah Shacharit): the Cohen up
+  // to "mele'a ketoret", the Levi to the end of the nasi, and Yisrael reads
+  // it again from the beginning; on the eighth day, on to the menorah.
+  it("marque les trois montées de chaque jour de 'Hanouka", () => {
+    const jours = blocks.filter((b) => /^hanouka-[2-8]$/.test(b.when ?? ""));
+    expect(jours).toHaveLength(7);
+    for (const jour of jours) {
+      expect(jour.label).toBe("");
+      const rubrics = jour.paragraphs!.map((p) => p.rubric?.fr ?? "");
+      expect(rubrics[0]).toBe("Cohen\u00a0:");
+      expect(rubrics[1]).toBe("Lévi\u00a0:");
+      expect(rubrics[2]).toMatch(/^Israël, qui relit depuis le début/);
+      const [cohen, levi, israel] = jour.lines.map(sansSignes);
+      expect(cohen).toMatch(/^ביום ה/);
+      expect(cohen).toMatch(/מלאה קטרת\S*$/);
+      expect(levi).toMatch(/^פר אחד/);
+      expect(levi).toMatch(/זה קרבן \S+ בן\S+$/);
+      // Israël relit le passage du jour depuis son premier verset.
+      expect(israel.startsWith(cohen.slice(0, 20))).toBe(true);
+    }
+    const huitieme = jours[6];
+    expect(sansSignes(huitieme.lines[2])).toMatch(/כן עשה אתהמנרה\S*$/);
+    expect(sansSignes(huitieme.lines[1])).not.toContain("ביום התשיעי");
+  });
+
+  it("donne à chaque lecture de la Torah un seul titre, et ses montées en didascalies", () => {
+    // Un bloc qui porte une montée (« Cohen : ») n'a pas de titre à lui,
+    // sauf s'il est lui-même le titre « Lecture de la Torah » (Pourim, Roch
+    // Hodech) : le menu ne retient jamais une montée.
+    const montees = blocks.filter((b) =>
+      (b.paragraphs ?? []).some((p) => /Cohen\u00a0:$/.test(p.rubric?.fr ?? "")),
+    );
+    expect(montees.length).toBeGreaterThan(10);
+    for (const bloc of montees) expect(["", "Lecture de la Torah"]).toContain(bloc.label);
   });
 
   it("remplace le tahanoun par les sli'hot du jeûne, chacun les siennes", () => {
@@ -1431,14 +1479,21 @@ describe("Cha'harit : la Torah de la semaine", () => {
     ],
   };
 
+  // The injected reading: the one block that carries the parasha's verses
+  // (the parasha's name opens its first rubric).
+  const weeklyReading = (section: TextContent["sections"][number]) =>
+    section.blocks!.filter((b) =>
+      (b.paragraphs ?? []).some((p) => p.rubric?.fr.startsWith("Parachat Yitro")),
+    );
+
   it("s'injecte à la place du marqueur, offsets recalculés", () => {
     const before = content.sections[0];
     const injected = injectWeeklyTorah(content, parasha, parashaContent);
     const section = injected.sections[0];
-    const torahBlocks = section.blocks!.filter((b) => b.labelText?.fr.includes("Yitro"));
+    const torahBlocks = weeklyReading(section);
 
-    expect(torahBlocks).toHaveLength(3);
-    for (const block of torahBlocks) expect(block.when).toBe("torah-semaine");
+    expect(torahBlocks).toHaveLength(1);
+    expect(torahBlocks[0].when).toBe("torah-semaine");
     expect(section.he.length).toBe(before.he.length + 12);
     // Les offsets se suivent exactement (marque-pages et translittération).
     let expected = 0;
@@ -1452,17 +1507,30 @@ describe("Cha'harit : la Torah de la semaine", () => {
 
   it("lit le début de la paracha en trois montées, pas la 1re du Chabbat", () => {
     const section = injectWeeklyTorah(content, parasha, parashaContent).sections[0];
-    const torahBlocks = section.blocks!.filter((b) => b.labelText?.fr.includes("Yitro"));
+    const [reading] = weeklyReading(section);
 
-    expect(torahBlocks.map((b) => b.labelText!.fr)).toEqual([
-      "Parachat Yitro · Cohen",
-      "Parachat Yitro · Lévi",
-      "Parachat Yitro · Israël",
-    ]);
     // Les trois montées se suivent d'un trait depuis le premier verset, et
     // s'arrêtent avant la fin de la 1re montée du Chabbat.
-    expect(torahBlocks.flatMap((b) => b.lines)).toEqual(versets.slice(0, 12));
-    expect(torahBlocks.map((b) => b.lines.length)).toEqual([4, 4, 4]);
+    expect(reading.lines).toEqual(versets.slice(0, 12));
+    const rubrics = reading.paragraphs!.map((p) => p.rubric?.fr ?? null);
+    expect(rubrics.filter(Boolean)).toEqual([
+      "Parachat Yitro. Cohen\u00a0:",
+      "Lévi\u00a0:",
+      "Israël\u00a0:",
+    ]);
+    // Quatre versets par montée : la didascalie ouvre le 1er, le 5e, le 9e.
+    expect(rubrics.map((r, i) => (r ? i : -1)).filter((i) => i >= 0)).toEqual([0, 4, 8]);
+  });
+
+  // The owner's report of December 2026: the aliyot were headings on Monday
+  // and Thursday (one entry each in the reading menu) and plain rubrics on a
+  // fast day. Every Torah reading now has a single heading, "Lecture de la
+  // Torah", and its aliyot as rubrics.
+  it("ne fait pas des montées de la semaine des titres du menu", () => {
+    const section = injectWeeklyTorah(content, parasha, parashaContent).sections[0];
+    const [reading] = weeklyReading(section);
+    expect(reading.label).toBe("");
+    expect(reading.labelText).toBeUndefined();
   });
 
   it("chaque paracha de l'année a son découpage, et il tient dans son fichier", () => {
@@ -1492,10 +1560,10 @@ describe("Cha'harit : la Torah de la semaine", () => {
   it("sans découpage connu, s'en tient à la 1re montée du Chabbat", () => {
     const inconnue: WeeklyParasha = { ...parasha, names: ["Parasha inconnue"] };
     const section = injectWeeklyTorah(content, inconnue, parashaContent).sections[0];
-    const torahBlocks = section.blocks!.filter((b) => b.labelText?.fr.includes("Yitro"));
+    const torahBlocks = weeklyReading(section);
 
     expect(torahBlocks).toHaveLength(1);
-    expect(torahBlocks[0].labelText!.fr).toBe("Parachat Yitro · 1re montée");
+    expect(torahBlocks[0].paragraphs![0].rubric!.fr).toBe("Parachat Yitro, 1re montée\u00a0:");
     expect(torahBlocks[0].lines).toEqual(versets.slice(0, 15));
   });
 
