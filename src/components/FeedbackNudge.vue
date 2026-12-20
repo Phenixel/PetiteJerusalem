@@ -16,16 +16,20 @@ import {
   shouldOfferFeedbackNudge,
   usageDayCount,
 } from "../services/feedbackNudge";
+import { storeReviewRequestedToday } from "../services/storeReview";
+import { isHomeRouteName } from "../router/homeRoute";
 
 /**
- * « Tout se passe bien ? » : la relance du formulaire de support.
+ * « Tout se passe bien ? » ("Is everything going well?"): the nudge towards
+ * the support form.
  *
- * Elle ne vit que sur l'accueil (c'est là qu'elle est montée), donc jamais
- * pendant une lecture. Elle attend quelques secondes après l'arrivée, puis ne
- * se montre que si rien d'autre ne réclame l'attention : ni l'introduction,
- * ni une fenêtre ouverte, ni la bannière de consentement encore sans réponse,
- * ni un chiour en cours d'écoute. Quitter l'accueil avant qu'elle n'apparaisse
- * l'annule sans trace ; la règle du « quand » est dans feedbackNudge.ts.
+ * It only lives on the home page (it is mounted there), so never during a
+ * reading. It waits a few seconds after arrival, then shows only if nothing
+ * else asks for attention: not the introduction, not an open window, not the
+ * consent banner still unanswered, not a class being listened to, and not on
+ * a day the store's rating window was already asked for. Leaving the home
+ * page before it appears cancels it without a trace; the rule of "when" is
+ * in feedbackNudge.ts.
  */
 
 const { t } = useI18n();
@@ -38,8 +42,7 @@ const bottomOffset = useBottomChromeHeight("1rem");
 /** Le temps de voir la page avant qu'on lui pose une question. */
 const DELAY_MS = 4000;
 
-/** L'accueil, dans chacune de ses langues : « home », « home-en », « home-he ». */
-const isHomeRoute = () => /^home(-|$)/.test(String(route.name ?? ""));
+const isHomeRoute = () => isHomeRouteName(route.name);
 
 const visible = ref(false);
 let timer: number | null = null;
@@ -59,7 +62,9 @@ onMounted(() => {
       !isOnboardingOpen.value &&
       !hasOpenOverlay() &&
       consentChoice.value !== null &&
-      !miniPlayerVisible.value;
+      !miniPlayerVisible.value &&
+      // The store's rating window already asked something today.
+      !storeReviewRequestedToday();
     if (!quiet) return;
     visible.value = true;
     markNudgeShown();

@@ -61,6 +61,10 @@ const OUT = resolve(__dirname, "../public/texts/tefila");
  * beAv. L'export du siddour ne la porte pas ; elle vient du fichier de la
  * paracha Vaét'hanan (public/texts/tanakh/308.json, découpé en montées : la
  * seconde ouvre au 4, 5, le verset 25 est donc son vingt-et-unième).
+ *
+ * It comes in its three aliyot, 25 to 29, 30 to 35 and 36 to 40 (the
+ * division @hebcal/leyning gives for Tisha b'Av morning), so that each opens
+ * on its rubric, as on the other fasts.
  */
 const KI_TOLID_BANIM = (() => {
   const vaethanan = JSON.parse(
@@ -70,7 +74,9 @@ const KI_TOLID_BANIM = (() => {
   if (versets.length !== 16 || !/תוֹלִ/.test(versets[0])) {
     throw new Error("Vaét'hanan : le découpage de la 2e montée a changé");
   }
-  return versets.join(" ");
+  return [versets.slice(0, 5), versets.slice(5, 11), versets.slice(11)].map((montee) =>
+    montee.join(" "),
+  );
 })();
 
 /**
@@ -174,15 +180,128 @@ const HANOUKA_1_LEVI = "ויאמר יהוה אל־משה לאמר";
 const HANOUKA_1_ISRAEL = "ויהי המקריב ביום הראשון";
 
 /**
+ * The three aliyot of a weekday reading, named as the rubrics of every
+ * Torah reading of the sidour name them (« Cohen : », « Lévi : », « Israël : »):
+ * one spelling for all of them, as src/services/sidourService.ts gives the
+ * Monday and Thursday reading. `aliyah` is the rubric that opens one.
+ */
+const ALIYOT = {
+  cohen: { fr: "Cohen", en: "Kohen", he: "כהן" },
+  levi: { fr: "Lévi", en: "Levi", he: "לוי" },
+  israel: { fr: "Israël", en: "Yisrael", he: "ישראל" },
+};
+function aliyah(name) {
+  const { fr, en, he } = ALIYOT[name];
+  return { fr: `${fr} :`, en: `${en}:`, he: `${he}:` };
+}
+
+/**
+ * The days of Hanukkah from the second to the eighth, with the source
+ * segment of each day's nasi. On the eighth day the segment runs on to
+ * Bamidbar 8, 4, and the Levi stops at the end of the nasi (`fin`, the
+ * ninth day's first words), as segment 20 of the source says.
+ */
+const HANOUKA_JOURS = [
+  { jour: 2, seg: 8 },
+  { jour: 3, seg: 10 },
+  { jour: 4, seg: 12 },
+  { jour: 5, seg: 14 },
+  { jour: 6, seg: 16 },
+  { jour: 7, seg: 18 },
+  { jour: 8, seg: 21, fin: "ביום התשיעי" },
+];
+
+/**
+ * Who reads what for Yisrael, from the second day of Hanukkah: the Shulchan
+ * Aruch (Orach Chayim 684, 1) has him read the day's nasi again ("וישראל
+ * חוזר וקורא ביום השני"), which is the source siddur's instruction and the
+ * custom of the Sephardim, in France as elsewhere; the Rema there brings the
+ * custom of reading him the next day's ("וי"א שישראל קורא ביום שלאחריו...
+ * וכן נוהגין"), which the Ashkenazim follow. Both are offered as two tabs
+ * named after them, the Shulchan Aruch first and taken by default (owner's
+ * request, December 20, 2026). On the eighth day the Shulchan Aruch only
+ * says that the whole passage is read, to the menorah: the note says what
+ * each custom does then.
+ */
+// Functions: R is defined further down the file.
+const noteHanoukaIsrael = () =>
+  R(
+    "Selon le Choul'han Aroukh (Ora'h 'Hayim 684, 1), Israël relit le passage du jour ; selon le Rema, il lit celui du lendemain.",
+    "According to the Shulchan Aruch (Orach Chayim 684:1), Yisrael reads the day's passage again; according to the Rema, he reads the next day's.",
+    'לפי השולחן ערוך (אורח חיים תרפד, א) ישראל חוזר וקורא את קרבן היום; לפי הרמ"א, הוא קורא את קרבן יום המחרת.',
+  );
+const noteHanoukaIsraelHuitieme = () =>
+  R(
+    "Le dernier jour, on lit jusqu'à la ménora (Choul'han Aroukh, Ora'h 'Hayim 684, 1) : selon l'usage séfarade, Israël relit depuis le début du jour ; selon l'usage achkenaze, il continue là où le Lévi s'arrête.",
+    "On the last day, the reading goes on to the menorah (Shulchan Aruch, Orach Chayim 684:1): in the Sephardi custom, Yisrael reads again from the beginning of the day; in the Ashkenazi custom, he goes on where the Levi stops.",
+    "ביום האחרון קוראים עד המנורה (שולחן ערוך, אורח חיים תרפד, א): במנהג הספרדים ישראל חוזר וקורא מתחילת היום, ובמנהג האשכנזים הוא ממשיך ממקום שסיים הלוי.",
+  );
+
+function hanoukaOptions(i) {
+  const { jour, seg, fin } = HANOUKA_JOURS[i];
+  const debut = [
+    { seg, until: "פר אחד", rubric: aliyah("cohen") },
+    { seg, from: "פר אחד", ...(fin ? { until: fin } : {}), rubric: aliyah("levi") },
+  ];
+  const lendemain = HANOUKA_JOURS[i + 1];
+  const relit = {
+    seg,
+    rubric: fin
+      ? R(
+          "Israël, qui relit depuis le début et continue jusqu'à la ménora (Bamidbar 8, 4) :",
+          "Yisrael, who reads again from the beginning and goes on to the menorah (Numbers 8:4):",
+          "ישראל, חוזר וקורא מתחילה עד המנורה (במדבר ח, ד):",
+        )
+      : R(
+          "Israël, qui relit depuis le début :",
+          "Yisrael, who reads it again from the beginning:",
+          "ישראל, חוזר וקורא מתחילה:",
+        ),
+  };
+  const suivant = fin
+    ? {
+        seg,
+        from: fin,
+        rubric: R(
+          "Israël, qui continue jusqu'à la ménora (Bamidbar 8, 4) :",
+          "Yisrael, who goes on to the menorah (Numbers 8:4):",
+          "ישראל, ממשיך עד המנורה (במדבר ח, ד):",
+        ),
+      }
+    : {
+        seg: lendemain.seg,
+        ...(lendemain.fin ? { until: lendemain.fin } : {}),
+        rubric: R(
+          "Israël, qui lit le passage du lendemain :",
+          "Yisrael, who reads the next day's passage:",
+          "ישראל, קורא את קרבן יום המחרת:",
+        ),
+      };
+  const option = (id, label, israel) => ({
+    src: "Hanouka.Shaharit",
+    when: `hanouka-${jour}`,
+    unless: "rosh-chodesh",
+    plain: true,
+    choice: { key: "torah-hanouka", id, label, tabs: true },
+    halakha: fin ? noteHanoukaIsraelHuitieme() : noteHanoukaIsrael(),
+    lines: [...debut, israel],
+  });
+  return [
+    option("relit", R("Choul'han Aroukh", "Shulchan Aruch", "שולחן ערוך"), relit),
+    option("suivant", R("Rema", "Rema", 'רמ"א'), suivant),
+  ];
+}
+
+/**
  * Les trois montées de Pourim, « Vayavo 'Amalek » (Chemot 17, 8 à 16) : 8 à
  * 10, 11 à 13, 14 à 16. Même raison que pour 'Hanouka : la source les marque
  * en ligne, et porte même une référence (« (שמות יז ח) ») au milieu du
  * premier verset, que le mode « full » affichait.
  */
 const POURIM_MONTEES = [
-  { fr: "Cohen", en: "Kohen", he: "כהן", until: "והיה כאשר ירים" },
-  { fr: "Lévi", en: "Levi", he: "לוי", from: "והיה כאשר ירים", until: "ויאמר יהוה אל־משה כתב" },
-  { fr: "Israël", en: "Yisrael", he: "ישראל", from: "ויאמר יהוה אל־משה כתב" },
+  { aliyah: "cohen", until: "והיה כאשר ירים" },
+  { aliyah: "levi", from: "והיה כאשר ירים", until: "ויאמר יהוה אל־משה כתב" },
+  { aliyah: "israel", from: "ויאמר יהוה אל־משה כתב" },
 ];
 
 /**
@@ -353,7 +472,7 @@ function didascalieDeRemplacement(when, rubric) {
 /**
  * Une ligne de recette :
  *   { seg, mode?, strip?: [..], from?, until?, he?: "littéral", rubric?,
- *     when?, muted?, tight?, lead?, repeat?, strong?, alt?: { rubric, text },
+ *     when?, muted?, folded?, tight?, lead?, repeat?, strong?, alt?: { rubric, text },
  *     parts?: [fragment, ...] }
  * `answer` fait suivre la ligne de la réponse de l'assemblée, en gras (amen,
  * ken yehi ratson) ; `strip` retire des consignes restées dans le texte
@@ -363,6 +482,8 @@ function didascalieDeRemplacement(when, rubric) {
  * suivie du texte qu'elle affecte, à la fin de la ligne ou, si `alt.after` le
  * demande, juste après le mot qu'elle remplace ; `parts` compose la ligne de
  * plusieurs fragments, chacun avec sa condition (voir partRuns) ;
+ * `folded` replie la ligne sous sa didascalie (un passage que certains
+ * seulement ajoutent, voir TextParagraph.folded) ;
  * `splitAmen` déplie un kaddich en une phrase par ligne, chacune suivie de sa
  * réponse (voir buildKaddishLines) ; `splitBr` déplie une liste que la source
  * tient en un segment, une ligne par <br> (voir buildBrLines) ;
@@ -379,6 +500,7 @@ function buildLine(spec, segs) {
     if (spec.when) line.when = spec.when;
     if (spec.unless) line.unless = spec.unless;
     if (spec.muted) line.muted = true;
+    if (spec.folded) line.folded = true;
     if (spec.tight) line.tight = true;
     if (spec.lead) line.lead = true;
     if (spec.klaf) line.klaf = spec.klaf;
@@ -398,6 +520,7 @@ function buildLine(spec, segs) {
   if (spec.when) line.when = spec.when;
   if (spec.unless) line.unless = spec.unless;
   if (spec.muted) line.muted = true;
+  if (spec.folded) line.folded = true;
   if (spec.tight) line.tight = true;
   if (spec.lead) line.lead = true;
   if (spec.klaf) line.klaf = spec.klaf;
@@ -662,6 +785,11 @@ const HALAKHA = {
     "Un jour de jeûne public, on lit « Vaye'hal Moché » (Chemot 32, 11 à 14, puis 34, 1 à 10), en trois montées, le matin comme à Min'ha.",
     "On a public fast, “Vayechal Moshe” (Exodus 32:11-14, then 34:1-10) is read in three aliyot, in the morning and at Mincha.",
     "בתענית ציבור קוראים « ויחל משה » (שמות לב, יא-יד; לד, א-י) בשלושה עולים, בשחרית ובמנחה.",
+  ),
+  kiTolid: R(
+    "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23).",
+    "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23).",
+    "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג).",
   ),
   hallel: R(
     "Le Hallel se dit debout. Les jours où on le dit en entier ('Hanouka, 'Hol haMoed de Souccot), il s'ouvre sur sa bénédiction ; les jours où on l'abrège (Roch Hodech, 'Hol haMoed de Pessah), l'usage séfarade d'Erets Israël le dit sans bénédiction. Hors d'Israël, on a pris l'habitude de le bénir, au début et à la fin : le 'hazan seul dit les bénédictions, et l'assemblée répond amen ; qui prie seul les omet.",
@@ -955,6 +1083,7 @@ function amidaBlocks(src, ix, opts = {}) {
           {
             he: TIKOUN_HABRIT,
             muted: true,
+            folded: true,
             rubric: R(
               "Certains ajoutent ici le yehi ratson du tikoun habrit\u00a0:",
               "Some add here the yehi ratzon for tikkun habrit:",
@@ -1079,6 +1208,7 @@ function amidaBlocks(src, ix, opts = {}) {
           {
             he: PARNASSA,
             muted: true,
+            folded: true,
             rubric: R(
               "Certains ajoutent ici la prière pour la subsistance\u00a0:",
               "Some add here the prayer for livelihood:",
@@ -1090,6 +1220,7 @@ function amidaBlocks(src, ix, opts = {}) {
     {
       he: RIBONO_PARNASSA,
       muted: true,
+      folded: true,
       rubric: R(
         "Certains ajoutent ici «\u00a0Ribono chel olam\u00a0», pour le pardon et la subsistance. Les jours sans Ta'hanoun, on omet la confession et l'on passe de «\u00a0Ribono chel olam\u00a0» directement à «\u00a0vihi ratson milfanékha\u00a0»\u00a0:",
         "Some add here “Ribono shel olam”, for forgiveness and livelihood. On days without Tachanun, the confession is left out, going from “Ribono shel olam” straight to “vihi ratzon milfanecha”:",
@@ -1255,6 +1386,7 @@ function amidaBlocks(src, ix, opts = {}) {
       mode: "small",
       from: "יהי רצון",
       muted: true,
+      folded: true,
       rubric: R(
         "Certains disent ici la prière de Rav (Berakhot 16b), que le 'Hida rapporte dans son sidour\u00a0:",
         "Some say here Rav's prayer (Berakhot 16b), which the Chida records in his siddur:",
@@ -1656,15 +1788,9 @@ function benedictionApresLecture(when) {
  * deux mots en retrait (לוי, ישראל) que le fil ne garde pas.
  */
 const VAYEHAL_MONTEES = [
-  { fr: "Cohen", en: "Kohen", he: "כהן", until: "ויאמר יהוה אל־משה פסל" },
-  {
-    fr: "Lévi",
-    en: "Levi",
-    he: "לוי",
-    from: "ויאמר יהוה אל־משה פסל",
-    until: "ויפסל שני־לחת",
-  },
-  { fr: "Israël", en: "Yisrael", he: "ישראל", from: "ויפסל שני־לחת" },
+  { aliyah: "cohen", until: "ויאמר יהוה אל־משה פסל" },
+  { aliyah: "levi", from: "ויאמר יהוה אל־משה פסל", until: "ויפסל שני־לחת" },
+  { aliyah: "israel", from: "ויפסל שני־לחת" },
 ];
 
 /**
@@ -1682,29 +1808,44 @@ function vayehalBlock(when) {
       seg: 1,
       from: montee.from,
       until: montee.until,
-      rubric: R(`${montee.fr} :`, `${montee.en}:`, `${montee.he}:`),
+      rubric: aliyah(montee.aliyah),
     })),
   };
 }
 
 /**
- * Les sli'hot des quatre jeûnes publics à Cha'harit (Guedalia, 10 Tévet,
- * Esther, 17 Tamouz), après la répétition de la 'Amida, à la place du
- * tahanoun ordinaire : elles en contiennent le vidouy, la nefilat apayim et
- * les supplications longues du lundi et du jeudi. L'ordre est celui du
- * sidour imprimé : les sli'hot propres au jeûne, puis les textes communs aux
- * quatre, puis la nefilat apayim avec son piyout, un par jeûne, et sa fin.
+ * The sli'hot of the four public fasts at Cha'harit (Guedalia, 10 Tévet,
+ * Esther, 17 Tamouz), after the repetition of the 'Amida, in place of the
+ * ordinary tahanoun: they hold its vidouy, its nefilat apayim and the long
+ * supplications of Monday and Thursday.
  *
- * La source Sefaria porte les quatre jeûnes, chacun suivi des textes communs
- * (ceux du jeûne de Guedalia servent pour tous) ; ce qu'elle ne porte pas
- * vient du sidour imprimé (scripts/lib/selihot-tsom.mjs). Tout se lit dans le
- * fil (plain) : ce sont les prières du jour, pas un ajout à signaler.
+ * The order is the owner's (December 20, 2026), that of the Ari zal: first
+ * what is said every day, the vidouy, El érekh apayim and Vaya'avor, then the
+ * nefilat apayim; then what is proper to the fast, its sli'hot and its
+ * piyout; then what is common to the four, the common sli'hot, the vidouy of
+ * the sli'hot (« Achamnou mikol 'am »), « Vehou ra'houm » to « Hapotéa'h
+ * yad », and the end, « Chouv mé'harone », Avinou malkénou, « Zekhor ». The
+ * vidouy and Vaya'avor are not said twice. The printed siddur, which says the
+ * sli'hot first, is named in the first rubric as what some communities do.
+ *
+ * The Sefaria source carries the four fasts, each followed by the common
+ * texts (those of the fast of Guedalia serve for all); what it does not carry
+ * comes from the printed siddur (scripts/lib/selihot-tsom.mjs). Everything is
+ * read in the flow (plain): these are the prayers of the day, not an
+ * addition to point out.
  */
 function selihotTsomBlocks() {
+  // What every day says first: the vidouy, standing.
+  const vidouy = R(
+    "Après la répétition de la 'Amida, en restant debout, on dit le vidouy, comme chaque jour (dans certaines communautés, on dit d'abord les sli'hot du jeûne, puis le vidouy et la nefilat apayim). En le récitant, on incline légèrement la tête et, du poing droit, on se frappe la poitrine du côté du cœur :",
+    "After the repetition of the Amidah, still standing, say the viduy, as every day (in some communities, the selichot of the fast come first, then the viduy and nefilat apayim). While saying it, bow the head slightly and strike the chest over the heart with the right fist:",
+    "אחר חזרת הש״ץ, מעומד, אומרים וידוי כבכל יום (יש קהילות שמקדימות את סליחות התענית לווידוי ולנפילת אפים). באמירתו מרכינים מעט את הראש ומכים באגרוף ימין על הלב:",
+  );
+  // Then the sli'hot of the day, standing again after the nefilat apayim.
   const debout = R(
-    "Après la répétition de la 'Amida, en restant debout, on dit (dans certaines communautés, on commence par le vidouy et la nefilat apayim, suivant l'opinion de l'Ari zal) :",
-    "After the repetition of the Amidah, still standing, say (in some communities, the viduy and nefilat apayim come first, following the Ari zal):",
-    "אחר חזרת הש״ץ, מעומד, אומרים (יש קהילות שמקדימות וידוי ונפילת אפים, כדעת האר״י):",
+    "On se relève pour les sli'hot du jeûne :",
+    "Stand up again for the selichot of the fast:",
+    "קמים לסליחות התענית:",
   );
   const certainsNeDisentPas = R(
     "Certaines communautés ne récitent pas les versets du paragraphe suivant :",
@@ -1740,7 +1881,40 @@ function selihotTsomBlocks() {
   });
 
   return [
-    // --- Le jeûne de Guedalia ------------------------------------------
+    // --- What every day says: the vidouy and the nefilat apayim -------------
+    {
+      src: "Vidui",
+      when: "selihot-tsom",
+      plain: true,
+      labelText: R("Vidouy", "Viduy", "וידוי"),
+      lines: [{ seg: 1, rubric: vidouy }],
+    },
+    {
+      src: "Vidui",
+      when: "selihot-tsom",
+      plain: true,
+      lines: [{ seg: 2 }, ...vaavor(3)],
+    },
+    {
+      src: "Vidui",
+      when: "selihot-tsom",
+      plain: true,
+      labelText: R("Nefilat apayim", "Nefilat apayim", "נפילת אפים"),
+      lines: [
+        {
+          seg: 4,
+          rubric: R(
+            "On s'assoit pour dire la nefilat apayim. Certains se penchent en avant et inclinent la tête sur le bras gauche :",
+            "Sit down for nefilat apayim. Some lean forward and rest the head on the left arm:",
+            "יושבים לנפילת אפים. יש שמטים את הראש על זרוע שמאל:",
+          ),
+        },
+        { seg: 6, tight: true },
+        { seg: 7 },
+      ],
+    },
+    // --- What is proper to the fast: its sli'hot, then its piyout ---------
+    // The fast of Guedalia
     {
       src: "Tsom.Guedalia",
       when: "tsom-guedalia",
@@ -1772,7 +1946,7 @@ function selihotTsomBlocks() {
         ),
       }),
     },
-    // --- Le 10 Tévet -----------------------------------------------------
+    // The 10th of Tévet
     {
       src: "Tsom.Tevet",
       when: "tsom-tevet",
@@ -1793,7 +1967,7 @@ function selihotTsomBlocks() {
         { seg: 12, tight: true },
       ],
     },
-    // --- Le jeûne d'Esther ----------------------------------------------
+    // The fast of Esther
     {
       src: "Tsom.Esther",
       when: "tsom-esther",
@@ -1820,7 +1994,7 @@ function selihotTsomBlocks() {
         { seg: 10 },
       ],
     },
-    // --- Le 17 Tamouz ----------------------------------------------------
+    // The 17th of Tamouz
     {
       src: "Tsom.Tamouz",
       when: "tsom-tamouz",
@@ -1847,7 +2021,26 @@ function selihotTsomBlocks() {
         { seg: 15, tight: true },
       ],
     },
-    // --- Les textes communs aux quatre jeûnes ----------------------------
+    nefila(
+      "guedalia",
+      "Au jeûne de Guedalia, on dit :",
+      "On the Fast of Gedaliah, say:",
+      "בצום גדליה אומרים:",
+    ),
+    nefila("tevet", "Au 10 Tévet, on dit :", "On the Tenth of Tevet, say:", "בעשרה בטבת אומרים:"),
+    nefila(
+      "esther",
+      "Au jeûne d'Esther, on dit :",
+      "On the Fast of Esther, say:",
+      "בתענית אסתר אומרים:",
+    ),
+    nefila(
+      "tamouz",
+      "Au 17 Tamouz, on dit :",
+      "On the Seventeenth of Tammuz, say:",
+      "בי״ז בתמוז אומרים:",
+    ),
+    // --- What is common to the four ------------------------------------------
     {
       src: "Tsom.Guedalia",
       when: "selihot-tsom",
@@ -1877,40 +2070,19 @@ function selihotTsomBlocks() {
       ],
     },
     {
-      src: "Vidui",
-      when: "selihot-tsom",
-      plain: true,
-      lines: [
-        {
-          seg: 1,
-          rubric: R(
-            "En récitant le passage suivant, on incline légèrement la tête et, du poing droit, on se frappe la poitrine du côté du cœur. (Dans les communautés qui suivent l'Ari zal, on saute ce passage, déjà récité, pour reprendre à « Achamnou mikol 'am ».)",
-            "While saying the following, bow the head slightly and strike the chest over the heart with the right fist. (In communities following the Ari zal, this passage, already said, is skipped, resuming at “Ashamnu mikol am”.)",
-            "באמירת הקטע הבא מרכינים מעט את הראש ומכים באגרוף ימין על הלב. (הנוהגים כדעת האר״י מדלגים על קטע זה, שכבר נאמר, וממשיכים ב« אשמנו מכל עם ».)",
-          ),
-        },
-      ],
-    },
-    {
       src: "Tsom.Guedalia",
       when: "selihot-tsom",
       plain: true,
-      lines: [{ parts: [{ seg: 20 }, { he: AVAL_HATANOU }] }, { seg: 21 }],
-    },
-    {
-      src: "Vidui",
-      when: "selihot-tsom",
-      plain: true,
       lines: [
         {
-          seg: 2,
+          parts: [{ seg: 20 }, { he: AVAL_HATANOU }],
           rubric: R(
-            "(Dans les communautés qui suivent l'Ari zal, on saute ce passage, déjà récité, pour reprendre à « Vehou ra'houm ».)",
-            "(In communities following the Ari zal, this passage, already said, is skipped, resuming at “Vehu rachum”.)",
-            "(הנוהגים כדעת האר״י מדלגים על קטע זה, שכבר נאמר, וממשיכים ב« והוא רחום ».)",
+            "Le vidouy des sli'hot, en se frappant la poitrine comme plus haut :",
+            "The viduy of the selichot, striking the chest as above:",
+            "וידוי הסליחות, ומכים על הלב כלמעלה:",
           ),
         },
-        ...vaavor(3),
+        { seg: 21 },
       ],
     },
     {
@@ -1932,51 +2104,6 @@ function selihotTsomBlocks() {
         { seg: 28 },
       ],
     },
-    // --- La nefilat apayim, avec le piyout du jeûne ------------------------
-    {
-      src: "Vidui",
-      when: "selihot-tsom",
-      plain: true,
-      labelText: R("Nefilat apayim", "Nefilat apayim", "נפילת אפים"),
-      lines: [
-        {
-          seg: 4,
-          rubric: R(
-            "On se rassoit pour dire la nefilat apayim. Certains se penchent en avant et inclinent la tête sur le bras gauche :",
-            "Sit down for nefilat apayim. Some lean forward and rest the head on the left arm:",
-            "יושבים לנפילת אפים. יש שמטים את הראש על זרוע שמאל:",
-          ),
-        },
-        { seg: 6, tight: true },
-        {
-          seg: 7,
-          rubric: R(
-            "(Pour les communautés qui suivent l'Ari zal, le tahanoun se termine ici, et le 'hazan dit le Kaddich.)",
-            "(For communities following the Ari zal, the tachanun ends here, and the chazan says the Kaddish.)",
-            "(לנוהגים כדעת האר״י התחנון מסתיים כאן, והחזן אומר קדיש.)",
-          ),
-        },
-      ],
-    },
-    nefila(
-      "guedalia",
-      "Au jeûne de Guedalia, on dit :",
-      "On the Fast of Gedaliah, say:",
-      "בצום גדליה אומרים:",
-    ),
-    nefila("tevet", "Au 10 Tévet, on dit :", "On the Tenth of Tevet, say:", "בעשרה בטבת אומרים:"),
-    nefila(
-      "esther",
-      "Au jeûne d'Esther, on dit :",
-      "On the Fast of Esther, say:",
-      "בתענית אסתר אומרים:",
-    ),
-    nefila(
-      "tamouz",
-      "Au 17 Tamouz, on dit :",
-      "On the Seventeenth of Tammuz, say:",
-      "בי״ז בתמוז אומרים:",
-    ),
     {
       src: "Vidui",
       when: "selihot-tsom",
@@ -3182,6 +3309,11 @@ function chaharitRecipe() {
         unless: "rosh-chodesh",
         plain: true,
         labelText: R("Lecture de la Torah", "Torah reading", "קריאת התורה"),
+        halakha: R(
+          "À 'Hanouka, on lit en trois montées, dans la paracha Nasso, le passage du nassi du jour (Bamidbar 7).",
+          "On Hanukkah, the passage of the day's nasi is read from Parashat Naso (Numbers 7), in three aliyot.",
+          "בחנוכה קוראים בפרשת נשא את קרבן הנשיא של היום (במדבר ז), בשלושה עולים.",
+        ),
         lines: [
           {
             seg: 2,
@@ -3197,67 +3329,25 @@ function chaharitRecipe() {
         when: "hanouka-1",
         plain: true,
         lines: [
-          { seg: 5, until: "ויהי ביום כלות", rubric: R("Cohen :", "Kohen:", "כהן:") },
+          { seg: 5, until: "ויהי ביום כלות", rubric: aliyah("cohen") },
           { he: VESSAMOU, tight: true },
           { seg: 5, from: "ויהי ביום כלות", until: HANOUKA_1_LEVI, tight: true },
           {
             seg: 5,
             from: HANOUKA_1_LEVI,
             until: HANOUKA_1_ISRAEL,
-            rubric: R("Lévi :", "Levi:", "לוי:"),
+            rubric: aliyah("levi"),
           },
-          { seg: 5, from: HANOUKA_1_ISRAEL, rubric: R("Israël :", "Yisrael:", "ישראל:") },
+          { seg: 5, from: HANOUKA_1_ISRAEL, rubric: aliyah("israel") },
         ],
       },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-2",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 8, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-3",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 10, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-4",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 12, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-5",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 14, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-6",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 16, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-7",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 18, mode: "full" }],
-      },
-      {
-        src: "Hanouka.Shaharit",
-        when: "hanouka-8",
-        unless: "rosh-chodesh",
-        plain: true,
-        lines: [{ seg: 21, mode: "full" }],
-      },
+      // Days 2 to 8: three aliyot in the day's nasi, as the source's own
+      // instruction for the second day gives them, "and so on the other days
+      // of Hanukkah" (segment 7), and as the Shulchan Aruch (684, 1) does:
+      // the Cohen up to "mele'a ketoret", the Levi to the end of the nasi.
+      // Yisrael then reads the day's passage again, or the next day's, at
+      // the reader's choice (see hanoukaOptions).
+      ...HANOUKA_JOURS.flatMap((_, i) => hanoukaOptions(i)),
       // Pourim : trois montées dans « Vayavo Amalek », après le demi-Kaddich
       // qui suit la 'Amida.
       {
@@ -3265,6 +3355,11 @@ function chaharitRecipe() {
         when: "pourim",
         plain: true,
         labelText: R("Lecture de la Torah", "Torah reading", "קריאת התורה"),
+        halakha: R(
+          "À Pourim, on lit « Vayavo 'Amalek » (Chemot 17, 8 à 16), en trois montées.",
+          "On Purim, “Vayavo Amalek” (Exodus 17:8-16) is read in three aliyot.",
+          "בפורים קוראים « ויבא עמלק » (שמות יז, ח-טז) בשלושה עולים.",
+        ),
         lines: [
           {
             seg: 1,
@@ -3276,7 +3371,7 @@ function chaharitRecipe() {
             seg: 2,
             from: montee.from,
             until: montee.until,
-            rubric: R(`${montee.fr} :`, `${montee.en}:`, `${montee.he}:`),
+            rubric: aliyah(montee.aliyah),
           })),
         ],
       },
@@ -3285,6 +3380,26 @@ function chaharitRecipe() {
         when: "rosh-chodesh",
         plain: true,
         labelText: R("Lecture de la Torah", "Torah reading", "קריאת התורה"),
+        // What is read, above the reading as on the other days (the week,
+        // the fasts, 'Hol haMoed); on Rosh Hodesh Tevet, the next block reads.
+        halakha: [
+          {
+            ...R(
+              "On lit quatre montées dans la paracha des moussafim (Bamidbar 28).",
+              "Four aliyot are read from the portion of the musaf offerings (Numbers 28).",
+              "מוציאים ספר תורה וקוראים ארבעה עולים (במדבר כח).",
+            ),
+            unless: "hanouka",
+          },
+          {
+            ...R(
+              "À Roch Hodech Tévet, on lit trois montées dans la paracha des moussafim (Bamidbar 28), puis une quatrième dans celle de 'Hanouka.",
+              "On Rosh Chodesh Tevet, three aliyot are read from the portion of the musaf offerings (Numbers 28), then a fourth from the Hanukkah reading.",
+              "בראש חודש טבת קוראים שלושה עולים בפרשת המוספים (במדבר כח), והרביעי בקריאת חנוכה.",
+            ),
+            when: "hanouka",
+          },
+        ],
         lines: [
           {
             seg: 35,
@@ -3316,11 +3431,7 @@ function chaharitRecipe() {
           ...[
             {
               ...ROCH_HODECH_VERSETS.v1,
-              rubric: R(
-                "On lit quatre montées dans la paracha des moussafim (Bamidbar 28). Cohen :",
-                "Four aliyot are read from the portion of the musaf offerings (Numbers 28). Kohen:",
-                "מוציאים ספר תורה וקוראים ארבעה עולים (במדבר כח). כהן:",
-              ),
+              rubric: aliyah("cohen"),
             },
             { ...ROCH_HODECH_VERSETS.v3, tight: true },
             {
@@ -3332,7 +3443,7 @@ function chaharitRecipe() {
               ),
             },
             { ...ROCH_HODECH_VERSETS.v4, tight: true },
-            { ...ROCH_HODECH_VERSETS.v6, rubric: R("Israël :", "Yisrael:", "ישראל:") },
+            { ...ROCH_HODECH_VERSETS.v6, rubric: aliyah("israel") },
             {
               ...ROCH_HODECH_VERSETS.v11,
               rubric: R("Quatrième montée :", "Fourth aliyah:", "רביעי:"),
@@ -3353,16 +3464,12 @@ function chaharitRecipe() {
         lines: [
           {
             ...ROCH_HODECH_VERSETS.v1,
-            rubric: R(
-              "À Roch Hodech Tévet, on lit trois montées dans la paracha des moussafim (Bamidbar 28), puis une quatrième dans celle de 'Hanouka. Cohen :",
-              "On Rosh Chodesh Tevet, three aliyot are read from the portion of the musaf offerings (Numbers 28), then a fourth from the Hanukkah reading. Kohen:",
-              "בראש חודש טבת קוראים שלושה עולים בפרשת המוספים (במדבר כח), והרביעי בקריאת חנוכה. כהן:",
-            ),
+            rubric: aliyah("cohen"),
           },
           { ...ROCH_HODECH_VERSETS.v3, tight: true },
           { ...ROCH_HODECH_VERSETS.v4, tight: true },
-          { ...ROCH_HODECH_VERSETS.v6, rubric: R("Lévi :", "Levi:", "לוי:") },
-          { ...ROCH_HODECH_VERSETS.v11, rubric: R("Israël :", "Yisrael:", "ישראל:") },
+          { ...ROCH_HODECH_VERSETS.v6, rubric: aliyah("levi") },
+          { ...ROCH_HODECH_VERSETS.v11, rubric: aliyah("israel") },
         ],
       },
       {
@@ -3515,7 +3622,12 @@ function chaharitRecipe() {
         when: "taanit",
         tahanoun: "tahanoun",
         sansTahanoun: "sans-tahanoun",
-        halakha: { ...HALAKHA.vayehal, when: "selihot-tsom" },
+        // The fast's reading is said above it, the same way every fast: on
+        // Tisha b'Av, "Ki tolid banim" in place of "Vayechal".
+        halakha: [
+          { ...HALAKHA.vayehal, when: "selihot-tsom" },
+          { ...HALAKHA.kiTolid, when: "tisha-beav" },
+        ],
       }),
       {
         when: "torah-semaine",
@@ -3531,14 +3643,9 @@ function chaharitRecipe() {
         when: "tisha-beav",
         plain: true,
         lines: [
-          {
-            he: KI_TOLID_BANIM,
-            rubric: R(
-              "Le matin de Tich'a beAv, on lit « Ki tolid banim » (Devarim 4, 25 à 40), en trois montées, puis la haftara « Assof assifem » (Yirmiya 8, 13 à 9, 23) :",
-              "On the morning of Tisha b'Av, “Ki tolid banim” (Deuteronomy 4:25-40) is read in three aliyot, then the haftarah “Asof asifem” (Jeremiah 8:13-9:23):",
-              "בשחרית של תשעה באב קוראים « כי תוליד בנים » (דברים ד, כה-מ) בשלושה עולים, ומפטירים « אסוף אסיפם » (ירמיה ח, יג - ט, כג):",
-            ),
-          },
+          { he: KI_TOLID_BANIM[0], rubric: aliyah("cohen") },
+          { he: KI_TOLID_BANIM[1], rubric: aliyah("levi") },
+          { he: KI_TOLID_BANIM[2], rubric: aliyah("israel") },
         ],
       },
       benedictionApresLecture("torah-semaine"),

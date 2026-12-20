@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, h, onUnmounted, ref, vShow, watch, withDirectives } from "vue";
+import type { ComputedRef, FunctionalComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type {
@@ -12,12 +13,14 @@ import type {
 import { rubricText, saidOn } from "../../services/textService";
 import { transliterate } from "../../services/hebrewTransliteration";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import SegmentedControl from "../../components/SegmentedControl.vue";
 import FoldChevron from "../../components/icons/FoldChevron.vue";
 import CollapseTransition from "../../components/CollapseTransition.vue";
 import KlafViewer from "../../components/KlafViewer.vue";
 import KotelCompass from "../../components/KotelCompass.vue";
 import NaanouimCompass from "../../components/NaanouimCompass.vue";
 import TefilinMirror from "../../components/TefilinMirror.vue";
+import MoonFinder from "../../components/MoonFinder.vue";
 import { KLAF_ICONS, KLAF_LABELS, openKlaf } from "../../composables/useKlaf";
 import {
   addKotelOffer,
@@ -30,6 +33,7 @@ import {
   removeMirrorOffer,
 } from "../../composables/useTefilinMirror";
 import { openNaanouimCompass } from "../../composables/useNaanouimCompass";
+import { addMoonOffer, openMoonFinder, removeMoonOffer } from "../../composables/useMoonFinder";
 import { halakhotHidden } from "../../composables/useHalakhot";
 import { entryByCorpusSlug, hubPath } from "../../content/etudeTexts";
 import { stripQuery } from "../../composables/readingBack";
@@ -153,16 +157,42 @@ const copiesOf = (paragraph: TextParagraph, line: number): number =>
   paragraph.repeatFolded && !unfoldedRepeats.value.has(line) ? 1 : (paragraph.repeat ?? 1);
 
 /**
- * A passage marked `repeatFolded` (Yochev besseter at Hanukkah) is written
- * once, with a "read it 7 times" button under it: a tap shows the six other
- * copies, a second tap folds them again. The lines the reader opened.
+ * What a paragraph folds, the reader opens by its line, and a second tap
+ * folds it again. Two folds live there, each with its own lines: a passage
+ * marked `repeatFolded` (Yochev besseter at Hanukkah) is written once, with
+ * a "read it 7 times" button under it that shows the six other copies; a
+ * passage marked `folded` (what only some add to the 'Amida) hides behind
+ * its rubric, which opens it.
  */
 const unfoldedRepeats = ref(new Set<number>());
-function toggleRepeats(line: number) {
-  const next = new Set(unfoldedRepeats.value);
+const unfoldedPassages = ref(new Set<number>());
+function toggled(lines: Set<number>, line: number): Set<number> {
+  const next = new Set(lines);
   if (!next.delete(line)) next.add(line);
-  unfoldedRepeats.value = next;
+  return next;
 }
+const toggleRepeats = (line: number) => {
+  unfoldedRepeats.value = toggled(unfoldedRepeats.value, line);
+};
+const togglePassage = (line: number) => {
+  unfoldedPassages.value = toggled(unfoldedPassages.value, line);
+};
+
+/**
+ * The body of a `folded` paragraph unfolds with `CollapseTransition`, like
+ * every other fold. The other paragraphs are rendered as they are, with no
+ * wrapper: a transition per paragraph would weigh on the long offices, and
+ * a wrapping element would break the spacing rules between siblings.
+ */
+const ParagraphBody: FunctionalComponent<{ folded?: boolean; open: boolean }> = (
+  props,
+  { slots },
+) =>
+  props.folded
+    ? h(CollapseTransition, null, () => [
+        withDirectives(h("div", slots.default?.()), [[vShow, props.open]]),
+      ])
+    : slots.default?.();
 
 /**
  * L'espace entre deux fragments d'un même paragraphe est porté par le texte,
@@ -202,9 +232,14 @@ function sectionClass(block: TextBlock): string {
 }
 
 /** Titre du fil du texte : filet de séparation, sauf au tout premier bloc. */
-/** Un titre porte-t-il une commande (boussole du Kotel, miroir des téfilines) ? */
+/**
+ * Does a title carry a command (the Kotel compass, the tefillin mirror, the
+ * moon finder)? A block without a title that carries one still gets the
+ * line, holding the command alone: Birkat halevana opens on its psalm, and
+ * the finder is wanted before the first word.
+ */
 const hasTitleAction = (block: TextBlock): boolean =>
-  Boolean(block.kotel || block.mirror || block.naanouim);
+  Boolean(block.kotel || block.mirror || block.naanouim || block.moon);
 
 function titleClass(block: TextBlock, index: number): string {
   if (block.variants) return "mb-3 text-sm font-semibold text-text-secondary";
@@ -275,23 +310,33 @@ const halakhotOf = (block: TextBlock): Rubric[] =>
   halakhotHidden.value ? [] : (block.halakhot ?? []).filter((halakha) => saidToday(halakha));
 
 /**
- * La boussole du Kotel, ouverte depuis le titre d'un passage qui se dit face
- * à Jérusalem (la 'Amida, Moussaf). Une seule fenêtre pour toute la page : le
- * cap ne dépend pas du passage d'où on l'ouvre.
+ * A tool window this text offers to the reading menu: it is announced while
+ * the text carries a passage that opens it, and withdrawn when the text
+ * leaves the page. The window counts offers (see toolWindow), so this text
+ * adds at most one, and takes back only its own.
+ */
+function offerWhile(offered: ComputedRef<boolean>, add: () => void, remove: () => void): void {
+  let on = false;
+  const sync = (value: boolean): void => {
+    if (value === on) return;
+    on = value;
+    if (value) add();
+    else remove();
+  };
+  watch(offered, sync, { immediate: true });
+  onUnmounted(() => sync(false));
+}
+
+/**
+ * The Kotel compass, opened from the title of a passage said facing
+ * Jerusalem (the 'Amida, Moussaf). One window for the whole page: the
+ * bearing does not depend on the passage it is opened from.
  *
- * Le texte qui en porte un le signale au menu de lecture, qui offre alors la
- * même boussole sous le pouce, sans remonter au titre.
+ * A text that carries one tells the reading menu, which then offers the same
+ * compass under the thumb, without going back up to the title.
  */
 const offersKotel = computed(() => props.blocks.some((block) => block.kotel));
-let offering = false;
-function syncKotelOffer(offered: boolean): void {
-  if (offered === offering) return;
-  offering = offered;
-  if (offered) addKotelOffer();
-  else removeKotelOffer();
-}
-watch(offersKotel, syncKotelOffer, { immediate: true });
-onUnmounted(() => syncKotelOffer(false));
+offerWhile(offersKotel, addKotelOffer, removeKotelOffer);
 
 /**
  * Le cadran des na'anou'im : les brahot du loulav le portent à leur titre, et
@@ -316,20 +361,20 @@ const naanouimAbove = (paragraph: TextParagraph): boolean =>
   props.showPhonetic && visibleRuns(paragraph).some(naanouimRun);
 
 /**
- * Le miroir des téfilines, sur le même modèle que la boussole : le passage qui
- * les pose le porte à son titre, et le signale au menu de lecture, qui l'offre
- * alors sous le pouce. Cha'harit est le seul office à le porter.
+ * The tefilin mirror, on the same model as the compass: the passage that lays
+ * them carries it at its title, and tells the reading menu, which then offers
+ * it under the thumb. Cha'harit is the only service to carry it.
  */
 const offersMirror = computed(() => props.blocks.some((block) => block.mirror));
-let offeringMirror = false;
-function syncMirrorOffer(offered: boolean): void {
-  if (offered === offeringMirror) return;
-  offeringMirror = offered;
-  if (offered) addMirrorOffer();
-  else removeMirrorOffer();
-}
-watch(offersMirror, syncMirrorOffer, { immediate: true });
-onUnmounted(() => syncMirrorOffer(false));
+offerWhile(offersMirror, addMirrorOffer, removeMirrorOffer);
+
+/**
+ * The moon finder, opened from the start of Birkat halevana, and offered by
+ * the reading menu while the text is read: the reader is outside, the phone
+ * already in hand, and the title is far once the reading has begun.
+ */
+const offersMoon = computed(() => props.blocks.some((block) => block.moon));
+offerWhile(offersMoon, addMoonOffer, removeMoonOffer);
 
 /**
  * Les parchemins : le paragraphe d'où l'on dit le pitoum haketoret ou le
@@ -374,6 +419,13 @@ function choose(option: TextBlock): void {
 }
 /** Le choix d'un bloc option : le gabarit ne sait pas qu'il est toujours là. */
 const choiceOf = (option: TextBlock): TextChoice => option.choice as TextChoice;
+/** A choice drawn as tabs (see TextChoice.tabs): its options for the control. */
+const tabsOf = (options: TextBlock[]): { id: string; label: string }[] =>
+  options.map((option) => ({ id: choiceOf(option).id, label: say(choiceOf(option).label) }));
+function chooseTab(options: TextBlock[], id: string): void {
+  const option = options.find((candidate) => choiceOf(candidate).id === id);
+  if (option) choose(option);
+}
 function chosenAmong(options: TextBlock[]): TextBlock {
   const stored = chosen.value.get(choiceOf(options[0]).key);
   return (
@@ -570,7 +622,7 @@ const phoneticOf = computed(() => {
         />
       </button>
       <p
-        v-else-if="blockTitle(block)"
+        v-else-if="blockTitle(block) || hasTitleAction(block)"
         :class="[
           titleClass(block, index),
           hasTitleAction(block) ? 'flex items-center justify-between gap-3' : '',
@@ -615,6 +667,17 @@ const phoneticOf = computed(() => {
             <AppIcon name="mirror" :size="15" class="flex-shrink-0" />
             {{ t("textReading.mirror.open") }}
           </button>
+          <!-- Birkat halevana is said under the moon: the finder shows where
+               it is, behind the buildings or the clouds. -->
+          <button
+            v-if="block.moon"
+            type="button"
+            class="title-action"
+            @click="openMoonFinder('title')"
+          >
+            <AppIcon name="moon" :size="15" class="flex-shrink-0" />
+            {{ t("textReading.moon.open") }}
+          </button>
         </span>
       </p>
 
@@ -626,6 +689,17 @@ const phoneticOf = computed(() => {
             block.numbered ? 'reading-numbered divide-y divide-line' : '',
           ]"
         >
+          <!-- A choice of two short names (TextChoice.tabs): tabs side by
+               side, at the head of the passage, before its note. -->
+          <SegmentedControl
+            v-if="options.length > 0 && choiceOf(options[0]).tabs"
+            class="reading-choice-tabs"
+            block
+            :options="tabsOf(options)"
+            :model-value="choiceOf(text).id"
+            :label="t('textReading.choice')"
+            @update:model-value="(id: string) => chooseTab(options, id)"
+          />
           <!-- La halakha du passage (« en cas d'erreur, on reprend… »), dans la
                langue du lecteur, avant le texte qu'elle encadre : une simple
                ligne en petit, dans le registre des didascalies. -->
@@ -635,7 +709,7 @@ const phoneticOf = computed(() => {
           <!-- Un choix laissé au lecteur : les options, l'une prise, sous la
                note qui dit qui lit quoi. Le texte de l'option prise suit. -->
           <div
-            v-if="options.length > 0"
+            v-if="options.length > 0 && !choiceOf(options[0]).tabs"
             class="reading-choice"
             role="group"
             :aria-label="t('textReading.choice')"
@@ -673,7 +747,19 @@ const phoneticOf = computed(() => {
                      au-dessus du texte, jamais en regard, qui rétrécirait la
                      colonne d'hébreu. L'encadré du bloc dit déjà qu'on choisit
                      l'une de ses variantes. -->
-                <p v-if="paragraph.rubric" class="reading-rubric">
+                <!-- What only some say: the rubric opens it, the prayer reads
+                     straight on for those who don't. -->
+                <button
+                  v-if="paragraph.folded && paragraph.rubric"
+                  type="button"
+                  class="reading-rubric reading-fold"
+                  :aria-expanded="unfoldedPassages.has(line)"
+                  @click.stop="togglePassage(line)"
+                >
+                  <span>{{ say(paragraph.rubric) }}</span>
+                  <FoldChevron :open="unfoldedPassages.has(line)" :size="14" />
+                </button>
+                <p v-else-if="paragraph.rubric" class="reading-rubric">
                   {{ say(paragraph.rubric) }}
                 </p>
                 <!-- Le parchemin, au paragraphe où il se lit : la ketoret
@@ -698,69 +784,71 @@ const phoneticOf = computed(() => {
                   <AppIcon name="compass" :size="14" />
                   {{ t("textReading.naanouim.open") }}
                 </button>
-                <div
-                  v-for="copy in copiesOf(paragraph, line)"
-                  :key="copy"
-                  :data-line="copy === 1 && anchored ? line : undefined"
-                  class="reading-para"
-                  :class="{
-                    'reading-lead': paragraph.lead,
-                    'reading-tight': paragraph.tight,
-                    'reading-echo': copy > 1,
-                    'reading-pick': selectable && copy === 1,
-                    'reading-selected': selectable && copy === 1 && selectedLine === line,
-                  }"
-                  @click="pick($event, { paragraph, line }, text, copy)"
-                  @contextmenu="pick($event, { paragraph, line }, text, copy)"
-                >
-                  <p
-                    v-if="!showPhonetic"
-                    dir="rtl"
-                    class="reading-he"
-                    :class="paragraphTone(text, paragraph)"
+                <ParagraphBody :folded="paragraph.folded" :open="unfoldedPassages.has(line)">
+                  <div
+                    v-for="copy in copiesOf(paragraph, line)"
+                    :key="copy"
+                    :data-line="copy === 1 && anchored ? line : undefined"
+                    class="reading-para"
+                    :class="{
+                      'reading-lead': paragraph.lead,
+                      'reading-tight': paragraph.tight,
+                      'reading-echo': copy > 1,
+                      'reading-pick': selectable && copy === 1,
+                      'reading-selected': selectable && copy === 1 && selectedLine === line,
+                    }"
+                    @click="pick($event, { paragraph, line }, text, copy)"
+                    @contextmenu="pick($event, { paragraph, line }, text, copy)"
                   >
-                    <template v-for="(run, r) in visibleRuns(paragraph)" :key="r">
-                      <template v-if="run.kind === 'rubric'">
-                        <span class="reading-rubric-inline">{{ say(run.rubric) }}</span>
-                        <!-- Où agiter le loulav, dans le Hallel : le cadran des
-                             six côtés, à côté de la consigne qui les nomme. -->
-                        <button
-                          v-if="run.naanouim"
-                          type="button"
-                          class="reading-klaf reading-naanouim"
-                          dir="ltr"
-                          @click.stop="openNaanouimCompass('rubric')"
-                        >
-                          <AppIcon name="compass" :size="14" />
-                          {{ t("textReading.naanouim.open") }}
-                        </button>
+                    <p
+                      v-if="!showPhonetic"
+                      dir="rtl"
+                      class="reading-he"
+                      :class="paragraphTone(text, paragraph)"
+                    >
+                      <template v-for="(run, r) in visibleRuns(paragraph)" :key="r">
+                        <template v-if="run.kind === 'rubric'">
+                          <span class="reading-rubric-inline">{{ say(run.rubric) }}</span>
+                          <!-- Où agiter le loulav, dans le Hallel : le cadran des
+                               six côtés, à côté de la consigne qui les nomme. -->
+                          <button
+                            v-if="run.naanouim"
+                            type="button"
+                            class="reading-klaf reading-naanouim"
+                            dir="ltr"
+                            @click.stop="openNaanouimCompass('rubric')"
+                          >
+                            <AppIcon name="compass" :size="14" />
+                            {{ t("textReading.naanouim.open") }}
+                          </button>
+                        </template>
+                        <span v-else :class="runClass(run)">{{ runText(run.text, r) }}</span>
                       </template>
-                      <span v-else :class="runClass(run)">{{ runText(run.text, r) }}</span>
-                    </template>
-                  </p>
-                  <p v-else dir="ltr" class="reading-tl">
-                    {{ phoneticOf.get(line) }}
-                  </p>
-                </div>
-                <!-- Written once: the other readings behind the button. -->
-                <button
-                  v-if="paragraph.repeatFolded && paragraph.repeat"
-                  type="button"
-                  class="reading-klaf reading-repeats"
-                  :aria-expanded="unfoldedRepeats.has(line)"
-                  @click.stop="toggleRepeats(line)"
-                >
-                  <AppIcon name="rotate-cw" :size="14" />
-                  {{
-                    unfoldedRepeats.has(line)
-                      ? t("textReading.repeats.hide", { n: paragraph.repeat })
-                      : t("textReading.repeats.show", {
-                          n: paragraph.repeat,
-                          others: paragraph.repeat - 1,
-                        })
-                  }}
-                  <FoldChevron :open="unfoldedRepeats.has(line)" :size="14" />
-                </button>
+                    </p>
+                    <p v-else dir="ltr" class="reading-tl">
+                      {{ phoneticOf.get(line) }}
+                    </p>
+                  </div>
+                  <!-- Written once: the other readings behind the button. -->
+                  <button
+                    v-if="paragraph.repeatFolded && paragraph.repeat"
+                    type="button"
+                    class="reading-klaf reading-repeats"
+                    :aria-expanded="unfoldedRepeats.has(line)"
+                    @click.stop="toggleRepeats(line)"
+                  >
+                    <AppIcon name="rotate-cw" :size="14" />
+                    {{
+                      unfoldedRepeats.has(line)
+                        ? t("textReading.repeats.hide", { n: paragraph.repeat })
+                        : t("textReading.repeats.show", {
+                            n: paragraph.repeat,
+                            others: paragraph.repeat - 1,
+                          })
+                    }}
+                    <FoldChevron :open="unfoldedRepeats.has(line)" :size="14" />
+                  </button>
+                </ParagraphBody>
               </div>
             </div>
           </template>
@@ -792,6 +880,7 @@ const phoneticOf = computed(() => {
     <KotelCompass v-if="offersKotel" />
     <NaanouimCompass v-if="offersNaanouim" />
     <TefilinMirror v-if="offersMirror" />
+    <MoonFinder v-if="offersMoon" />
     <KlafViewer v-if="offersKlaf" />
   </div>
 </template>
@@ -840,6 +929,12 @@ const phoneticOf = computed(() => {
   border-radius: var(--radius-btn);
   background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
   font-family: var(--font-sans);
+}
+
+/* The tabs of a choice of two short names: apart from the text above, which
+   ends the previous passage, and close to the reading they open. */
+.reading-choice-tabs {
+  margin: 1rem 0 0.25rem;
 }
 
 .reading-choice-label {
@@ -923,6 +1018,32 @@ const phoneticOf = computed(() => {
 /* Une didascalie annonce le texte qui la suit : il se lit juste dessous, le
    blanc se tient au-dessus d'elle. */
 .reading-rubric + .reading-para {
+  margin-top: 0.25rem;
+}
+
+/* What only some say: the rubric is the row that opens it, the chevron at
+   its end. It keeps the register of a rubric (it is one), and reads as a
+   control by its chevron and its hover. */
+.reading-fold {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: start;
+  transition: color 0.2s ease;
+}
+
+.reading-fold:hover {
+  color: var(--color-text-primary);
+}
+
+.reading-fold:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.reading-fold + * > .reading-para:first-child {
   margin-top: 0.25rem;
 }
 

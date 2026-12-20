@@ -151,6 +151,22 @@ that behaves like the real proxy, `then` included.
   `pruneNativeBundle.test.ts` (what the binary keeps).
 - Books are downloaded from the library (a button on each card, « Tout
   télécharger » per corpus) or when offered by the daily reading (see below).
+- A book downloads with what its reader opens: its commentaries (Rashi on the
+  Tanakh, Bartenura and Tosefot Yom Tov on the Mishna, Rashi and Tosafot on
+  the Talmud, the commentaries of the Shulchan Arukh) and its translation,
+  with that of Rashi, in the language the reader would show
+  (`pickTranslationLang`, one language: both would double the weight).
+  `scripts/offline-companions.mjs` lists them with their weight in
+  `src/datas/offlineCompanions.json`, to rerun when `public/texts` changes
+  (`offlineCompanions.test.ts` fails otherwise). A book downloaded before,
+  with its text only, still reads offline, and the library offers to complete
+  it (`isBookDownloaded` counts the companions, `isEntryAvailableOffline`
+  only the text). This weighs: the Talmud goes from ~30 MB to ~130 MB, the
+  Halakha from ~9 MB to ~70 MB. The Tehilim carry their Rashi and their
+  translations in the binary (~1.2 MB), with `traductions/index.json`;
+  offline, the reader offers only the translations the device holds
+  (`readableNow`). Not downloaded: the Vilna page layout (`talmud-layout/`)
+  and the Torah scroll layout, which stay online.
   Storage: `Directory.Data` on native (`@capacitor/file-transfer` +
   `@capacitor/filesystem`), Cache Storage on the web; index in
   `@capacitor/preferences` (`src/services/offlineTextStore.ts` and
@@ -811,6 +827,116 @@ the file for already-installed versions that still read it.
 
 Any failure (offline, store unreachable, build not coming from the store)
 simply leaves the banner hidden, never a false positive.
+
+## Update windows at launch, by kind of update
+
+On top of the banner, which stays as it is for every kind, what the app
+shows depends on which number of the store's version changed (the owner's
+rule, December 2026). The rule lives in `src/services/updatePrompt.ts`
+(`updateKind`), the moment in `src/composables/useUpdatePrompt.ts`, the
+windows in `src/components/AppUpdateSheet.vue` and
+`src/components/AppUpdateRequired.vue`. Never on the website.
+
+- **Major** (the first number changes, 4.x to 5.0.0): the update is
+  required. As soon as the store has answered, whatever the page: on
+  Android, Google's immediate flow (`AppUpdate.performImmediateUpdate`, its
+  full screen that downloads and installs the update); where it cannot run
+  (`immediateUpdateAllowed` false) or the person backs out of it, and on
+  iOS, the app's own screen covers the app with only « Mettre à jour »,
+  which opens the store listing. No way out, no pacing: it comes back at
+  every launch until the new version is installed.
+- **Minor** (the second number changes, 4.0.x to 4.1.0): the window at the
+  foot of the screen, « Mettre à jour » or « Plus tard », described below.
+- **Patch** (only the third number changes, 4.0.3 to 4.0.4): the banner
+  alone.
+
+On Android the store gives a `versionCode`, not a version name: it is read
+back with the release formula (`4010100` is 4.1.1, see
+`deploy-android.yml`). The staging app's small codes cannot be read back;
+there the update counts as minor, so the window can be tried on staging.
+
+The minor window:
+
+- **Android**: Google's own sheet for a flexible update (the Play In-App
+  Updates API, `AppUpdate.startFlexibleUpdate`). Accepted, the update
+  downloads in the background while the person goes on; once it is there,
+  the app's window offers « Redémarrer », which installs it
+  (`completeFlexibleUpdate`, Google restarts the app). Where Google cannot
+  show its sheet (`flexibleUpdateAllowed` false), the app's window opens the
+  Play listing instead.
+- **iOS**: Apple has no such sheet; the app's window opens the App Store
+  listing (the lookup's `trackViewUrl`, as the banner does).
+- **When**: on the home page, the Sidour list or the library, after 1.5
+  seconds with nothing on top (the same quiet moment as the store rating:
+  no introduction, no open window, consent answered, no « Nouveautés »
+  video), at launch or when the store check runs again on return to the
+  foreground (every 6 hours at most).
+- **Pacing**: once a day at most; after « Plus tard » (or Google's « Non
+  merci », or closing the window), nothing for 3 days, whatever version
+  comes out meanwhile; a version refused twice is not offered again, the
+  next one will be. The banner closed for a version counts as an answer.
+  Not on a day the store rating was asked, and the rating no longer asks the
+  day this window showed. The memory is `pj_update_prompt` on the device.
+
+Testing: Google's sheets only show for an app installed from the Play Store
+(internal testing track included), with a newer build published there. On
+iOS the lookup reads the production App Store listing, so TestFlight builds
+show a window only when their version is behind the published one.
+
+## Store rating
+
+The app asks for the store's own rating window (`SKStoreReviewController` on
+iOS, the Play In-App Review API on Android) through
+`@capawesome/capacitor-app-review`, the same vendor as the update banner's
+plugin. Never on the website. The rule lives in
+`src/services/storeReview.ts`, the moment in
+`src/composables/useStoreReviewPrompt.ts`.
+
+The system keeps the last word: Apple shows the window at most three times a
+year per person, Google applies a quota of its own, and neither tells the app
+whether it appeared or whether the person rated. So the app only asks, with
+its own pacing on top: no screen of its own before it (both stores forbid
+filtering who gets asked, so no « Vous aimez l'app ? »), and nothing waits on
+the answer.
+
+The app asks when all of this holds:
+
+- the person used the app on 5 different days (the days counted for the
+  support nudge, `pj_usage_days`);
+- a good moment just happened: a reading of a minute or more (foreground
+  time, across consecutive reading pages) that ends back on a calm page
+  (home, the Sidour list, Study, a corpus list), or a task of « Mon
+  parcours » checked as done for today. A moment expires after 10 minutes;
+- the person stays 1.5 seconds on that calm page, with nothing on top: no
+  introduction, no open window, no unanswered consent banner, no support
+  form, no « Nouveautés » ("What's new") video, app in the foreground;
+- the support nudge « Tout se passe bien ? » did not show the same day (and
+  it no longer shows on a day the rating was asked);
+- fewer than 3 requests so far, the last one at least 120 days ago.
+
+The request is written to the device before the call (the iOS call may never
+answer), and sends `store_review_requested` (see the tracking plan).
+
+Why these moments, from PostHog (app users on iOS and Android, production,
+the 60 days to 2026-12-15, 261 people):
+
+- 45% used the app on a single day. Of those who reach 5 days, 72% go on to
+  10 days or more, against 50% after 3 days and 36% after 2: 5 days is where
+  the person has become a regular;
+- prayers and texts of the Sidour are read for 73 seconds at the median
+  (p75 about 10 minutes); 69% of the readings of a minute or more end on the
+  home page, the Sidour list or the library, hence the calm pages;
+- checking a « Mon parcours » task as done is the daily gesture of the most
+  regular users (about 2,100 times, from the home cards and the daily page);
+- 82% of the people with 5 days of use had at least one of these moments.
+
+Moments left aside: the Kotel compass once aligned (a prayer is about to
+start), the end of an automatic scroll (still inside the text).
+
+Testing: TestFlight and debug builds never show the window (iOS shows it in
+development builds only, Android only for an app installed from the Play
+Store, internal testing track included). `store_review_requested` in PostHog
+is the way to see the rule fire.
 
 ## Publishing
 

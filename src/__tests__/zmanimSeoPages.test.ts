@@ -4,13 +4,16 @@ import { COUNTRIES, FEATURED_CITY_NAMES, citySlug, findCityBySlug } from "../con
 import { SEO_FESTIVALS, findFestivalBySlug } from "../content/zmanimFestivals";
 import { SEO_LOCALES, sectionPath } from "../content/seoLocales";
 import { ZMANIM_STRINGS } from "../content/zmanimSeoStrings";
+import { festivalShortDates } from "../content/festivalDates";
 import { buildAppShell, guidePages, staticFooterHtml } from "../content/seoPages";
 import {
   DEFAULT_PLACE,
   localCandleLightingMinutes,
   placeFromCity,
+  restPeriodAt,
   type City,
 } from "../services/zmanimService";
+import { HDate, months } from "@hebcal/core";
 import citiesJson from "../datas/cities.json";
 
 /**
@@ -287,6 +290,39 @@ describe("zmanimSeoPages pages par fête", () => {
       expect(page!.file).toBe(`calendrier/${festival.slugs.fr}.html`);
       expect(page!.title).toContain(festival.labels.fr);
     }
+  });
+
+  // A festival that opens inside a block (Simhat Torah after Chemini
+  // Atseret, in the diaspora) enters at the lighting of that evening, the
+  // one the times page gives (RestPeriod.lightings), not at ordinary
+  // nightfall: since December 2026 nightfall leaves out the margin of
+  // Chabbat, and the page said 20:04 where the times page lights at 20:13.
+  it("fait entrer une fête prise dans un bloc à l'allumage de la page des horaires", () => {
+    const simhatTorah = pages.find((p) => p.path === "/calendrier/simhat-torah")!;
+    const day = new HDate(23, months.TISHREI, 5787);
+    const lighting = restPeriodAt(DEFAULT_PLACE, day, "fr")!.lightings.find(
+      (l) => l.day.abs() === day.abs(),
+    )!;
+    const heure = lighting.at.toLocaleTimeString("fr-FR", {
+      timeZone: DEFAULT_PLACE.tzid,
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const texte = simhatTorah.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(texte).toContain(`entrée à ${heure} à Paris`);
+  });
+
+  it("le titre d'une fête donne ses dates, sans répéter l'année", () => {
+    // NOW tombe en août 2026 : la prochaine Pessah est celle de 2027.
+    expect(pessah.title).toBe("Pessah 2027 : 22-29 avril, entrée et sortie | Petite Jérusalem");
+    expect(pessah.description.startsWith("Pessah 2027 : 22-29 avril. ")).toBe(true);
+    // Hanouka 2027 passe le Nouvel An : l'année ne se répète pas dans les dates.
+    expect(festivalShortDates(new Date(2027, 11, 25), new Date(2028, 0, 1), "fr")).toBe(
+      "25 décembre - 1 janvier",
+    );
+    expect(festivalShortDates(new Date(2027, 9, 11), new Date(2027, 9, 11), "en")).toBe(
+      "11 October",
+    );
   });
 
   it("chaque fête a son texte de présentation, dans les trois langues", () => {

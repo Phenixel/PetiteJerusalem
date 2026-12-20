@@ -13,6 +13,7 @@
     android:padding="14dp">
 
     <LinearLayout
+        android:id="@+id/pj_essentials_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -53,7 +54,11 @@
 
         <!-- One of the four rows: the label on the left, the time on the right,
              in the accent of the theme like every time of these widgets. Each
-             row weighs 1: the four share the height of the body evenly. -->
+             row weighs 1: the four share the height of the body evenly. The
+             time sizes its text to its box (autoSize): the height of the row,
+             and the width the provider gives it from the frame (48dp before
+             Android 12), so it is never cut, whatever size the launcher
+             announced. -->
         <LinearLayout
             android:id="@+id/pj_essentials_row1"
             android:layout_width="match_parent"
@@ -68,15 +73,22 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/pj_widget_text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/pj_essentials_row1_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
+                android:autoSizeMaxTextSize="28sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical|end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -97,15 +109,22 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/pj_widget_text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/pj_essentials_row2_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
+                android:autoSizeMaxTextSize="28sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical|end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -126,15 +145,22 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/pj_widget_text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/pj_essentials_row3_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
+                android:autoSizeMaxTextSize="28sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical|end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -155,15 +181,22 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/pj_widget_text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/pj_essentials_row4_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
+                android:autoSizeMaxTextSize="28sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical|end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textSize="12sp"
                 android:textStyle="bold" />

@@ -110,30 +110,69 @@ the bottom. Since Android 12 the launcher also lists the exact sizes it may
 show the widget at (`OPTION_APPWIDGET_SIZES`): a provider that answers
 `responsive()` gets one rendering per size, gathered in a single
 `RemoteViews(Map<SizeF, RemoteViews>)`, and the launcher picks the one that
-matches without asking again. Four widgets use it, each filling the height
-in its own way:
+matches without asking again. Three widgets use it (Kriat Chéma, Essential
+times, Times).
 
-- **Kriat Chéma**: its two times are sized in dp from the height and the
-  width of the frame (`ShemaWidgetProvider.timeSizeDp`), and what is left
-  over is shared above and below them (`pj_shema_body`).
+**The large text never trusts the announced size.** Several launchers
+announce a frame taller than the one they draw (it was seen on a 4-by-2
+Times widget in Hebrew, with an enlarged system font: the next time was cut
+in half, because it had been sized for the announced height, with a floor
+that kept it large even when the room was missing). So the size of the
+times is no longer computed by the providers: each large time sits in a box
+that takes the height the other lines leave (a weight in the template), and
+Android sizes its text to that box, in height and in width
+(`autoSizeTextType="uniform"`, Android 8 and later; before that, the
+template's size). The text can shrink, never overflow. The providers only
+decide which lines the frame holds besides the times, from the announced
+size:
+
+- **Times**: the next time keeps at least the room of a 20sp line; then
+  come, while the height lasts, the header, the paracha and ta'hanoun, a
+  first following time, a second line for the label, and the other
+  following times as long as the next time keeps the room of 30sp
+  (`HorairesWidgetProvider.fit`). In the wide size, the column of
+  following times holds as many as its height allows.
 - **Essential times**: the four rows share the height evenly (each weighs 1
-  in `pj_essentials_body`), the times grow with it, and a label goes onto
-  two lines once the row has the room (`EssentialsWidgetProvider.fit`). The
-  labels keep their size: grown, they would be cut before the opinion they
-  name ("Fin du Chéma (Gaon de Vilna)").
-- **Times**: in the small size, as many following times as the height holds
-  (one to three), then the next time takes what is left, up to 48dp; in the
-  wide one, the next time grows with its column, and both columns are
-  centered in the height (`HorairesWidgetProvider.fit`).
-- **Next time** (shortcut): the time is sized from the tile
-  (`ZmanimShortcutWidgetProvider.timeSizeDp`).
+  in `pj_essentials_body`); each time sizes itself to its row and to the
+  width the provider gives its box (`setViewLayoutWidth`, Android 12 and
+  later), and a label goes onto two lines once the row has the room
+  (`EssentialsWidgetProvider.fit`). The labels keep their size: grown, they
+  would be cut before the opinion they name ("Fin du Chéma (Gaon de
+  Vilna)"). In a frame too short for the four rows, the header (date and
+  place) gives up its line; Hebrew lines, set by a fallback font, are
+  counted taller.
+- **Kriat Chéma**: the two rows share the height, each time sizes itself
+  to the room under its name. The times go side by side from four columns,
+  and below that whenever side by side makes them larger
+  (`ShemaWidgetProvider.sideBySide`: a 2-by-2 of 110dp); the line of the
+  date and place gives way in a frame too short for it
+  (`showsSubtitle`).
+- **Next time** (shortcut): the time sizes itself to the tile, above its
+  name. It has a single template and needs no rendering per size.
 
-Every computed size has the template's own as its floor, and counts the
-lines written in sp at the system font size (`fontScale`). Before Android
-12 the widgets keep the single size, and the templates' sizes. The
-"Daily reading" widget is already centered in its height, and the books,
-the shelf and the ring are bitmaps stretched to the frame: they need none
-of this.
+On top of the sizes announced, the providers render the same widths at
+90, 80 and 70% of each announced height (`PjWidgetProvider.withShorterSizes`,
+16 renderings at most). The launcher picks, among the renderings, the
+largest that fits the frame it measures itself: a launcher that announces
+too tall a frame still finds one whose lines all fit, instead of one that
+leaves the time no room.
+
+The lines written in sp are counted at the system font size
+(`fontScale`). Before Android 12 the widgets keep the single size, which is
+a lower bound. The "Daily reading" widget is already centered in its
+height, and the books, the shelf and the ring are bitmaps stretched to the
+frame: they need none of this.
+
+How it was checked: the templates were rendered off device (Robolectric in
+native graphics mode, real fonts and text measurement) at every width from
+110 to 400dp and every height from 100 to 420dp, in French and in Hebrew,
+at the default system font and at 130%, with a launcher announcing the
+right height, 25% more and 20% less, and each text checked for being cut
+(past its box or the frame, or wrapped and hidden by `maxLines`). Before
+the change, the Times widget had cut text in 1,332 of 2,040 frames, Kriat
+Chéma in 440 and Essential times in 360; after it, none, except Essential
+times at 100dp (below its 110dp minimum) in Hebrew at 130%. That harness
+lives outside the repository for now.
 
 The lock screen, for its part, remains specific to iOS: Android does not
 open it to third-party apps.

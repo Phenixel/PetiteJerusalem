@@ -40,7 +40,9 @@ by batch, and an opinion added later must apply it too.
   documentation.
 - Do not touch the calculation of Rav Posen's opinion (dawn 16.1°,
   michéyakir 11.5°, tsét 8.5°, end of fasts 7.083°, Rabbénou Tam 72 fixed
-  minutes) except in batch 2 (rounding), which affects all opinions.
+  minutes) except in batch 2 (rounding), which affects all opinions. (Since
+  December 2026, ordinary tsét is 7.083° and only the end of Chabbat and
+  festivals stays at 8.5°: see section 12.)
 
 ## 1. One hour off on the day the device changes its clock (audit 3.1)
 
@@ -489,3 +491,32 @@ device time zones: the method is described in
 `docs/audit-horaires-2026-09.md`, section 1) and add its fixed points to
 `zmanimInvariants.test.ts`: sunrise and sunset within ten seconds of the
 reference values for five cities at the solstices and equinoxes.
+
+## 12. Ordinary nightfall without the margin of Chabbat (December 2026)
+
+Owner's report, December 20, 2026: in Rav Posen's opinion, the nightfall of
+the daily list came about ten minutes later than it should, every evening.
+Cause: `POSEN.tzeit` read 8.5° (three small stars), the angle the
+Choulhan Aroukh makes Chabbat wait for, for want of telling the medium
+stars apart for sure. That margin belongs to the end of Chabbat alone.
+
+Decision, in `src/services/zmanimOpinions.ts`:
+
+- ordinary nightfall (`tzeit`, the list, Arvit, the 'Hanouka lighting, the
+  night of Birkat Halevana, `nightfallOf`): 7.083°, three medium stars;
+- end of fasts (`fastEnd`): the same 7.083°;
+- end of Chabbat and festivals (`restEnd`, Kippour included) and the second
+  evening of a Yom Tov (`yomTovLighting`): 8.5°, unchanged.
+
+Under the nightfall of the list, its hint says so: « Nuit : Arvit. Certains
+attendent une dizaine de minutes de plus » (`zmanim.hints.tzeit`, three
+locales), the owner's choice once the sources were set side by side:
+Choulhan Aroukh, Ora'h 'Haïm 235:1 has the evening Chéma wait for three
+small stars, the calendars he uses print the three medium ones. The hint
+no longer says "sortie de Chabbat": in both opinions it comes later.
+
+Paris, 21 March 2027: nightfall 19:42:38, end of Chabbat 19:51:23. Held by
+`zmanimOpinions.test.ts` ("keeps the margin of Chabbat out of ordinary
+nightfall") and `zmanimFasts.test.ts` ("leaves the end of Kippour where it
+was"). Rav Ovadia's opinion already had three distinct exits and does not
+change.

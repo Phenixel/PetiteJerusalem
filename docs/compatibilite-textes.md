@@ -123,6 +123,12 @@ version, because the website had started writing `!tisha-beav` and
     Hallel na'anou'im (`naanouim` on an `r` fragment) is an ignored field: a
     published version keeps the stage direction, without the button.
 
+    So is `folded` on a paragraph: what only some add to the 'Amida (the
+    tikkun habrit yehi ratson, the prayers for livelihood, Rav's prayer) is
+    folded under its rubric, which opens it. A published version ignores the
+    field and keeps the passage in the flow, in gray, as before; nothing is
+    missing.
+
 Points 1, 2, 5 and 6 are enforced by a test
 (`src/__tests__/sidourCompatibilite.test.ts`); the keys used are checked
 against those the calendar sets (`src/__tests__/sidourContent.test.ts`).

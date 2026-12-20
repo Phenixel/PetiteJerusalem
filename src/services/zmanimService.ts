@@ -1932,3 +1932,16 @@ export function formatMarkerDay(date: Date, locale: string): string {
     month: "long",
   }).format(date);
 }
+
+/**
+ * "jeudi 3 décembre 2026": a civil day with its year, read as a day marker
+ * like `formatMarkerDay` (the converter, the personal dates, the calendar).
+ */
+export function formatCivilDay(date: Date, locale: string): string {
+  return dateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}

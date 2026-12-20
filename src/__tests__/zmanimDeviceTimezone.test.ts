@@ -76,9 +76,9 @@ const EXPECTED: { day: Date; label: string; times: Partial<Record<ZmanKey, strin
       sofZmanTfilla: "2026-11-01T09:54:00.000Z",
       // Coucher du soleil (16:30:18).
       sunset: "2026-11-01T16:30:00.000Z",
-      // Sortie des étoiles du Rav Posen : soleil à 8,5° sous l'horizon
-      // (17:19:02). Une FIN : elle monte à la minute supérieure.
-      tzeit: "2026-11-01T17:20:00.000Z",
+      // Nightfall of Rav Posen: the sun 7.083° below the horizon, three
+      // medium stars (17:10:11). It rises to the next minute.
+      tzeit: "2026-11-01T17:11:00.000Z",
     },
   },
   {
@@ -92,7 +92,7 @@ const EXPECTED: { day: Date; label: string; times: Partial<Record<ZmanKey, strin
       sunrise: "2026-03-29T05:35:00.000Z", // 05:34:46, un DÉBUT : minute supérieure
       sofZmanShma: "2026-03-29T08:45:00.000Z", // 08:45:17
       sunset: "2026-03-29T18:16:00.000Z", // 18:16:50
-      tzeit: "2026-03-29T19:05:00.000Z", // 19:04:24, une FIN : minute supérieure
+      tzeit: "2026-03-29T18:56:00.000Z", // 18:55:30 at 7.083°, rises to the next minute
     },
   },
 ];

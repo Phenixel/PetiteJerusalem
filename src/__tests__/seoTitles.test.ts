@@ -49,6 +49,13 @@ const ALIGNED: {
     value: (l, city) => cityInSentence(city, l),
   },
   { key: "calendarTitle", prerendered: (l) => ZMANIM_STRINGS[l].calendarTitle },
+  {
+    // Le titre daté d'une fête : même gabarit des deux côtés, la fête, l'année
+    // et les dates (festivalShortDates) passant telles quelles.
+    key: "festivalTitle",
+    prerendered: (l) =>
+      ZMANIM_STRINGS[l].festivalTitle("{festival}", "{year}" as unknown as number, "{dates}"),
+  },
 ];
 
 describe("titres de page", () => {
@@ -56,7 +63,7 @@ describe("titres de page", () => {
     const i18n = createI18n({ legacy: false, locale: code, messages: { [code]: messages } });
     // Les paramètres de gabarit sont remplis : ce qu'on vérifie ici est la
     // barre, pas l'interpolation.
-    const params = { city: "Ville", festival: "Fête", year: 2026 };
+    const params = { city: "Ville", festival: "Fête", year: 2026, dates: "10-11 octobre" };
     const fill = (value: string) =>
       value
         .split("{'|'}")
@@ -66,7 +73,9 @@ describe("titres de page", () => {
         .split("{festival}")
         .join(params.festival)
         .split("{year}")
-        .join(String(params.year));
+        .join(String(params.year))
+        .split("{dates}")
+        .join(params.dates);
 
     it(`rend la barre des titres en entier (${code})`, () => {
       const withPipe = Object.entries(messages.seo).filter(([, value]) => value.includes("{'|'}"));

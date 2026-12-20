@@ -250,11 +250,21 @@ from the first page after consent. It now has five, each one short:
 - **gestures**: the reading menu, pinching, double tap, as screenshots, with
   the texts of the reader's tips.
 
-The first four have no « Passer » ("Skip"): we want them read, and they are
-short so that people read them. Only the gestures can be skipped (the
-button, Escape), at no cost: the same ones come back as tips on the reading
-page. A new page must earn its place against the others, and what is
+The pages are short so that people read them. Every page can still be
+skipped: a discreet « Passer » ("Skip") at the top right, and Escape. Skipped
+from the consent page, the choice is left open and the bottom banner asks it
+once the introduction is closed; skipped later, everything it sets is found
+again in the screens concerned, and the gestures come back as tips on the
+reading page. A new page must earn its place against the others, and what is
 learned by doing goes with the gestures, not before.
+
+« Continuer » is pinned to the bottom of the screen, on a bar of the page's
+own background with a hairline on top, so it is always in view. On a page
+taller than the screen (the settings on a small phone), it first scrolls down
+by about a screenful to show the rest, and only moves on once the end of the
+page is in view. Before that, it sat at the end of the page: on iPhone (4.1.0
+and 4.1.1), people tapped all over the settings titles without ever finding
+it. The titles stay plain text, not buttons.
 
 ### What's new plays once, after the update
 
@@ -632,6 +642,39 @@ A date range, finally, writes only once what its two ends repeat: « du 1 au
 2 Tichri 5787 », and not « du 1 Tichri 5787 au 2 Tichri 5787 ». Three lines
 fewer on a phone, and nothing lost (`formatHebrewRangeStart`).
 
+### No page scrolls sideways
+
+A page is never wider than the screen, on the site as in the app: a
+horizontal scroll bar at the bottom of the page reads as a fault, even
+when nothing can actually be reached by sliding. Only what scrolls on
+purpose scrolls sideways, inside its own frame (the shelf of volumes, the
+rails of chiourim, the enlarged page of a text), and that frame clips its
+content.
+
+`body { overflow-x: clip }` (`main.css`) is the last safety net, not the
+rule: it hides the excess in a browser, and a WebView can still show the
+bar. So what is drawn stays inside the screen by itself:
+
+- a row of drawings that does not wrap (the six volumes of the Michna, the
+  three covers of the chiourim on the site's home page) shrinks its items
+  together (`flex: 0 1 <width>; min-width: 0`) rather than hold their full
+  size on a 320 px phone or in the half column of a tablet;
+- a grid column that holds such a row is `minmax(0, 1fr)`: an `auto`
+  column grows to its widest content and takes the page with it;
+- a fan of drawings is mirrored in Hebrew (`[dir="rtl"]`): each side
+  drawing leans in toward the middle, never out past the screen;
+- a row of links wraps (`flex-wrap`), as the site's footer does between
+  its signature and the languages;
+- a decoration hung past the edge (a holiday's ornament at `-1rem`, turned)
+  stands in a layer that covers the screen and clips it
+  (`HolidayBackdrop`).
+
+Enforced by `e2e/public/horizontalOverflow.spec.ts`: on the main pages of
+the site (320 and 768 px, Hebrew at 320) and of the app (320 px, the times
+opened and closed from home, a holiday's ornaments), nothing is drawn past
+the side a page can scroll to, unless an ancestor inside the screen clips
+it.
+
 ### What you come looking for takes the color, solid
 
 Highlighting a card without putting color on it does not work. A tinted
@@ -933,8 +976,9 @@ travel with the app, like the rest of the Sidour
 
 ### The Sidour tools
 
-The direction of the Kotel, the tefilin mirror and, during Souccot, the six
-directions of the na'anou'a could only be opened from the text where they
+The direction of the Kotel, the tefilin mirror, during Souccot the six
+directions of the na'anou'a, and « Trouver la lune » could only be opened
+from the text where they
 are used: the title of the 'Amida, that of putting on tefilin, the brahot of
 the loulav. Whoever looked for them without going through a service (the
 traveler who wants to know which way to face, the person putting on tefilin
@@ -958,6 +1002,10 @@ them together, in the app as on the site.
   or the 9th of Av, when they are put on at Min'ha), the six directions on
   the day the loulav is taken. The compass leads the rest of the time: it
   serves at every 'Amida.
+- **A tool of a few nights waits at the end**: « Trouver la lune » serves
+  only on the nights of Birkat halevana. It stays last, comes second (never
+  ahead of the compass) on those nights while the moon is still owed, and
+  goes back to the end once it is marked said.
 - **A seasonal tool only shows in season**: the six directions, from the
   start of Souccot to the end of Hochana Rabba. Out of season, they remain
   with the text that carries them, just as the holiday texts remain at the
@@ -984,6 +1032,90 @@ separately, « Dans le Sidour » ("In the Sidour").
 Held by `src/__tests__/sidourMoment.test.ts` (what the card offers, at the
 current time) and `src/__tests__/sidourGroups.test.ts` (each text filed once
 and only once, the holidays that move up).
+
+### A Torah reading has one title, its aliyot are rubrics
+
+Every Torah reading of the Sidour is drawn the same way, whatever the day:
+one heading, « Lecture de la Torah » ("Torah reading"), which is the one
+entry the reading menu keeps; under it, in the small line of the halakhot,
+what is read that day (« Un jour de jeûne public, on lit « Vaye'hal
+Moché »… »); then the verses, each aliyah opening on a bare rubric
+(« Cohen : », « Lévi : », « Israël : », « Quatrième montée : »), spelled
+once for the whole recipe (`aliyah` in build-sidour.mjs). Only the weekday
+reading names its parasha in the Cohen's rubric (« Parachat Vayechi.
+Cohen : »), the one thing the line above cannot know.
+The aliyot are never headings: on Monday and Thursday they used to be one
+each, and showed in the menu, while a fast day's did not (the owner's
+report, December 2026). Every reading is cut into its aliyot, including
+the days of Hanukkah after the first (the source siddur's own instruction)
+and the morning of Tisha b'Av.
+
+Where communities read it differently, the reading is a choice: from the
+second day of Hanukkah, Yisrael reads the day's nasi again (Shulchan Aruch,
+Orach Chayim 684, 1) or the next day's (the custom the Rema brings there).
+A choice of two short names is drawn as two tabs side by side at the head
+of the reading, the segmented control of "One drawing for short choices"
+(`TextChoice.tabs`), named « Choul'han Aroukh » and « Rema », the first
+taken by default (the custom of France); the haftara of a fast's Min'ha,
+whose options are long titles with their references, keeps its list. The
+options carry no heading either, and the answer, kept on the device, holds
+for every day (owner's request, December 20, 2026).
+
+Held by `src/__tests__/sidourContent.test.ts` (« donne à chaque lecture de
+la Torah un seul titre », « marque les trois montées de chaque jour de
+'Hanouka », « laisse choisir ce que lit Israël à 'Hanouka », « ne fait pas
+des montées de la semaine des titres du menu ») and
+`src/__tests__/liturgyChoice.test.ts` (« un choix en onglets »).
+
+### Finding the moon: an arrow on the edge, then the moon itself
+
+Birkat halevana is said outside, under the moon, and the moon is not always
+where one looks: behind a building, low over the street, behind clouds.
+« Trouver la lune » ("Find the moon", `MoonFinder.vue`) shows the back
+camera over the whole screen and places the moon on it.
+
+- **Off the screen, an arrow on the edge**, the way the phone must turn, as
+  a game points to its next quest: not a compass to read, a direction to
+  follow. It stands where the line from the center toward the moon leaves
+  the screen, in the brand color with a white edge, seen on a pale evening
+  sky as on asphalt. Below the horizon it points down: the moon is there,
+  and the line under the picture says when it rises.
+- **On the screen, the moon itself**, and not a discreet cursor: the drawing
+  of the moon used across the app (`ArtMoon`), at tonight's phase, its lit
+  side turned toward the sun as the real one is, in a ring of the brand
+  color. It is drawn far larger than the real one (half a degree, a few
+  pixels): it must be seen at once. Behind a building or a cloud the
+  drawing still shows where it is, and the reader knows to step aside.
+- **The horizon and the four cardinal points** are drawn over the picture,
+  dashed: where the sky starts, and which way is which.
+- **One line says what to do** (« Suivez la flèche », « La lune est là »),
+  the next where the moon is in words (side, height above the horizon, or
+  when it rises), then the place of the computation, which can be changed:
+  the moon is close enough for the place to move it by a degree.
+- **What cannot be done is said, and the rest still done.** Without the
+  camera (refused, a computer), the moon is placed on a plain night sky;
+  without the phone's orientation, the words say where to look.
+- **The camera and the orientation are asked in the gesture that opens the
+  window**, like the tefillin mirror and the Kotel compass. The cross is
+  the base's (`AppModal` with `cross`), light on a dark disc over the
+  picture.
+
+Where it opens: at the start of Birkat halevana (a title line holding the
+command alone, the text having no title of its own there), from the reading
+menu while that text is read, and from the Sidour tools. There it serves a
+few nights a month: it stays at the end of the row, comes second (behind the
+Kotel compass, which keeps the lead it has at every 'Amida) on the nights
+Birkat halevana can be said while the moon is still owed, and goes back to
+the end once it is marked said. Held by `src/__tests__/sidourMoment.test.ts`
+(« Trouver la lune », second on the nights of Birkat halevana).
+
+The sky is computed on the device (`services/moonSky.ts`, Meeus) and the
+picture placed with the camera's field of view taken as 64° along its long
+side (no web API gives it). On iOS, the north is learned while the phone is
+held as one reads and kept while it is raised to the sky
+(`services/moonFinder.ts`, `alphaOffset`). Held by
+`src/__tests__/moonSky.test.ts` (positions against PyEphem) and
+`src/__tests__/moonFinder.test.ts` (the geometry, the arrow, the window).
 
 ### A Hebrew title is not letter-spaced
 
@@ -1273,6 +1405,32 @@ line being read does not leave its place.
   size at once; the line is held all the same.
 
 Held by `src/__tests__/readingSizeMotion.test.ts`.
+
+### The place being read survives a change of width
+
+Opening or closing a foldable, turning a phone or resizing a window wraps
+the reading text again: wider lines make the text above the place being
+read shorter, narrower ones make it longer, and a page that kept its scroll
+offset in pixels landed screens further or screens back. The browsers that
+anchor the scroll by themselves hold a box, not a word, and a paragraph of a
+prayer can run over several screens; the iOS web view anchors nothing.
+
+- **A word, not a box.** While the page is at rest (and every 150 ms while it
+  moves, the auto-scroll included), the character under the reading line (a
+  third of the way down the screen, in the sized text) is noted with its
+  height on the screen, as a share of that height (`readingPlace.ts`).
+- **Put back in the same frame.** When the width changes, the page is
+  scrolled until that character is back at the same share of the new
+  screen, before anything is drawn, and held there for 800 ms while the
+  layout settles (the side rail, the column of commentaries); a finger, the
+  wheel or a key gives the page back at once.
+- **Not for a change of height alone** (the address bar, the keyboard): the
+  lines are not wrapped again, nothing moves. Not at the very top of a text,
+  which stays at its top, and not on a page without sized reading text
+  (`.reading-scaled`).
+
+Held by `src/__tests__/readingPlaceAcrossWidths.test.ts` and
+`e2e/public/readingPlace.spec.ts`.
 
 ### A hover is the mouse's
 
@@ -5182,20 +5340,40 @@ moves on its own (`icons/tab/TabIcon.vue`).
 | Tab | Touched | Open |
 | --- | --- | --- |
 | Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
-| Sidour | the cover turns to the left, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open flat |
-| Étude | the rollers part, the parchment stretches, two lines are written | the scroll, unrolled |
-| Profil | the head nods, the shoulders follow | the figure, filled |
+| Sidour | the cover turns to the right, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open and bent at the spine |
+| Étude | nearly rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; once it is straight, two lines are written | the scroll, unrolled |
+| Profil | the figure gives way to two gears in mesh, which turn for about two seconds, then the figure comes back and nods | the figure, filled |
 | Réglages (no account) | the two knobs change sides | the knobs, changed over |
 
 - **The open state stays, the flourish passes.** The first is a set of
   transitions, which a second touch turns around halfway; the second plays at
-  each touch, the open tab included, and lasts 1.3 s at most. The page never
+  each touch, the open tab included, and lasts 1.3 s at most, except the
+  gears of the profile (2.6 s, at the owner's request). The page never
   waits for it.
 - **Transforms and opacities**, with the spring of the home stack; the lines
   of text are the one stroke that gets drawn.
-- **The Sidour opens to the left**, the owner's choice: closed, its spine is
-  on the left, like the book of the home page; its cover and its leaves turn
-  from the right to the left. The lines are still written from the right.
+- **The Sidour opens to the right**, as a siddur does (the owner's choice,
+  December 2026, replacing the earlier book bound on the left): closed, its
+  spine is on the right; its cover and its leaves turn from the left to the
+  right. Open, its pages rise from the spine and lie flatter toward the
+  edges, so that the book looks bent open rather than pressed flat. The
+  lines are written from the right, the right page first.
+- **The scroll of Étude rises as it opens** (the owner's request, December
+  2026: the old flourish was much shorter than the others). Touched, it
+  starts nearly rolled up, a narrow strip of parchment between the rollers
+  (closed with no gap, it no longer read as a scroll), which is also how
+  the closed tab shows it (the owner's wish: the flourish
+  starts from the icon seen before the touch); it
+  opens wider than its open pose while it lifts by 2.5 px, its rollers
+  leaning out and its parchment arched, then it comes down flat to the open
+  pose. Its lines are written only then: straight lines on a bent parchment
+  look wrong. The arch is a second,
+  curved parchment that takes the place of the flat one for a moment, since
+  a transform cannot bend a path.
+- **The gears of the profile are solid**, unlike the outlined figure: at the
+  size of the bar, outlined teeth close up into a blob. The two keep in mesh
+  (8 and 6 teeth, turned in that ratio with the same easing) and end where
+  they started.
 - **Not mirrored in Hebrew**: the same book opens the same way in every
   language.
 - With less motion asked for, or on a small machine (`perf-lite`), the open
@@ -5349,6 +5527,12 @@ so do portrait, phones and the site.
   bubble opens as usual, and its "Commentaires" brings the tab. A text without
   commentaries has two tabs, and so has the page of Vilna, which carries them
   around the text.
+- **The bookmark follows them.** The bubble that carries it does not open
+  while the commentaries follow the reading, so their head carries
+  "Marque-page" (its icon and its name), for the passage studied, next to
+  its place; tinted once it is put down. The phone's sheet has it too. The
+  owner did not want the reading menu's bar back for it: the volet already
+  holds the rest.
 - **Two books side by side.** The one in the volet is there to be read: its
   chapters, the translation when it is on. Commentaries and bookmarks belong
   to the one on the text's side; one button makes them change sides, each at

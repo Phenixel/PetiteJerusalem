@@ -2,6 +2,7 @@
   "title": "ברכת הלבנה (Birkat Halevana)",
   "blocks": [
     {
+      "moon": true,
       "lines": [
         {
           "rubric": {

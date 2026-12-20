@@ -41,9 +41,10 @@ describe("computeZmanim", () => {
     expect(at(DEFAULT_PLACE, byKey.get("sofZmanShmaMGA")!)).toBe("09:10");
     expect(at(DEFAULT_PLACE, byKey.get("chatzot")!)).toBe("13:56");
     expect(at(DEFAULT_PLACE, byKey.get("sunset")!)).toBe("21:24");
-    // La sortie des étoiles est une FIN : 22:20:14 monte à 22:21, et non à
-    // 22:20, qui la donnerait quatorze secondes trop tôt (voir ZmanRounding).
-    expect(at(DEFAULT_PLACE, byKey.get("tzeit")!)).toBe("22:21");
+    // Nightfall, three medium stars at 7.083° (not the 8.5° of the end of
+    // Chabbat, 22:20:14): 22:09:25 rises to 22:10, and not to 22:09, which
+    // would give it twenty-five seconds too early (see ZmanRounding).
+    expect(at(DEFAULT_PLACE, byKey.get("tzeit")!)).toBe("22:10");
   });
 
   it("rend les horaires dans l'ordre chronologique", () => {
