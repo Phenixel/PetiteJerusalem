@@ -2338,6 +2338,17 @@ const fr = {
     notFoundTitle: "Intention introuvable",
     notFoundDescription: "Cette intention n'existe pas (encore).",
     notFoundLink: "Voir toutes les intentions « Tehilim par intention »",
+    // The page of an intention is the reading itself (TehilimIntentionReading).
+    shareCta: "Organiser un partage de Tehilim pour cette intention",
+    contents: "Au programme",
+    // Psalm 119 by the letters of a name (Psalm119NameField).
+    nameField: {
+      label: "Le prénom, en lettres hébraïques",
+      placeholder: "Par exemple משה",
+      letters: "Lettres hébraïques",
+      erase: "Effacer",
+      order: "Strophes lues, dans l'ordre :",
+    },
   },
   /* La page du Sidour (voir SidourPage.vue) : ce qui se dit maintenant en
      tête, puis tous les textes de liturgie, rangés par usage. */

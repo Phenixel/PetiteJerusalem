@@ -262,6 +262,11 @@ export interface TehilimCycle {
   entries: TextStudyJsonEntry[];
 }
 
+/** The catalog entries of these psalms, in the order given (unknown numbers left out). */
+export function psalmEntries(psalms: number[]): TextStudyJsonEntry[] {
+  return psalms.map((n) => psalmByNumber.get(n)).filter((e): e is TextStudyJsonEntry => Boolean(e));
+}
+
 function expand(ranges: [number, number][]): number[] {
   const psalms: number[] = [];
   for (const [from, to] of ranges) {
@@ -275,9 +280,7 @@ function toCycle(day: number, ranges: [number, number][]): TehilimCycle {
   return {
     day,
     psalms,
-    entries: psalms
-      .map((n) => psalmByNumber.get(n))
-      .filter((e): e is TextStudyJsonEntry => Boolean(e)),
+    entries: psalmEntries(psalms),
   };
 }
 

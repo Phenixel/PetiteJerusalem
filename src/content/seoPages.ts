@@ -1811,11 +1811,13 @@ const landingAsSeoPages: SeoPage[] = landingPages.flatMap((p) =>
 // ---- Tehilim par intention (hub + intention pages) ----------------------
 //
 // Evergreen utility pages answering "which Tehilim to read for …" queries
-// (a malade / refoua chelema, mariage, parnassa…). Each page lists the
-// traditionally-read psalms (linked to the full reader) and converts to a
-// shared reading. French-only for now (the brief defers i18n). The psalm
-// lists are provisional and to be revalidated by a competent person, so each
-// page carries a prudent disclaimer.
+// (a malade / refoua chelema, mariage, parnassa…). The page opened in the
+// site or the app is the reading itself (TehilimIntentionReading.vue): what
+// is read for the intention, step by step, the texts one under the other.
+// The prerendered body below is what a crawler reads: the same steps, each
+// linked to its text. French-only for now (the brief defers i18n). The lists
+// are provisional and to be revalidated by a competent person, so each page
+// carries a prudent disclaimer.
 
 const TEHILIM_HUB_PATH = "/tehilim";
 const SHARE_NEW_SESSION = "/share-reading/new-session";
@@ -1824,6 +1826,43 @@ const SHARE_NEW_SESSION = "/share-reading/new-session";
 const tehilimReaderHref = (n: number): string => `/bibliotheque/tehilim/${n}`;
 
 const intentionPath = (slug: string): string => `${TEHILIM_HUB_PATH}/${slug}`;
+
+/**
+ * One step of what is read for an intention, in reading order. A text is
+ * named by its catalog key (« corpus/slug », as /bibliotheque/<key> serves
+ * it). `note` is inline HTML, shown above the text in the page and in the
+ * prerendered body.
+ */
+export type IntentionStep =
+  /** Whole psalms, one under the other. `apart`: read at another time (the shiva). */
+  | { kind: "psalms"; title: string; psalms: number[]; note?: string; apart?: boolean }
+  /**
+   * The stanzas of psalm 119 for the letters of a name, then for the letters
+   * of `suffix` (נשמה for a deceased person, קרע שטן for a sick one).
+   */
+  | { kind: "psalm119"; title: string; suffix: string; note?: string }
+  /** Mishnayot `from` to `to` (inclusive, counted from 1) of a chapter. */
+  | {
+      kind: "mishna";
+      title: string;
+      text: string;
+      chapter: number;
+      from: number;
+      to: number;
+      note?: string;
+    }
+  /**
+   * Passages of a tefila text, by the label of their block. `choices` lets
+   * the reader pick one set of blocks (the hachkava for a man or a woman).
+   */
+  | {
+      kind: "tefila";
+      title: string;
+      text: string;
+      blocks?: string[];
+      choices?: { label: string; blocks: string[] }[];
+      note?: string;
+    };
 
 type Intention = {
   /** URL slug, lowercase and without accents (e.g. "refoua-chelema"). */
@@ -1837,6 +1876,16 @@ type Intention = {
   psalms: number[];
   /** Optional extra note shown under the psalm list (inline HTML). */
   psalmsNote?: string;
+  /**
+   * What is read, step by step, when it is more than the psalms above (the
+   * psalms and their note then make the first step, see `intentionSteps`).
+   */
+  steps?: IntentionStep[];
+  /**
+   * In the app, where the SEO lead is not shown: one sentence saying what the
+   * page holds. Without it, the page names its psalms.
+   */
+  appIntro?: string;
   /** Short label + blurb used on the hub card and breadcrumb. */
   cardTitle: string;
   cardDesc: string;
@@ -1856,6 +1905,20 @@ const INTENTIONS: Intention[] = [
     psalms: [20, 121, 6, 30, 38],
     psalmsNote:
       "L'usage est de prier pour la personne avec son prénom hébraïque suivi de celui de sa mère (par ex. «&nbsp;Untel ben Unetelle&nbsp;»). Beaucoup ajoutent le psaume 119 selon les lettres du prénom du malade.",
+    steps: [
+      {
+        kind: "psalms",
+        title: "Les Tehilim",
+        psalms: [20, 121, 6, 30, 38],
+        note: "L'usage est de prier pour la personne avec son prénom hébraïque suivi de celui de sa mère (par ex. «&nbsp;Untel ben Unetelle&nbsp;»).",
+      },
+      {
+        kind: "psalm119",
+        title: "Le psaume 119, selon le prénom",
+        suffix: "קרע שטן",
+        note: "Beaucoup ajoutent les strophes du psaume 119 qui commencent par les lettres du prénom du malade, puis celles des mots קרע שטן («&nbsp;déchire l'accusateur&nbsp;»).",
+      },
+    ],
     cardTitle: "Refoua chelema (guérison d'un malade)",
     cardDesc: "Les psaumes à lire pour la guérison d'une personne malade.",
     related: ["accouchement", "protection"],
@@ -1964,16 +2027,89 @@ const INTENTIONS: Intention[] = [
   },
   {
     slug: "iloui-nechama",
-    title: "Tehilim pour un défunt (ilouï nechama) | Petite Jérusalem",
+    title: "Tehilim et prières pour un défunt (ilouï nechama) | Petite Jérusalem",
     description:
-      "Quels Tehilim lire pour l'ilouï nechama (à la mémoire d'un défunt) : psaumes 33, 16, 17, 72, 91, 104 et 130, plus le psaume 119 selon le prénom.",
-    h1: "Tehilim à la mémoire d'un défunt (ilouï nechama)",
-    lead: "L'<strong>ilouï nechama</strong> est l'élévation de l'âme d'un défunt. On a coutume de lire des Tehilim (Psaumes) à la mémoire d'un proche, en particulier pour une hiloula (anniversaire de décès). Lus à plusieurs, ils se terminent plus vite.",
+      "Ce qu'on lit pour un défunt : les Tehilim 33, 16, 17, 72, 91, 104 et 130, le psaume 119 selon le prénom, la Michna (Mikvaot 7), le Kaddich et la Hachkava.",
+    h1: "Tehilim et prières à la mémoire d'un défunt (ilouï nechama)",
+    lead: "L'<strong>ilouï nechama</strong> est l'élévation de l'âme d'un défunt. Sur la tombe, à la hiloula (l'anniversaire du décès) ou pendant le deuil, on lit des Tehilim (Psaumes), on étudie la Michna à sa mémoire, puis on dit le Kaddich et la Hachkava. Tout est ici, dans l'ordre, les textes les uns sous les autres.",
     psalms: [33, 16, 17, 72, 91, 104, 130],
     psalmsNote:
       "On lit aussi le psaume 119 (le plus long) en choisissant les sections (huit versets par lettre) qui forment les lettres du prénom du défunt, puis celles du mot נשמה (Nechama).",
+    appIntro:
+      "Ce qu'on lit à la mémoire d'un défunt, dans l'ordre&nbsp;: les Tehilim, le psaume 119 selon son prénom, la Michna, le Kaddich et la Hachkava.",
+    steps: [
+      {
+        kind: "tefila",
+        title: "En arrivant au cimetière",
+        text: "brahot/hachkava",
+        blocks: ["Bénédiction du cimetière"],
+        note: "Qui n'a pas vu de tombes juives depuis trente jours dit cette bénédiction en arrivant au cimetière. À la maison, on commence directement par les Tehilim.",
+      },
+      {
+        kind: "psalms",
+        title: "Les Tehilim",
+        psalms: [33, 16, 17, 72, 91, 104, 130],
+        note: "Les sept psaumes que l'on lit sur la tombe ou à la mémoire du défunt, dans cet ordre.",
+      },
+      {
+        kind: "psalm119",
+        title: "Le psaume 119, selon le prénom",
+        suffix: "נשמה",
+        note: "Le psaume 119 compte vingt-deux strophes de huit versets, une par lettre de l'alphabet. On lit celles des lettres du prénom du défunt, puis celles du mot נשמה (nechama, l'âme).",
+      },
+      {
+        kind: "tefila",
+        title: "Kaddich",
+        text: "sidour/kaddich",
+        blocks: ["Kaddich yehé chelama"],
+        note: "Après les Tehilim, s'il y a un minyan (dix hommes), on dit le Kaddich.",
+      },
+      {
+        kind: "mishna",
+        title: "L'étude de la Michna",
+        text: "michna/mikvaot",
+        chapter: 7,
+        from: 4,
+        to: 7,
+        note: "On étudie à la mémoire du défunt les michnayot 4 à 7 du chapitre 7 de Mikvaot&nbsp;: leurs premières lettres forment le mot נשמה (l'âme). Beaucoup y ajoutent des michnayot qui commencent par les lettres du prénom du défunt.",
+      },
+      {
+        kind: "mishna",
+        title: "Rabbi 'Hanania ben 'Akachia",
+        text: "michna/makkot",
+        chapter: 3,
+        from: 16,
+        to: 16,
+        note: "L'étude se conclut par cette michna, avant le Kaddich 'al Israël.",
+      },
+      {
+        kind: "tefila",
+        title: "Kaddich 'al Israël",
+        text: "sidour/kaddich",
+        blocks: ["Kaddich 'al Israël"],
+        note: "Le Kaddich qui suit une étude, avec un minyan.",
+      },
+      {
+        kind: "tefila",
+        title: "La Hachkava",
+        text: "brahot/hachkava",
+        choices: [
+          { label: "Pour un homme", blocks: ["Pour un homme", "Pour un homme d'étude"] },
+          { label: "Pour une femme", blocks: ["Pour une femme", "Pour une femme de valeur"] },
+        ],
+        note: "La prière pour le repos de l'âme du défunt. À la place du nom, on dit le prénom du défunt suivi de celui de son père ou de sa mère, selon l'usage.",
+      },
+      {
+        kind: "psalms",
+        title: "Pendant les sept jours de deuil",
+        psalms: [49],
+        apart: true,
+        note: "Dans la maison de deuil, on a coutume de lire le psaume 49 après les offices, pendant la chiv'a. Les jours où l'on ne dit pas les supplications (ta'hanoun), beaucoup lisent à la place le psaume 16.",
+      },
+    ],
     cardTitle: "Ilouï nechama (mémoire d'un défunt)",
-    cardDesc: "Les psaumes à lire pour l'élévation de l'âme d'un proche disparu.",
+    cardDesc:
+      "Les psaumes, la Michna, le Kaddich et la Hachkava, pour l'élévation de l'âme d'un proche disparu.",
     related: ["refoua-chelema", "protection"],
     faq: [
       {
@@ -1983,6 +2119,14 @@ const INTENTIONS: Intention[] = [
       {
         q: "Qu'est-ce que le psaume 119 selon le prénom ?",
         a: "Le psaume 119 est divisé en sections de huit versets, une par lettre de l'alphabet hébraïque. On lit les sections correspondant aux lettres du prénom du défunt, puis celles du mot נשמה (Nechama).",
+      },
+      {
+        q: "Quelles michnayot étudier pour un défunt ?",
+        a: "Les michnayot 4 à 7 du chapitre 7 de Mikvaot, qui commencent par les lettres du mot נשמה, et des michnayot qui commencent par les lettres du prénom du défunt. On conclut par la michna de Rabbi 'Hanania ben 'Akachia et le Kaddich 'al Israël.",
+      },
+      {
+        q: "Que dit-on après les Tehilim et l'étude ?",
+        a: "Avec un minyan, le Kaddich après les Tehilim et le Kaddich 'al Israël après l'étude. On termine par la Hachkava, la prière pour le repos de l'âme, dite pour un homme ou pour une femme.",
       },
       {
         q: "Comment organiser une lecture à plusieurs ?",
@@ -2050,36 +2194,65 @@ const INTENTIONS: Intention[] = [
 
 const intentionBySlug = new Map(INTENTIONS.map((i) => [i.slug, i]));
 
-/** Build one intention page (body + head metadata + JSON-LD) as a SeoPage. */
-function buildIntention(it: Intention): SeoPage {
-  const path = intentionPath(it.slug);
+/** What the intention pages read, by slug (TehilimIntentionReading.vue). */
+export type TehilimIntention = Intention;
+export const tehilimIntentionBySlug: ReadonlyMap<string, TehilimIntention> = intentionBySlug;
 
-  const psalmsList = it.psalms
-    .map((n) => `<li><a href="${tehilimReaderHref(n)}">Tehilim ${n}</a></li>`)
-    .join("\n        ");
+/** The steps of an intention: its own, or its psalms (with their note) alone. */
+export function intentionSteps(it: Intention): IntentionStep[] {
+  return (
+    it.steps ?? [{ kind: "psalms", title: "Les Tehilim", psalms: it.psalms, note: it.psalmsNote }]
+  );
+}
 
+/** « 20, 121, 6, 30 et 38 »: numbers listed the French way. */
+function frenchList(numbers: number[]): string {
+  if (numbers.length <= 1) return numbers.join("");
+  return `${numbers.slice(0, -1).join(", ")} et ${numbers[numbers.length - 1]}`;
+}
+
+/** The sentence the app shows under the title, where the site has its lead (inline HTML). */
+export function intentionAppIntro(it: Intention): string {
+  if (it.appIntro) return it.appIntro;
+  const psalms = intentionSteps(it).flatMap((step) => (step.kind === "psalms" ? step.psalms : []));
+  return `${psalms.length > 1 ? "Les Tehilim" : "Le Tehilim"} ${frenchList(psalms)}, à lire les uns après les autres.`;
+}
+
+/** Where a step's text is read in the library (the prerendered body links to it). */
+function stepTextHref(step: IntentionStep): string {
+  if (step.kind === "psalm119") return tehilimReaderHref(119);
+  if (step.kind === "mishna") return `/bibliotheque/${step.text}/${step.chapter}`;
+  if (step.kind === "tefila") return `/bibliotheque/${step.text}`;
+  return tehilimReaderHref(step.psalms[0]);
+}
+
+/** One step in the prerendered body: its title, its note, and where its text is read. */
+function stepHtml(step: IntentionStep): string {
+  const note = step.note ? `<p>${step.note}</p>` : "";
+  const body =
+    step.kind === "psalms"
+      ? `<ul class="tehilim-psalms">
+        ${step.psalms.map((n) => `<li><a href="${tehilimReaderHref(n)}">Tehilim ${n}</a></li>`).join("\n        ")}
+      </ul>`
+      : `<p><a href="${stepTextHref(step)}">Lire le texte</a></p>`;
+  return `<h3>${step.title}</h3>
+      ${note}
+      ${body}`;
+}
+
+/**
+ * The end of an intention page on the website, after the reading: how to
+ * share it, the questions, the other intentions. The app ends with the
+ * reading, without links to other pages under it.
+ */
+export function intentionWebFooterHtml(it: Intention): string {
   const related = it.related
     .map((slug) => intentionBySlug.get(slug))
     .filter((r): r is Intention => Boolean(r))
     .map((r) => `<li><a href="${intentionPath(r.slug)}">${r.cardTitle}</a></li>`)
     .join("\n        ");
 
-  const bodyHtml = `
-  <main class="seo-article">
-    <h1>${it.h1}</h1>
-    <p class="seo-lead">${it.lead}</p>
-
-    <p><a class="seo-cta" href="${SHARE_NEW_SESSION}">Organiser un partage de Tehilim pour cette intention</a></p>
-
-    <section class="seo-section" aria-labelledby="psaumes-title">
-      <h2 id="psaumes-title">Psaumes (Tehilim) à lire</h2>
-      <p>Psaumes traditionnellement lus pour cette intention&nbsp;:</p>
-      <ul class="tehilim-psalms">
-        ${psalmsList}
-      </ul>
-      ${it.psalmsNote ? `<p>${it.psalmsNote}</p>` : ""}
-    </section>
-
+  return `
     <section class="seo-section">
       <h2>Comment partager ces Tehilim</h2>
       <ol>
@@ -2100,7 +2273,26 @@ function buildIntention(it: Intention): SeoPage {
         <li><a href="/partage-tehilim">Partage de Tehilim à plusieurs</a></li>
         <li><a href="/bibliotheque">Bibliothèque</a></li>
       </ul>
+    </section>`;
+}
+
+/** Build one intention page (body + head metadata + JSON-LD) as a SeoPage. */
+function buildIntention(it: Intention): SeoPage {
+  const path = intentionPath(it.slug);
+  const steps = intentionSteps(it);
+
+  const bodyHtml = `
+  <main class="seo-article">
+    <h1>${it.h1}</h1>
+    <p class="seo-lead">${it.lead}</p>
+
+    <p><a class="seo-cta" href="${SHARE_NEW_SESSION}">Organiser un partage de Tehilim pour cette intention</a></p>
+
+    <section class="seo-section" aria-labelledby="psaumes-title">
+      <h2 id="psaumes-title">${steps.length > 1 ? "Ce qu'on lit, dans l'ordre" : "Psaumes (Tehilim) à lire"}</h2>
+      ${steps.map(stepHtml).join("\n      ")}
     </section>
+${intentionWebFooterHtml(it)}
   </main>`;
 
   return {
@@ -2151,7 +2343,7 @@ function buildTehilimHub(): SeoPage {
       </ul>
     </section>
 
-    <section class="seo-section">
+    <section class="seo-section seo-web-only">
       <h2>Lire les Tehilim à plusieurs</h2>
       <p>
         Lire un sefer Tehilim entier (150 psaumes) prend du temps&nbsp;; en se répartissant les

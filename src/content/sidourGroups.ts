@@ -17,7 +17,8 @@
  */
 import textStudiesJson from "../datas/textStudies.json";
 import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
-import { filterBySearch } from "../services/catalogSearch";
+import { aliasesOf } from "../services/catalogSearch";
+import { searchItems, type SearchField } from "../services/fuzzySearch";
 import { corpusOf, hubPath, latinName, slugOf } from "./etudeTexts";
 import { MOADIM_BOOK_BY_THEME } from "./moadimNow";
 
@@ -41,6 +42,47 @@ export interface SidourText {
   hebrew: string;
 }
 
+/**
+ * A page of the site that gathers several texts for one occasion, listed
+ * among the texts: what is read for a deceased person (/tehilim/iloui-nechama)
+ * goes from the Tehilim to the Mishna, the Kaddish and the hachkava, and is
+ * looked for in the Sidour. It is no text of the catalog: no `entry`.
+ */
+export interface SidourPage {
+  /** « page/<slug> »: the key of the page in the list and in the audience measure. */
+  key: string;
+  entry: null;
+  path: string;
+  latin: string;
+  hebrew: string;
+  /** The other names one types to find it (the catalog's aliases are for its texts). */
+  aliases: string[];
+}
+
+/** A row of the list: a text of the catalog, or a page that gathers several. */
+export type SidourItem = SidourText | SidourPage;
+
+const SIDOUR_PAGES: SidourPage[] = [
+  {
+    key: "page/iloui-nechama",
+    entry: null,
+    path: "/tehilim/iloui-nechama",
+    latin: "Ilouï nechama",
+    hebrew: "לעילוי נשמה",
+    aliases: [
+      "Iloui nichmat",
+      "Leilouy nichmat",
+      "Défunt",
+      "Deuil",
+      "Azkara",
+      "Hiloula",
+      "Mourning",
+      "Yahrzeit",
+      "אזכרה",
+    ],
+  },
+];
+
 export interface SidourSection {
   /**
    * `group` : un groupe d'usage ; `feast-now` : la fête en cours, remontée en
@@ -50,7 +92,7 @@ export interface SidourSection {
   id: SidourGroupId | FeastId | "fetes";
   /** Clé i18n de l'intertitre. */
   labelKey: string;
-  items: SidourText[];
+  items: SidourItem[];
 }
 
 /**
@@ -101,7 +143,7 @@ const GROUPS: { id: SidourGroupId; labelKey: string; keys: string[] }[] = [
   {
     id: "vie",
     labelKey: "sidour.groups.vie",
-    keys: ["brahot/brit-mila", "brahot/cheva-brahot", "brahot/hachkava"],
+    keys: ["brahot/brit-mila", "brahot/cheva-brahot", "brahot/hachkava", "page/iloui-nechama"],
   },
 ];
 
@@ -145,6 +187,7 @@ export const sidourTexts: SidourText[] = (textStudiesJson as TextStudiesJson).te
   .map(toText);
 
 const byKey = new Map(sidourTexts.map((text) => [text.key, text]));
+const pageByKey = new Map(SIDOUR_PAGES.map((page) => [page.key, page]));
 
 /** Un texte de la page par sa clé « corpus/slug », s'il existe. */
 export function sidourText(key: string): SidourText | null {
@@ -186,7 +229,9 @@ export function sidourSections(currentFeast: FeastId | null = null): SidourSecti
 
   const unplaced = unplacedTexts();
   for (const group of GROUPS) {
-    const items = group.keys.map((key) => byKey.get(key)).filter((t): t is SidourText => !!t);
+    const items = group.keys
+      .map((key) => byKey.get(key) ?? pageByKey.get(key))
+      .filter((t): t is SidourItem => !!t);
     if (group.id === "occasions") items.push(...unplaced);
     if (items.length > 0)
       sections.push({ kind: "group", id: group.id, labelKey: group.labelKey, items });
@@ -205,13 +250,18 @@ export function sidourSections(currentFeast: FeastId | null = null): SidourSecti
  * types (« Grace after meals », « Bentcher », « Bensch »...), whatever the spelling, and one
  * typo away. An empty term answers nothing: the page then shows its list.
  */
-export function searchSidour(term: string, sections: SidourSection[]): SidourText[] {
+export function searchSidour(term: string, sections: SidourSection[]): SidourItem[] {
   if (!term.trim()) return [];
   const texts = sections.flatMap((section) => section.items);
-  const searchable = texts.map((text) => ({
-    name: text.entry.name,
-    livre: text.entry.livre,
-    text,
-  }));
-  return filterBySearch(searchable, term).map((found) => found.text);
+  return searchItems(texts, term, searchFieldsOf, { keepOrder: true });
+}
+
+/**
+ * What a row answers to: a text, its catalog names and their aliases; a
+ * page, its two names and its own aliases.
+ */
+function searchFieldsOf(item: SidourItem): SearchField[] {
+  if (item.entry === null) return [item.hebrew, item.latin, ...item.aliases];
+  const text = { name: item.entry.name, livre: item.entry.livre };
+  return [text.name, text.livre, ...aliasesOf(text)];
 }

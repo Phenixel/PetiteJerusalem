@@ -1,24 +1,32 @@
 <script setup lang="ts">
 /**
  * Renders the "Tehilim par intention" hub (/tehilim) and the intention pages
- * (/tehilim/:slug) from the shared `src/content/seoPages.ts` content, so a human
- * visitor sees the same markup the prerender step serves to crawlers. These
- * pages are French-only for now (the brief defers i18n).
+ * (/tehilim/:slug) from the shared `src/content/seoPages.ts` content. The hub
+ * is the markup the prerender step serves to crawlers; an intention page is
+ * the reading itself (TehilimIntentionReading), the texts one under the
+ * other, where the prerendered body lists them. These pages are French-only
+ * for now (the brief defers i18n).
  */
 import { computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { tehilimPages, SITE_URL } from "../content/seoPages";
+import { tehilimPages, tehilimIntentionBySlug, SITE_URL } from "../content/seoPages";
 import { seoService } from "../services/seoService";
 import { useSeoContentNav } from "../composables/useSeoContentNav";
 import SignupPromptModal from "../components/SignupPromptModal.vue";
 import { analyticsService } from "../services/analyticsService";
+import TehilimIntentionReading from "./Tehilim/TehilimIntentionReading.vue";
 
 const route = useRoute();
 const { t } = useI18n();
 const { showAuthPrompt, onContentClick } = useSeoContentNav();
 
 const page = computed(() => tehilimPages.find((p) => p.path === route.path) ?? null);
+const intention = computed(() =>
+  route.path.startsWith("/tehilim/")
+    ? (tehilimIntentionBySlug.get(route.path.slice("/tehilim/".length)) ?? null)
+    : null,
+);
 
 function applyMeta() {
   const p = page.value;
@@ -46,7 +54,13 @@ watch([() => route.path], applyMeta);
 </script>
 
 <template>
-  <div v-if="page" class="seo-page" v-html="page.bodyHtml" @click="onContentClick"></div>
+  <TehilimIntentionReading
+    v-if="intention"
+    :key="intention.slug"
+    :intention="intention"
+    @content-click="onContentClick"
+  />
+  <div v-else-if="page" class="seo-page" v-html="page.bodyHtml" @click="onContentClick"></div>
   <main v-else class="seo-article" @click="onContentClick">
     <h1>{{ t("tehilimIntentions.notFoundTitle") }}</h1>
     <p>

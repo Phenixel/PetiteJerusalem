@@ -1298,6 +1298,12 @@ button,
   color: var(--color-text-secondary);
 }
 
+/* A section written for the website (links to other pages, at the end of
+   the page): the app ends with what one came to read. */
+:root.native-app .seo-article .seo-web-only {
+  display: none;
+}
+
 /* "Tehilim par intention": horizontal list of psalm chips linking to the reader. */
 .seo-article .tehilim-psalms {
   list-style: none;

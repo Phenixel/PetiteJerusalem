@@ -394,7 +394,7 @@ used, and what people look for in the list.
 
 | Property  | Values                                                                                                                                                                                                                                         | Status  |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `text`    | the text, `corpus/slug` (`sidour/chaharit`, `brahot/birkat-hamazon`...)                                                                                                                                                                        | **new** |
+| `text`    | the text, `corpus/slug` (`sidour/chaharit`, `brahot/birkat-hamazon`...); `page/iloui-nechama` (**new value**) for the page of a deceased person listed among the stages of life, which gathers several texts (see "Tehilim by intention")      | **new** |
 | `source`  | `hero` (the "right now" card), `extra` (the row below it, on a special evening: the service or the havdala), `moon` (**new value**: the moon's row, on its nights), `search` (**new value**: a result of the page's search), `list` (the list) | **new** |
 | `section` | for `list`, the group: `offices`, `soir`, `brahot`, `occasions`, `vie`, `fetes`, or the holiday at the top (`tichri`, `souccot`, `hanouka`); `null` otherwise                                                                                  | **new** |
 | `feast`   | as on `sidour_viewed`                                                                                                                                                                                                                          | **new** |
@@ -498,6 +498,35 @@ plus `error_message`, the error message.
 Downloading the holiday's texts (`scope: feast`) only happens online, and one
 at a time: when offline, it waits for a later visit instead of sending an
 empty batch.
+
+## Tehilim by intention
+
+The pages `/tehilim/:slug` (`TehilimIntentionReading.vue`) are readings: the
+texts of the intention, step by step, one under the other. For a deceased
+person (`/tehilim/iloui-nechama`), the step of psalm 119 reads the stanzas
+of the letters of a name typed on the page.
+
+### `tehilim_page_viewed` (existing, documented here)
+
+The hub `/tehilim` or an intention page, opened.
+
+| Property    | Values                                                                         | Status   |
+| ----------- | ------------------------------------------------------------------------------ | -------- |
+| `intention` | the intention's slug (`refoua-chelema`, `iloui-nechama`...), `null` on the hub | existing |
+
+### `psalm_119_name_entered` (new)
+
+A name typed for psalm 119 on an intention page: the step is used. Sent
+once per page, when the field first holds something. The name itself is
+never sent (nor kept on the device).
+
+| Property    | Values                                                  | Status  |
+| ----------- | ------------------------------------------------------- | ------- |
+| `intention` | the intention's slug: `iloui-nechama`, `refoua-chelema` | **new** |
+
+The psalms read on these pages are the library's texts
+(`DailyReadingItem`): their bookmarks and their reading position carry the
+source `tehilim_intention` (**new value**).
 
 ## Perpetual Tehilim chain
 
