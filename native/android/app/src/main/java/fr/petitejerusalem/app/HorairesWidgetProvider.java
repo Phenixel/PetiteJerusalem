@@ -7,32 +7,35 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.List;
 
 /**
- * Widget « Horaires » : le jour hébraïque et le prochain zman du lieu de
- * l'utilisateur, ceux d'après, la paracha de la semaine et le tahanoun.
+ * The "Horaires" (Times) widget: the Hebrew day and the next zman for the
+ * user's location, the ones after it, the paracha of the week and ta'hanoun.
  *
- * Tout vient du payload JSON poussé par l'app (une semaine d'horaires et de
- * jours hébraïques, libellés ET heures déjà localisés/formatés, voir
- * src/services/widgetPayloads.ts) : le widget ne calcule ni ne formate rien,
- * il choisit le premier horaire à venir et le jour qui couvre l'instant
- * courant, puis demande à se redessiner au prochain zman. Passé la fenêtre
- * embarquée, il invite à rouvrir l'app.
+ * Everything comes from the JSON payload the app pushes (a week of times and
+ * Hebrew days, labels AND times already localized and formatted, see
+ * src/services/widgetPayloads.ts): the widget computes and formats nothing,
+ * it picks the first time still to come and the day covering the present
+ * instant, then asks to be redrawn at the next zman. Past the embedded
+ * window, it invites the user to reopen the app.
  *
- * L'heure mise en avant porte l'accent du thème de l'utilisateur, comme la
- * carte « prochain horaire » de la page Horaires ; les horaires d'après
- * occupent la place que le prochain laisse libre, plutôt que de la laisser
- * vide : dessous en petit format, à côté dès quatre colonnes, comme le
- * .systemMedium d'iOS.
+ * The featured time carries the accent of the user's theme, like the "next
+ * time" card of the Horaires page; the following times take the room the
+ * next one leaves rather than leave it empty: below it in the small size,
+ * beside it from four columns, like iOS's .systemMedium.
  *
- * The frame's size decides the rest (`responsive`): in the small size, as
- * many following times as the height holds (one to three), then the main
- * time takes what is left, up to 48dp; in the wide one, the main time grows
- * with the height of its column.
+ * The frame's size decides the rest (`responsive`), in two layers. The
+ * next time sits in a box that takes whatever height the other lines leave,
+ * and Android sizes its text to that box (`autoSizeTextType` in the
+ * templates): it can neither overflow nor be cut, even when the launcher
+ * announces a frame larger than the one it draws (several do). The provider
+ * only decides WHICH lines the frame holds besides it (`fit`): the header,
+ * the paracha and ta'hanoun, the following times, a second line for the
+ * label, in that order of importance; a short frame drops the last ones
+ * first rather than squeeze the time.
  */
 public class HorairesWidgetProvider extends PjWidgetProvider {
 
@@ -67,49 +70,104 @@ public class HorairesWidgetProvider extends PjWidgetProvider {
         return "https://petite-jerusalem.fr/horaires";
     }
 
-    /** The main time's size in the templates, 30sp and 34sp, used as floors. */
-    private static final float SMALL_TIME_DP = 30;
-    private static final float WIDE_TIME_DP = 34;
-
     @Override
     protected boolean responsive() {
         return true;
     }
 
     /**
-     * The layout of a frame: how many following times it shows, and the size
-     * of the main time in dp (0: the template's own size).
+     * The box the next time needs at the least (20sp) and at ease (30sp): a
+     * line of digits is about 1.33 times their size.
      */
-    static final class Fit {
-        final int following;
-        final float timeDp;
+    private static final float TIME_MIN_SP = 20;
+    private static final float TIME_EASY_SP = 30;
+    private static final float TIME_LINE = 1.33f;
 
-        Fit(int following, float timeDp) {
+    /** What a frame holds besides the next time. */
+    static final class Fit {
+        final boolean header;
+        final int labelLines;
+        final boolean day;
+        final int following;
+
+        Fit(boolean header, int labelLines, boolean day, int following) {
+            this.header = header;
+            this.labelLines = labelLines;
+            this.day = day;
             this.following = following;
-            this.timeDp = timeDp;
         }
     }
 
-    static Fit fit(Size size, boolean wide, float fontScale) {
-        if (size.widthDp <= 0 || size.heightDp <= 0) return new Fit(wide ? ROWS.length : 1, 0);
-        // What every frame spends before the times: 14dp of padding on each
-        // side, the header (16sp), the label of the next time (6dp, and two
-        // 18sp lines: "Fin de la Amida (Maguen Avraham)" wraps), the paracha
-        // and the ta'hanoun at the bottom (7dp, two 15sp lines).
-        float fixed = 28 + 6 + 7 + (16 + 36 + 30) * fontScale;
-        float room = size.heightDp - fixed;
-        // A time's line, with its font padding, is about 1.35 times its size.
-        if (wide) {
-            // The left column, two fifths of the width beside a 12dp gap.
-            float byWidth = (size.widthDp - 28 - 12) * 2 / 5f / 3.1f;
-            return new Fit(ROWS.length, clamp(Math.min(room / 1.35f, byWidth), WIDE_TIME_DP, 60));
+    /**
+     * The lines a frame holds besides the next time, given the lines of the
+     * day it will show (`dayLines`: the paracha or the holiday, larger, and
+     * ta'hanoun, each when present). The time keeps at least the room of a
+     * 20sp line; then come, while the height lasts: the header (Hebrew date
+     * and place), the day's lines, a first following time, a second line
+     * for the label ("Fin de la Amida (Maguen Avraham)" names its opinion at
+     * the end), and the other following times, as long as the time keeps the
+     * room of 30sp. The wide size has its following times in a column of
+     * their own: as many as its height holds.
+     */
+    static Fit fit(Size size, boolean wide, float fontScale, float dayLinesDp) {
+        if (size.widthDp <= 0 || size.heightDp <= 0) {
+            return new Fit(true, 2, true, wide ? ROWS.length : 1);
         }
-        // A following time: a 16sp line and 4dp above it.
-        float row = 16 * fontScale + 4;
-        int following = (int) clamp((float) Math.floor((room - SMALL_TIME_DP * 1.35f) / row), 1, ROWS.length);
-        float byHeight = (room - following * row) / 1.35f;
-        float byWidth = (size.widthDp - 28) / 3.1f;
-        return new Fit(following, clamp(Math.min(byHeight, byWidth), SMALL_TIME_DP, 48));
+        float header = 12 * LINE * fontScale;
+        float labelLine = 13 * LINE * fontScale;
+        float row = 4 + 12 * LINE * fontScale;
+        float timeMin = TIME_MIN_SP * TIME_LINE * fontScale;
+        float timeEasy = TIME_EASY_SP * TIME_LINE * fontScale;
+        // 14dp of padding at the top and at the bottom, 6dp above the label.
+        float height = size.heightDp - 28 - 6;
+        // What is left once the label's first line and the smallest time are in.
+        float left = height - labelLine - timeMin;
+
+        boolean showHeader = left >= header;
+        if (showHeader) left -= header;
+        boolean showDay = dayLinesDp > 0 && left >= dayLinesDp;
+        if (showDay) left -= dayLinesDp;
+
+        if (wide) {
+            int labelLines = left >= labelLine ? 2 : 1;
+            // The column beside the time has the height of the time's column.
+            float column = height - (showHeader ? header : 0) - (showDay ? dayLinesDp : 0);
+            int following = (int) clamp((float) Math.floor((column + 4) / row), 0, ROWS.length);
+            return new Fit(showHeader, labelLines, showDay, following);
+        }
+
+        int following = 0;
+        int labelLines = 1;
+        if (left >= row) {
+            following = 1;
+            left -= row;
+        }
+        if (left >= labelLine) {
+            labelLines = 2;
+            left -= labelLine;
+        }
+        while (following > 0 && following < ROWS.length && left - row >= timeEasy - timeMin) {
+            following++;
+            left -= row;
+        }
+        return new Fit(showHeader, labelLines, showDay, following);
+    }
+
+    /**
+     * The height of the day's lines under the times: 6dp above them, the
+     * paracha (11sp) or the holiday (1.6 times as large), ta'hanoun under
+     * it (11sp, 1dp above). 0 when the day has none of them.
+     */
+    static float dayLinesDp(ZmanimPayload.Day day, float fontScale) {
+        if (day == null) return 0;
+        boolean festival = day.festival != null && !day.festival.isEmpty();
+        boolean parasha = festival || (day.parasha != null && !day.parasha.isEmpty());
+        boolean tachanun = day.tachanun != null && !day.tachanun.isEmpty();
+        if (!parasha && !tachanun) return 0;
+        float lines = 6;
+        if (parasha) lines += (festival ? 11 * 1.6f : 11) * LINE * fontScale;
+        if (tachanun) lines += 1 + 11 * LINE * fontScale;
+        return lines;
     }
 
     @Override
@@ -127,7 +185,8 @@ public class HorairesWidgetProvider extends PjWidgetProvider {
 
         long now = System.currentTimeMillis();
         views.setTextViewText(R.id.pj_horaires_place, payload.place);
-        showDay(views, payload.dayCovering(now), parseAccent(payload.accent));
+        ZmanimPayload.Day day = payload.dayCovering(now);
+        showDay(views, day, parseAccent(payload.accent));
 
         ZmanimPayload.Line next = payload.next(now);
         if (next == null) {
@@ -140,11 +199,14 @@ public class HorairesWidgetProvider extends PjWidgetProvider {
         views.setTextViewText(R.id.pj_horaires_label, next.label);
         views.setTextViewText(R.id.pj_horaires_time, next.time);
         views.setTextColor(R.id.pj_horaires_time, parseAccent(payload.accent));
-        // The small size shows the following times its height holds, below
-        // the next one; the wide one has a column of three beside it.
-        Fit fit = fit(size, size.isWide(), fontScale(context));
-        if (fit.timeDp > 0) {
-            views.setTextViewTextSize(R.id.pj_horaires_time, TypedValue.COMPLEX_UNIT_DIP, fit.timeDp);
+        // The lines the frame holds besides the time, which takes the rest.
+        float fontScale = fontScale(context);
+        Fit fit = fit(size, size.isWide(), fontScale, dayLinesDp(day, fontScale));
+        views.setViewVisibility(R.id.pj_horaires_header, fit.header ? View.VISIBLE : View.GONE);
+        views.setInt(R.id.pj_horaires_label, "setMaxLines", fit.labelLines);
+        if (!fit.day) {
+            views.setViewVisibility(R.id.pj_horaires_parasha, View.GONE);
+            views.setViewVisibility(R.id.pj_horaires_tachanun, View.GONE);
         }
         showFollowing(views, payload.following(now, fit.following));
         return new Rendered(views, payload.refreshAt(now));

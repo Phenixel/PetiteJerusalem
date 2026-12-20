@@ -22,6 +22,10 @@
     "/texts/tefila/tikoun-haklali.json",
     "/texts/tefila/brit-mila.json",
     "/texts/tefila/cheva-brahot.json",
-    "/texts/tefila/hachkava.json"
+    "/texts/tefila/hachkava.json",
+    "/texts/traductions/index.json",
+    "/texts/rashi/328.json",
+    "/texts/traductions/en/tehilim.json",
+    "/texts/traductions/fr/tehilim.json"
   ]
 }

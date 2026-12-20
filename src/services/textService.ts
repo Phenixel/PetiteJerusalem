@@ -1,7 +1,7 @@
 import { TORAH_VERSES_PER_CHAPTER } from "../content/torahChapters";
 import type { TextStudyJsonEntry } from "../models/models";
 import { formatNumberWithHebrew } from "./hebrewNumerals";
-import { fetchTextResponse } from "./offlineTextStore";
+import { fetchTextResponse, readableNow } from "./offlineTextStore";
 import { parashaMark, type ParashaMark } from "./pageForm";
 import { markQamatsQatan } from "./qamatsQatan";
 
@@ -227,6 +227,14 @@ export interface TextParagraph {
    */
   muted?: boolean;
   /**
+   * A passage that only some say (the « certains ajoutent » of the 'Amida)
+   * is folded under its rubric: the rubric stays in the flow and opens it,
+   * so the prayer reads straight on for those who don't say it. Only a
+   * paragraph with a rubric folds: without one, nothing would say what is
+   * hidden there.
+   */
+  folded?: boolean;
+  /**
    * Ouvre une strophe : l'invocation qui se dit une fois pour les demandes
    * qui la suivent (« Élohénou chébachamayim », puis les demandes d'une même
    * lettre de l'acrostiche). C'est le blanc au-dessus d'elle qui groupe.
@@ -272,6 +280,14 @@ export interface TextChoice {
   id: string;
   label: Rubric;
   preferred?: string;
+  /**
+   * The options are drawn as tabs side by side, at the head of the passage
+   * (the segmented control), rather than as a list under its note: for a
+   * choice of two short names ("Choul'han Aroukh", "Rema"), which the
+   * Torah reading of Hanukkah offers. A version that does not know the
+   * field draws the list, which still works.
+   */
+  tabs?: boolean;
 }
 
 /**
@@ -396,6 +412,12 @@ export interface TextBlock {
    * l'ordre où on les fait.
    */
   naanouim?: boolean;
+  /**
+   * Birkat halevana: the passage is said under the moon. The reader places
+   * « Trouver la lune » next to the title (MoonFinder.vue), the back camera
+   * with the moon drawn where it is in the sky.
+   */
+  moon?: boolean;
   /**
    * Sidour : à cet endroit s'insère la lecture de la Torah de la semaine (la
    * 1re montée de la paracha), que le lecteur charge et injecte lui-même :
@@ -1101,6 +1123,7 @@ interface TefilaFileLine {
   repeat?: number;
   repeatFolded?: boolean;
   muted?: boolean;
+  folded?: boolean;
   lead?: boolean;
   tight?: boolean;
   when?: string;
@@ -1125,6 +1148,7 @@ interface TefilaFileBlock {
   hazara?: boolean;
   mirror?: boolean;
   naanouim?: boolean;
+  moon?: boolean;
   torahWeekly?: boolean;
   /** Le repère du bloc, quand un renvoi d'un autre texte y mène. */
   anchor?: string;
@@ -1203,6 +1227,7 @@ function parseTefilaLine(raw: string | TefilaFileLine): TextParagraph | null {
   if (raw.repeat && raw.repeat > 1) paragraph.repeat = raw.repeat;
   if (paragraph.repeat && raw.repeatFolded) paragraph.repeatFolded = true;
   if (raw.muted) paragraph.muted = true;
+  if (raw.folded && paragraph.rubric) paragraph.folded = true;
   if (raw.lead) paragraph.lead = true;
   if (raw.tight) paragraph.tight = true;
   if (raw.when) paragraph.when = raw.when;
@@ -1271,6 +1296,7 @@ export function parseTefilaBlocks(rawBlocks: unknown): TextBlock[] {
     if (raw.hazara) block.hazara = true;
     if (raw.naanouim) block.naanouim = true;
     if (raw.mirror) block.mirror = true;
+    if (raw.moon) block.moon = true;
     if (raw.torahWeekly) block.torahWeekly = true;
     blocks.push(block);
     offset += block.lines.length;
@@ -1553,12 +1579,15 @@ function readTranslationIndex(): Promise<Record<string, string[]>> {
 }
 
 /**
- * Les langues dans lesquelles un fichier hébreu (« /texts/rashi/264.json »)
- * est traduit, ou rien (index illisible, hors ligne).
+ * The languages a Hebrew file ("/texts/rashi/264.json") is translated into,
+ * or none (unreadable index). Offline, in the app, only those on the device:
+ * downloaded with the book, or carried in the binary (the Tehilim). The
+ * index itself ships with the app.
  */
 export async function translationLangsOfPath(path: string): Promise<string[]> {
   try {
-    return (await readTranslationIndex())[path] ?? [];
+    const langs = (await readTranslationIndex())[path] ?? [];
+    return langs.filter((lang) => readableNow(translationPath(path, lang)));
   } catch {
     return [];
   }

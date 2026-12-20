@@ -1,5 +1,5 @@
 import { devicePreference } from "./devicePreference";
-import { localDayKey } from "./dateService";
+import { daysHavePassedSince, localDayKey } from "./dateService";
 
 /**
  * La relance du formulaire de support : une petite carte, en bas de l'accueil,
@@ -99,10 +99,7 @@ export function shouldOfferFeedbackNudge(input: {
   const state = input.state;
   if (!state) return true;
   if (state.answered || state.shows >= NUDGE_MAX_SHOWS) return false;
-  if (!state.lastShownAt) return true;
-  const last = new Date(state.lastShownAt).getTime();
-  if (Number.isNaN(last)) return true;
-  return input.now.getTime() - last >= NUDGE_RETRY_DAYS * 24 * 60 * 60 * 1000;
+  return daysHavePassedSince(state.lastShownAt, input.now, NUDGE_RETRY_DAYS);
 }
 
 export function markNudgeShown(now: Date = new Date()): void {

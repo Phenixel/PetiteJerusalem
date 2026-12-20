@@ -43,6 +43,7 @@ import { tipsOffered } from "../composables/useFeatureTips";
 import type { BookState } from "../composables/useBookDownload";
 import { kotelCompassOffered, openKotelCompass } from "../composables/useKotelCompass";
 import { openTefilinMirror, tefilinMirrorOffered } from "../composables/useTefilinMirror";
+import { moonFinderOffered, openMoonFinder } from "../composables/useMoonFinder";
 import {
   autoScrollEnabled,
   isAutoScrolling,
@@ -364,7 +365,8 @@ const settingsOnly = computed(
     props.downloadState === "none" &&
     !props.setAside &&
     !kotelCompassOffered.value &&
-    !tefilinMirrorOffered.value,
+    !tefilinMirrorOffered.value &&
+    !moonFinderOffered.value,
 );
 
 /** The single round button, when the settings stand alone: it opens them, then closes. */
@@ -450,6 +452,12 @@ function openKotel() {
 function openMirror() {
   close();
   openTefilinMirror("menu");
+}
+
+/** The moon finder, while Birkat halevana is read: the title is far once reading has begun. */
+function openMoon() {
+  close();
+  openMoonFinder("menu");
 }
 
 function goTo(anchor: string) {
@@ -751,6 +759,10 @@ onUnmounted(() => {
                 <button v-if="tefilinMirrorOffered" @click="openMirror" class="section-item">
                   <AppIcon name="mirror" :size="13" class="flex-shrink-0 text-text-secondary" />
                   {{ t("textReading.mirror.title") }}
+                </button>
+                <button v-if="moonFinderOffered" @click="openMoon" class="section-item">
+                  <AppIcon name="moon" :size="13" class="flex-shrink-0 text-text-secondary" />
+                  {{ t("textReading.moon.title") }}
                 </button>
                 <p v-if="props.sections.length" class="section-heading">
                   {{ t("textReading.navSections") }}

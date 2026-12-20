@@ -147,3 +147,90 @@ describe("un choix laissé au lecteur", () => {
     expect(options.map((b) => b.labelText?.fr)).toEqual(["Haftara", undefined, undefined]);
   });
 });
+
+/**
+ * A choice of two short names (TextChoice.tabs), the Torah reading of
+ * Hanukkah: tabs side by side at the head of the passage, before its note,
+ * and no list. The first option is taken by default; the one taken is kept.
+ */
+describe("un choix en onglets", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  const ONGLETS = parseTefilaBlocks([
+    {
+      labelText: { fr: "Lecture de la Torah", en: "Torah reading", he: "קריאת התורה" },
+      lines: [{ he: "סֵדֶר" }],
+    },
+    ...[
+      { id: "relit", fr: "Choul'han Aroukh", he: "בַּיּוֹם הַשֵּׁנִי" },
+      { id: "suivant", fr: "Rema", he: "בַּיּוֹם הַשְּׁלִישִׁי" },
+    ].map((o) => ({
+      when: "hanouka-2",
+      plain: true,
+      choice: {
+        key: "torah-hanouka",
+        id: o.id,
+        label: { fr: o.fr, en: o.fr, he: o.fr },
+        tabs: true,
+      },
+      halakha: { fr: "Selon le Choul'han Aroukh", en: "According to", he: "לפי" },
+      lines: [{ he: o.he, rubric: { fr: "Israël :", en: "Yisrael:", he: "ישראל:" } }],
+    })),
+  ]);
+
+  function monterOnglets() {
+    const i18n = createI18n({ legacy: false, locale: "fr", messages: { fr, en, he } });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = createApp({
+      render: () =>
+        h(LiturgyText, {
+          blocks: ONGLETS,
+          showPhonetic: false,
+          occasions: new Set(["hanouka-2"]),
+          recentChanges: new Set<string>(),
+        }),
+    });
+    app.use(i18n);
+    app.mount(host);
+    return {
+      host,
+      onglets: () => [...host.querySelectorAll<HTMLButtonElement>(".segmented-option")],
+      fermer: () => {
+        app.unmount();
+        host.remove();
+      },
+    };
+  }
+
+  it("pose deux onglets en tête du passage, avant sa note, sans la liste", () => {
+    const { host, onglets, fermer } = monterOnglets();
+    expect(host.querySelector(".reading-choice")).toBeNull();
+    expect(onglets().map((b) => b.textContent!.trim())).toEqual(["Choul'han Aroukh", "Rema"]);
+    const section = host.querySelectorAll("section")[1];
+    const ordre = [
+      ...section.querySelectorAll(".reading-choice-tabs, .reading-halakha, .reading-he"),
+    ].map((el) =>
+      el.classList.contains("reading-choice-tabs") ? "onglets" : el.className.split(" ")[0],
+    );
+    expect(ordre).toEqual(["onglets", "reading-halakha", "reading-he"]);
+    // Par défaut, le premier (le Choul'han Aroukh).
+    expect(onglets().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(host.textContent).toContain("בַּיּוֹם הַשֵּׁנִי");
+    expect(host.textContent).not.toContain("בַּיּוֹם הַשְּׁלִישִׁי");
+    fermer();
+  });
+
+  it("passe à l'autre onglet, et le retient", async () => {
+    const premiere = monterOnglets();
+    premiere.onglets()[1].click();
+    await nextTick();
+    expect(premiere.host.textContent).toContain("בַּיּוֹם הַשְּׁלִישִׁי");
+    expect(premiere.host.textContent).not.toContain("בַּיּוֹם הַשֵּׁנִי");
+    premiere.fermer();
+    const seconde = monterOnglets();
+    expect(seconde.onglets().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    seconde.fermer();
+  });
+});

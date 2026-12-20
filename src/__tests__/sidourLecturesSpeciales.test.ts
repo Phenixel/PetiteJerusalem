@@ -37,6 +37,8 @@ interface Shown {
   paragraphs: string[];
   /** Les didascalies françaises des paragraphes affichés. */
   rubrics: string[];
+  /** Les halakhot françaises affichées en tête du bloc (ce qui se lit). */
+  halakhot: string[];
 }
 
 /** Ce que l'office affiche ce jour-là, bloc par bloc, dans l'ordre. */
@@ -57,6 +59,9 @@ function office(blocks: TextBlock[], hd: HDate, il = false): Shown[] {
           ),
         ),
         rubrics: shown.map((p) => p.rubric?.fr ?? ""),
+        halakhot: (block.halakhot ?? [])
+          .filter((h) => saidOn(h.when, occ, h.unless))
+          .map((h) => h.fr),
       };
     });
 }
@@ -95,8 +100,9 @@ describe("Roch Hodech Tévet, dans 'Hanouka", () => {
   const shown = office(CHAHARIT, jour);
 
   it("lit Roch Hodech en trois montées, puis le nassi du jour en quatrième", () => {
+    // Ce qui se lit est dit en tête de la lecture, comme les autres jours.
     const roshChodesh = shown.findIndex((s) =>
-      s.rubrics.some((r) => r.startsWith("À Roch Hodech Tévet")),
+      s.halakhot.some((h) => h.startsWith("À Roch Hodech Tévet")),
     );
     const nassi = shown.findIndex((s) => s.paragraphs.some((p) => p.startsWith("ביום הששי")));
     expect(roshChodesh).toBeGreaterThan(-1);
@@ -111,7 +117,9 @@ describe("Roch Hodech Tévet, dans 'Hanouka", () => {
     // montées. (Le Moussaf, plus loin, cite lui aussi Bamidbar 28.)
     const lecture = shown.find((s) => s.block.when === "rosh-chodesh-hanouka")!;
     expect(lecture.paragraphs.join(" ").split("ואמרת להם זה האשה").length - 1).toBe(1);
-    expect(shown.some((s) => s.rubrics.some((r) => r.includes("quatre montées")))).toBe(false);
+    expect(
+      shown.some((s) => [...s.rubrics, ...s.halakhot].some((r) => r.includes("quatre montées"))),
+    ).toBe(false);
     // Ni l'ordre du jour de 'Hanouka (« ג' גברי »), ni son demi-Kaddich.
     expect(texte).not.toContain("קוראים ג' גברי");
     expect(shown.some((s) => s.block.when === "hanouka")).toBe(false);

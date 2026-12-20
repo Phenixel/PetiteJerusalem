@@ -17,10 +17,12 @@ import { SITE_URL } from "../../config/site";
 import { useZmanimLocation } from "../../composables/useZmanimLocation";
 import { useZmanimPlaceLabel } from "../../composables/useZmanimPlaceLabel";
 import {
+  formatCivilDay,
   formatHebrewDate,
   formatHebrewRangeStart,
   formatZmanTime,
   hebrewDayOf,
+  isIsraelPlace,
   yearCalendar,
   type CalendarEntry,
 } from "../../services/zmanimService";
@@ -32,6 +34,7 @@ import {
   type OccasionKind,
 } from "../../services/hebrewOccasions";
 import OccasionsModal from "./OccasionsModal.vue";
+import WeekParasha from "./WeekParasha.vue";
 import FeatureTour, { type TourStep } from "../../components/FeatureTour.vue";
 import { tipsOffered } from "../../composables/useFeatureTips";
 import type { IconName } from "../../components/icons/registry";
@@ -43,6 +46,7 @@ import {
   type SeoFestival,
 } from "../../content/zmanimFestivals";
 import { festivalLinks } from "../../content/festivalLinks";
+import { festivalShortDates } from "../../content/festivalDates";
 import { isSectionPath, localeOfPath, sectionPath, type SeoLocale } from "../../content/seoLocales";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import PageTabs from "../../components/PageTabs.vue";
@@ -114,6 +118,9 @@ const entries = computed(() =>
  */
 const { occasions } = useHebrewOccasions();
 const occasionsOpen = ref(false);
+
+/** The parashah cycle of the place, for the week a personal date falls in. */
+const inIsrael = computed(() => isIsraelPlace(place.value));
 
 /**
  * « Mes dates » est le bouton le plus touché des pages du calendrier, et la
@@ -189,12 +196,7 @@ const rows = computed<CalendarRow[]>(() => {
 
 /** « jeudi 3 décembre 2026 », le jour civil d'une date personnelle. */
 function civilOf(date: HDate): string {
-  return dateTimeFormat(locale.value, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date.greg());
+  return formatCivilDay(date.greg(), locale.value);
 }
 
 /**
@@ -259,15 +261,9 @@ const clock = (date: Date) => formatZmanTime(date, place.value.tzid, locale.valu
 function civilRange(entry: CalendarEntry): string {
   const from = entry.first.greg();
   const to = entry.last.greg();
-  const long = dateTimeFormat(locale.value, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  if (entry.first.abs() === entry.last.abs()) return long.format(from);
+  if (entry.first.abs() === entry.last.abs()) return formatCivilDay(from, locale.value);
   const short = dateTimeFormat(locale.value, { weekday: "long", day: "numeric" });
-  return t("calendar.range", { from: short.format(from), to: long.format(to) });
+  return t("calendar.range", { from: short.format(from), to: formatCivilDay(to, locale.value) });
 }
 
 /** « 15 Nissan 5787 », ou « du 15 au 16 Nissan 5787 » sur plusieurs jours. */
@@ -306,10 +302,22 @@ const festivalKey = computed(() => {
  * 2026 ») : la même que porte la page prérendue (zmanimSeoPages), qui date
  * son titre de la première occurrence à venir.
  */
-const festivalYear = computed(() => {
+const festivalEntry = computed(() => {
   const key = festivalKey.value;
-  const entry = key ? entries.value.find((e) => e.key === key) : null;
-  return entry ? entry.first.greg().getFullYear() : new Date().getFullYear();
+  return key ? (entries.value.find((e) => e.key === key) ?? null) : null;
+});
+const festivalYear = computed(() =>
+  festivalEntry.value ? festivalEntry.value.first.greg().getFullYear() : new Date().getFullYear(),
+);
+/**
+ * Les dates courtes de cette occurrence (« 10-11 octobre »), celles que le
+ * prérendu met dans le titre. Vide tant que l'occurrence n'est pas calculée :
+ * le titre retombe alors sur sa forme sans dates.
+ */
+const festivalDates = computed(() => {
+  const entry = festivalEntry.value;
+  if (!entry) return "";
+  return festivalShortDates(entry.first.greg(), entry.last.greg(), calendarLocale.value);
 });
 
 /**
@@ -336,10 +344,22 @@ function applyMeta(): void {
   const label = wanted?.labels[calendarLocale.value] ?? "";
   seoService.setMeta({
     title: wanted
-      ? t("seo.festivalTitle", { festival: label, year: festivalYear.value })
+      ? festivalDates.value
+        ? t("seo.festivalTitle", {
+            festival: label,
+            year: festivalYear.value,
+            dates: festivalDates.value,
+          })
+        : t("seo.festivalTitleUndated", { festival: label, year: festivalYear.value })
       : t("seo.calendarTitle"),
     description: wanted
-      ? t("seo.festivalDescription", { festival: label })
+      ? festivalDates.value
+        ? t("seo.festivalDescription", {
+            festival: label,
+            year: festivalYear.value,
+            dates: festivalDates.value,
+          })
+        : t("seo.festivalDescriptionUndated", { festival: label })
       : t("seo.calendarDescription"),
     canonical: url,
     og: { url },
@@ -589,6 +609,13 @@ onMounted(() => {
             <span class="block text-xs text-text-secondary/80">
               {{ formatHebrewDate(row.date, locale) }}
             </span>
+            <WeekParasha
+              tag="span"
+              :date="row.date"
+              :il="inIsrael"
+              :links="false"
+              class="mt-0.5 block text-xs text-text-secondary/80"
+            />
           </span>
         </button>
       </li>
@@ -622,7 +649,7 @@ onMounted(() => {
       {{ t("zmanim.disclaimer") }}
     </p>
 
-    <OccasionsModal v-model:show="occasionsOpen" :today="todayHd" />
+    <OccasionsModal v-model:show="occasionsOpen" :today="todayHd" :place="place" />
     <DateConverterModal
       v-if="converterLoaded"
       :open="converterOpen"

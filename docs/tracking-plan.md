@@ -445,6 +445,30 @@ window goes back to the dial by itself. Compared with
 | --------- | --------------------------------------------------------------------------- | ------- |
 | `seconds` | whole seconds between the tap on « Calibrer » and the accuracy turning good | **new** |
 
+### `moon_finder_opened` (new)
+
+« Trouver la lune » ("Find the moon", `components/MoonFinder.vue`): the back
+camera with an arrow on the edge of the screen that leads to the moon, and
+the moon drawn over the picture once it is in view. The denominator of the
+openings from the Sidour is `sidour_viewed`; from the text, `text_opened`
+of Birkat halevana.
+
+| Property | Values                                                                                                           | Status  |
+| -------- | ---------------------------------------------------------------------------------------------------------------- | ------- |
+| `source` | `title` (the start of Birkat halevana), `menu` (the reading menu, while it is read), `sidour` (the row of tools) | **new** |
+
+### `moon_finder_found` (new)
+
+The moon comes to the middle of the picture (within 8° of where the camera
+looks), once per opening. Compared with `moon_finder_opened`, it tells how
+many people find it; `seconds`, how long it takes them. Only devices that
+give the north can send it.
+
+| Property  | Values                                                                     | Status  |
+| --------- | -------------------------------------------------------------------------- | ------- |
+| `seconds` | whole seconds between the opening of the window and the moon in the middle | **new** |
+| `camera`  | `true` when the back camera's picture was shown, `false` on the drawn sky  | **new** |
+
 ### Values added to existing properties
 
 | Event                                                                               | Property | Added value     | What it tells                                                                                                                                                                 |
@@ -1478,3 +1502,73 @@ the screen continues:
   `parcours_objective_removed` (`kind` `text` or `cycle`), and texts missing
   from the device are offered through the Mon parcours banner
   (`offline_download_started`, `scope` `parcours`).
+
+## Store rating (December 2026)
+
+The store's own rating window, asked at a good moment in the iOS and Android
+apps (docs/app-native.md, "Store rating"). Never sent on the website.
+
+### `store_review_requested` (new)
+
+The app asked the store for its rating window. Whether the window appeared,
+and whether the person rated, is not known: the stores do not say.
+
+- `trigger`: the moment that led to it. `reading` (a reading of a minute or
+  more, back on a calm page) or `task_done` (a « Mon parcours » task checked
+  as done for today).
+- `usage_days` (number): distinct days of use on the device at that moment.
+- `request_count` (number): how many times the app has asked, this one
+  included (at most 3).
+
+## Update window at launch (December 2026)
+
+What the app shows at launch for a store update (docs/app-native.md,
+"Update windows at launch, by kind of update"): the screen of a required
+major update, or the window at the foot of the screen for a minor one. App
+only.
+
+### `app_update_prompt_shown` (new)
+
+A window showed, or one of Google's update flows was started.
+
+- `flow`: `play_flexible` (Google's sheet, Android), `sheet` (the app's own
+  window, iOS or Android without Google's sheet), `ready` (the app's
+  window offering the restart of a downloaded update, Android),
+  `play_immediate` (Google's immediate flow for a major update, Android) or
+  `required` (the app's screen of a major update).
+- `store_version`: the store's identifier (version on iOS, versionCode on
+  Android).
+- `installed_version`: the version installed.
+
+### `app_update_prompt_answered` (new)
+
+- `flow`: as above.
+- `answer`: `update` (« Mettre à jour », accepted in Google's sheet, or
+  « Redémarrer ») or `later` (« Plus tard », Google's « Non merci », or the
+  window closed).
+- `store_version`: as above.
+
+### `app_update_restart` (new)
+
+« Redémarrer » pressed on Android: the downloaded update is being installed.
+
+- `store_version`: as above.
+
+### `app_update_store_opened` (changed)
+
+Gains `source`: `banner` (the banner at the head of the app), `sheet` (the
+window at the foot of the screen) or `required` (the screen of a major
+update).
+
+## Bookmark from the commentaries (December 2026)
+
+On the study desk, while the commentaries are open, a touch on a verse no
+longer brings the bubble of commands: the head of the commentaries carries
+the bookmark of the passage studied instead.
+
+### `passage_action` (existing, sent from one more place)
+
+The head's bookmark button sends the same values as the bubble's:
+`bookmark_added` or `bookmark_removed` for `action`, no new property. The
+bookmark itself is still counted by `bookmark_added` / `bookmark_removed`,
+sent by the bookmark store whatever the button.

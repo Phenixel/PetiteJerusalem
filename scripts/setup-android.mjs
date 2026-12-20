@@ -108,7 +108,7 @@ const PERMISSIONS = [
   },
   {
     name: "android.permission.CAMERA",
-    comment: "Miroir des téfilines (caméra frontale, rien n'est enregistré)",
+    comment: "Miroir des téfilines (caméra frontale) et « Trouver la lune » (caméra arrière) : rien n'est enregistré",
   },
   {
     name: "android.permission.READ_EXTERNAL_STORAGE",

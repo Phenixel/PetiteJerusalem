@@ -43,6 +43,7 @@ vi.mock("../services/offlineLibraryService", () => ({
   downloadedBytesOf: (books: { path: string }[]) =>
     books.filter((b) => downloaded.has(b.path)).length * 1024 * 1024,
   isBookDownloaded: (book: { path: string }) => downloaded.has(book.path),
+  isBookOnDevice: (book: { path: string }) => downloaded.has(book.path),
   removeBooks,
 }));
 

@@ -51,15 +51,13 @@ describe("fastAt", () => {
     expect(fast.endRule).toEqual({ kind: "degrees", degrees: 7.083 });
   });
 
-  it("finit le jeûne avant la sortie des étoiles, sans la marge du Chabbat", () => {
-    // C'est là qu'était l'erreur : le jeûne se terminait à l'heure du Chabbat,
-    // une dizaine de minutes trop tard pour qui le lisait pour manger.
+  it("ends the fast at nightfall, without the margin of Chabbat", () => {
+    // The fast ends with the night of every day, three medium stars, and not
+    // at the time of the end of Chabbat: that was ten minutes too late for
+    // whoever read it to eat.
     const fast = fastAt(DEFAULT_PLACE, hd(2026, 9, 14), "fr")!;
     const tzeit = nightfallOf(DEFAULT_PLACE, hd(2026, 9, 14))!;
-    const gap = (tzeit.getTime() - fast.end.getTime()) / 60_000;
-
-    expect(gap).toBeGreaterThan(5);
-    expect(gap).toBeLessThan(20);
+    expect(fast.end.getTime()).toBe(tzeit.getTime());
   });
 
   it("suit l'avis choisi, et le luah que le lieu commande, chez le Rav Ovadia", () => {
@@ -79,12 +77,14 @@ describe("fastAt", () => {
     });
   });
 
-  it("laisse la sortie de Kippour où elle était", () => {
-    // Kippour est un Yom Tov autant qu'un jeûne : il sort comme le Chabbat, à
-    // la sortie des étoiles, et la fin des jeûnes ne doit pas l'avoir avancé.
-    // 21 septembre 2026 = 10 Tichri 5787.
+  it("leaves the end of Kippour where it was", () => {
+    // Kippour is a Yom Tov as much as a fast: it ends like Chabbat, at three
+    // small stars (8.5°), and neither the end of fasts nor ordinary nightfall
+    // (7.083°) may have brought it forward. 21 September 2026 = 10 Tichri
+    // 5787: 8.5° at 20:37:46, so 20:38; nightfall at 20:29:03, so 20:30.
     const kippour = restPeriodAt(DEFAULT_PLACE, hd(2026, 9, 21), "fr")!;
-    expect(kippour.end!.getTime()).toBe(nightfallOf(DEFAULT_PLACE, hd(2026, 9, 21))!.getTime());
+    expect(at(DEFAULT_PLACE, kippour.end!)).toBe("20:38");
+    expect(at(DEFAULT_PLACE, nightfallOf(DEFAULT_PLACE, hd(2026, 9, 21))!)).toBe("20:30");
   });
 
   it("fait commencer Tich'a beAv la veille au coucher du soleil", () => {

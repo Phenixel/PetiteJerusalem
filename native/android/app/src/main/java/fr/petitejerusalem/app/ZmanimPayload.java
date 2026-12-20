@@ -175,6 +175,9 @@ final class ZmanimPayload {
     List<Line> following(long now, int max) {
         Line chosen = next(now);
         List<Line> upcoming = new ArrayList<>();
+        // A frame with no room for them asks for none (the loop below only
+        // stops once it has `max` of them).
+        if (max <= 0) return upcoming;
         for (Line line : times) {
             if (line.epoch <= now) continue;
             // Le prochain est mis en avant ailleurs : il ne se répète pas.

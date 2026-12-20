@@ -1,4 +1,4 @@
-import { SITE_NAME } from "../config/site";
+import { SITE_NAME, searchTitle } from "../config/site";
 
 export type SeoMeta = {
   title?: string;
@@ -32,7 +32,7 @@ export function pageTitle(...parts: Array<string | null | undefined>): string {
 export class SeoService {
   setMeta(meta: SeoMeta) {
     if (meta.title) {
-      document.title = meta.title;
+      document.title = searchTitle(meta.title);
       this.upsertMeta("property", "og:title", meta.og?.title || meta.title);
       this.upsertMeta("name", "twitter:title", meta.twitter?.title || meta.title);
     }

@@ -23,7 +23,7 @@
 // minuscule) pour que les vues qui n'ont besoin que de SITE_URL n'embarquent
 // pas ce fichier de contenu (~94 kB) dans leur chunk. Ré-exportées ici pour
 // le prerender et les consommateurs historiques.
-import { SITE_URL, SITE_NAME, OG_IMAGE, LOGO_IMAGE } from "../config/site";
+import { SITE_URL, SITE_NAME, OG_IMAGE, LOGO_IMAGE, searchTitle } from "../config/site";
 import { APPLE_APP_ID } from "../config/stores";
 import { ZMANIM_GUIDE } from "./zmanimGuideStrings";
 import { ogImageOf } from "./ogBanners";
@@ -375,7 +375,7 @@ export const appPages: SeoPage[] = [
     // L'accueil existe dans les trois langues : il doit déclarer ses sœurs,
     // sinon /en et /he restent invisibles depuis la page la plus visitée.
     alternates: alternatesOf("home"),
-    title: "Petite Jérusalem | Partager l'étude de la Torah et finir le Chass à plusieurs",
+    title: "Petite Jérusalem | Partager l'étude de la Torah et finir le Chass",
     description:
       "Plateforme gratuite pour étudier et partager la Torah à plusieurs : répartissez le Talmud pour finir le Chass, lisez les Tehilim à plusieurs pour une refoua chelema ou à la mémoire d'un proche, suivez la progression jusqu'au siyoum.",
     sitemap: { priority: 1.0, changefreq: "weekly" },
@@ -442,7 +442,7 @@ export const appPages: SeoPage[] = [
   {
     file: "share-reading.html",
     path: "/share-reading",
-    title: "Partage de lectures : organiser une étude de Torah à plusieurs | Petite Jérusalem",
+    title: "Partage de lectures : étudier la Torah à plusieurs | Petite Jérusalem",
     description:
       "Créez une session de partage : choisissez un texte (Talmud, Tehilim, Michna, Tanakh), répartissez les passages entre les participants, partagez le lien et suivez la progression du limoud jusqu'au siyoum.",
     sitemap: { priority: 0.9, changefreq: "daily" },
@@ -521,7 +521,7 @@ export const appPages: SeoPage[] = [
   {
     file: "bibliotheque.html",
     path: "/bibliotheque",
-    title: "Bibliothèque : Tehilim, Michna, Talmud et Tanakh en ligne | Petite Jérusalem",
+    title: "Bibliothèque : Tehilim, Michna, Talmud et Tanakh | Petite Jérusalem",
     description:
       "Lisez et étudiez gratuitement les textes juifs en ligne : Tehilim (Psaumes), Michna, Talmud et Tanakh, en hébreu et en phonétique. Réservez vos passages et suivez vos lectures.",
     sitemap: { priority: 0.8, changefreq: "weekly" },
@@ -1502,7 +1502,7 @@ const TERMS_HE: LegalStrings = {
 
 const FINIR_FR: LandingStrings = {
   lang: "fr-FR",
-  title: "Finir le Chass à plusieurs : se répartir le Talmud en ligne | Petite Jérusalem",
+  title: "Finir le Chass à plusieurs : se répartir le Talmud | Petite Jérusalem",
   description:
     "Organisez l'étude collective du Talmud pour finir le Chass à plusieurs : créez une session, répartissez les traités et les dapim, suivez la progression jusqu'au siyoum haShass. Gratuit, en français, en anglais et en hébreu.",
   h1: "Finir le Chass à plusieurs",
@@ -1633,7 +1633,7 @@ const FINIR_HE: LandingStrings = {
 
 const TEHILIM_FR: LandingStrings = {
   lang: "fr-FR",
-  title: "Chaîne de Tehilim : répartir les 150 Psaumes à plusieurs | Petite Jérusalem",
+  title: "Chaîne de Tehilim : répartir les 150 Psaumes | Petite Jérusalem",
   description:
     "Créez une chaîne de Tehilim gratuite : répartissez les 150 Psaumes entre plusieurs personnes pour les terminer ensemble, pour un malade (refoua chelema), à la mémoire d'un proche (ilouï nechama) ou pour une hatslakha. Sans compte obligatoire.",
   h1: "Chaîne de Tehilim : partager les Psaumes à plusieurs",
@@ -1662,7 +1662,7 @@ const TEHILIM_FR: LandingStrings = {
 
 const TEHILIM_EN: LandingStrings = {
   lang: "en",
-  title: "Share Tehilim: split the Psalms among several people | Petite Jérusalem",
+  title: "Share Tehilim: split the Psalms among a group | Petite Jérusalem",
   description:
     "Split the 150 Tehilim among several people to finish them together: for someone ill (refua shlema), in memory of a loved one (ilui neshama) or for hatzlacha. Free, no account required.",
   h1: "Share Tehilim with several people",
@@ -2165,7 +2165,7 @@ function buildTehilimHub(): SeoPage {
   return {
     file: "tehilim.html",
     path: TEHILIM_HUB_PATH,
-    title: "Tehilim par intention : quels psaumes lire et pourquoi | Petite Jérusalem",
+    title: "Tehilim par intention : quels psaumes lire | Petite Jérusalem",
     description:
       "Quels Tehilim (Psaumes) lire selon l'intention : guérison d'un malade (refoua chelema), à la mémoire d'un défunt, parnassa, protection… Listes des psaumes et partage à plusieurs.",
     sitemap: { priority: 0.9, changefreq: "monthly" },
@@ -2273,7 +2273,10 @@ export const allPages: SeoPage[] = [
 // ---- Pure HTML transforms (shared by prerender + tests) -----------------
 
 function replaceTitle(html: string, title: string): string {
-  return html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeAttr(title)}</title>`);
+  return html.replace(
+    /<title>[\s\S]*?<\/title>/,
+    `<title>${escapeAttr(searchTitle(title))}</title>`,
+  );
 }
 
 function replaceMetaContent(

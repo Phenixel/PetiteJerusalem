@@ -15,6 +15,7 @@
     android:padding="14dp">
 
     <LinearLayout
+        android:id="@+id/pj_horaires_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -51,26 +52,32 @@
         android:textColor="@color/pj_widget_text"
         android:textSize="13sp" />
 
+    <!-- The next time takes all the height the other lines leave (weight 1),
+         and its text sizes itself to that box, height and width (autoSize,
+         from 14sp to 48sp): whatever the launcher says of the frame, the time
+         is never cut. The provider only chooses which other lines show
+         (HorairesWidgetProvider.fit). Before Android 8, no autoSize: the
+         template's 30sp. -->
     <TextView
         android:id="@+id/pj_horaires_time"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:autoSizeMaxTextSize="48sp"
+        android:autoSizeMinTextSize="14sp"
+        android:autoSizeStepGranularity="1sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="top|start"
         android:maxLines="1"
         android:textColor="@color/pj_widget_text"
         android:textSize="30sp"
         android:textStyle="bold" />
 
-    <!-- The following times, set in the room the next one leaves (weight 1,
-         aligned at the bottom): the height of the widget fills up instead of
-         ending on empty space. The provider shows as many of them as the
-         height holds, from one to three, and sizes the time above with what
-         is left (HorairesWidgetProvider.fit). Widget too short: the area
-         drops to zero and the rows disappear on their own. -->
+    <!-- The following times, under the next one: the provider shows as many
+         of them as the height holds, from none to three. -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="bottom"
+        android:layout_height="wrap_content"
         android:orientation="vertical">
 
         <!-- Horaire suivant 1 : son libellé à gauche, son heure à droite. -->
@@ -78,7 +85,7 @@
             android:id="@+id/pj_horaires_next"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
+            android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
             <TextView

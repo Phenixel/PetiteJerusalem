@@ -2,7 +2,8 @@
 /**
  * The icon of a tab of the bottom bar, drawn in pieces so that each can move
  * on its own: stones land one by one and a roof falls on them, a siddur
- * opens and its leaves turn, a scroll unrolls, a head nods.
+ * opens and its leaves turn, a scroll unrolls and rises, the figure of the profile
+ * becomes two turning gears and comes back.
  *
  * Two things move it, and they are kept apart:
  * - `open`, the tab of the page you are on. The drawing is open (the book
@@ -41,11 +42,67 @@ const STONES = [
   [15.2, 10.4, 4.6],
 ] as const;
 
-/** The left page of the Sidour, and the shape of the leaves that fall on it. */
-const LEFT_PAGE = "M12 3H4.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H12z";
+/**
+ * The two pages of the open Sidour. They rise from the spine and lie flatter
+ * toward the edges, so that the book looks bent open in the hand rather than
+ * pressed flat. The right one is also the shape of the leaves that fall on it.
+ */
+const LEFT_PAGE = "M12 4.6C9.6 3 6.4 2.7 2.5 3.4v14.3c3.9-.7 7.1-.4 9.5 1.2z";
+const RIGHT_PAGE = "M12 4.6c2.4-1.6 5.6-1.9 9.5-1.2v14.3c-3.9-.7-7.1-.4-9.5 1.2z";
 
-/** Longer than the longest flourish (the last line of the Sidour, 1.26 s). */
-const FLOURISH_MS = 1400;
+/**
+ * The lines written on the open Sidour, from the right page to the left one,
+ * each after its wait in ms. They bend with the pages.
+ */
+const SIDOUR_LINES = [
+  [700, "M18.6 7.7c-1.2-.25-2.3-.2-3.4.2"],
+  [760, "M18.6 11.7c-1.2-.25-2.3-.2-3.4.2"],
+  [840, "M8.8 7.9C7.7 7.5 6.6 7.45 5.4 7.7"],
+  [900, "M8.8 11.9c-1.1-.4-2.2-.45-3.4-.2"],
+] as const;
+
+/**
+ * A gear: `teeth` teeth between the `root` and `outer` radii, around a hole.
+ * Drawn once here, then turned by the stylesheet.
+ */
+function gear(
+  cx: number,
+  cy: number,
+  teeth: number,
+  outer: number,
+  root: number,
+  hole: number,
+  phase: number,
+) {
+  const step = (2 * Math.PI) / teeth;
+  const at = (radius: number, angle: number) =>
+    `${(cx + radius * Math.cos(angle)).toFixed(2)} ${(cy + radius * Math.sin(angle)).toFixed(2)}`;
+  let d = "";
+  for (let i = 0; i < teeth; i++) {
+    const angle = phase + i * step;
+    d +=
+      `${i === 0 ? "M" : "L"}${at(root, angle - 0.28 * step)}` +
+      `L${at(outer, angle - 0.16 * step)}A${outer} ${outer} 0 0 1 ${at(outer, angle + 0.16 * step)}` +
+      `L${at(root, angle + 0.28 * step)}A${root} ${root} 0 0 1 ${at(root, angle + 0.72 * step)}`;
+  }
+  return `${d}zM${cx + hole} ${cy}a${hole} ${hole} 0 1 0 ${-2 * hole} 0a${hole} ${hole} 0 1 0 ${2 * hole} 0z`;
+}
+
+/**
+ * The gears the profile turns into. Their centers lie on the diagonal, the
+ * big one shows a gap to the small one and the small one a tooth to the big
+ * one, and their tooth pitch is nearly the same: turned at speeds in the ratio of
+ * their teeth (8 to 6), they stay in mesh.
+ */
+const BIG_GEAR = gear(8.6, 8.6, 8, 6.8, 4.7, 2.2, Math.PI / 8);
+const SMALL_GEAR = gear(15.7, 15.7, 6, 5, 3.1, 1.5, Math.PI / 4);
+
+/**
+ * Longer than the longest flourish: the scroll of Study (1.3 s), and the gears
+ * of the profile, which turn for a couple of seconds (2.6 s).
+ */
+const FLOURISH_MS: Partial<Record<TabIconName, number>> = { profile: 2700 };
+const DEFAULT_FLOURISH_MS = 1400;
 
 const svg = ref<SVGSVGElement | null>(null);
 const playing = ref(false);
@@ -59,7 +116,7 @@ async function play() {
   // Read once without the class: a touch during the flourish starts it over.
   svg.value?.getBoundingClientRect();
   playing.value = true;
-  timer = setTimeout(() => (playing.value = false), FLOURISH_MS);
+  timer = setTimeout(() => (playing.value = false), FLOURISH_MS[props.name] ?? DEFAULT_FLOURISH_MS);
 }
 
 watch(() => props.beat, play);
@@ -105,32 +162,41 @@ onUnmounted(() => clearTimeout(timer));
       <path class="roof" d="M2.5 11.2 10.7 3.9a2 2 0 0 1 2.6 0l8.2 7.3" />
     </template>
 
-    <!-- Closed, its spine is on the left; its cover turns to the left. The
-         same in every language, the bar never mirrors it. -->
+    <!-- A siddur is bound on the right: closed, its spine is on the right
+         and its cover turns to the right, like the leaves after it. The same
+         in every language, the bar never mirrors it. -->
     <g v-else-if="name === 'sidour'" class="book">
-      <g class="ribbon-place"><path class="ribbon" d="M12 18.5v4" /></g>
-      <path class="page-right" d="M12 3h7.5a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H12z" />
-      <path class="page-left tint" :d="LEFT_PAGE" />
-      <path class="line" style="--wait: 700ms" pathLength="1" d="M18.4 7.6h-3.2" />
-      <path class="line" style="--wait: 760ms" pathLength="1" d="M18.4 11.4h-3.2" />
-      <path class="line" style="--wait: 840ms" pathLength="1" d="M8.8 7.6H5.6" />
-      <path class="line" style="--wait: 900ms" pathLength="1" d="M8.8 11.4H5.6" />
-      <!-- The leaves that follow the cover, from the right to the left. -->
-      <path class="leaf" style="--wait: 200ms" :d="LEFT_PAGE" />
-      <path class="leaf" style="--wait: 350ms" :d="LEFT_PAGE" />
+      <g class="ribbon-place"><path class="ribbon" d="M12 18.9v3.6" /></g>
+      <path class="page-left" :d="LEFT_PAGE" />
+      <path class="page-right tint" :d="RIGHT_PAGE" />
+      <path
+        v-for="[wait, d] in SIDOUR_LINES"
+        :key="wait"
+        class="line"
+        :style="{ '--wait': `${wait}ms` }"
+        pathLength="1"
+        :d="d"
+      />
+      <!-- The leaves that follow the cover, from the left to the right. -->
+      <path class="leaf" style="--wait: 200ms" :d="RIGHT_PAGE" />
+      <path class="leaf" style="--wait: 350ms" :d="RIGHT_PAGE" />
       <g class="cover">
         <path
           class="cover-board"
-          d="M13 3h9a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
+          d="M11 3H2a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h9a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z"
         />
-        <path d="M15.4 3v15.5M18.6 7.2H21" />
+        <path d="M8.6 3v15.5M5.4 7.2H3" />
       </g>
     </g>
 
-    <template v-else-if="name === 'study'">
-      <path class="parchment" d="M7.2 6.5h9.6M7.2 17.5h9.6" />
-      <path class="line" style="--wait: 120ms" pathLength="1" d="M15.5 10.4h-7" />
-      <path class="line" style="--wait: 120ms" pathLength="1" d="M15.5 13.8h-4.2" />
+    <!-- Touched, the scroll starts nearly rolled up, opens wider than it rests,
+         rising and bending as it opens, then settles down flat and its
+         lines are written. -->
+    <g v-else-if="name === 'study'" class="scroll">
+      <path class="parchment flat" d="M7.2 6.5h9.6M7.2 17.5h9.6" />
+      <path class="parchment arch" d="M7.2 6.5Q12 4.3 16.8 6.5M7.2 17.5Q12 15.3 16.8 17.5" />
+      <path class="line" style="--wait: 900ms" pathLength="1" d="M15.5 10.4h-7" />
+      <path class="line" style="--wait: 960ms" pathLength="1" d="M15.5 13.8h-4.2" />
       <g class="roller roller-left">
         <path d="M7.2 2.5v19" />
         <path d="M7.2 7v10" stroke-width="3.8" />
@@ -139,11 +205,18 @@ onUnmounted(() => clearTimeout(timer));
         <path d="M16.8 2.5v19" />
         <path d="M16.8 7v10" stroke-width="3.8" />
       </g>
-    </template>
+    </g>
 
     <template v-else-if="name === 'profile'">
-      <path class="shoulders tint" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-      <circle class="head tint" cx="12" cy="7" r="4" />
+      <g class="figure">
+        <path class="shoulders tint" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+        <circle class="head tint" cx="12" cy="7" r="4" />
+      </g>
+      <!-- Shown only while touched: the settings at work behind the profile. -->
+      <g class="gears">
+        <path class="gear gear-big" :d="BIG_GEAR" />
+        <path class="gear gear-small" :d="SMALL_GEAR" />
+      </g>
     </template>
 
     <template v-else>
@@ -296,13 +369,14 @@ onUnmounted(() => clearTimeout(timer));
   }
 }
 
-/* ---- Sidour: closed, the cover hides the right page, narrower than it; open,
-   the two pages are centered on the spine. */
+/* ---- Sidour: closed, the cover hides the left page, narrower than it; open,
+   the two pages are centered on the spine. Mirror of a book bound on the
+   left: every turn goes to the right. */
 .book {
-  transform: translateX(-6px);
+  transform: translateX(6px);
 }
 .ribbon-place {
-  transform: translateX(7px);
+  transform: translateX(-7px);
 }
 .page-left,
 .page-right,
@@ -310,11 +384,11 @@ onUnmounted(() => clearTimeout(timer));
 .cover {
   transform-origin: 12px 11px;
 }
-.page-right {
+.page-left {
   transform: scaleX(1.26);
   opacity: 0;
 }
-.page-left {
+.page-right {
   transform: scaleX(0);
   opacity: 0;
 }
@@ -326,7 +400,7 @@ onUnmounted(() => clearTimeout(timer));
   fill: color-mix(in srgb, currentColor 18%, var(--color-surface));
 }
 .ribbon {
-  transform-origin: 12px 18.5px;
+  transform-origin: 12px 18.9px;
 }
 .is-open .book,
 .is-open .ribbon-place {
@@ -350,7 +424,7 @@ onUnmounted(() => clearTimeout(timer));
 .is-playing .cover {
   animation: cover-turns 0.2s ease-in both;
 }
-.is-playing .page-left {
+.is-playing .page-right {
   animation: page-falls 0.44s var(--ease-spring) 0.2s both;
 }
 .is-playing .leaf {
@@ -368,13 +442,13 @@ onUnmounted(() => clearTimeout(timer));
     opacity: 1;
   }
   100% {
-    transform: scaleX(0.03) skewY(-16deg);
+    transform: scaleX(0.03) skewY(16deg);
     opacity: 0;
   }
 }
 @keyframes page-falls {
   0% {
-    transform: scaleX(0.03) skewY(16deg);
+    transform: scaleX(0.03) skewY(-16deg);
     opacity: 0;
   }
   4% {
@@ -385,13 +459,14 @@ onUnmounted(() => clearTimeout(timer));
     opacity: 1;
   }
 }
+/* A leaf starts as the left page seen from behind and lands on the right. */
 @keyframes leaf-turns {
   0% {
     transform: scaleX(-1);
     opacity: 1;
   }
   50% {
-    transform: scaleX(0.03) skewY(8deg);
+    transform: scaleX(0.03) skewY(-8deg);
   }
   94% {
     transform: none;
@@ -408,22 +483,46 @@ onUnmounted(() => clearTimeout(timer));
     transform: none;
   }
   20% {
-    transform: rotate(-34deg);
+    transform: rotate(34deg);
   }
   42% {
-    transform: rotate(24deg);
+    transform: rotate(-24deg);
   }
   64% {
-    transform: rotate(-13deg);
+    transform: rotate(13deg);
   }
   82% {
-    transform: rotate(6deg);
+    transform: rotate(-6deg);
   }
 }
 
-/* ---- Study: the rollers part, the parchment stretches between them. */
+/* ---- Study: closed, the scroll is nearly rolled up, a narrow strip of
+   parchment left between its rollers so that it still reads as a scroll;
+   open, the rollers part and the parchment stretches between them. Touched,
+   the scroll starts from the closed pose (the one the bar shows before a
+   touch), opens wider than it rests while it rises and bends like a held
+   scroll, then comes down flat to its open pose, and only then are its lines
+   written. The bend is the arched parchment taking the place of the flat
+   one: a path cannot be bent by a transform. */
+/* The closed pose, also the first frame of the flourish: written once. */
+.scroll {
+  --rolled-up-shift: 2.2px;
+  --rolled-up-width: 0.54;
+}
 .parchment {
+  transform: scaleX(var(--rolled-up-width));
   transform-origin: 12px 12px;
+}
+.arch {
+  opacity: 0;
+}
+.roller-left {
+  transform: translateX(var(--rolled-up-shift));
+  transform-origin: 7.2px 12px;
+}
+.roller-right {
+  transform: translateX(calc(-1 * var(--rolled-up-shift)));
+  transform-origin: 16.8px 12px;
 }
 .is-open .parchment {
   transform: scaleX(1.6);
@@ -434,19 +533,182 @@ onUnmounted(() => clearTimeout(timer));
 .is-open .roller-right {
   transform: translateX(3px);
 }
+.is-playing .scroll {
+  animation: scroll-rises 1.3s ease-in-out;
+}
+.is-playing .parchment {
+  animation: parchment-unrolls 1.3s ease-in-out;
+}
+.is-playing .flat {
+  animation-name: parchment-unrolls, flat-bends;
+}
+.is-playing .arch {
+  animation-name: parchment-unrolls, arch-bends;
+}
+.is-playing .roller-left {
+  animation: roller-left-opens 1.3s ease-in-out;
+}
+.is-playing .roller-right {
+  animation: roller-right-opens 1.3s ease-in-out;
+}
+/* The last keyframe is left out on purpose: each piece ends where the open
+   tab puts it. */
+@keyframes scroll-rises {
+  0%,
+  12% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+  78% {
+    transform: translateY(0.4px);
+  }
+}
+@keyframes parchment-unrolls {
+  0%,
+  12% {
+    transform: scaleX(var(--rolled-up-width));
+  }
+  50% {
+    transform: scaleX(1.96);
+  }
+  78% {
+    transform: scaleX(1.56);
+  }
+}
+@keyframes flat-bends {
+  0%,
+  26%,
+  68%,
+  100% {
+    opacity: 1;
+  }
+  38%,
+  56% {
+    opacity: 0;
+  }
+}
+@keyframes arch-bends {
+  0%,
+  26%,
+  68%,
+  100% {
+    opacity: 0;
+  }
+  38%,
+  56% {
+    opacity: 1;
+  }
+}
+/* Nearly rolled up, as the closed tab shows it, a narrow strip of parchment
+   between the rollers; wide open, their tops lean out, as on a scroll
+   held up and bent. */
+@keyframes roller-left-opens {
+  0%,
+  12% {
+    transform: translateX(var(--rolled-up-shift)) rotate(0deg);
+  }
+  50% {
+    transform: translateX(-4.6px) rotate(-9deg);
+  }
+  78% {
+    transform: translateX(-2.8px) rotate(1deg);
+  }
+}
+@keyframes roller-right-opens {
+  0%,
+  12% {
+    transform: translateX(calc(-1 * var(--rolled-up-shift))) rotate(0deg);
+  }
+  50% {
+    transform: translateX(4.6px) rotate(9deg);
+  }
+  78% {
+    transform: translateX(2.8px) rotate(-1deg);
+  }
+}
 
-/* ---- Profile: the head nods, the shoulders follow a beat later. */
-.head {
+/* ---- Profile: the figure gives way to two gears in mesh, which turn for a
+   couple of seconds and give way to the figure again, which nods. */
+.figure,
+.head,
+.gears {
   transform-origin: 12px 12px;
 }
 .shoulders {
   transform-origin: 12px 21px;
 }
+.gears {
+  opacity: 0;
+}
+.gear {
+  fill: currentColor;
+  fill-rule: evenodd;
+  stroke: none;
+}
+.gear-big {
+  transform-origin: 8.6px 8.6px;
+}
+.gear-small {
+  transform-origin: 15.7px 15.7px;
+}
+.is-playing .figure {
+  animation: figure-steps-aside 2.6s ease;
+}
+.is-playing .gears {
+  animation: gears-come-and-go 2.6s ease;
+}
+/* The same easing and duration for both, and turns in the ratio of their
+   teeth (6 to 8): the gears stay in mesh all the way. */
+.is-playing .gear {
+  animation: 2.6s cubic-bezier(0.45, 0, 0.4, 1);
+}
+.is-playing .gear-big {
+  animation-name: gear-big-turns;
+}
+.is-playing .gear-small {
+  animation-name: gear-small-turns;
+}
 .is-playing .head {
-  animation: head-nods 0.6s ease;
+  animation: head-nods 0.6s ease 2.05s;
 }
 .is-playing .shoulders {
-  animation: shoulders-follow 0.6s ease 50ms;
+  animation: shoulders-follow 0.6s ease 2.1s;
+}
+@keyframes figure-steps-aside {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  10%,
+  80% {
+    transform: scale(0.4) rotate(-30deg);
+    opacity: 0;
+  }
+}
+@keyframes gears-come-and-go {
+  0%,
+  100% {
+    transform: scale(0.4) rotate(30deg);
+    opacity: 0;
+  }
+  12%,
+  78% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes gear-big-turns {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gear-small-turns {
+  to {
+    transform: rotate(-480deg);
+  }
 }
 @keyframes head-nods {
   30% {
