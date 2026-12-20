@@ -219,6 +219,38 @@ describe("the volet", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("carries the bookmark of the passage studied, which the bubble no longer offers", async () => {
+    // While the commentaries follow the reading, a touch on a verse shows its
+    // commentaries and no bubble: their head carries the bookmark instead.
+    const onToggleBookmark = vi.fn();
+    const body = await mount(CommentaryPanel, {
+      embedded: true,
+      place: "Chapitre 1 · verset 2",
+      groups: [{ source: "rashi", comments: [{ lead: "", text: "א" }] }],
+      state: "ready",
+      bookmarked: true,
+      onToggleBookmark,
+    });
+    const button = body.querySelector<HTMLButtonElement>(".commentary-bookmark")!;
+    expect(button.textContent?.trim()).toBe(fr.textReading.selection.bookmark);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.getAttribute("aria-label")).toBe(fr.textReading.bookmarkRemove);
+    button.click();
+    expect(onToggleBookmark).toHaveBeenCalledOnce();
+    expect(capture).toHaveBeenCalledWith("passage_action", { action: "bookmark_removed" });
+  });
+
+  it("offers no bookmark where the text takes none", async () => {
+    const body = await mount(CommentaryPanel, {
+      embedded: true,
+      place: "Amida",
+      groups: [],
+      state: "ready",
+      bookmarked: null,
+    });
+    expect(body.querySelector(".commentary-bookmark")).toBeNull();
+  });
 });
 
 describe("the books of the table, in the volet", () => {

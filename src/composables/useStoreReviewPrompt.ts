@@ -53,6 +53,24 @@ export function isCalmRoute(route: Pick<RouteLocationNormalized, "name">): boole
   return isHomeRouteName(route.name) || CALM_ROUTES.has(String(route.name ?? ""));
 }
 
+/**
+ * Nothing in the way of a window of the app's own: the app in the
+ * foreground, no introduction, no open window, no support form, no
+ * « Nouveautés » video, the consent banner answered, on a calm page. The
+ * update window (composables/useUpdatePrompt.ts) waits for the same.
+ */
+export function isQuietMoment(route: Pick<RouteLocationNormalized, "name">): boolean {
+  return (
+    !document.hidden &&
+    !isOnboardingOpen.value &&
+    !hasOpenOverlay() &&
+    !isFeedbackOpen.value &&
+    !isWhatsNewOpen.value &&
+    getConsentChoice() !== null &&
+    isCalmRoute(route)
+  );
+}
+
 /** Time spent on reading pages in a row, the app in the foreground only. */
 function readingClock() {
   let startedAt: number | null = null;
@@ -101,17 +119,7 @@ export function useStoreReviewPrompt(router: Router): () => void {
   const clock = readingClock();
   let timer: number | null = null;
 
-  function quiet(): boolean {
-    return (
-      !document.hidden &&
-      !isOnboardingOpen.value &&
-      !hasOpenOverlay() &&
-      !isFeedbackOpen.value &&
-      !isWhatsNewOpen.value &&
-      getConsentChoice() !== null &&
-      isCalmRoute(router.currentRoute.value)
-    );
-  }
+  const quiet = () => isQuietMoment(router.currentRoute.value);
 
   function attempt(): void {
     const moment = pendingReviewMoment.value;

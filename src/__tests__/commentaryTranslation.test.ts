@@ -18,7 +18,7 @@ const PUBLIC = resolve(__dirname, "../../public");
 const SRC = resolve(__dirname, "..");
 
 const { fetchTextResponse } = vi.hoisted(() => ({ fetchTextResponse: vi.fn() }));
-vi.mock("../services/offlineTextStore", () => ({ fetchTextResponse }));
+vi.mock("../services/offlineTextStore", () => ({ fetchTextResponse, readableNow: () => true }));
 
 /** Serves the repository's text files, as the site would. */
 async function serve(path: string): Promise<Response> {

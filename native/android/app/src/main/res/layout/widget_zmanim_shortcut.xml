@@ -11,10 +11,18 @@
     android:orientation="vertical"
     android:padding="10dp">
 
+    <!-- The time takes all the height its name leaves, and sizes its text
+         to that box (autoSize, from 14sp to 84sp): never cut, whatever size
+         the launcher announced. Before Android 8, the template's 42sp. -->
     <TextView
         android:id="@+id/pj_zmanim_time"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:autoSizeMaxTextSize="84sp"
+        android:autoSizeMinTextSize="14sp"
+        android:autoSizeStepGranularity="1sp"
+        android:autoSizeTextType="uniform"
         android:includeFontPadding="false"
         android:gravity="center"
         android:maxLines="1"

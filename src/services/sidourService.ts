@@ -3,7 +3,7 @@ import textStudiesJson from "../datas/textStudies.json";
 import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
 import { corpusOf, slugOf, latinName, hubPath } from "../content/etudeTexts";
 import type { WeeklyParasha } from "./dailyCycles";
-import type { Rubric, TextBlock, TextContent } from "./textService";
+import type { Rubric, TextBlock, TextContent, TextParagraph } from "./textService";
 import torahWeekdayJson from "../datas/torahWeekday.json";
 import { dawnOf, nightEndOf } from "./nightBounds";
 import {
@@ -111,19 +111,25 @@ const ALIYOT_SEMAINE: Rubric[] = [
 const TORAH_SEMAINE = torahWeekdayJson as Record<string, { n: number; from: string; to: string }[]>;
 
 /**
- * Remplit le marqueur `torahWeekly` de Cha'harit avec la lecture de la Torah
- * de la semaine : le lundi et le jeudi matin, on lit le début de la paracha du
- * Chabbat qui vient, en trois montées (Cohen, Lévi, Israël). Ce début n'est pas
- * la 1re montée du Chabbat : il s'arrête où son propre découpage l'arrête, et
- * les trois montées de la semaine y ont leurs bornes à elles.
+ * Fills the `torahWeekly` marker of Cha'harit with the week's Torah reading:
+ * on Monday and Thursday morning, the beginning of the coming Chabbat's
+ * parasha is read in three aliyot (Cohen, Levi, Yisrael). That beginning is
+ * not the first aliyah of Chabbat: it stops where its own division stops it,
+ * and the three weekday aliyot have their own limits inside it.
  *
- * Les versets se suivent depuis le premier de la paracha : le découpage se lit
- * donc en nombres de versets. Sans découpage connu (paracha absente de la
- * table), on s'en tient à la 1re montée du Chabbat, faute de mieux.
+ * The verses follow each other from the first one of the parasha, so the
+ * division reads as numbers of verses. Without a known division (a parasha
+ * missing from the table), the first aliyah of Chabbat stands in.
  *
- * Fonction pure : rend un nouveau TextContent, offsets et lignes de section
- * recalculés (marque-pages et translittération raisonnent par index de ligne).
- * Sans marqueur, ou sans montée à lire, le contenu revient inchangé.
+ * The reading is one block with no heading of its own: the "Lecture de la
+ * Torah" block above it is its title, and each aliyah opens on a rubric
+ * ("Cohen :"), as on a fast day. The owner asked for it in December 2026:
+ * one heading for the reading, the aliyot as plain text, the same way on
+ * every day it is read, rather than one entry per aliyah in the reading menu.
+ *
+ * Pure function: returns a new TextContent, offsets and section lines
+ * recomputed (bookmarks and transliteration reason by line index). Without a
+ * marker, or with no aliyah to read, the content comes back unchanged.
  */
 export function injectWeeklyTorah(
   content: TextContent,
@@ -138,49 +144,62 @@ export function injectWeeklyTorah(
   const parashaSection = parashaContent.sections[0];
   const verses = parashaSection?.he ?? [];
   const decoupage = TORAH_SEMAINE[parasha.names[0] ?? ""];
-  // Longueurs des trois montées, bornées à ce que le fichier de la paracha
-  // porte vraiment ; sans table, la 1re montée du Chabbat tient le rôle.
+  // Lengths of the three aliyot, kept within what the parasha file really
+  // carries; without a table, the first aliyah of Chabbat stands in.
   const longueurs = decoupage
     ? decoupage.map((aliyah) => aliyah.n)
     : [parashaSection?.blocks?.[0]?.lines.length ?? Math.min(verses.length, 20)];
   if (!parashaEntry || verses.length === 0) return content;
 
   const name = latinName(parashaEntry);
+  const nameHe = hebrewName(parashaEntry);
   const marker = section.blocks[markerIndex];
-  const torahBlocks: TextBlock[] = [];
+  const lines: string[] = [];
+  const paragraphs: TextParagraph[] = [];
   let lu = 0;
   longueurs.forEach((longueur, i) => {
-    const lines = verses.slice(lu, lu + longueur);
+    const slice = verses.slice(lu, lu + longueur);
     lu += longueur;
-    if (lines.length === 0) return;
+    if (slice.length === 0) return;
     const montee = decoupage ? ALIYOT_SEMAINE[i] : null;
-    const labelText: Rubric = montee
-      ? {
-          fr: `Parachat ${name} · ${montee.fr}`,
-          en: `Parashat ${name} · ${montee.en}`,
-          he: `פרשת ${hebrewName(parashaEntry)} · ${montee.he}`,
-        }
+    // The parasha's name opens the first rubric only: the others name the
+    // one called up, as on a fast day.
+    const rubric: Rubric = montee
+      ? i === 0
+        ? {
+            fr: `Parachat ${name}. ${montee.fr}\u00a0:`,
+            en: `Parashat ${name}. ${montee.en}:`,
+            he: `פרשת ${nameHe}. ${montee.he}:`,
+          }
+        : { fr: `${montee.fr}\u00a0:`, en: `${montee.en}:`, he: `${montee.he}:` }
       : {
-          fr: `Parachat ${name} · 1re montée`,
-          en: `Parashat ${name} · first aliyah`,
-          he: `פרשת ${hebrewName(parashaEntry)} · עליית ראשון`,
+          fr: `Parachat ${name}, 1re montée\u00a0:`,
+          en: `Parashat ${name}, first aliyah:`,
+          he: `פרשת ${nameHe}, עליית ראשון:`,
         };
-    const block: TextBlock = {
-      label: labelText.fr,
-      labelText,
-      lines: [...lines],
-      offset: 0, // recalculé ci-dessous
-      paragraphs: lines.map((text) => ({ runs: [{ kind: "he", text }] })),
-    };
-    if (marker.when) block.when = marker.when;
-    if (marker.unless) block.unless = marker.unless;
-    if (marker.plain) block.plain = true;
-    torahBlocks.push(block);
+    slice.forEach((text, j) => {
+      lines.push(text);
+      paragraphs.push(
+        j === 0
+          ? { rubric, runs: [{ kind: "he", text }] }
+          : { runs: [{ kind: "he", text }], tight: true },
+      );
+    });
   });
-  if (torahBlocks.length === 0) return content;
+  if (lines.length === 0) return content;
+
+  const reading: TextBlock = {
+    label: "",
+    lines,
+    offset: 0, // recomputed below
+    paragraphs,
+  };
+  if (marker.when) reading.when = marker.when;
+  if (marker.unless) reading.unless = marker.unless;
+  if (marker.plain) reading.plain = true;
 
   const blocks = [...section.blocks];
-  blocks.splice(markerIndex, 1, ...torahBlocks);
+  blocks.splice(markerIndex, 1, reading);
   let offset = 0;
   const rebuilt = blocks.map((b) => {
     const copy: TextBlock = { ...b, offset };

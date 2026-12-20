@@ -26,6 +26,7 @@
         android:textStyle="bold" />
 
     <LinearLayout
+        android:id="@+id/pj_shema_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -52,8 +53,10 @@
     </LinearLayout>
 
     <!-- The times, and the message in their place: this block takes all the
-         height the header leaves, the provider sizes the times to fill it, and
-         what is left over goes above and below them. -->
+         height the header leaves, the two rows share it, and each time sizes
+         its text to the room its row leaves under the name (autoSize, from
+         10sp to 48sp): the times fill the frame and are never cut, whatever
+         size the launcher announced. Before Android 8, the template's 20sp. -->
     <LinearLayout
         android:id="@+id/pj_shema_body"
         android:layout_width="match_parent"
@@ -63,12 +66,19 @@
         android:gravity="center_vertical"
         android:orientation="vertical">
 
+        <LinearLayout
+            android:id="@+id/pj_shema_times"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
         <!-- Magen Avraham: its name, then its time, in the accent of the
              theme until it passes. -->
         <LinearLayout
             android:id="@+id/pj_shema_row1"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
@@ -82,8 +92,14 @@
 
             <TextView
                 android:id="@+id/pj_shema_row1_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="48sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical|start"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textSize="20sp"
@@ -94,8 +110,9 @@
         <LinearLayout
             android:id="@+id/pj_shema_row2"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
             android:layout_marginTop="4dp"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
@@ -109,12 +126,19 @@
 
             <TextView
                 android:id="@+id/pj_shema_row2_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="48sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical|start"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textSize="20sp"
                 android:textStyle="bold" />
+        </LinearLayout>
         </LinearLayout>
 
         <!-- Window exhausted or no payload: a message in place of the times. -->

@@ -1,6 +1,7 @@
 package fr.petitejerusalem.app;
 
 import android.content.Context;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -26,6 +27,12 @@ import java.util.List;
  * ("Fin du Chéma (Gaon de Vilna)" says which opinion only in full), instead
  * of an empty band at the bottom. The labels keep their size: grown, they
  * would lose the end that names the opinion.
+ *
+ * The provider gives each time the width of the size it would like
+ * (`fit`); the time then sizes its text to that width and to the height of
+ * its row (`autoSizeTextType` in the template). The height is the one
+ * Android really draws, so a launcher that announces a larger frame than it
+ * shows (several do) gets smaller times, not cut ones.
  */
 public class EssentialsWidgetProvider extends PjWidgetProvider {
 
@@ -67,14 +74,19 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
         return true;
     }
 
-    /** What a frame gives each row: the size of the time, and lines for the label. */
+    /**
+     * What a frame gives each row: the size of the time, and lines for the
+     * label; and whether it holds the header (Hebrew date and place).
+     */
     static final class Fit {
         final float timeDp;
         final int labelLines;
+        final boolean header;
 
-        Fit(float timeDp, int labelLines) {
+        Fit(float timeDp, int labelLines, boolean header) {
             this.timeDp = timeDp;
             this.labelLines = labelLines;
+            this.header = header;
         }
     }
 
@@ -83,16 +95,23 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
      * leaves under the header, shared by four. Null when the launcher gave
      * no size: the template's sizes then stay.
      */
-    static Fit fit(Size size, boolean wide, float fontScale) {
+    static Fit fit(Size size, boolean wide, float fontScale, boolean hebrew) {
         if (size.widthDp <= 0 || size.heightDp <= 0) return null;
         // 14dp of padding on each side, a 16sp header line, 8dp under it.
         float row = (size.heightDp - 28 - 16 * fontScale - 8) / ROWS.length;
+        // A row must hold a line of its label: 12sp, about 1.17 times that
+        // without font padding, 1.55 in Hebrew, whose fallback font sets
+        // taller lines. In a frame too short for the four of them (110dp in
+        // Hebrew, or at a large system font), the header gives up its line,
+        // and the 8dp under it.
+        boolean header = row >= 12 * (hebrew ? 1.55f : 1.17f) * fontScale;
+        if (!header) row = (size.heightDp - 28) / ROWS.length;
         // Never below the template's 12sp at the user's font size.
         float floor = 12 * fontScale;
         float time = clamp(row / 1.5f, floor, Math.max(floor, wide ? 24 : 20));
         // A label line (12sp) takes about 16sp; two fit when the row has them.
         int lines = row >= 2 * 16 * fontScale + 2 ? 2 : 1;
-        return new Fit(time, lines);
+        return new Fit(time, lines, header);
     }
 
     @Override
@@ -117,7 +136,13 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
             views.setTextViewText(R.id.pj_essentials_place, payload.place);
             views.setViewVisibility(R.id.pj_essentials_message, View.GONE);
             int accent = parseAccent(payload.accent);
-            Fit fit = fit(size, size.isWide(), fontScale(context));
+            Fit fit = fit(size, size.isWide(), fontScale(context), hebrew(lines));
+            boolean header = fit == null || fit.header;
+            views.setViewVisibility(R.id.pj_essentials_header, header ? View.VISIBLE : View.GONE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setViewLayoutMargin(R.id.pj_essentials_body,
+                    RemoteViews.MARGIN_TOP, header ? 8 : 0, TypedValue.COMPLEX_UNIT_DIP);
+            }
             for (int i = 0; i < ROWS.length; i++) {
                 if (i >= lines.size()) {
                     views.setViewVisibility(ROWS[i], View.GONE);
@@ -128,7 +153,12 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
                 views.setTextViewText(ROW_TIMES[i], lines.get(i).time);
                 views.setTextColor(ROW_TIMES[i], accent);
                 if (fit != null) {
-                    views.setTextViewTextSize(ROW_TIMES[i], TypedValue.COMPLEX_UNIT_DIP, fit.timeDp);
+                    // The box of the time, wide enough for "10:40" at the
+                    // size the row allows; its height is the row's.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        views.setViewLayoutWidth(ROW_TIMES[i], fit.timeDp * TIME_WIDTH,
+                            TypedValue.COMPLEX_UNIT_DIP);
+                    }
                     views.setInt(ROW_LABELS[i], "setMaxLines", fit.labelLines);
                 }
             }
@@ -139,6 +169,17 @@ public class EssentialsWidgetProvider extends PjWidgetProvider {
         // Fenêtre épuisée, ou payload d'avant la v2, qui ne porte pas de jours.
         showMessage(views, payload.stale);
         return new Rendered(views, 0);
+    }
+
+    /** True when a label is written in Hebrew (the payload is localized). */
+    static boolean hebrew(List<ZmanimPayload.Line> lines) {
+        for (ZmanimPayload.Line line : lines) {
+            for (int i = 0; i < line.label.length(); i++) {
+                char c = line.label.charAt(i);
+                if (c >= '\u0590' && c <= '\u05FF') return true;
+            }
+        }
+        return false;
     }
 
     /** Le repli : un message seul, sans jour ni tableau. */

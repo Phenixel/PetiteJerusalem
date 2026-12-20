@@ -23,6 +23,7 @@ import { isFeedbackOpen } from "./composables/useFeedback";
 import { readingPassage } from "./composables/useReadingSelection";
 import { recordUsageDay, restoreFeedbackNudge } from "./services/feedbackNudge";
 import { useStoreReviewPrompt } from "./composables/useStoreReviewPrompt";
+import { updateRequired, updateSheet, useUpdatePrompt } from "./composables/useUpdatePrompt";
 import { useModalKeyboard } from "./composables/useModalKeyboard";
 import { useNativeStatusBar } from "./composables/useNativeStatusBar";
 import { startSideRail } from "./composables/useSideRail";
@@ -69,6 +70,10 @@ const HolidayBackdrop = defineAsyncComponent(
   () => import("./components/holiday/HolidayBackdrop.vue"),
 );
 const AppUpdateBanner = defineAsyncComponent(() => import("./components/AppUpdateBanner.vue"));
+// The window at the foot of the screen that offers a minor update when the
+// app opens (useUpdatePrompt), mounted once it has something to say.
+const AppUpdateSheet = defineAsyncComponent(() => import("./components/AppUpdateSheet.vue"));
+const AppUpdateRequired = defineAsyncComponent(() => import("./components/AppUpdateRequired.vue"));
 // The video of what changed, once after an update (useWhatsNew).
 const WhatsNewVideo = defineAsyncComponent(() => import("./components/WhatsNewVideo.vue"));
 // App native : the reminders of Mon parcours name what is left to do, which
@@ -265,6 +270,15 @@ if (isNativeApp) {
 // app regularly (services/storeReview.ts). App only.
 useStoreReviewPrompt(router);
 
+// A minor update offered at the foot of the screen when the app opens
+// (services/updatePrompt.ts). App only; the banner at the head stays.
+useUpdatePrompt(router);
+// Kept once mounted, so that it slides back down when answered.
+const updateSheetMounted = ref(false);
+watch(updateSheet, (mode) => {
+  if (mode) updateSheetMounted.value = true;
+});
+
 // authService, et non onAuthStateChanged directement : avant le premier
 // verdict de Firebase, il rejoue le dernier compte connu, si bien que le
 // thème et les polices du compte (servis par leur copie locale) s'appliquent
@@ -329,6 +343,8 @@ authService.onAuthChanged((user) => {
       <OnboardingFlow v-if="isOnboardingOpen" />
       <WhatsNewVideo v-if="isWhatsNewOpen && !isOnboardingOpen" />
       <FeedbackModal v-if="feedbackMounted" />
+      <AppUpdateSheet v-if="isNativeApp && updateSheetMounted" />
+      <AppUpdateRequired v-if="isNativeApp && updateRequired" />
       <ReadingSelectionMenu v-if="selectionMounted" />
       <!-- La table d'étude : la place de sa barre au bas de la page, pour que
          la fin du texte ne passe pas dessous, puis la barre elle-même. -->

@@ -58,6 +58,7 @@ import {
   seedDoc,
   waitFor,
 } from "./lib/firebase-emulator.mjs";
+import { whatsNewVersion } from "./lib/whats-new-version.mjs";
 
 const root = join(import.meta.dirname, "..");
 const outDir = join(root, "store-assets/screenshots/fr-FR");
@@ -150,14 +151,7 @@ const ONBOARDING_VERSION = (() => {
 
 // Same for the what's new video (useWhatsNew), which an update plays once
 // over the app: marked as seen for the version it presents.
-const WHATS_NEW_VERSION = (() => {
-  const source = readFileSync(join(root, "src/composables/useWhatsNew.ts"), "utf8");
-  const version = source.match(/export const WHATS_NEW_VERSION = "([^"]+)"/)?.[1];
-  if (!version) {
-    throw new Error("WHATS_NEW_VERSION introuvable dans src/composables/useWhatsNew.ts");
-  }
-  return version;
-})();
+const WHATS_NEW_VERSION = whatsNewVersion();
 
 // --- Préparation de l'environnement -----------------------------------------
 

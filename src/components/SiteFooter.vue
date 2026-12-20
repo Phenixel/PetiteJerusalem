@@ -54,8 +54,11 @@
         </a>
       </div>
 
+      <!-- From md up the links stand in a row between the signature and the
+           languages; they wrap rather than run past the edge of a tablet
+           (eight links are wider than its middle column). -->
       <nav
-        class="flex flex-col md:flex-row gap-2 md:gap-4 items-center justify-center"
+        class="flex flex-col md:flex-row md:flex-wrap gap-2 md:gap-x-4 md:gap-y-1 items-center justify-center"
         :aria-label="t('footer.about')"
       >
         <RouterLink class="hover:text-primary transition-colors" to="/informations">

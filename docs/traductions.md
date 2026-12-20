@@ -269,10 +269,11 @@ alone, carries it.
   translation as soon as one is obtained (see "Going further in French:
   ask").
 - **The Pélé Yoets** has no free translation in any language.
-- **Offline**: downloading a book does not download its translation.
-  Offline, the command is not offered (its index cannot be read); if it was
-  turned on before the connection dropped, a sentence says that the
-  translation is read online.
+- **Offline, one language**: downloading a book in the app downloads its
+  translation in the reading language only (see "Offline reading" in
+  `docs/app-native.md`). Offline, the reader offers the languages on the
+  device; after a change of language, the library offers to complete the
+  book.
 - **The prerendering** of the library pages (search indexing) only carries
   the Hebrew.
 

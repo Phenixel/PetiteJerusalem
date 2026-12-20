@@ -1,6 +1,10 @@
 {
   "extends": "@tsconfig/node22/tsconfig.json",
-  "include": ["e2e/**/*.ts", "scripts/lib/firebase-emulator.mjs"],
+  "include": [
+    "e2e/**/*.ts",
+    "scripts/lib/firebase-emulator.mjs",
+    "scripts/lib/whats-new-version.mjs"
+  ],
   "compilerOptions": {
     "noEmit": true,
     "composite": true,
