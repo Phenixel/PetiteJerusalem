@@ -29,6 +29,14 @@ export interface DailyReadingProgress {
   parashaProgress?: { week: string; completed: boolean };
 }
 
+/** The bound of firestore.rules on `viewedChiourim`. */
+export const MAX_VIEWED_CHIOURIM = 1000;
+
+/** The list with `slug` last, without the oldest ones past the bound. */
+export function latestViewed(known: string[], slug: string): string[] {
+  return [...known.filter((s) => s !== slug), slug].slice(-MAX_VIEWED_CHIOURIM);
+}
+
 export interface UserPreferences {
   theme: string;
   /** Apparence claire, sombre, ou celle du système, voir useColorScheme. */
@@ -624,7 +632,16 @@ class UserPreferencesService {
   async markChiourViewed(userId: string, slug: string): Promise<void> {
     const { sdk, db } = await firestore();
     const docRef = sdk.doc(db, this.collectionName, userId);
-    await sdk.setDoc(docRef, { viewedChiourim: sdk.arrayUnion(slug) }, { merge: true });
+    try {
+      await sdk.setDoc(docRef, { viewedChiourim: sdk.arrayUnion(slug) }, { merge: true });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "permission-denied") throw error;
+      // The rules stop the list at MAX_VIEWED_CHIOURIM: the oldest make room.
+      // An `arrayUnion` adds at the end, so the order is that of the views.
+      const known = (await sdk.getDoc(docRef)).data()?.viewedChiourim;
+      if (!Array.isArray(known) || known.length < MAX_VIEWED_CHIOURIM) throw error;
+      await sdk.setDoc(docRef, { viewedChiourim: latestViewed(known, slug) }, { merge: true });
+    }
   }
 
   /** Supprime définitivement le document de préférences (suppression de compte). */

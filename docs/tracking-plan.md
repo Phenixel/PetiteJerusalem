@@ -34,6 +34,17 @@ What the app and the website send to PostHog, and why. The project is
   state; `before_send` additionally strips any `email` parameter from the
   URLs it sends (`withoutPersonalParams`, enforced by
   `src/__tests__/analyticsPersonalParams.test.ts`).
+- **No secret link either.** The address of an author's studio
+  (`/studio/<token>`) is a key: `src/services/secretLinks.ts` removes it from
+  every property of every event, from the messages to the team, and the page
+  takes it out of the address bar. The SDK does not start on `/studio` nor
+  `/admin`. Enforced by `src/__tests__/analyticsStudioLink.test.ts`.
+- **No one's name in the replay nor in the clicks.** Under an element marked
+  `data-ph-mask`, the replay masks every text, and the automatic clicks
+  (`$autocapture`, `$dead_click`, `$rageclick`) leave without theirs
+  (`withoutMaskedText`, `src/__tests__/analyticsMaskedClicks.test.ts`). Any
+  template that shows a participant, a sick or a deceased person, an email or
+  a private message carries the mark.
 
 ## The proxy
 
@@ -47,7 +58,7 @@ loaded, and no request goes to this address.
   project settings, "Reverse proxy"). PostHog issues and renews the
   certificate; there is nothing to host.
 - **What holds it**: one DNS record, `e.petite-jerusalem.fr CNAME
-  31fe093e82ab45f01c93.cf-prod-eu-proxy.europehog.com.`, in the
+31fe093e82ab45f01c93.cf-prod-eu-proxy.europehog.com.`, in the
   `petite-jerusalem-zone` zone of Cloud DNS (project `phenixel-infra`).
   Published apps only know this address: deleting the record, or the proxy,
   silences every installed version.
@@ -1610,11 +1621,11 @@ a bookmark away (the book in front pulled out of the wheel, Delete, or
 right click or the context menu key). See `docs/design.md`, « Your
 bookmarks, a wheel of books ».
 
-| Event                | Property  | Values                                                        | Status  |
-| -------------------- | --------- | ------------------------------------------------------------- | ------- |
-| `bookmark_removed`   | `source`  | `bookmarks_page`: taken away from the wheel or its look       | **new** |
-| `bookmark_removed`   | `text_id` | the text's id in the catalog, as from the reader              |         |
-| `bookmark_removed`   | `corpus`  | `tehilim`, `michna`, `talmud`, `tanakh`...                    |         |
-| `removal_undone`     | `what`    | `bookmark`, as in the reader: « Annuler » put it back          |         |
-| `bookmark_previewed` | `text_id` | the text's id in the catalog                                  | **new** |
-| `bookmark_previewed` | `corpus`  | `tehilim`, `michna`, `talmud`, `tanakh`...                    | **new** |
+| Event                | Property  | Values                                                  | Status  |
+| -------------------- | --------- | ------------------------------------------------------- | ------- |
+| `bookmark_removed`   | `source`  | `bookmarks_page`: taken away from the wheel or its look | **new** |
+| `bookmark_removed`   | `text_id` | the text's id in the catalog, as from the reader        |         |
+| `bookmark_removed`   | `corpus`  | `tehilim`, `michna`, `talmud`, `tanakh`...              |         |
+| `removal_undone`     | `what`    | `bookmark`, as in the reader: « Annuler » put it back   |         |
+| `bookmark_previewed` | `text_id` | the text's id in the catalog                            | **new** |
+| `bookmark_previewed` | `corpus`  | `tehilim`, `michna`, `talmud`, `tanakh`...              | **new** |

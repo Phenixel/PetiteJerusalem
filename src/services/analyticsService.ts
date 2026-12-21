@@ -121,9 +121,24 @@ const REPLAY_COHORT = replayCohort();
 
 /**
  * What the session replay masks beyond the inputs: the text of every element
- * marked `data-ph-mask` in a template, and of what it contains.
+ * marked `data-ph-mask` in a template, and of what it contains. The clicks
+ * there leave without their text either (`withoutMaskedText`).
  */
 export const REPLAY_MASK_SELECTOR = "[data-ph-mask], [data-ph-mask] *";
+
+/** `$elements_chain`: `button:nth-child="1"text="..."`, the target then its ancestors. */
+const CHAIN_TEXT = /\b(text|attr__(?:aria-label|title|alt))="(?:\\"|[^"])*"/g;
+
+/**
+ * The automatic clicks carry the text of what was touched: a person's name on
+ * their card. Under a `data-ph-mask`, they say what was touched, not its text.
+ */
+export function withoutMaskedText(bag: Properties): void {
+  const chain: unknown = bag.$elements_chain;
+  if (typeof chain !== "string" || !chain.includes("attr__data-ph-mask")) return;
+  delete bag.$el_text;
+  bag.$elements_chain = chain.replace(CHAIN_TEXT, '$1=""');
+}
 
 const SUPER_PROPERTIES = {
   env: APP_ENV,
@@ -262,6 +277,7 @@ const stampPlatform: BeforeSendFn = (event) => {
   // compris les $pageview automatiques (mêmes raisons que app_platform).
   event.properties.is_logged_in = isLoggedIn;
   event.properties.locale = i18n.global.locale.value;
+  withoutMaskedText(event.properties);
   stripPersonalParams(event.properties);
   stripPersonalParams(event.$set);
   stripPersonalParams(event.$set_once);
@@ -284,7 +300,11 @@ const stampPlatform: BeforeSendFn = (event) => {
  * address in the SDK's storage, which the requests outside `before_send`
  * repeat (feature flags). It is cleaned as soon as the SDK starts.
  */
-const STORED_ADDRESS_KEYS = ["$initial_person_info", "$initial_referrer_info", "$client_session_props"];
+const STORED_ADDRESS_KEYS = [
+  "$initial_person_info",
+  "$initial_referrer_info",
+  "$client_session_props",
+];
 
 function cleanStoredAddresses(posthog: PostHog): void {
   for (const key of STORED_ADDRESS_KEYS) {
