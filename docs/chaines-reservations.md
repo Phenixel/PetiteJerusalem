@@ -85,5 +85,6 @@ who typed no email loses nothing.
 - The back office still reads everything.
 
 A document is read field by field (`src/services/sessionDocument.ts`), and
-the rules type and bound each field that is written; see "Security" in
-`docs/moderation.md`.
+the rules type and bound each field that is written (`validSessionFields`), so
+that one wrong document no longer blanks the page of everyone. Held by
+`src/__tests__/hostileSessions.test.ts` and `e2e/firebase/rules.spec.ts`.

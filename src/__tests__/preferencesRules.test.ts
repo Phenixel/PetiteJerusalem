@@ -36,13 +36,17 @@ describe("the rules of the preferences", () => {
 
   it("type every field the app writes", () => {
     const body = block.slice(0, block.indexOf("allow delete"));
-    for (const field of fields) expect(body, field).toContain(`!('${field}' in`);
+    expect(fields.filter((field) => !body.includes(`!('${field}' in`))).toEqual([]);
   });
 
   it("bound every list and every map", () => {
     const body = block.slice(0, block.indexOf("allow delete"));
-    for (const [, field] of body.matchAll(/request\.resource\.data\.(\w+) is (?:list|map)/g)) {
-      expect(body, field).toContain(`request.resource.data.${field}.size() <=`);
-    }
+    const collections = [...body.matchAll(/request\.resource\.data\.(\w+) is (?:list|map)/g)];
+    expect(collections.length).toBeGreaterThan(5);
+    expect(
+      collections
+        .map(([, field]) => field)
+        .filter((field) => !body.includes(`request.resource.data.${field}.size() <=`)),
+    ).toEqual([]);
   });
 });
