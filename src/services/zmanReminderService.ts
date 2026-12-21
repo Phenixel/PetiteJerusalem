@@ -1,5 +1,4 @@
 import { HDate } from "@hebcal/core";
-import type { LocalNotificationsPlugin } from "@capacitor/local-notifications";
 import { watch } from "vue";
 import type { Router } from "vue-router";
 import { isNativeApp } from "../config/platform";
@@ -13,6 +12,7 @@ import {
 import { i18n, loadLocaleMessages, type SupportedLocale } from "../i18n";
 import { DEFAULT_SEO_LOCALE, sectionPath, type SeoLocale } from "../content/seoLocales";
 import { analyticsService } from "./analyticsService";
+import { ReminderSet, reportReminderError } from "./localReminders";
 import {
   computeZmanim,
   dayInPlace,
@@ -345,6 +345,7 @@ class ZmanReminderService {
   private started = false;
   private queue: Promise<void> = Promise.resolve();
   private queued = false;
+  private readonly pending = new ReminderSet(isOurId);
 
   /**
    * À appeler une fois au démarrage de l'app native. Reprogramme les rappels
@@ -415,24 +416,13 @@ class ZmanReminderService {
 
   private async reschedule(): Promise<void> {
     try {
-      const { LocalNotifications } = await import("@capacitor/local-notifications");
-      // Ce qui était programmé part d'abord : les instants changent d'un jour
-      // à l'autre, on ne modifie pas une notification en attente, on la refait.
-      const pending = await LocalNotifications.getPending();
-      const ours = pending.notifications.filter((notification) => isOurId(notification.id));
-      if (ours.length > 0) {
-        await LocalNotifications.cancel({
-          notifications: ours.map(({ id }) => ({ id })),
-        });
-      }
-
       const { reminders, restEnabled } = useZmanReminders();
       const { occasions } = useHebrewOccasions();
       const nothingAsked =
         reminders.value.length === 0 &&
         !restEnabled.value &&
         occasions.value.every((occasion) => occasion.reminder === "none");
-      if (nothingAsked) return;
+      if (nothingAsked) return await this.pending.cancel();
       // Sans permission, il n'y a rien à programmer : le système refuserait.
       // On ne la demande pas ici, hors de tout geste : ce serait une fenêtre
       // du système surgie de nulle part (voir ensureNotificationPermission).
@@ -452,54 +442,30 @@ class ZmanReminderService {
         occasions: occasions.value,
         locale,
       });
-      if (planned.length === 0) return;
 
-      await this.ensureChannel(LocalNotifications, t);
       // Toucher un rappel ouvre la page où il a été posé : les horaires du
       // jour, ou le calendrier pour une date personnelle.
       const times = sectionPath("horaires", seoLocaleOf(locale));
       const calendar = sectionPath("calendrier", seoLocaleOf(locale));
-      await LocalNotifications.schedule({
-        notifications: planned.map((reminder) => ({
+      await this.pending.replace(
+        planned.map((reminder) => ({
           id: reminder.id,
+          at: reminder.at,
           ...describeReminder(reminder, place.value.tzid, locale, t),
-          // `allowWhileIdle` : sans lui, Android retient la notification
-          // jusqu'à la prochaine fenêtre de veille, et un rappel de dix
-          // minutes avant arriverait après l'horaire qu'il annonce.
-          schedule: { at: reminder.at, allowWhileIdle: true },
-          channelId: CHANNEL_ID,
           extra: {
             source: REMINDER_SOURCE,
             url: reminder.occasion ? calendar : times,
             zman: reminder.zman,
           },
         })),
-      });
-    } catch {
-      // Plugin absent (vieux binaire) ou programmation refusée : les rappels
-      // repartiront au prochain retour au premier plan.
-    }
-  }
-
-  /**
-   * Le canal Android des rappels d'horaires : sans canal à eux, ils se
-   * couperaient avec les rappels de lecture, et l'utilisateur ne peut plus
-   * choisir. Sans effet sur iOS.
-   */
-  private async ensureChannel(
-    notifications: LocalNotificationsPlugin,
-    t: (key: string) => string,
-  ): Promise<void> {
-    try {
-      await notifications.createChannel({
-        id: CHANNEL_ID,
-        name: t("zmanim.reminder.channelName"),
-        description: t("zmanim.reminder.channelDescription"),
-        importance: 4,
-        visibility: 1,
-      });
-    } catch {
-      // Plateforme sans canaux (iOS) : rien à créer.
+        {
+          id: CHANNEL_ID,
+          name: t("zmanim.reminder.channelName"),
+          description: t("zmanim.reminder.channelDescription"),
+        },
+      );
+    } catch (error) {
+      reportReminderError(error, "zman_reminders");
     }
   }
 }
