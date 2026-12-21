@@ -195,6 +195,11 @@ const filteredTextStudies = computed(() => {
   return filtered;
 });
 
+const showEverything = () => {
+  searchTerm.value = "";
+  selectedBook.value = "";
+};
+
 const groupedTextStudies = computed(() => {
   return sessionService.groupTextStudiesByBook(filteredTextStudies.value);
 });
@@ -749,7 +754,7 @@ onMounted(() => {
                 t("common.dateLimitValue", { date: DateService.formatDate(deadlineOf(session)) })
               }}</span>
               <span
-                v-if="session.isEnded"
+                v-if="sessionService.isSessionFinished(session)"
                 class="chip bg-black/5 text-text-secondary dark:bg-white/10"
               >
                 {{ t("common.finished") }}
@@ -843,8 +848,16 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Liste des textes groupés par livre -->
-      <div class="space-y-12">
+      <!-- A search that finds nothing: said, with the way back. -->
+      <div v-if="filteredTextStudies.length === 0" class="py-12 text-center" role="status">
+        <p class="text-text-secondary text-lg">{{ t("detailSession.noSearchResults") }}</p>
+        <button class="btn btn-soft mt-4" @click="showEverything">
+          {{ t("detailSession.showAllTexts") }}
+        </button>
+      </div>
+
+      <!-- The texts, by book -->
+      <div v-else class="space-y-12">
         <div
           v-for="(cards, bookName) in groupedCards"
           :key="bookName"

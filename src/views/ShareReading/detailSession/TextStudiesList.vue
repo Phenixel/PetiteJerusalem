@@ -286,19 +286,26 @@ const handleCardClick = (card: TextCard) => {
                     @change="emit('item-click', card.text.id, 1)"
                     :disabled="card.single.locked"
                   />
-                  <span class="text-sm font-medium text-text-secondary">
+                  <!-- Taken: the chip below says by whom, « Réserver »
+                       ("Reserve") beside a ticked box said the opposite. -->
+                  <span
+                    class="text-sm font-medium text-text-secondary"
+                    :class="{ 'sr-only': card.single.reserved }"
+                  >
                     {{
-                      card.single.selected
-                        ? t(
-                            readNow
-                              ? "detailSession.textList.picked"
-                              : "detailSession.textList.selected",
-                          )
-                        : t(
-                            readNow
-                              ? "detailSession.textList.pick"
-                              : "detailSession.textList.reserve",
-                          )
+                      card.single.reserved
+                        ? t("detailSession.textList.reserved")
+                        : card.single.selected
+                          ? t(
+                              readNow
+                                ? "detailSession.textList.picked"
+                                : "detailSession.textList.selected",
+                            )
+                          : t(
+                              readNow
+                                ? "detailSession.textList.pick"
+                                : "detailSession.textList.reserve",
+                            )
                     }}
                   </span>
                 </label>

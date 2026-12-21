@@ -68,6 +68,13 @@ const emit = defineEmits<{
         <span class="chip bg-black/5 text-text-secondary dark:bg-white/10">{{
           t("common.createdByValue", { name: session.creatorName })
         }}</span>
+        <!-- Over, closed by its creator or past its deadline: nothing else on
+             the page says it. -->
+        <span
+          v-if="sessionService.isSessionFinished(session)"
+          class="chip bg-black/5 text-text-primary dark:bg-white/10"
+          >{{ t("common.finished") }}</span
+        >
       </template>
       <!-- Comment on réserve : une pastille parmi celles qui décrivent la
            chaîne, plutôt qu'un bloc qui repousse les textes vers le bas. Seule
