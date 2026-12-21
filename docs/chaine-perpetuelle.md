@@ -151,6 +151,46 @@ If the round there is entirely read (the reader has just read the last
 Tehilim), it says so and waits for the next round in the same way, then
 draws from that one.
 
+## What protects a round
+
+The rules cannot look inside the reservations array, and booking is open to
+guests. The function therefore checks, after the fact, what no app does
+(`functions/src/perpetualRound.ts`):
+
+- **a write that rewrites many psalms** (more than `MAX_READS_PER_WRITE`, 5,
+  marked read or gone at once) is undone, and what others did in between is
+  kept (`undoRewrite`). The app moves one psalm per write. A write that also
+  stamps `updatedAt` comes from the server or from an admin command, and is
+  left alone: a reader cannot touch that field;
+- **a round nobody can have read** is not counted (`implausibleRound`): under
+  five minutes in all, or under an hour of reading put together (a hundred
+  and fifty psalms take two to three hours aloud). It is emptied all the
+  same, since a chain left full would stop everyone.
+
+Both are logged as warnings. Before anything is lost, a copy is kept in the
+private collection `perpetualRounds`, which no rule opens:
+
+| `kind` | When | Kept |
+| --- | --- | --- |
+| `hourly` | The first write of each hour | 14 days |
+| `closed` | A round that ends | 90 days |
+| `discarded` | A round that was not counted | 90 days |
+
+To put a round back:
+
+```bash
+node scripts/admin.mjs chaine:tours                  # the copies
+node scripts/admin.mjs chaine:tours <copy>           # who read what in one
+node scripts/admin.mjs chaine:restaurer <copy>       # dry run
+node scripts/admin.mjs chaine:restaurer <copy> --sans <reader> --confirmer
+```
+
+The round in place is copied first. `--sans` leaves a reader out, as many
+times as needed: a complete round put back whole would end again at once, and
+is refused.
+
+Held by `src/__tests__/perpetualRoundGuard.test.ts`.
+
 ## A reserved slot holds for one day
 
 On an ordinary chain, the creator frees a slot that was reserved and then
