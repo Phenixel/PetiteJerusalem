@@ -28,6 +28,14 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
+import { watchAppCheck } from "./appCheck";
+import {
+  callerAddress,
+  callerSite,
+  firestoreRateLimiter,
+  type RateLimiter,
+  type RateRule,
+} from "./rateLimit";
 import {
   buildReplyNotification,
   FeedbackValidationError,
@@ -50,28 +58,56 @@ import {
 
 const COLLECTION = "support";
 
-// ---- Garde-fou : au plus N envois par adresse et par fenêtre, par instance.
-// Suffisant contre un script qui boucle ; une vraie personne n'envoie pas
-// dix messages en dix minutes.
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX = 10;
-const recentByIp = new Map<string, number[]>();
+// ---- How often one may write (docs/feedback.md, "How sending is limited").
+// Opening a thread and following up on one share the same counts.
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** A real person does not send ten messages in ten minutes. */
+const PER_ADDRESS = { scope: "support:address", max: 10, windowMs: 10 * MINUTE };
+/** Over a day, so that one place cannot use up what everyone shares. */
+const PER_SITE = { scope: "support:site", max: 50, windowMs: DAY };
+/** An account or a device, whatever address it writes from. */
+const PER_PERSON = { scope: "support:person", max: 40, windowMs: DAY };
+/**
+ * Everyone together: what bounds the collection against a script that changes
+ * address. A busy day is a few dozen messages; past this, sending closes until
+ * the next day rather than filling the database. Accounts and visitors are
+ * counted apart, so that a flood of one does not silence the other.
+ */
+const FOR_ALL = { scope: "support:all", max: 500, windowMs: DAY };
 
-function assertNotRateLimited(ip: string | undefined): void {
-  if (!ip) return;
-  const now = Date.now();
-  const recent = (recentByIp.get(ip) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
-  if (recent.length >= RATE_MAX) {
-    throw new HttpsError("resource-exhausted", "Trop d'envois, réessayez plus tard.");
+let limiter: RateLimiter | null = null;
+
+/** Where the call comes from. */
+function addressRules(request: CallableRequest<unknown>): RateRule[] {
+  const address = callerAddress(request.rawRequest.headers["x-forwarded-for"]);
+  if (!address) {
+    // Not one caller, everyone at once: sharing the count of an address would
+    // close the door on all of them.
+    logger.warn("support: no caller address in X-Forwarded-For.");
+    return [];
   }
-  recent.push(now);
-  recentByIp.set(ip, recent);
-  // Les adresses qu'on ne voit plus ne s'accumulent pas.
-  if (recentByIp.size > 1000) {
-    for (const [key, stamps] of recentByIp) {
-      if (stamps.every((ts) => now - ts >= RATE_WINDOW_MS)) recentByIp.delete(key);
-    }
-  }
+  return [
+    { ...PER_ADDRESS, key: address },
+    { ...PER_SITE, key: callerSite(address) },
+  ];
+}
+
+/** Who writes, and everyone together: only for what will be written. */
+function writerRules(request: CallableRequest<unknown>, person: string | null): RateRule[] {
+  return [
+    ...(person ? [{ ...PER_PERSON, key: person }] : []),
+    { ...FOR_ALL, key: request.auth ? "accounts" : "visitors" },
+  ];
+}
+
+async function assertWithin(rules: RateRule[]): Promise<void> {
+  if (!rules.length) return;
+  limiter ??= firestoreRateLimiter(getFirestore());
+  const refused = await limiter.consume(rules);
+  if (!refused) return;
+  logger.warn(`support: refused, limit ${refused.scope} reached.`);
+  throw new HttpsError("resource-exhausted", "Trop d'envois, réessayez plus tard.");
 }
 
 function hashKey(guestKey: string): string | null {
@@ -101,11 +137,17 @@ function identityOf(request: CallableRequest<unknown>, guestKey: string): Suppor
 
 export const submitFeedback = onCall<unknown, Promise<{ ok: true; id: string }>>(
   async (request) => {
-    assertNotRateLimited(request.rawRequest.ip);
+    watchAppCheck("submitFeedback", request);
+    // Read first: a malformed call costs nothing but the call.
     const input = validated(() => parseFeedback(request.data));
+    const identity = identityOf(request, input.guestKey);
+    await assertWithin([
+      ...addressRules(request),
+      ...writerRules(request, identity.uid ?? identity.guestKeyHash),
+    ]);
 
     const ref = getFirestore().collection(COLLECTION).doc();
-    const thread = newThread(input, identityOf(request, input.guestKey), new Date());
+    const thread = newThread(input, identity, new Date());
     await ref.set(thread);
 
     logger.info(
@@ -158,11 +200,18 @@ export const listSupportThreads = onCall<unknown, Promise<{ threads: PublicThrea
 /** La personne relance un de ses fils. */
 export const replySupportThread = onCall<unknown, Promise<{ thread: PublicThread }>>(
   async (request) => {
-    assertNotRateLimited(request.rawRequest.ip);
+    watchAppCheck("replySupportThread", request);
     const input = validated(() => parseReply(request.data));
     const uid = request.auth?.uid ?? null;
     const guestKeyHash = hashKey(input.guestKey);
+    await assertWithin(addressRules(request));
     const ref = getFirestore().collection(COLLECTION).doc(input.threadId);
+    // A thread that is not theirs is refused before it counts for everyone.
+    const thread = (await ref.get()).data();
+    if (!thread || !ownsThread(thread, uid, guestKeyHash)) {
+      throw new HttpsError("not-found", "Fil introuvable.");
+    }
+    await assertWithin(writerRules(request, uid ?? guestKeyHash));
 
     const updated = await getFirestore().runTransaction(async (tx) => {
       const snap = await tx.get(ref);
