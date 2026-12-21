@@ -100,6 +100,13 @@ jobs:
       - name: Run end-to-end tests
         run: npm run test:e2e
 
+      # The functions' tests that need a real Firestore are skipped by
+      # build-and-test, which has no emulator (docs/tests.md).
+      - name: Run the functions' tests on the emulator
+        run: |
+          npm ci --prefix functions
+          firebase emulators:exec --only firestore --project demo-pj "npm test --prefix functions"
+
       # À l'échec seulement : le rapport HTML et les traces et captures des
       # tests rouges, pour comprendre sans rejouer la suite en local.
       - name: Upload Playwright report
