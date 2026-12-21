@@ -20,10 +20,7 @@ import type { TextStudiesJson, TextStudyJsonEntry } from "../../models/models";
 import {
   calendarDay,
   loadText,
-  loadTranslation,
-  linesByDaf,
   numbersVerses,
-  translationLangs,
   MissingTextFileError,
   occasionsForDay,
   rubricText,
@@ -32,16 +29,9 @@ import {
   tractateSlug,
   verseNumber,
 } from "../../services/textService";
-import type {
-  TextBlock,
-  TextContent,
-  TextDay,
-  TextSection,
-  TextTranslation,
-} from "../../services/textService";
+import type { TextBlock, TextContent, TextDay, TextSection } from "../../services/textService";
 import {
   pickTranslationLang,
-  setTranslationShown,
   translationLangChoice,
   translationShown,
 } from "../../composables/useTranslation";
@@ -68,7 +58,7 @@ import { useVerseBookmarks } from "../../composables/useVerseBookmarks";
 import { useTextLabels } from "../../composables/useTextLabels";
 import { usePlaceLabel } from "../../composables/usePlaceLabel";
 import { localeMessagesReady } from "../../i18n";
-import { transliterate, hasNiqqud } from "../../services/hebrewTransliteration";
+import { transliterate } from "../../services/hebrewTransliteration";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
 import { pageTitle as siteTitle, seoService } from "../../services/seoService";
 import {
@@ -106,7 +96,7 @@ import ReadingNav from "../../components/ReadingNav.vue";
 import TalmudDafText from "../../components/TalmudDafText.vue";
 import TalmudDafPages from "../../components/TalmudDafPages.vue";
 import TorahScroll from "../../components/TorahScroll.vue";
-import { PAGE_FORM_LABELS, readingModeOptions, usePageForm } from "../../composables/usePageForm";
+import { PAGE_FORM_LABELS } from "../../composables/usePageForm";
 import SegmentedControl from "../../components/SegmentedControl.vue";
 import { scrollPointed, setScrollPointed } from "../../composables/useScrollPointing";
 import {
@@ -143,6 +133,9 @@ const OfficeDoneCard = defineAsyncComponent(
 );
 import { useToast } from "../../composables/useToast";
 import { useChainReading } from "./useChainReading";
+import { useReadingMode, type ReadingMode } from "./useReadingMode";
+import { useTextTranslation } from "./useTextTranslation";
+import type { OpenText } from "./openText";
 import { usePageFormSize, useReadingSize } from "../../composables/useReadingSize";
 import { readingProgressService } from "../../services/readingProgressService";
 import type { Bookmark, ReadingPosition } from "../../services/readingProgressService";
@@ -312,13 +305,6 @@ const error = ref(false);
 // replaced as a whole, never changed in place. A deep ref put a proxy and a
 // tracked dependency on every line read by every render.
 const content = shallowRef<TextContent | null>(null);
-const showPhonetic = ref(false);
-
-// La translittération phonétique est une aide de lecture peu visible : mesurer
-// si elle est trouvée et utilisée.
-watch(showPhonetic, (enabled) => {
-  analyticsService.capture("phonetic_toggled", { enabled });
-});
 
 // --- Reading ---
 const isSingleSection = computed(() => content.value?.sections.length === 1);
@@ -549,149 +535,48 @@ const currentSection = computed<TextSection | null>(() => {
   return null;
 });
 
-const canTransliterate = computed(
-  () => currentSection.value?.he.some((line) => hasNiqqud(line)) ?? false,
+/** Section utilisée dans les positions/marque-pages (null pour un texte entier). */
+const positionSection = computed(() =>
+  isSingleSection.value ? null : (sectionParam.value ?? null),
 );
 
-// --- Traduction ---
-// Sous l'hébreu, la traduction du texte quand il en a une (voir
-// docs/traductions.md) : dans la langue choisie, à défaut celle de
-// l'interface, à défaut celle qui existe. Pas sur une tefila : le sidour se
-// prie en hébreu, et ses textes n'ont pas de traduction alignée.
-const textTranslationLangs = ref<string[]>([]);
-// Same as `content`: replaced as a whole.
-const translation = shallowRef<TextTranslation | null>(null);
-/** Le texte dont `translation` est la traduction. */
-const translationTextId = ref<string | null>(null);
-const translationFailed = ref(false);
-
-const translationLang = computed(() =>
-  pickTranslationLang(textTranslationLangs.value, locale.value, translationLangChoice.value),
-);
-// La forme de la page (la page de Vilna, le tikoun) ne montre pas de
-// traduction : la commande n'y est pas proposée.
-const canTranslate = computed(
-  () => !isLiturgyText.value && translationLang.value !== null && !showPageForm.value,
-);
-const showTranslation = computed(() => canTranslate.value && translationShown.value);
-
-/** Les lignes traduites de la section lue, alignées sur `he` (vide sans traduction). */
-const trLines = computed<string[]>(() => {
-  const section = currentSection.value;
-  const tr = translation.value;
-  if (!showTranslation.value || !section || !tr || translationTextId.value !== textId.value) {
-    return [];
-  }
-  return tr.sections.get(section.index) ?? [];
-});
-
-/** Talmud: the translated lines of each daf, cut like its own. */
-const translationByDaf = computed(() => linesByDaf(currentSection.value, trLines.value));
-
-/**
- * Le texte n'est pas traduit dans la langue du lecteur : on le dit, avant de
- * montrer celle qui existe (le Talmud, qu'on n'a qu'en anglais).
- */
-const translationFallback = computed(() => {
-  const lang = translationLang.value;
-  const wanted = translationLangChoice.value ?? locale.value;
-  if (!showTranslation.value || !lang || lang === wanted) return null;
-  if (wanted !== "fr" && wanted !== "en") return null;
-  return {
-    wanted: t(`textReading.translation.langAdj.${wanted}`),
-    shown: t(`textReading.translation.langAdj.${lang}`),
-  };
-});
-
-watch(
+/** What the parts of the page share of the text (openText.ts). */
+const openText: OpenText = {
   textId,
-  async (id) => {
-    textTranslationLangs.value = [];
-    const entry = textEntry.value;
-    if (!entry) return;
-    const langs = await translationLangs(entry);
-    if (textId.value === id) textTranslationLangs.value = langs;
-  },
-  { immediate: true },
-);
+  entry: textEntry,
+  content,
+  isLoaded: () => contentTextId === textId.value,
+  sectionParam,
+  section: currentSection,
+  positionSection,
+  isSingleSection,
+  showSectionList,
+  isLiturgy: isLiturgyText,
+};
 
-let translationSequence = 0;
-watch(
-  [textId, translationLang, showTranslation],
-  async () => {
-    const entry = textEntry.value;
-    const lang = translationLang.value;
-    if (!showTranslation.value || !entry || !lang) return;
-    if (translationTextId.value === textId.value && translation.value?.lang === lang) return;
-    const sequence = ++translationSequence;
-    translationFailed.value = false;
-    try {
-      const loaded = await loadTranslation(entry, lang);
-      if (sequence !== translationSequence) return;
-      translation.value = loaded;
-      translationTextId.value = String(entry.id);
-    } catch {
-      if (sequence === translationSequence) translationFailed.value = true;
-    }
-  },
-  { immediate: true },
-);
+const {
+  showPhonetic,
+  canTransliterate,
+  pageFormKind,
+  showPageForm,
+  showDafPage,
+  readingMode,
+  modeOptions,
+  setReadingMode,
+} = useReadingMode(openText);
 
-/** Les langues du texte pour le menu, celle de l'interface en premier. */
-const menuTranslationLangs = computed(() =>
-  [...textTranslationLangs.value].sort(
-    (a, b) => Number(b === locale.value) - Number(a === locale.value),
-  ),
-);
-
-function toggleTranslation() {
-  setTranslationShown(!translationShown.value, translationLang.value);
-}
-
-// La forme de la page (pageForm.ts) : la page de Vilna pour une guemara, le
-// Sefer Torah pour une paracha. Le choix est gardé sur l'appareil
-// (usePageForm) ; la phonétique, elle, n'a pas de forme de page et passe
-// devant le temps qu'on la lise.
-const pageForm = usePageForm();
-const pageFormKind = computed<"daf" | "scroll" | null>(() => {
-  const section = currentSection.value;
-  if (!section) return null;
-  if (content.value?.type === "Talmud Bavli" && section.dafBlocks?.length) return "daf";
-  if (section.scrollMarks?.length) return "scroll";
-  return null;
-});
-const showPageForm = computed(
-  () => pageFormKind.value !== null && pageForm.enabled.value && !showPhonetic.value,
-);
-
-/** Le mode d'affichage choisi dans la barre d'outils ou le menu. */
-type ReadingMode = "hebrew" | "page" | "phonetic";
-const readingMode = computed<ReadingMode>(() =>
-  showPhonetic.value ? "phonetic" : showPageForm.value ? "page" : "hebrew",
-);
-const modeOptions = computed(() =>
-  readingModeOptions(t, { pageForm: pageFormKind.value, phonetic: canTransliterate.value }),
-);
-
-function setReadingMode(mode: ReadingMode): void {
-  if (mode === readingMode.value) return;
-  if (mode === "phonetic") {
-    showPhonetic.value = true;
-    return;
-  }
-  showPhonetic.value = false;
-  const on = mode === "page";
-  if (pageFormKind.value && pageForm.enabled.value !== on) {
-    pageForm.set(on);
-    // Une forme de lecture nouvelle : savoir si elle est trouvée, et sur
-    // quel corpus elle sert.
-    analyticsService.capture("page_form_toggled", {
-      enabled: on,
-      form: pageFormKind.value,
-      text_id: textEntry.value?.id ?? null,
-    });
-  }
-}
+const {
+  translation,
+  translationFailed,
+  translationLang,
+  canTranslate,
+  showTranslation,
+  trLines,
+  translationByDaf,
+  translationFallback,
+  menuTranslationLangs,
+  toggleTranslation,
+} = useTextTranslation(openText, showPageForm);
 
 // Rachi et Tossafot (guemara), Rachi (paracha) du chapitre ouvert : chargés au
 // premier passage touché ou à l'ouverture de la page du daf, jamais avant ;
@@ -706,7 +591,7 @@ const commentaryLangPicker = computed<CommentaryLangPicker | null>(() => {
 });
 const commentaries = usePassageCommentaries(textEntry, currentSection, commentaryLangPicker);
 watch(
-  () => (showPageForm.value && pageFormKind.value === "daf" ? currentSection.value : null),
+  () => (showDafPage.value ? currentSection.value : null),
   (section) => {
     if (section) void commentaries.ensure();
   },
@@ -1062,7 +947,7 @@ watch(
   ([desk, list, loaded]) => {
     const entry = textEntry.value;
     if (!here.value || !desk || !list || !loaded || !entry) return;
-    if (contentTextId !== textId.value) return;
+    if (!openText.isLoaded()) return;
     const saved = readingProgressService.getPosition(textId.value)?.section;
     const open = loaded.sections.find((s) => s.index === saved) ?? loaded.sections[0];
     if (open) void router.replace({ path: sectionPath(entry, open.index), query: route.query });
@@ -1125,11 +1010,6 @@ function goToText(target: TextStudyJsonEntry) {
 const savedPosition = ref<ReadingPosition | null>(null);
 const resumeDismissed = ref(false);
 const showBookmarksPanel = ref(false);
-
-/** Section utilisée dans les positions/marque-pages (null pour un texte entier). */
-const positionSection = computed(() =>
-  isSingleSection.value ? null : (sectionParam.value ?? null),
-);
 
 const canonicalReadingPath = computed(() => {
   const e = textEntry.value;
@@ -1258,7 +1138,7 @@ let releaseDafPage: (() => void) | null = null;
  */
 function scrollToDafPage(line: number): boolean {
   releaseDafPage?.();
-  if (!showPageForm.value || pageFormKind.value !== "daf") return false;
+  if (!showDafPage.value) return false;
   const page = dafOffsets.value.filter(({ offset }) => offset <= line).pop();
   if (!page || page.offset === 0) return false;
   const place = () => {
@@ -1481,7 +1361,7 @@ function tableSnapshot(refresh = false): TableText | null {
   const entry = textEntry.value;
   if (!entry || !content.value || !canSetAside.value) return null;
   if (refresh && showSectionList.value) return null;
-  if (contentTextId !== textId.value) return null;
+  if (!openText.isLoaded()) return null;
   let line: number | null = null;
   let offset = 0;
   // La page où l'on en est, telle que la table la montre : sa première ligne.
@@ -1641,7 +1521,7 @@ onBeforeRouteUpdate(rememberOnTable);
 watch(
   [content, currentSection, () => route.path],
   async ([loaded]) => {
-    if (!loaded || contentTextId !== textId.value) return;
+    if (!loaded || !openText.isLoaded()) return;
     const text = takeTableRestore(route.path);
     if (!text) return;
     resumeDismissed.value = true;
@@ -1655,7 +1535,7 @@ watch(
       here.value &&
       awaitingReaderGesture &&
       route.path === text.path &&
-      contentTextId === textId.value;
+      openText.isLoaded();
     if (!stillHere()) return;
     const place = () => {
       const verse =
@@ -1834,9 +1714,7 @@ onBeforeUnmount(closeStudy);
 // --- The volet of the study desk: its three tabs ---
 
 /** The text has commentaries, and not already around it (the page of Vilna). */
-const hasCommentaries = computed(
-  () => commentaries.corpus.value !== null && !(showPageForm.value && pageFormKind.value === "daf"),
-);
+const hasCommentaries = computed(() => commentaries.corpus.value !== null && !showDafPage.value);
 /** The tab shown: a text without commentaries falls back on its chapters. */
 const voletTab = computed<DeskTab>(() =>
   deskTab.value === "comments" && currentSection.value && !hasCommentaries.value
@@ -2006,7 +1884,7 @@ watch(
       if (onDesk.value) closeStudy();
       return;
     }
-    if (!section || studyLine.value !== null || contentTextId !== textId.value) return;
+    if (!section || studyLine.value !== null || !openText.isLoaded()) return;
     void commentaries.ensure();
     const named = Number(route.query.verset ?? Number.NaN);
     openStudy(
