@@ -1,0 +1,56 @@
+name: Collect statistics
+
+# Downloads and reviews of both stores, active people from PostHog: read once
+# a day and written to Firestore (`stats`), for the back office page
+# /admin/statistiques. Setup and sources: docs/statistiques.md.
+#
+# Here rather than in a Cloud Function: the store keys already live in this
+# repository's secrets, and the App Store one has the Admin role; it goes
+# nowhere else.
+on:
+  schedule:
+    # Apple closes a day around noon UTC; before the afternoon in France.
+    - cron: "30 12 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: collect-stats
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # scripts/collect-stats.mjs uses the functions' firebase-admin.
+      - name: Install Functions dependencies
+        run: npm ci --prefix functions --ignore-scripts
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"
+
+      # A source without its setting is skipped, not failed.
+      - name: Collect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_VENDOR_NUMBER: ${{ secrets.ASC_VENDOR_NUMBER }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          POSTHOG_ENDPOINT_KEY: ${{ secrets.POSTHOG_ENDPOINT_KEY }}
+        run: node scripts/collect-stats.mjs --confirmer

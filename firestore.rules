@@ -275,6 +275,20 @@ service cloud.firestore {
       allow create: if false;
     }
 
+    // The topics the team files those messages under, to see how many people
+    // report the same problem. Only the back office (and, server side, the
+    // CLI and the MCP server) reads and writes them.
+    match /supportTopics/{topicId} {
+      allow read, write: if isAdmin();
+    }
+
+    // The figures of /admin/statistiques (docs/statistiques.md), written once
+    // a day by the CI through the admin SDK, which these rules do not bind.
+    match /stats/{sourceId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Compteur de vues d'un chiour : ouvert aux visiteurs non connectés,
     // mais borné au strict incrément (+1 sur le seul champ `views`, chiour
     // publié uniquement). Même esprit que les réservations des sessions.

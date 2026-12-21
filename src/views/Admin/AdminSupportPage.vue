@@ -8,6 +8,8 @@ import AdminEmpty from "../../components/admin/AdminEmpty.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import AdminSupportStatus from "../../components/admin/AdminSupportStatus.vue";
 import AdminStatus from "../../components/admin/AdminStatus.vue";
+import AdminSupportTabs from "../../components/admin/AdminSupportTabs.vue";
+import AdminThreadGist from "../../components/admin/AdminThreadGist.vue";
 import { adminService } from "../../services/adminService";
 import { formatAgo } from "../../services/adminFormat";
 import { searchItems } from "../../services/fuzzySearch";
@@ -17,7 +19,6 @@ import { useToast } from "../../composables/useToast";
 import {
   SUPPORT_KINDS,
   sortForTeam,
-  threadSubject,
   type AdminSupportThread,
   type SupportStatus,
 } from "../../services/support";
@@ -121,7 +122,9 @@ const platformLabel = (th: AdminSupportThread) =>
   <AdminSkeleton v-if="isLoading" />
 
   <div v-else class="animate-[fadeIn_0.3s_ease]">
-    <AdminSectionHeader :title="t('admin.nav.support')" :description="description" />
+    <AdminSectionHeader :title="t('admin.nav.support')" :description="description">
+      <AdminSupportTabs />
+    </AdminSectionHeader>
 
     <AdminFilterBar
       v-model:filter="filter"
@@ -153,7 +156,7 @@ const platformLabel = (th: AdminSupportThread) =>
         >
           <div class="min-w-0 flex-1">
             <p class="break-words font-semibold text-text-primary">
-              {{ threadSubject(th) }}
+              <AdminThreadGist :thread="th" />
             </p>
             <p class="mt-0.5 text-sm text-text-secondary">
               {{ author(th) }} · {{ platformLabel(th) }} ·

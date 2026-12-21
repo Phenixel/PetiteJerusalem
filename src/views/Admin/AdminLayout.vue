@@ -42,6 +42,7 @@ interface NavItem {
 
 const items = computed<NavItem[]>(() => [
   { to: "/admin", label: t("admin.nav.dashboard"), icon: "home", badge: 0, exact: true },
+  { to: "/admin/statistiques", label: t("admin.nav.stats"), icon: "signal", badge: 0 },
   {
     to: "/admin/chiourim",
     label: t("admin.nav.chiourim"),

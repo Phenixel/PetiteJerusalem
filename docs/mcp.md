@@ -7,11 +7,12 @@ the messages people send through « Nous écrire » (`docs/feedback.md`), to
 find the bugs and the screens where people get lost, and propose fixes,
 and, if the owner grants it, answer those people on their thread.
 
-It is built to grow one kind of access at a time. Today it has two, each a
-scope the owner ticks on the consent page: reading the messages, without
-the contacts (`support:read`, ticked by default), and replying to one
-thread at a time (`support:reply`, never ticked by default). Every new kind
-of access to the database is a new scope, added on purpose.
+It is built to grow one kind of access at a time. Today it has three, each
+a scope the owner ticks on the consent page: reading the messages, without
+the contacts (`support:read`, ticked by default), replying to one thread at
+a time (`support:reply`) and filing threads by topic (`support:sort`), these
+two never ticked by default. Every new kind of access to the database is a
+new scope, added on purpose.
 
 ## What it offers
 
@@ -20,8 +21,10 @@ of access to the database is a new scope, added on purpose.
 | `list_feedback` | `support:read` | The threads, most recently active first: by default those that still need the team (`new` and `in_progress`); filters `status` (`open`, `all` or one status), `kind` (`idea`, `bug`, `error`, `other`), `since` (ISO date, on the last activity) and `limit` (20 by default, 50 at most). It looks at the 500 most recent threads and says so (`olderNotScanned`) when there are more. |
 | `get_feedback` | `support:read` | One thread in full: the messages both ways, the team's private note, the app version, platform, language and page it was sent from, and whether the person is signed in and left a contact. |
 | `reply_to_feedback` | `support:reply` | Sends one text to one thread, in the team's name: `id`, `text` (2000 characters at most), `close` (optional). Returns the new status and whether a notification went out. |
+| `list_topics` | `support:sort` | The topics that gather the threads reporting the same problem: title, whether solved and reported again since, number of threads and of distinct people. |
+| `classify_feedback` | `support:sort` | Files threads (50 at most) under an existing topic or a new one, or takes them out. Writes `topicId` only: no status change, nobody notified. Never ticked by default. |
 
-The two reading tools are read only (`readOnlyHint`). Neither returns what identifies or
+The tools of `support:read` are read only (`readOnlyHint`). None returns what identifies or
 reaches the person: no contact, no account email or name, no uid, no device
 key, no push token. The assistant learns only `signedIn` and `hasContact`,
 which say whether the team can answer. `src/__tests__/mcpServer.test.ts`
@@ -171,7 +174,8 @@ Nothing to create: no key, no secret.
    `https://petite-jerusalem.fr/mcp`, no client id or secret (the
    connector registers itself). On connecting, sign in with
    `admin@phenixel.fr`, tick « Répondre en votre nom » if the assistant may
-   answer people, and approve. To add or remove that right later,
+   answer people and « Classer les messages » if it may file them by
+   topic, and approve. To add or remove that right later,
    disconnect and connect again.
 
 To cut access: remove the connector in claude.ai, or delete the documents

@@ -77,6 +77,8 @@ const AdminAuteurDetailPage = () => import("../views/Admin/AdminAuteurDetailPage
 const AdminSessionsPage = () => import("../views/Admin/AdminSessionsPage.vue");
 const AdminAnnouncementsPage = () => import("../views/Admin/AdminAnnouncementsPage.vue");
 const AdminSupportPage = () => import("../views/Admin/AdminSupportPage.vue");
+const AdminSupportTopicsPage = () => import("../views/Admin/AdminSupportTopicsPage.vue");
+const AdminStatsPage = () => import("../views/Admin/AdminStatsPage.vue");
 const AdminSupportThreadPage = () => import("../views/Admin/AdminSupportThreadPage.vue");
 const AdminAnnouncementEditPage = () => import("../views/Admin/AdminAnnouncementEditPage.vue");
 
@@ -547,7 +549,10 @@ export default [
       { path: "sessions", name: "admin-sessions", component: AdminSessionsPage },
       // Nous écrire : les messages des utilisateurs, et les réponses.
       { path: "messages", name: "admin-support", component: AdminSupportPage },
+      { path: "messages/sujets", name: "admin-support-topics", component: AdminSupportTopicsPage },
       { path: "messages/:id", name: "admin-support-thread", component: AdminSupportThreadPage },
+      // Downloads, active people, reviews (docs/statistiques.md).
+      { path: "statistiques", name: "admin-stats", component: AdminStatsPage },
       // Informations de l'équipe : écrire, publier, notifier.
       { path: "informations", name: "admin-announcements", component: AdminAnnouncementsPage },
       {

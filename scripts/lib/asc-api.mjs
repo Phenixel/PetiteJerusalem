@@ -100,31 +100,55 @@ export function createAscClient({ keyId, issuerId, privateKeyPem, sleep }) {
   }
 
   /**
-   * Une requête, sans rejeu. Jette, en cas d'erreur HTTP, une Error portant
-   * `status` (code HTTP) et `body` (JSON de l'API) pour que les appelants
-   * distinguent les 409 attendus des vrais échecs.
+   * One request, without retry. On an HTTP error, throws an Error carrying
+   * `status` (HTTP code) and `body` (the API's JSON), so that callers tell the
+   * expected 409s from real failures.
    */
-  async function request(method, path, body) {
+  async function send(method, path, { headers, body } = {}) {
     const response = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
       method,
-      headers: {
-        Authorization: `Bearer ${token()}`,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      headers: { Authorization: `Bearer ${token()}`, ...headers },
+      ...(body ? { body } : {}),
     });
+    if (response.ok) return response;
     const text = await response.text();
-    const json = text ? JSON.parse(text) : null;
-    if (!response.ok) {
-      const error = new Error(
-        `${method} ${path} → ${response.status}\n  ${describeAscErrors(json, text)}`,
-      );
-      error.status = response.status;
-      error.body = json;
-      throw error;
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // An error page, or nothing, rather than an API answer.
     }
-    return json;
+    const error = new Error(
+      `${method} ${path} → ${response.status}\n  ${describeAscErrors(json, text)}`,
+    );
+    error.status = response.status;
+    error.body = json;
+    throw error;
   }
+
+  async function request(method, path, body) {
+    const response = await send(
+      method,
+      path,
+      body
+        ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+        : undefined,
+    );
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  /** Replays a call when Apple is down, saying so. */
+  const retried = (method, path, call) =>
+    withRetry(call, {
+      ...(sleep ? { sleep } : {}),
+      onFailure: (error, attempt) => {
+        console.warn(
+          `asc-api: ${method} ${path} a échoué (${error.status ?? "sans réponse"}), ` +
+            `nouvelle tentative ${attempt}/${RETRY_ATTEMPTS}`,
+        );
+      },
+    });
 
   /**
    * Appel API App Store Connect, rejoué quand Apple tombe (5xx, 429, pas de
@@ -139,16 +163,20 @@ export function createAscClient({ keyId, issuerId, privateKeyPem, sleep }) {
    */
   async function api(method, path, body) {
     if (method !== "GET" && method !== "DELETE") return request(method, path, body);
-    return withRetry(() => request(method, path, body), {
-      ...(sleep ? { sleep } : {}),
-      onFailure: (error, attempt) => {
-        console.warn(
-          `asc-api: ${method} ${path} a échoué (${error.status ?? "sans réponse"}), ` +
-            `nouvelle tentative ${attempt}/${RETRY_ATTEMPTS}`,
-        );
-      },
-    });
+    return retried(method, path, () => request(method, path, body));
   }
 
-  return { api };
+  /**
+   * A report of the API (gzip), as bytes: its answer is not JSON.
+   *
+   * @param {string} path
+   * @returns {Promise<Buffer>}
+   */
+  const download = (path) =>
+    retried("GET", path, async () => {
+      const response = await send("GET", path, { headers: { Accept: "application/a-gzip" } });
+      return Buffer.from(await response.arrayBuffer());
+    });
+
+  return { api, download };
 }

@@ -7,6 +7,7 @@ import AppSelect from "../../components/AppSelect.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import AdminStatus from "../../components/admin/AdminStatus.vue";
 import AdminSupportStatus from "../../components/admin/AdminSupportStatus.vue";
+import AdminTopicPicker from "../../components/admin/AdminTopicPicker.vue";
 import SupportConversation from "../../components/SupportConversation.vue";
 import { adminService } from "../../services/adminService";
 import { dateTimeFormat } from "../../services/intlCache";
@@ -25,6 +26,7 @@ import {
   type SupportStatus,
 } from "../../services/support";
 import type { FeedbackKind } from "../../services/feedbackService";
+import type { SupportTopic } from "../../services/supportTopics";
 
 /**
  * Un message et sa suite : la conversation, la réponse de l'équipe, et ce
@@ -42,12 +44,20 @@ const returnTo = useAdminReturnTo("/admin/messages");
 const id = computed(() => String(route.params.id));
 const isLoading = ref(true);
 const thread = ref<AdminSupportThread | null>(null);
+const topics = ref<SupportTopic[]>([]);
 const reply = ref("");
 const note = ref("");
 const busy = ref<"reply" | "status" | "note" | "delete" | null>(null);
 
 async function load() {
-  thread.value = await adminService.getSupportThread(id.value);
+  [thread.value, topics.value] = await Promise.all([
+    adminService.getSupportThread(id.value),
+    // The message can be read and answered without its topics.
+    adminService.listSupportTopics().catch((error) => {
+      console.error("Erreur lors du chargement des sujets:", error);
+      return [];
+    }),
+  ]);
   note.value = thread.value?.note ?? "";
 }
 
@@ -175,6 +185,12 @@ const kind = computed({
   get: () => thread.value?.kind ?? "other",
   set: (value: string) => void setField({ kind: value as FeedbackKind }),
 });
+
+/** The topic was changed from the picker: this page shows it filed. */
+function onFiled(topicId: string | null, created?: SupportTopic) {
+  if (created) topics.value = [...topics.value, created];
+  if (thread.value) thread.value = { ...thread.value, topicId };
+}
 
 async function saveNote() {
   if (!thread.value) return;
@@ -320,6 +336,18 @@ async function remove() {
               v-model="kind"
               :options="kindOptions"
               :disabled="busy !== null"
+            />
+          </div>
+          <div>
+            <label for="support-topic" class="mb-2 block text-sm font-semibold text-text-secondary">
+              {{ t("admin.support.topics.label") }}
+            </label>
+            <AdminTopicPicker
+              id="support-topic"
+              :thread-id="thread.id"
+              :topic-id="thread.topicId"
+              :topics="topics"
+              @filed="onFiled"
             />
           </div>
         </div>

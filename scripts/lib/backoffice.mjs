@@ -71,6 +71,60 @@ export function supportReplyText(value) {
   return text;
 }
 
+const TOPIC_TITLE_MAX = 120;
+
+/**
+ * The topic that --sujet names, by its id or its title (whatever its capitals
+ * and spaces), or null: a new one is then created under that title.
+ *
+ * @template {{ id: string, title: string }} T
+ * @param {T[]} topics
+ * @param {string} wanted
+ * @returns {T | null}
+ */
+export function findTopic(topics, wanted) {
+  const flat = (title) => title.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+  const found =
+    topics.find((topic) => topic.id === wanted) ??
+    topics.find((topic) => flat(topic.title) === flat(wanted));
+  if (!found && wanted.length > TOPIC_TITLE_MAX) {
+    throw new BackofficeInputError(
+      `titre de sujet trop long (${wanted.length} caractères, ${TOPIC_TITLE_MAX} au plus).`,
+    );
+  }
+  return found ?? null;
+}
+
+/**
+ * The topics as the back office lists them (src/services/supportTopics.ts;
+ * a test holds the two together): open ones first, by number of people, then
+ * the latest reported.
+ *
+ * @param {{ id: string, title: string, createdAt: number, closedAt: number }[]} topics
+ * @param {{ id: string, topicId?: string, uid?: string, guestKeyHash?: string,
+ *   contact?: string, createdAt: number }[]} threads
+ */
+export function topicSummaries(topics, threads) {
+  return topics
+    .map(({ id, title, createdAt, closedAt }) => {
+      const own = threads.filter((thread) => thread.topicId === id);
+      const people = own.map((th) => th.uid || th.guestKeyHash || th.contact || th.id);
+      const cameBack = closedAt > 0 && own.some((th) => th.createdAt > closedAt);
+      return {
+        id,
+        title,
+        closed: closedAt > 0 && !cameBack,
+        cameBack,
+        people: new Set(people).size,
+        threadIds: own.map((th) => th.id),
+        lastAt: Math.max(createdAt, ...own.map((th) => th.createdAt)),
+      };
+    })
+    .sort(
+      (a, b) => Number(a.closed) - Number(b.closed) || b.people - a.people || b.lastAt - a.lastAt,
+    );
+}
+
 const TITLE_MAX = 120;
 const BODY_MAX = 5000;
 
