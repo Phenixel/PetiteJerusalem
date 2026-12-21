@@ -1095,6 +1095,7 @@ const en: LocaleMessages = {
     deleteMyAccount: "Delete my account",
     authCancelled: "Authentication cancelled",
     deleteRecentLogin: "Please log in again before deleting your account",
+    deleteWrongAccount: "The account you picked is not the one you are signed in with",
     deleteError: "Error deleting account",
   },
   notFound: {

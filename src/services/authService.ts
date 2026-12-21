@@ -15,6 +15,7 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   deleteUser,
+  type OAuthCredential,
 } from "firebase/auth";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { auth, googleAuthProvider } from "../firebase/core";
@@ -30,12 +31,16 @@ import type { User } from "../models/models";
 import { clearPreferencesCache, userPreferencesService } from "./userPreferencesService";
 import { analyticsService } from "./analyticsService";
 import { moderationService } from "./moderationService";
+import { withTimeout } from "./withTimeout";
 import { authMethodOfProvider, lastAuthMethod, rememberAuthMethod } from "./lastAuthMethod";
 
 export type { User };
 
 /** Fenêtre pendant laquelle Firebase accepte une opération sensible sans reconnexion. */
 const RECENT_LOGIN_MS = 5 * 60 * 1000;
+
+/** The native layer has this long to sign out; the web layer does not wait. */
+const NATIVE_SIGN_OUT_TIMEOUT_MS = 3000;
 
 // Sans nom ni email, le nom reste vide : c'est à la vue de dire
 // « Utilisateur » dans sa langue (common.anonymousUser), pas au service de
@@ -111,6 +116,9 @@ class AuthService {
   // dernier compte connu (voir LAST_USER_KEY) ; après, auth fait foi et
   // l'optimisme n'a plus lieu d'être.
   private authResolved = false;
+
+  /** What the last Apple confirmation gave, to withdraw the access with it. */
+  private appleAuthorizationCode: string | null = null;
 
   constructor() {
     onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
@@ -248,16 +256,20 @@ class AuthService {
   // Firebase se fait ensuite dans le SDK JS de la webview, pour que
   // onAuthStateChanged & co continuent de fonctionner comme sur le web.
   private async signInWithGoogleNative(): Promise<User> {
-    const result = await this.getGoogleCredentialNative();
+    const cred = await signInWithCredential(auth, await this.googleCredentialNative());
+    analyticsService.capture("signed_in", { method: "google" });
+    rememberAuthMethod("google");
+    return toUser(cred.user);
+  }
+
+  /** The account picker of the system, down to the credential Firebase takes. */
+  private async googleCredentialNative(): Promise<OAuthCredential> {
+    const result = await this.pickGoogleAccountNative();
     const idToken = result.credential?.idToken;
     if (!idToken) {
       throw new AuthFlowError("googleSignInIncomplete");
     }
-    const credential = GoogleAuthProvider.credential(idToken, result.credential?.accessToken);
-    const cred = await signInWithCredential(auth, credential);
-    analyticsService.capture("signed_in", { method: "google" });
-    rememberAuthMethod("google");
-    return toUser(cred.user);
+    return GoogleAuthProvider.credential(idToken, result.credential?.accessToken);
   }
 
   // Sur Android, le plugin passe par le Credential Manager, qui est cassé sur
@@ -266,7 +278,7 @@ class AuthService {
   // Dans ce cas, on retente avec le sélecteur de compte Google classique
   // (useCredentialManager: false). On ne retente pas si l'utilisateur a
   // simplement annulé le sélecteur.
-  private async getGoogleCredentialNative() {
+  private async pickGoogleAccountNative() {
     try {
       return await FirebaseAuthentication.signInWithGoogle();
     } catch (error) {
@@ -404,6 +416,8 @@ class AuthService {
       console.error("Erreur lors de la suppression des messages:", error);
     }
 
+    await this.revokeAppleAccess(user);
+
     await deleteUser(user);
     // Le compte n'existe plus : rien à servir au prochain lancement.
     writeLastKnownUser(null);
@@ -414,7 +428,42 @@ class AuthService {
     // la couche native oublie le compte (sinon le prochain login Google
     // resauterait le sélecteur de compte vers un compte qui n'existe plus).
     analyticsService.reset();
-    if (isNativeApp) await FirebaseAuthentication.signOut().catch(() => {});
+    if (isNativeApp) await this.signOutNative();
+  }
+
+  /**
+   * Withdraws the access the person gave to the app on their Apple account,
+   * which Apple asks of every app that deletes accounts (App Store review
+   * guideline 5.1.1(v)). It takes the authorization code of the confirmation
+   * that has just happened, valid once and for five minutes.
+   *
+   * Best effort, bounded: an unreachable server must not keep an account the
+   * person asked to delete.
+   */
+  private async revokeAppleAccess(user: FirebaseUser): Promise<void> {
+    const authorizationCode = this.appleAuthorizationCode;
+    this.appleAuthorizationCode = null;
+    if (!authorizationCode) return;
+    try {
+      const { revokeAppleAuthorization } = await import("./appleRevocation");
+      await revokeAppleAuthorization(authorizationCode, await user.getIdToken());
+    } catch (error) {
+      console.error("Apple token revocation failed:", error);
+      analyticsService.captureException(error, { flow: "apple_token_revocation" });
+    }
+  }
+
+  /**
+   * Also signs the native layer out (otherwise the next Google sign-in would
+   * skip the account picker). Bounded: Play Services can stay silent, and the
+   * person is waiting to leave.
+   */
+  private async signOutNative(): Promise<void> {
+    await withTimeout(
+      FirebaseAuthentication.signOut(),
+      NATIVE_SIGN_OUT_TIMEOUT_MS,
+      "native sign-out",
+    ).catch(() => {});
   }
 
   async reauthenticateWithGoogle(): Promise<void> {
@@ -424,9 +473,15 @@ class AuthService {
       throw new AuthFlowError("noCurrentUser");
     }
 
-    // reauthenticateWithPopup (et non signInWithPopup) : échoue si le compte
-    // choisi dans le popup n'est pas le compte courant, sinon une suppression
-    // de compte qui suit pourrait viser un autre compte Google.
+    // `reauthenticateWith...`, not `signInWith...`: it fails when the account
+    // picked is not the current one. Otherwise the deletion that follows
+    // could hit another Google account.
+    if (isNativeApp) {
+      // No popup in the webview: the account picker of the system, as when
+      // signing in.
+      await reauthenticateWithCredential(user, await this.googleCredentialNative());
+      return;
+    }
     await reauthenticateWithPopup(user, googleAuthProvider);
   }
 
@@ -453,6 +508,8 @@ class AuthService {
         rawNonce: result.credential?.nonce ?? undefined,
       });
       await reauthenticateWithCredential(user, credential);
+      // Kept for the deletion that follows (see revokeAppleAccess).
+      this.appleAuthorizationCode = result.credential?.authorizationCode ?? null;
       return;
     }
 
@@ -500,11 +557,7 @@ class AuthService {
       const { pushService } = await import("./pushService");
       await pushService.detachDevice(uid).catch(() => {});
     }
-    if (isNativeApp) {
-      // Déconnecte aussi la couche native (sinon le prochain login Google
-      // resauterait le sélecteur de compte).
-      await FirebaseAuthentication.signOut().catch(() => {});
-    }
+    if (isNativeApp) await this.signOutNative();
     await signOut(auth);
     // Capturé avant le reset pour rester rattaché au compte qui se déconnecte.
     analyticsService.capture("signed_out");

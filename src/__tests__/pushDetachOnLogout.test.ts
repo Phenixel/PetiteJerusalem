@@ -128,6 +128,35 @@ describe("pushService.detachDevice", () => {
   });
 });
 
+describe("a native layer that does not answer", () => {
+  it("signing out does not wait for the deletion of the token", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("pj_fcm_token", "jeton");
+      setDoc.mockReturnValue(new Promise(() => {}));
+      deleteToken.mockReturnValue(new Promise(() => {}));
+      vi.resetModules();
+      const { pushService } = await import("../services/pushService");
+      let detached = false;
+      void pushService.detachDevice("compte-a").then(() => (detached = true));
+      await vi.advanceTimersByTimeAsync(6100);
+      expect(detached).toBe(true);
+      // Not deleted: the mark stays, the next launch tries again.
+      expect(localStorage.getItem("pj_fcm_token_stale")).toBe("1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("two occasions to delete the token make one deletion", async () => {
+    localStorage.setItem("pj_fcm_token_stale", "1");
+    vi.resetModules();
+    const { pushService } = await import("../services/pushService");
+    await Promise.all([pushService.dropStaleToken(), pushService.dropStaleToken()]);
+    expect(deleteToken).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("pushService.reattachDevice", () => {
   it("le même compte qui revient retrouve ses rappels sur l'appareil", async () => {
     localStorage.setItem("pj_fcm_token", "jeton-du-telephone");

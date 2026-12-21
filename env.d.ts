@@ -23,4 +23,6 @@ declare const __PJ_ENV__: {
     measurementId?: string;
   };
   siteUrl: string;
+  /** Bundle id (iOS) and applicationId (Android) of the app of this build. */
+  appId: string;
 };

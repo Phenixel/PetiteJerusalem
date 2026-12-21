@@ -1137,6 +1137,7 @@ const fr = {
     deleteMyAccount: "Supprimer mon compte",
     authCancelled: "Authentification annulée",
     deleteRecentLogin: "Veuillez vous reconnecter avant de supprimer votre compte",
+    deleteWrongAccount: "Le compte choisi n'est pas celui avec lequel vous êtes connecté",
     deleteError: "Erreur lors de la suppression du compte",
   },
   notFound: {

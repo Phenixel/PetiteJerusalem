@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { authService } from "../../services/authService";
 import { authErrorCode, isAuthCancellation } from "../../services/authErrors";
@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import BusyIcon from "../../components/icons/BusyIcon.vue";
 import { analyticsService } from "../../services/analyticsService";
+import { appPlatform } from "../../config/platform";
 
 withDefaults(
   defineProps<{
@@ -41,19 +42,37 @@ const isGoogleUser = ref(false);
 const isAppleUser = ref(false);
 const hasPasswordProvider = ref(false);
 
-// Compte sans mot de passe : la suppression exige une ré-authentification
-// auprès du fournisseur (Google ou Apple, exigence Firebase de connexion récente).
-const needsGoogleReauth = computed(() => isGoogleUser.value && !hasPasswordProvider.value);
+// An account without a password: Firebase wants a recent sign-in before the
+// deletion, confirmed with Google or Apple. An account linked to both
+// confirms with Apple in the iOS app, because that confirmation is also what
+// lets us withdraw the access given to the app on the Apple account (see
+// authService.deleteAccount). Elsewhere « Sign in with Apple » is not offered.
 const needsAppleReauth = computed(
-  () => isAppleUser.value && !isGoogleUser.value && !hasPasswordProvider.value,
+  () =>
+    isAppleUser.value &&
+    !hasPasswordProvider.value &&
+    (appPlatform === "ios" || !isGoogleUser.value),
+);
+const needsGoogleReauth = computed(
+  () => isGoogleUser.value && !hasPasswordProvider.value && !needsAppleReauth.value,
 );
 const needsPasswordReauth = computed(() => hasPasswordProvider.value);
 
-onMounted(() => {
+// Read again at every verdict of Firebase, not once when the page opens: the
+// page can open on the account kept on the device, before the verdict, and
+// the whole password block then stayed missing.
+function readProviders(): void {
   isGoogleUser.value = authService.isGoogleUser();
   isAppleUser.value = authService.isAppleUser();
   hasPasswordProvider.value = authService.hasPasswordProvider();
+}
+
+let unsubscribeAuth: (() => void) | null = null;
+onMounted(() => {
+  readProviders();
+  unsubscribeAuth = authService.onAuthChanged(readProviders);
 });
+onUnmounted(() => unsubscribeAuth?.());
 
 const isPasswordValid = computed(() => {
   return (
@@ -140,7 +159,12 @@ const cancelDelete = () => {
 };
 
 const trackDeleteFailed = (
-  reason: "requires_recent_login" | "reauth_cancelled" | "wrong_password" | "error",
+  reason:
+    | "requires_recent_login"
+    | "reauth_cancelled"
+    | "wrong_password"
+    | "wrong_account"
+    | "error",
 ) => {
   analyticsService.capture("account_delete_failed", { reason });
 };
@@ -173,6 +197,10 @@ const deleteAccount = async () => {
     } else if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
       trackDeleteFailed("wrong_password");
       errorMessage.value = t("security.wrongPassword");
+    } else if (code === "auth/user-mismatch") {
+      // The picker let them choose another account than the one signed in.
+      trackDeleteFailed("wrong_account");
+      errorMessage.value = t("security.deleteWrongAccount");
     } else if (isAuthCancellation(error)) {
       trackDeleteFailed("reauth_cancelled");
       errorMessage.value = t("security.authCancelled");

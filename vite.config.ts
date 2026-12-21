@@ -74,7 +74,12 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion),
     // Environnement visé (PJ_ENV, voir scripts/lib/environments.mjs) : la
     // config Firebase et l'adresse du site en dépendent.
-    __PJ_ENV__: JSON.stringify({ name: ENV.name, firebase: ENV.firebase, siteUrl: ENV.siteUrl }),
+    __PJ_ENV__: JSON.stringify({
+      name: ENV.name,
+      firebase: ENV.firebase,
+      siteUrl: ENV.siteUrl,
+      appId: ENV.appId,
+    }),
   },
   // Port dédié à ce projet pour pouvoir bosser sur plusieurs projets en
   // parallèle sans collision avec le 5173 par défaut de Vite.
