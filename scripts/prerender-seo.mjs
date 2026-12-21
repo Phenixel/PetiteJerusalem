@@ -36,6 +36,7 @@
  * TypeScript, chargé ici via `jiti`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homeChunkFiles, withPreloads } from "./lib/home-preloads.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
@@ -301,6 +302,16 @@ function withSection(bodyHtml, sectionHtml) {
     : `${bodyHtml.slice(0, at)}${sectionHtml}\n  ${bodyHtml.slice(at)}`;
 }
 
+/** The chunks of the live home page, to announce in its prerendered pages. */
+function readHomeChunks(dist, template) {
+  const entry = template.match(/<script type="module"[^>]* src="\/([^"]+)"/)?.[1];
+  const { files, missing } = homeChunkFiles(entry ? readFileSync(join(dist, entry), "utf-8") : "");
+  if (missing.length) {
+    console.warn(`[prerender-seo] home chunks not found, not preloaded: ${missing.join(", ")}`);
+  }
+  return files;
+}
+
 function main() {
   const dist = join(__dirname, "..", "dist");
   const template = readFileSync(join(dist, "index.html"), "utf-8");
@@ -339,6 +350,7 @@ function main() {
   // holidays » section (upcomingHtml), dated by this build.
   const { pages: zmanimPages, sitemapEntries: zmanimEntries, upcomingHtml } = buildZmanimSeoPages();
   const homePaths = new Map(SEO_LOCALES.map((l) => [localeSectionPath("home", l), l]));
+  const homeChunks = readHomeChunks(dist, template);
   for (const original of allPages) {
     // A page the function serves (/chiourim, with the live catalog) gets no
     // file: a static file would take precedence over the hosting rewrite.
@@ -347,7 +359,8 @@ function main() {
     const page = homeLocale
       ? { ...original, bodyHtml: withSection(original.bodyHtml, upcomingHtml[homeLocale]) }
       : original;
-    const html = renderPage(template, page);
+    const rendered = renderPage(template, page);
+    const html = homeLocale ? withPreloads(rendered, homeChunks) : rendered;
     const target = join(dist, page.file);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, html, "utf-8");

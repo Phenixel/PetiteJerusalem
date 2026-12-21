@@ -2,6 +2,8 @@ import HomeView from "../views/HomeView.vue";
 import NotFound from "../views/NotFound.vue";
 import { isNativeApp } from "../composables/useNativeApp";
 import { loadAdminMessages } from "../i18n";
+import { loadHomePage } from "../components/home/homeParts";
+import { loadStudyParts } from "../components/studyParts";
 
 /**
  * Les anciennes pages d'un jour des Hochanot → la clé du jour dans le livre
@@ -35,6 +37,10 @@ const AuteurChiourimPage = () => import("../views/Chiourim/AuteurChiourimPage.vu
 const SerieChiourimPage = () => import("../views/Chiourim/SerieChiourimPage.vue");
 const TextReadingPage = () => import("../views/TextReading/TextReadingPage.vue");
 const StudyPage = () => import("../views/StudyPage.vue");
+/** The library's page and its parts, side by side, before it is drawn (studyParts). */
+const enterStudy = async (corpus?: string): Promise<void> => {
+  await Promise.all([StudyPage(), loadStudyParts(corpus)]);
+};
 const SidourPage = () => import("../views/SidourPage.vue");
 const ParcoursPage = () => import("../views/Parcours/ParcoursPage.vue");
 const MurPage = () => import("../views/Parcours/MurPage.vue");
@@ -59,7 +65,12 @@ const HelpGuidePage = () => import("../views/Help/HelpGuidePage.vue");
 const HelpVersionPage = () => import("../views/Help/HelpVersionPage.vue");
 const AnnouncementDetailPage = () => import("../views/Announcements/AnnouncementDetailPage.vue");
 
-import type { NavigationGuardWithThis, RouteLocation, RouteRecordSingleView } from "vue-router";
+import type {
+  NavigationGuardWithThis,
+  RouteLocation,
+  RouteRecordSingleView,
+  RouteLocationNormalized,
+} from "vue-router";
 import {
   DEFAULT_SEO_LOCALE,
   SEO_LOCALES,
@@ -104,10 +115,11 @@ type LocalizedSection = {
   section: SeoSection;
   component: RouteRecordSingleView["component"];
   child?: string;
+  beforeEnter?: RouteRecordSingleView["beforeEnter"];
 };
 
 const LOCALIZED_SECTIONS: LocalizedSection[] = [
-  { section: "home", component: HomeView },
+  { section: "home", component: HomeView, beforeEnter: () => loadHomePage() },
   { section: "horaires", component: ZmanimPage, child: ":ville" },
   { section: "calendrier", component: CalendarPage, child: ":fete" },
   { section: "zmanim", component: SeoGuidePage },
@@ -126,12 +138,13 @@ function localizedRoutes(): RouteRecordSingleView[] {
     (locale): locale is SeoLocale => locale !== DEFAULT_SEO_LOCALE,
   );
   return locales.flatMap((locale) =>
-    LOCALIZED_SECTIONS.flatMap(({ section, component, child }) => [
+    LOCALIZED_SECTIONS.flatMap(({ section, component, child, beforeEnter }) => [
       {
         path: sectionPath(section, locale),
         name: `${section}-${locale}`,
         meta: { offlineOk: true },
         component,
+        ...(beforeEnter ? { beforeEnter } : {}),
       },
       ...(child
         ? [
@@ -163,6 +176,8 @@ export default [
     name: "home",
     meta: { offlineOk: true },
     component: HomeView,
+    // The page is drawn once its parts are there, in one pass (homeParts).
+    beforeEnter: () => loadHomePage(),
   },
   {
     path: "/login",
@@ -236,6 +251,7 @@ export default [
     name: "study",
     meta: { offlineOk: true },
     component: StudyPage,
+    beforeEnter: () => enterStudy(),
   },
   // La lecture du jour : les textes du jour et les lectures du calendrier de
   // Mon parcours, à la suite (la carte « Lecture du jour » de la pile y
@@ -329,6 +345,7 @@ export default [
     name: "study-corpus",
     meta: { offlineOk: true, ...SCROLL_TO_TOP },
     component: StudyPage,
+    beforeEnter: (to: RouteLocationNormalized) => enterStudy(String(to.params.corpus)),
   },
   // Le Sidour : les tefilot, les brahot et les textes des fêtes, en une
   // liste, l'office du moment en tête. Tout se calcule sur l'appareil, et les

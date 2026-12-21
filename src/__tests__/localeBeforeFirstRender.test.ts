@@ -47,7 +47,9 @@ describe("la langue au premier rendu", () => {
     expect(main).toMatch(
       /Promise\.race\(\[\s*waitsForLocale \? Promise\.all\(\[firstRoute, localeReady\]\) : firstRoute,[\s\S]*?FIRST_RENDER_WAIT_MS[\s\S]*?\]\)\.then\(\(\) => app\.mount\("#app"\)\)/,
     );
-    expect(main).toContain("FIRST_RENDER_WAIT_MS = 1_000");
+    // One second at most over a blank page; longer over a prerendered one,
+    // which is there to read meanwhile.
+    expect(main).toMatch(/FIRST_RENDER_WAIT_MS =[^;]*childElementCount \? 4_000 : 1_000;/);
     // Nothing else mounts it.
     expect(main.match(/app\.mount\(/g)).toHaveLength(1);
   });

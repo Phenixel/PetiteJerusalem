@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { isNativeApp } from "./useNativeApp";
-import { homeHighlights, type Announcement } from "../services/announcements";
+import { homeHighlights, isOngoingIncident, type Announcement } from "../services/announcements";
+import { readHomeMemory, writeHomeMemory } from "../services/announcementsMemory";
 import { isOutdated } from "../services/appUpdateService";
 
 /**
@@ -76,7 +77,8 @@ function voterId(): string {
 const items = ref<Announcement[]>([]);
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
 /** What the home page reads (see announcementService.getHome), until the full list is there. */
-const homeItems = ref<Announcement[]>([]);
+const remembered = readHomeMemory();
+const homeItems = ref<Announcement[]>(remembered ?? []);
 const seenAt = ref<number | null>(readSeen());
 const seenVersion = ref<string | null>(readSeenVersion());
 /** Version de l'app installée (notes de version), nulle sur le site. */
@@ -129,6 +131,52 @@ function load(force = false): Promise<void> {
 let loadingHome: Promise<void> | null = null;
 
 /**
+ * The home page is on screen: what it shows of the announcements is settled.
+ * A card that came in or left would move everything under it while it is
+ * being read, so what the network brings waits (`waiting`) until the page is
+ * left or the app is put aside. An ongoing incident does not wait: it may
+ * explain what does not work just below.
+ */
+let onScreen = false;
+let waiting: Announcement[] | null = null;
+
+function bringsIncident(next: readonly Announcement[]): boolean {
+  const shown = new Set(homeItems.value.map((a) => a.id));
+  return next.some((a) => isOngoingIncident(a, installed.value) && !shown.has(a.id));
+}
+
+function receiveHome(next: Announcement[]): void {
+  writeHomeMemory(next);
+  if (onScreen && !document.hidden && !bringsIncident(next)) {
+    waiting = next;
+    return;
+  }
+  waiting = null;
+  homeItems.value = next;
+}
+
+function flushWaiting(): void {
+  if (!waiting) return;
+  homeItems.value = waiting;
+  waiting = null;
+}
+
+function onHidden(): void {
+  if (document.hidden) flushWaiting();
+}
+
+/** The home page appears or goes away (AnnouncementsBanner). */
+function setHomeOnScreen(value: boolean): void {
+  if (value === onScreen) return;
+  onScreen = value;
+  if (value) document.addEventListener("visibilitychange", onHidden);
+  else {
+    document.removeEventListener("visibilitychange", onHidden);
+    flushWaiting();
+  }
+}
+
+/**
  * Loads what the home page can show, without the whole list. A failure
  * keeps what is shown: the home page simply says nothing.
  */
@@ -141,7 +189,7 @@ function loadHome(): Promise<void> {
         installed.value === null ? readInstalledVersion() : Promise.resolve(installed.value),
       ]);
       installed.value = version;
-      homeItems.value = await announcementService.getHome();
+      receiveHome(await announcementService.getHome());
     } catch (error) {
       console.warn("Informations indisponibles:", error);
     } finally {
@@ -149,6 +197,24 @@ function loadHome(): Promise<void> {
     }
   })();
   return loadingHome;
+}
+
+/** How long the first display of the home page waits for the announcements. */
+const HOME_GRACE_MS = 800;
+let graceGiven = false;
+
+/**
+ * Before the home page is drawn (see loadHomePage): the announcements are
+ * asked for, and the first display gives them a short moment to arrive, so
+ * that they are in the first frame. The app does not wait when it remembers
+ * what it showed last: its launch comes first, and offline the answer would
+ * never come.
+ */
+async function prepareHome(): Promise<void> {
+  const request = loadHome();
+  if (graceGiven || (isNativeApp && remembered !== null)) return;
+  graceGiven = true;
+  await Promise.race([request, new Promise<void>((resolve) => setTimeout(resolve, HOME_GRACE_MS))]);
 }
 
 function saveSeen(time: number): void {
@@ -240,6 +306,8 @@ export function useAnnouncements() {
     highlights,
     load,
     loadHome,
+    prepareHome,
+    setHomeOnScreen,
     markAllSeen,
     markSeenUpTo,
     answerPoll,

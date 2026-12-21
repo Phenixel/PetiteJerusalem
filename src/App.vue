@@ -42,6 +42,7 @@ import {
   settleLeftoverPrayer,
 } from "./composables/usePrayerQuiet";
 import { prefersReducedMotion } from "./composables/useMotion";
+import PageTransition from "./components/PageTransition.vue";
 import RouteScope from "./components/RouteScope";
 import { isOverlayPath, pageSheetTouched, pageSheetUnder } from "./router/pageSheet";
 
@@ -166,7 +167,7 @@ watch(isFeedbackOpen, (open) => {
 const pageTransition = ref("");
 router.afterEach((to, from) => {
   pageTransition.value =
-    !isNativeApp || pageSheetTouched()
+    !isNativeApp || pageSheetTouched() || prefersReducedMotion()
       ? ""
       : isOverlayPath(to.path) && !isOverlayPath(from.path)
         ? "zmanim-open"
@@ -324,9 +325,9 @@ authService.onAuthChanged((user) => {
          while it is open (PageSheet), the address bar's route otherwise. -->
       <RouteScope v-else-if="isNativeApp" :route="pageRoute">
         <RouterView v-slot="{ Component }" :route="pageRoute">
-          <Transition :name="pageTransition">
+          <PageTransition :name="pageTransition">
             <component :is="Component" />
-          </Transition>
+          </PageTransition>
         </RouterView>
       </RouteScope>
       <RouterView v-else />

@@ -642,6 +642,30 @@ A date range, finally, writes only once what its two ends repeat: « du 1 au
 2 Tichri 5787 », and not « du 1 Tichri 5787 au 2 Tichri 5787 ». Three lines
 fewer on a phone, and nothing lost (`formatHebrewRangeStart`).
 
+### A page is drawn once
+
+What a page shows is there in its first frame; nothing arrives afterwards to
+push down what one has begun to read or is about to touch. Measured in
+December 2026, the home page moved by 0.27 to 0.66 of a screen as its blocks
+came in one by one (Google calls 0.1 good), and by a whole screen each time
+one came back to it in the app.
+
+- A block that is a chunk of its own (it pulls the times engine, Firestore or
+  the texts) is a **part** of its page (`pageParts.ts`), and the route waits
+  for the parts this reader will see: `homeParts.ts` for the home page,
+  `studyParts.ts` for the library. The page before, or the prerendered one,
+  stays on screen meanwhile, three seconds at most. A new block on these
+  pages goes there, not in a `defineAsyncComponent` of the view.
+- What the device knows is read before the first render, not on mount: the
+  last account, the last reading, the last announcements.
+- What only the network knows, and that is not worth making the page wait
+  for, waits its turn: an announcement that arrives once the home page is
+  drawn shows the next time it is (`useAnnouncements`). Only an ongoing
+  incident comes in at once, because it may explain what does not work.
+- No empty frame is kept for a block that may have nothing to say.
+- A change of page in the app plays an animation or none: with none, the old
+  page goes in the same frame (`PageTransition.vue`).
+
 ### No page scrolls sideways
 
 A page is never wider than the screen, on the site as in the app: a

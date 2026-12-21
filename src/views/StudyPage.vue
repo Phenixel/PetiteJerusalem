@@ -62,20 +62,16 @@ import FoldChevron from "../components/icons/FoldChevron.vue";
 import SwapIcon from "../components/icons/SwapIcon.vue";
 import CatalogSearchField from "../components/CatalogSearchField.vue";
 import { SITE_URL } from "../config/site";
+// The parts that pull the Hebrew calendar or the texts said around the
+// Tehilim: chunks of their own, loaded by the route of the page that has them.
+import {
+  BookEncadrement,
+  ChneiMikraBanner,
+  DafYomiBanner,
+  StudyToday,
+  TehilimDayBanner,
+} from "../components/studyParts";
 
-// L'encart du chnei mikra n'existe que sur le Tanakh, et il tire le calendrier
-// hébraïque (hebcal) avec lui : chargé à la demande, la bibliothèque et ses
-// trois autres corpus n'en portent rien. Même logique pour les psaumes du
-// jour, qui coiffent les Tehilim.
-const ChneiMikraBanner = defineAsyncComponent(() => import("../components/ChneiMikraBanner.vue"));
-const TehilimDayBanner = defineAsyncComponent(() => import("../components/TehilimDayBanner.vue"));
-const DafYomiBanner = defineAsyncComponent(() => import("../components/DafYomiBanner.vue"));
-// « Aujourd'hui » (psaumes du jour, chnei mikra, lecture du jour) tire le
-// calendrier hébraïque, lui aussi : chargé à la demande.
-const StudyToday = defineAsyncComponent(() => import("../components/StudyToday.vue"));
-// Ce qu'on dit avant de lire des Tehilim et après : les textes et leur rendu
-// liturgique pèsent, et ne servent qu'à ce livre.
-const BookEncadrement = defineAsyncComponent(() => import("../components/BookEncadrement.vue"));
 // The Tehilim by day of the month or of the week: it pulls hebcal too.
 const TehilimDivisionList = defineAsyncComponent(
   () => import("../components/TehilimDivisionList.vue"),
@@ -673,10 +669,13 @@ function readProgress() {
   lastReading.value = readingProgressService.getResumePosition();
 }
 
+// What the device knows right away, before the first render: the way back to
+// the last reading is above the shelf and would push it down. Refined once
+// the account has synced.
+readProgress();
+
 onMounted(() => {
   trackLibraryViewed();
-  // What the device knows right away, refined once the account has synced.
-  readProgress();
   void readingProgressService.ensureSynced().then(readProgress);
   if (isNativeApp) {
     void ensureManifestLoaded();
