@@ -8,12 +8,7 @@ import {
   sunsetReminderAt,
   type ZmanimPlace,
 } from "../services/zmanimService";
-import {
-  isInCurrentSlot,
-  readPlace,
-  sunsetOn,
-  sunsetReminderAt as serverSunsetReminderAt,
-} from "../../functions/src/sunsetReminder";
+import { readPlace, sunsetOn, sunsetReminderOn } from "../../functions/src/sunsetReminder";
 
 /**
  * Le rappel « dernier appel » part 20 minutes avant la chkia, décidé par la
@@ -108,32 +103,16 @@ describe("sunsetReminderAt", () => {
     const divergences: string[] = [];
     for (const { name, place } of PLACES) {
       const client = sunsetReminderAt(place, PARIS_DAY)!;
-      const server = serverSunsetReminderAt(
-        { latitude: place.latitude, longitude: place.longitude, tzid: place.tzid },
-        PARIS_DAY,
-      );
+      const server = sunsetReminderOn(place, 2026, 8, 4);
       const gap = server === null ? Infinity : Math.abs(client.getTime() - server.getTime()) / 1000;
       if (!(gap < 5)) divergences.push(`${name} : ${gap.toFixed(1)} s`);
     }
     expect(divergences).toEqual([]);
   });
 
-  it("calcule le jour tel qu'il est vécu au lieu, pas à Paris", () => {
-    const newYork = PLACES[2].place;
-    // 00 h 30 le 5 août à Paris : à New York on est encore le 4 au soir, et
-    // c'est la chkia du 4 qui vient de passer, pas celle du 5.
-    const parisAfterMidnight = new Date(Date.UTC(2026, 7, 4, 22, 30));
-    const server = serverSunsetReminderAt(
-      { latitude: newYork.latitude, longitude: newYork.longitude, tzid: newYork.tzid },
-      parisAfterMidnight,
-    )!;
-    const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: newYork.tzid }).format(server);
-    expect(localDay).toBe("2026-08-04");
-  });
-
   it("ignore un fuseau que le serveur ne connaît pas", () => {
     expect(
-      serverSunsetReminderAt({ latitude: 48.85, longitude: 2.35, tzid: "Nowhere/Land" }, PARIS_DAY),
+      sunsetReminderOn({ latitude: 48.85, longitude: 2.35, tzid: "Nowhere/Land" }, 2026, 8, 4),
     ).toBeNull();
   });
 });
@@ -146,50 +125,15 @@ describe("readPlace", () => {
     expect(readPlace(undefined)).toEqual(paris);
     expect(readPlace(null)).toEqual(paris);
     expect(readPlace({ latitude: 31.7, tzid: "Asia/Jerusalem" })).toEqual(paris);
+    const tzid = "Asia/Jerusalem";
+    expect(readPlace({ latitude: 31.7, longitude: -2e9, tzid })).toEqual(paris);
+    expect(readPlace({ latitude: NaN, longitude: 35, tzid })).toEqual(paris);
     expect(readPlace({ latitude: 31.7, longitude: 35.2, tzid: "" })).toEqual(paris);
   });
 
   it("garde un lieu complet", () => {
     const place = { latitude: 31.8, longitude: 35.2, tzid: "Asia/Jerusalem" };
     expect(readPlace({ ...place, intrus: "x" })).toEqual(place);
-  });
-});
-
-describe("isInCurrentSlot", () => {
-  // Le scheduler tourne toutes les 5 minutes : un rappel part dans le créneau
-  // qui contient son instant, une seule fois.
-  const slotOf = (iso: string) => new Date(iso);
-
-  it("retient l'instant tombant dans le créneau en cours", () => {
-    expect(isInCurrentSlot(slotOf("2026-08-04T19:02:30Z"), slotOf("2026-08-04T19:00:04Z"))).toBe(
-      true,
-    );
-    // Bornes : le début du créneau en fait partie, la fin appartient au suivant.
-    expect(isInCurrentSlot(slotOf("2026-08-04T19:00:00Z"), slotOf("2026-08-04T19:00:04Z"))).toBe(
-      true,
-    );
-    expect(isInCurrentSlot(slotOf("2026-08-04T19:05:00Z"), slotOf("2026-08-04T19:00:04Z"))).toBe(
-      false,
-    );
-  });
-
-  it("laisse passer les créneaux précédents et suivants", () => {
-    expect(isInCurrentSlot(slotOf("2026-08-04T18:58:00Z"), slotOf("2026-08-04T19:00:04Z"))).toBe(
-      false,
-    );
-    expect(isInCurrentSlot(slotOf("2026-08-04T19:12:00Z"), slotOf("2026-08-04T19:00:04Z"))).toBe(
-      false,
-    );
-  });
-
-  it("n'envoie qu'une fois quand le scheduler balaie la journée", () => {
-    const target = slotOf("2026-08-04T19:02:30Z");
-    let hits = 0;
-    for (let minute = 0; minute < 24 * 60; minute += 5) {
-      const now = new Date(Date.UTC(2026, 7, 4, 0, minute, 4));
-      if (isInCurrentSlot(target, now)) hits++;
-    }
-    expect(hits).toBe(1);
   });
 });
 

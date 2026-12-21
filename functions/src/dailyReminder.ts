@@ -1,43 +1,65 @@
 /**
- * Rappels quotidiens de lecture par notification push (FCM).
+ * The daily reading reminders, as push notifications (FCM).
  *
- * Toutes les 5 minutes (heure de Paris, audience du site), parcourt les
- * `userPreferences` dont `pushReminderEnabled` est vrai. Deux rappels
- * indépendants, tous deux conditionnés au fait que la liste de lecture du jour
- * ne soit pas terminée :
+ * Two independent reminders, both silent once the day's reading list is done:
  *
- *  - à heure fixe (`pushReminderHour`/`pushReminderMinute`), le rappel
- *    historique, lu dans le fuseau de l'appareil (`pushReminderPlace.tzid`,
- *    Paris pour les documents plus anciens) ;
- *  - `SUNSET_OFFSET_MINUTES` avant la chkia (`pushSunsetReminderEnabled`), le
- *    dernier appel de qui n'a pas trouvé le temps de la journée. La chkia est
- *    calculée pour `pushReminderPlace`, le lieu (arrondi) que l'application a
- *    confié au moment de l'activation, à défaut, Paris.
+ *  - at the fixed time the reader chose (`pushReminderHour` and
+ *    `pushReminderMinute`), on the clock of their phone;
+ *  - SUNSET_OFFSET_MINUTES before chkia (`pushSunsetReminderEnabled`), for the
+ *    place the app sent when it was turned on, Paris otherwise.
  *
- * Les envois vont sur tous les appareils enregistrés (`fcmTokens`, alimentés
- * par l'app native via src/services/pushService.ts). Les tokens morts (app
- * désinstallée, rotation) sont purgés au fil des envois en échec.
+ * Only apps older than 4.0.0 still ask for them (docs/app-native.md, "Push
+ * notifications"): they write the settings in `userPreferences/{uid}` and know
+ * nothing of what follows.
  *
- * Prérequis hors code : clé APNs uploadée dans la console Firebase (iOS).
+ * Every five minutes, the function reads only the profiles whose moment has
+ * come, from `reminderSchedule/{uid}`, a collection of its own:
+ *
+ *  - `dueAt`: when to look at this profile next;
+ *  - `after`: everything up to there was dealt with. A reminder leaves when its
+ *    moment is after it, and it moves forward BEFORE the notification leaves.
+ *    A crash in between loses a reminder; nothing sends one twice;
+ *  - `settings`: a fingerprint of the settings `dueAt` was computed from.
+ *
+ * The apps do not write that collection, so every half hour the function goes
+ * through all the subscribed profiles and schedules the new ones and those
+ * whose settings changed. A function called at each write of a profile would
+ * know at once, but profiles are written all day long, at each reading
+ * position, by everyone: far more calls than this reads. A moment that falls
+ * between a change and the next pass is caught up by that pass, unless it is
+ * too late for it (GRACE_MS in reminderSchedule.ts).
+ *
+ * Outside the code: the APNs key uploaded to the Firebase console (iOS).
  */
+import { createHash } from "node:crypto";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions/v2";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { getMessaging } from "firebase-admin/messaging";
 import {
-  isInCurrentSlot,
-  readPlace,
-  readTimeZone,
-  SLOT_MINUTES,
-  sunsetReminderAt,
-} from "./sunsetReminder";
+  FieldPath,
+  FieldValue,
+  getFirestore,
+  Timestamp,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+} from "firebase-admin/firestore";
+import { getMessaging, type BatchResponse, type MulticastMessage } from "firebase-admin/messaging";
+import {
+  dayKey,
+  dueReminder,
+  nextDue,
+  readSettings,
+  slotStart,
+  type ReminderKind,
+  type ReminderSettings,
+} from "./reminderSchedule";
 
 interface ReminderCopy {
   title: string;
   body: (remaining: number) => string;
 }
 
-// La langue est figée côté client au moment de l'activation (`pushLocale`).
+// The language the app was in when the reminder was turned on (`pushLocale`).
 const COPY: Record<string, { daily: ReminderCopy; sunset: ReminderCopy }> = {
   fr: {
     daily: {
@@ -90,66 +112,12 @@ export const INVALID_TOKEN_CODES = new Set([
 ]);
 
 /**
- * Jour civil YYYY-MM-DD dans le fuseau du lieu de l'utilisateur : la même
- * convention que localDayKey() côté client, qui écrit la progression du jour
- * avec le jour LOCAL de l'appareil. Compter en heure de Paris jugeait périmée
- * la progression d'un lecteur en Israël ou en Amérique passé minuit à Paris,
- * et le rappel partait avec « il te reste N textes » alors que tout était lu.
- */
-function todayKey(timeZone: string, now: Date): string {
-  return formatter(dayFormatters, "en-CA", timeZone, () => ({ timeZone })).format(now);
-}
-
-// Building an Intl.DateTimeFormat costs far more than using one: kept per
-// time zone for the life of the instance, instead of two per profile and per
-// run (every five minutes, for every subscriber).
-const dayFormatters = new Map<string, Intl.DateTimeFormat>();
-const timeFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function formatter(
-  cache: Map<string, Intl.DateTimeFormat>,
-  locale: string,
-  timeZone: string,
-  options: () => Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  let found = cache.get(timeZone);
-  if (!found) {
-    found = new Intl.DateTimeFormat(locale, options());
-    cache.set(timeZone, found);
-  }
-  return found;
-}
-
-/** Heure courante ({ hour, minute }) dans le fuseau du lieu de l'utilisateur. */
-function currentTime(timeZone: string, now: Date): { hour: number; minute: number } {
-  const parts = formatter(timeFormatters, "fr-FR", timeZone, () => ({
-    timeZone,
-    hour: "numeric",
-    minute: "numeric",
-    // h23, pas hour12: false : selon la version ICU, ce dernier peut donner
-    // « 24 » à minuit, et un rappel réglé entre 00:00 et 00:55 ne partait jamais.
-    hourCycle: "h23",
-  })).formatToParts(now);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return { hour: get("hour"), minute: get("minute") };
-}
-
-const DEFAULT_REMINDER_HOUR = 18;
-const DEFAULT_REMINDER_MINUTE = 0;
-
-/** Cale une minute sur le créneau de 5 min en cours (17 → 15), pas du scheduler. */
-function toSlot(minute: number): number {
-  return Math.floor(minute / SLOT_MINUTES) * SLOT_MINUTES;
-}
-
-/**
- * Les seuls champs que lit `remindProfile`. Le profil entier porte aussi les
- * marque-pages, les positions de lecture et tous les réglages : relu toutes
- * les cinq minutes pour chaque abonné, il ne sert qu'à charger la fonction.
- * Un champ lu sans figurer ici vaudrait `undefined` : le test
- * `dailyReminderFields.test.ts` y veille.
+ * The only fields read of a profile, which also holds the bookmarks, the
+ * reading positions and every setting. A field read without being listed
+ * would be `undefined`: dailyReminderFields.test.ts watches for it.
  */
 const REMINDER_FIELDS = [
+  "pushReminderEnabled",
   "pushReminderPlace",
   "pushReminderHour",
   "pushReminderMinute",
@@ -162,128 +130,258 @@ const REMINDER_FIELDS = [
   "pushLocale",
 ];
 
+const PROFILES = "userPreferences";
+export const SCHEDULE = "reminderSchedule";
+/** When the last pass over every subscribed profile started. */
+const SWEEP_MARK = "serverState/reminderSweep";
+
+/** A little under half an hour: the run that comes 30 minutes later does it. */
+const SWEEP_EVERY_MS = 29 * 60_000;
+const PAGE = 300;
+/** Notifications sent at the same time. */
+const PARALLEL = 20;
+/** Past this, a run leaves the rest to the next one, still within its grace. */
+const RUN_FOR_MS = 4 * 60_000;
+
+export interface ReminderRun {
+  db: Firestore;
+  send(message: MulticastMessage): Promise<BatchResponse>;
+  now: number;
+}
+
+export interface ReminderReport {
+  /** Profiles whose moment had come. */
+  due: number;
+  /** Devices reached. */
+  sent: number;
+  /** Profiles that failed: their reminder of the day is lost. */
+  failed: number;
+  /** Profiles scheduled by the pass over all of them; null when it did not run. */
+  scheduled: number | null;
+}
+
 export const dailyReadingReminder = onSchedule(
-  // Cinq minutes de marge : au créneau de 18 h, le plus choisi, quelques
-  // centaines de profils dépassaient les 60 s par défaut, et les suivants
-  // n'étaient jamais servis.
-  { schedule: "*/5 * * * *", timeZone: "Europe/Paris", timeoutSeconds: 300 },
+  // One run at a time: two side by side would do the same work.
+  {
+    schedule: "*/5 * * * *",
+    timeZone: "Europe/Paris",
+    timeoutSeconds: 300,
+    maxInstances: 1,
+    concurrency: 1,
+  },
   async () => {
-    const db = getFirestore();
-    const snap = await db
-      .collection("userPreferences")
-      .where("pushReminderEnabled", "==", true)
-      .select(...REMINDER_FIELDS)
-      .get();
-    if (snap.empty) return;
-
     const messaging = getMessaging();
-    const nowDate = new Date();
-    let sent = 0;
-
-    for (const docSnap of snap.docs) {
-      // Un profil en échec (FCM, réseau) ne doit pas priver tous les suivants.
-      try {
-        sent += await remindProfile(docSnap, messaging, nowDate);
-      } catch (error) {
-        logger.error(`dailyReadingReminder: profil ${docSnap.id} en échec`, error);
-      }
-    }
-
-    logger.info(
-      `dailyReadingReminder: ${sent} notification(s) envoyée(s) sur ${snap.size} profil(s).`,
-    );
+    const report = await runReminders({
+      db: getFirestore(),
+      send: (message) => messaging.sendEachForMulticast(message),
+      now: Date.now(),
+    });
+    if (report.due || report.scheduled) logger.info("dailyReadingReminder", report);
   },
 );
 
-/** Envoie le rappel dû à un profil, s'il y en a un ; renvoie le nombre d'envois réussis. */
-async function remindProfile(
-  docSnap: FirebaseFirestore.QueryDocumentSnapshot,
-  messaging: ReturnType<typeof getMessaging>,
-  nowDate: Date,
-): Promise<number> {
-  const prefs = docSnap.data();
-  const place = readPlace(prefs.pushReminderPlace);
-  // The device's time zone even without the reminder before chkia: the
-  // fixed time is the one the reader chose on their phone. It used to be
-  // read in Paris time whenever no place was sent (20:00 arrived at 21:00
-  // in Israel, at 14:00 in New York).
-  const timeZone = readTimeZone(prefs.pushReminderPlace);
-  const today = todayKey(timeZone, nowDate);
-  const now = currentTime(timeZone, nowDate);
-  const currentSlot = toSlot(now.minute);
-
-  // Rappel à heure fixe. Absent des profils antérieurs au rappel
-  // d'avant-chkia, où il était le seul : son absence vaut « activé ».
-  const wantedHour =
-    typeof prefs.pushReminderHour === "number" ? prefs.pushReminderHour : DEFAULT_REMINDER_HOUR;
-  const wantedMinute =
-    typeof prefs.pushReminderMinute === "number"
-      ? toSlot(prefs.pushReminderMinute)
-      : DEFAULT_REMINDER_MINUTE;
-  const dailyDue =
-    prefs.pushReminderDailyEnabled !== false &&
-    wantedHour === now.hour &&
-    wantedMinute === currentSlot;
-
-  // Dernier appel avant la chkia du lieu de l'utilisateur.
-  let sunsetDue = false;
-  if (prefs.pushSunsetReminderEnabled === true) {
-    const target = sunsetReminderAt(place, nowDate);
-    sunsetDue = target !== null && isInCurrentSlot(target, nowDate);
+export async function runReminders(run: ReminderRun): Promise<ReminderReport> {
+  const startedAt = Date.now();
+  const report: ReminderReport = { due: 0, sent: 0, failed: 0, scheduled: null };
+  try {
+    report.scheduled = await sweepWhenDue(run);
+  } catch (error) {
+    // Those already scheduled must not pay for it.
+    logger.error("dailyReadingReminder: scheduling failed", error);
   }
 
-  if (!dailyDue && !sunsetDue) return 0;
+  const seen = new Set<string>();
+  for (;;) {
+    const page = await run.db
+      .collection(SCHEDULE)
+      .where("dueAt", "<=", Timestamp.fromMillis(run.now))
+      .orderBy("dueAt")
+      .limit(PAGE)
+      .get();
+    // A profile that failed before its schedule moved comes back: once a run.
+    const fresh = page.docs.filter((doc) => !seen.has(doc.id));
+    fresh.forEach((doc) => seen.add(doc.id));
+    await inParallel(fresh, async (doc) => {
+      try {
+        // Added once known: `+= await` reads the total before the wait, and
+        // the sends going on meanwhile would be lost from it.
+        const reached = await remindProfile(run, doc.ref);
+        report.sent += reached;
+      } catch (error) {
+        report.failed++;
+        logger.error(`dailyReadingReminder: profile ${doc.id} failed`, error);
+      }
+    });
+    report.due += fresh.length;
+    if (page.size < PAGE || fresh.length === 0) return report;
+    if (Date.now() - startedAt > RUN_FOR_MS) {
+      logger.warn("dailyReadingReminder: out of time, the rest at the next run.");
+      return report;
+    }
+  }
+}
 
-  const tokens: string[] = Array.isArray(prefs.fcmTokens)
-    ? prefs.fcmTokens.filter((t: unknown): t is string => typeof t === "string" && t.length > 0)
-    : [];
-  const readingIds = (Array.isArray(prefs.dailyReadingIds) ? prefs.dailyReadingIds : []).map(
-    String,
+async function inParallel<T>(items: T[], work: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(PARALLEL, queue.length) }, async () => {
+      for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
+    }),
   );
-  // Lectures du moment quotidiennes : comptent comme les textes. La paracha
-  // (chnei mikra) est un suivi hebdomadaire, hors du décompte du jour.
-  const readingOptions: unknown[] = (
-    Array.isArray(prefs.dailyReadingOptions) ? prefs.dailyReadingOptions : []
-  ).filter((k: unknown) => k !== "parasha");
-  const totalReadings = readingIds.length + readingOptions.length;
-  if (tokens.length === 0 || totalReadings === 0) return 0;
+}
 
-  const progress = prefs.dailyReadingProgress as
-    | { date?: string; completedIds?: unknown[]; completedOptions?: unknown[] }
-    | undefined;
-  const isToday = progress?.date === today;
-  // Même règle que countDailyProgress (src/services/userPreferencesService.ts) :
-  // on intersecte les complétions avec les listes actives, une entrée
-  // obsolète (texte retiré, option désactivée) ne doit pas annuler le rappel.
-  const completedIds = new Set(
-    (isToday && Array.isArray(progress.completedIds) ? progress.completedIds : []).map(String),
-  );
-  const completedOptions = new Set(
-    isToday && Array.isArray(progress.completedOptions) ? progress.completedOptions : [],
-  );
-  const completedToday =
-    readingIds.filter((id) => completedIds.has(id)).length +
-    readingOptions.filter((k) => completedOptions.has(k)).length;
-  const remaining = totalReadings - completedToday;
-  if (remaining <= 0) return 0;
+// ---- Scheduling ------------------------------------------------------------------
 
-  const locale = COPY[typeof prefs.pushLocale === "string" ? prefs.pushLocale : "fr"] ?? COPY.fr;
-  // Les deux rappels dans le même créneau : c'est l'échéance de la chkia
-  // qui a quelque chose de plus à dire, et une seule notification part.
-  const copy = sunsetDue ? locale.sunset : locale.daily;
+/** Not the settings themselves: they hold a place, which has no need of a copy. */
+function fingerprint(settings: ReminderSettings): string {
+  return createHash("sha256").update(JSON.stringify(settings)).digest("base64url").slice(0, 16);
+}
 
-  const result = await messaging.sendEachForMulticast({
-    tokens,
-    notification: { title: copy.title, body: copy.body(remaining) },
-    // Deep-link géré par pushService.initDeepLinks côté app.
-    data: { url: "/bibliotheque/lecture-du-jour" },
-    apns: { payload: { aps: { sound: "default" } } },
+const millis = (value: unknown): number => (value instanceof Timestamp ? value.toMillis() : 0);
+
+function scheduleOf(settings: ReminderSettings, after: number) {
+  return {
+    after: Timestamp.fromMillis(after),
+    dueAt: Timestamp.fromMillis(nextDue(settings, after)),
+    settings: fingerprint(settings),
+  };
+}
+
+/** Every half hour, schedules the profiles that are not, or no longer rightly. */
+async function sweepWhenDue(run: ReminderRun): Promise<number | null> {
+  const { db, now } = run;
+  const mark = db.doc(SWEEP_MARK);
+  const last = millis((await mark.get()).get("at"));
+  if (last && now - last < SWEEP_EVERY_MS) return null;
+
+  let scheduled = 0;
+  let cursor: string | null = null;
+  for (;;) {
+    let query = db
+      .collection(PROFILES)
+      .where("pushReminderEnabled", "==", true)
+      .orderBy(FieldPath.documentId())
+      .select(...REMINDER_FIELDS)
+      .limit(PAGE);
+    if (cursor !== null) query = query.startAfter(cursor);
+    const page = await query.get();
+    if (page.empty) break;
+    const schedules = await db.getAll(
+      ...page.docs.map((doc) => db.collection(SCHEDULE).doc(doc.id)),
+    );
+    await inParallel(
+      page.docs.map((profile, i) => ({ profile, schedule: schedules[i] })),
+      async ({ profile, schedule }) => {
+        try {
+          const settings = readSettings(profile.data());
+          if (!settings || schedule.get("settings") === fingerprint(settings)) return;
+          // From when to look for its next moment: not before the last pass,
+          // which dealt with what was known then (the very first one starts
+          // at the current slot). Nothing in the profile says when the setting
+          // changed, only when anything did: someone choosing 18:00 at 18:10
+          // may hear from us at once, rather than someone reading at 18:01
+          // missing the reminder set for 18:00.
+          const after = Math.max(millis(schedule.get("after")), last || slotStart(now) - 1);
+          const next = scheduleOf(settings, after);
+          // Only over what was read: a run that sent meanwhile moved `after`,
+          // and putting it back would send twice. The next pass looks again.
+          if (schedule.updateTime) {
+            await schedule.ref.update(next, { lastUpdateTime: schedule.updateTime });
+          } else {
+            await schedule.ref.create(next);
+          }
+          scheduled++;
+        } catch (error) {
+          // One profile must not keep the ones after it from being scheduled.
+          logger.error(`dailyReadingReminder: profile ${profile.id} not scheduled`, error);
+        }
+      },
+    );
+    if (page.size < PAGE) break;
+    cursor = page.docs[page.size - 1].id;
+  }
+  await mark.set({ at: Timestamp.fromMillis(now) });
+  return scheduled;
+}
+
+// ---- Sending ---------------------------------------------------------------------
+
+/** Sends a profile the reminder that is due, if any; returns the devices reached. */
+async function remindProfile(run: ReminderRun, ref: DocumentReference): Promise<number> {
+  const { db, now } = run;
+  const profileRef = db.collection(PROFILES).doc(ref.id);
+
+  // Decided and written down in one step, on the profile as it is now: the
+  // settings may have changed, and the texts been read, since it was scheduled.
+  const message = await db.runTransaction(async (tx) => {
+    const [schedule, profile] = (await tx.getAll(ref, profileRef, {
+      fieldMask: ["dueAt", "after", ...REMINDER_FIELDS],
+    })) as [DocumentSnapshot, DocumentSnapshot];
+    if (!schedule.exists || millis(schedule.get("dueAt")) > now) return null;
+    const prefs = profile.data() ?? {};
+    const settings = readSettings(prefs);
+    if (!settings) {
+      tx.delete(ref);
+      return null;
+    }
+    tx.set(ref, scheduleOf(settings, now));
+    const due = dueReminder(settings, millis(schedule.get("after")), now);
+    return due && buildReminder(prefs, due.kind, dayKey(due.moment, settings.timeZone));
   });
+  if (!message) return 0;
+
+  const result = await run.send(message);
   const invalidTokens = result.responses
-    .map((r, i) => (r.error && INVALID_TOKEN_CODES.has(r.error.code) ? tokens[i] : null))
+    .map((r, i) => (r.error && INVALID_TOKEN_CODES.has(r.error.code) ? message.tokens[i] : null))
     .filter((t): t is string => t !== null);
   if (invalidTokens.length > 0) {
-    await docSnap.ref.update({ fcmTokens: FieldValue.arrayRemove(...invalidTokens) });
+    await profileRef.update({ fcmTokens: FieldValue.arrayRemove(...invalidTokens) });
   }
   return result.successCount;
+}
+
+/** The notification, or null when no device or nothing left to read. */
+export function buildReminder(
+  prefs: Record<string, unknown>,
+  kind: ReminderKind,
+  today: string,
+): MulticastMessage | null {
+  const tokens = list(prefs.fcmTokens).filter(
+    (t): t is string => typeof t === "string" && t.length > 0,
+  );
+  const readingIds = list(prefs.dailyReadingIds).map(String);
+  // The readings of the moment count like the texts, but the weekly paracha
+  // (chnei mikra) is not a reading of the day.
+  const readingOptions = list(prefs.dailyReadingOptions).filter((k) => k !== "parasha");
+  const total = readingIds.length + readingOptions.length;
+  if (tokens.length === 0 || total === 0) return null;
+
+  // Same rule as countDailyProgress (src/services/userPreferencesService.ts):
+  // only what is still on the list counts as read, a text since removed must
+  // not silence the reminder.
+  const progress = prefs.dailyReadingProgress as
+    | { date?: unknown; completedIds?: unknown; completedOptions?: unknown }
+    | null
+    | undefined;
+  const isToday = progress?.date === today;
+  const readIds = new Set(isToday ? list(progress.completedIds).map(String) : []);
+  const readOptions = new Set(isToday ? list(progress.completedOptions) : []);
+  const remaining =
+    readingIds.filter((id) => !readIds.has(id)).length +
+    readingOptions.filter((k) => !readOptions.has(k)).length;
+  if (remaining === 0) return null;
+
+  const locale = COPY[typeof prefs.pushLocale === "string" ? prefs.pushLocale : "fr"] ?? COPY.fr;
+  const copy = locale[kind];
+  return {
+    tokens,
+    notification: { title: copy.title, body: copy.body(remaining) },
+    // Deep link, followed by pushService.initDeepLinks in the app.
+    data: { url: "/bibliotheque/lecture-du-jour" },
+    apns: { payload: { aps: { sound: "default" } } },
+  };
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }
