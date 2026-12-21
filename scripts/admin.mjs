@@ -1425,9 +1425,24 @@ async function openReports(sessionId = null) {
   return (await query.get()).docs;
 }
 
+/**
+ * What the admin has to look at: the sessions with open reports, and those
+ * hidden on their own, first, whose reports may have been resolved since.
+ * `session:masquer` confirms a hiding, `session:demasquer` lifts it.
+ */
 commands["session:signalements"] = async () => {
-  const reports = await openReports();
-  const bySession = new Map();
+  const { db } = firebase();
+  const [reports, autoHidden] = await Promise.all([
+    openReports(),
+    db
+      .collection("sessions")
+      .where("hiddenReason", "==", "reports")
+      .where("hidden", "==", true)
+      .select("name", "hidden", "hiddenReason", "hiddenAt")
+      .get(),
+  ]);
+  const sessions = new Map(autoHidden.docs.map((d) => [d.id, d.data()]));
+  const bySession = new Map(autoHidden.docs.map((d) => [d.id, []]));
   for (const r of reports) {
     const data = r.data();
     const list = bySession.get(data.sessionId) ?? [];
@@ -1435,8 +1450,28 @@ commands["session:signalements"] = async () => {
     bySession.set(data.sessionId, list);
   }
   const lines = [];
+  const missing = [...bySession.keys()].filter((id) => !sessions.has(id));
+  if (missing.length) {
+    const snaps = await db.getAll(...missing.map((id) => db.collection("sessions").doc(id)), {
+      fieldMask: ["name", "hidden", "hiddenReason"],
+    });
+    for (const snap of snaps) if (snap.exists) sessions.set(snap.id, snap.data());
+  }
   for (const [sessionId, list] of bySession) {
-    lines.push(`${sessionId}  « ${list[0].sessionName} »  ${list.length} signalement(s)`);
+    const session = sessions.get(sessionId);
+    const accounts = new Set(list.map((r) => r.reporterId).filter(Boolean)).size;
+    lines.push(
+      `${sessionId}  « ${session?.name ?? list[0]?.sessionName ?? ""} »  ${list.length} signalement(s), ${accounts} compte(s)`,
+    );
+    if (!session) lines.push("    session supprimée");
+    else if (session.hidden === true && session.hiddenReason === "reports") {
+      lines.push(
+        "    MASQUÉE AUTOMATIQUEMENT : session:masquer pour confirmer, session:demasquer pour la rendre",
+      );
+    } else if (session.hidden === true) lines.push("    masquée par l'admin");
+    else if (accounts >= 3) {
+      lines.push("    visible : comptes trop récents ou non vérifiés, à regarder");
+    }
     for (const r of list) lines.push(`    ${r.reason}${r.details ? ` : ${r.details}` : ""}`);
   }
   out(lines.length ? lines : ["Aucun signalement ouvert."], Object.fromEntries(bySession));

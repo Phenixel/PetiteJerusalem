@@ -30,9 +30,33 @@ on every document created in `reports`:
 1. it recounts the session's **open** reports, per distinct person (uid or
    local guest identifier);
 2. it denormalizes that counter into `sessions.{id}.reportsCount`;
-3. from **3 distinct reporters** on, it sets `hidden: true`
+3. from **3 distinct trusted accounts** on, it sets `hidden: true`
    (`hiddenReason: "reports"`), and the session disappears from the public
    app until the admin steps in.
+
+An account is trusted when its email is verified (Google and Apple accounts
+always are), or when it is a week old (`isTrustedReporter`,
+`functions/src/reportTally.ts`, held by `src/__tests__/reportTally.test.ts`).
+Three accounts made on the spot used to be enough to hide any session. The
+reports of guests and of new accounts are kept, counted in `reportsCount` and
+shown to the admin; they hide nothing on their own.
+
+Reading the accounts takes the **`roles/firebaseauth.viewer`** role on the
+service account of the functions (the one the MCP server needs too, see
+`docs/mcp.md`). Without it the function logs an error and hides nothing:
+reports still arrive, and still show in the back office. To grant it, once:
+
+```bash
+gcloud projects add-iam-policy-binding petite-jerusalem-dev \
+  --member="serviceAccount:152837353533-compute@developer.gserviceaccount.com" \
+  --role="roles/firebaseauth.viewer"
+```
+
+An automatic hiding waits for a decision: `session:signalements` lists those
+sessions first, marked « MASQUÉE AUTOMATIQUEMENT » ("hidden automatically"),
+even once their reports are resolved. `session:masquer <id>` confirms (the
+reason becomes "admin"), `session:demasquer <id>` brings the session back. It
+also points out a session three accounts reported that stayed visible.
 
 ## The perpetual chain
 
@@ -58,7 +82,7 @@ On the chain, reporting follows this nature (`moderationService`, held by
   To remove a name, the way is a report, then removal by the admin.
 
 Ordinary sessions do not change: one report per device, the block checkbox,
-hiding at the third reporter.
+hiding at the third trusted account.
 
 The chain is **not hidden automatically** at the third report
 (`onSessionReported` skips it): three accounts would be enough to take it away
@@ -107,8 +131,13 @@ it.
   Test: `sessionSlugCollision.test.ts`. A backdated copy still wins over an
   ordinary session: the creation date comes from the client, and only slug
   uniqueness rules would close that case.
-- A session's fields are bounded by `validSessionFields` (title 300,
-  description 5000, slug 200). The creation form and the edit dialog carry
+- A session's fields are known, typed and bounded by `validSessionFields`
+  (title 300, description 5000, slug 200): a field the app never wrote is
+  refused, and an update only answers for the fields it writes. What was
+  written before, and the reservations, go through
+  `src/services/sessionDocument.ts`, which reads a document field by field;
+  `src/__tests__/hostileSessions.test.ts` mounts the sharing pages on
+  documents with a wrong type in every field. The creation form and the edit dialog carry
   the same `maxlength`, and the slug is cut at the last whole word before 180
   characters (`truncateSlug`), which leaves room for a duplicate suffix. A
   long title used to be rejected with a generic message. Held by
