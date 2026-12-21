@@ -4851,11 +4851,35 @@ anything. It is automatic on `h1` and is applied by hand (class
 `h1`, a hook, a large number. At large sizes, it is paired with
 `tracking-tight`.
 
+### Served by the site
+
+No font comes from a third party. Until December 2026 the Latin letters came
+from Google Fonts: a style sheet on another origin held back the first render
+of every page (in the app too, where a phone without a network waited for
+it), and sent the visitor's address to Google before any consent.
+
+`scripts/latin-fonts.py` fetches the Latin and Latin Extended files of the
+seven families, checks them and writes them unmodified in `public/fonts`
+(about 460 kB in all, licenses in `latin-fonts.LICENSE.txt`), with their
+style sheet, `src/assets/latin-fonts.css`. A browser downloads only the ones
+a page uses: Manrope, Playfair Display and the Hebrew of Frank Ruhl Libre are
+preloaded in `index.html`, the fonts one can choose come when they are
+chosen, or shown in the settings.
+
+Manrope and Playfair Display each have a **fallback of the same size**: a
+font of the system (Arial and Georgia, Roboto and Noto Serif on Android)
+brought to their widths and line heights with `size-adjust` and the
+overrides. On a slow network the text is read at once in the fallback, and
+does not move when the real font takes its place. They come right after the
+font in `--font-sans` and `--font-display`: a stack written elsewhere uses
+these variables, not the names of the fonts.
+
 ### Hebrew reading fonts
 
 The Hebrew of the three reading fonts (Frank Ruhl Libre, David Libre,
-Heebo) is served from `public/fonts`, not from Google Fonts, which keeps
-their Latin letters. The files are built by `scripts/hebrew-fonts.py`, and
+Heebo) is served from `public/fonts`, in versions of our own; their Latin
+letters are the published ones (see "Served by the site"). The files are
+built by `scripts/hebrew-fonts.py`, and
 the license is `public/fonts/hebrew-reading-fonts.LICENSE.txt`. Two
 reasons:
 

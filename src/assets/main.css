@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./latin-fonts.css";
 
 /* Le mode sombre suit la classe `dark` de la racine, pas la préférence du
    système. Sans cette ligne, les utilitaires `dark:` de Tailwind compilent
@@ -12,11 +13,11 @@
 /* ---- Hebrew reading fonts -------------------------------------------------
    The Hebrew of the three reading fonts (Frank Ruhl Libre, David Libre,
    Heebo) is served from /fonts, built by scripts/hebrew-fonts.py, and not
-   from Google Fonts: the qamats qatan (U+05C7, read "o", as in כׇּל) has a
+   as Google Fonts has it: the qamats qatan (U+05C7, read "o", as in כׇּל) has a
    longer stem there, the way printed siddurim mark it. As published, every
    font draws it within a few hundredths of an em of the qamats: the reader
-   could not tell them apart. The Google stylesheet still serves the Latin
-   letters of these fonts. See docs/design.md, "Hebrew reading fonts". */
+   could not tell them apart. The Latin letters of these fonts are in
+   latin-fonts.css. See docs/design.md, "Hebrew reading fonts". */
 @font-face {
   font-family: "Frank Ruhl Libre PJ";
   src: url("/fonts/frank-ruhl-libre-hebrew-var.woff2") format("woff2");
@@ -191,8 +192,12 @@ body {
      Seules --font-reading (le texte français d'une lecture) et --font-hebrew
      (le texte hébreu) suivent le choix de l'utilisateur, réécrites au vol par
      useFonts. */
-  --font-display: "Playfair Display", "Lora", Georgia, serif;
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display:
+    "Playfair Display", "Playfair Display Fallback", "Playfair Display Fallback Android", Georgia,
+    serif;
+  --font-sans:
+    "Manrope", "Manrope Fallback", "Manrope Fallback Android", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
   --font-serif: "Lora", "Georgia", serif;
   --font-reading: var(--font-sans);
   --font-hebrew:
