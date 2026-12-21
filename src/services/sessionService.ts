@@ -1,4 +1,4 @@
-import { firestoreService } from "./firestoreService";
+import { firestoreService, type SessionPage } from "./firestoreService";
 import {
   reservationService,
   RANDOM_RESERVATION_TTL_MS,
@@ -100,8 +100,14 @@ function participantKey(reservation: TextStudyReservation): string | null {
 }
 
 class SessionService {
-  async getAllSessions(): Promise<Session[]> {
-    return await firestoreService.getSessions();
+  /** One page of the public list: see firestoreService.getOngoingSessions. */
+  async getOngoingSessions(after: SessionPage["next"] = null): Promise<SessionPage> {
+    return await firestoreService.getOngoingSessions(after);
+  }
+
+  /** The sessions an account created, finished ones included. */
+  async getSessionsCreatedBy(personId: string): Promise<Session[]> {
+    return await firestoreService.getSessionsCreatedBy(personId);
   }
 
   /**

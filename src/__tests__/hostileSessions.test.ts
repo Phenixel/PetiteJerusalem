@@ -22,7 +22,11 @@ vi.mock("firebase/firestore", async (original) => {
     exists: () => true,
     data: () => entry.data,
   });
-  type Request = { path: string[]; filters?: { field: string; value: unknown }[] };
+  type Request = {
+    path: string[];
+    after?: boolean;
+    filters?: { field: string; value: unknown }[];
+  };
   return {
     ...(await original<object>()),
     collection: (_db: unknown, ...path: string[]): Request => ({ path }),
@@ -30,18 +34,23 @@ vi.mock("firebase/firestore", async (original) => {
     where: (field: string, op: string, value: unknown) => ({ field, op, value }),
     orderBy: () => ({}),
     limit: () => ({}),
-    startAfter: () => ({}),
-    query: (source: Request, ...filters: { field: string; op?: string; value: unknown }[]) => ({
+    startAfter: () => ({ after: true }),
+    query: (
+      source: Request,
+      ...steps: { field: string; op?: string; value: unknown; after?: boolean }[]
+    ) => ({
       ...source,
-      filters: filters.filter((f) => f.op === "=="),
+      // The list comes in one page: what is asked for after it is empty.
+      after: steps.some((s) => s.after),
+      filters: steps.filter((f) => f.op === "=="),
     }),
     getDoc: async ({ path }: Request) => {
       const found = store.docs.find((entry) => entry.id === path[1]);
       return found ? snapshot(found) : { exists: () => false };
     },
-    getDocs: async ({ path, filters = [] }: Request) => {
+    getDocs: async ({ path, filters = [], after }: Request) => {
       const docs =
-        path.length === 1
+        path.length === 1 && !after
           ? store.docs.filter((e) => filters.every((f) => e.data[f.field] === f.value))
           : [];
       return { empty: docs.length === 0, size: docs.length, docs: docs.map(snapshot) };
@@ -255,31 +264,25 @@ describe("the sharing pages on hostile documents", () => {
     });
   }
 
-  it("a chain's page opens whichever field is wrong", async () => {
-    for (const { id, data } of hostileDocs()) {
-      store.docs = [{ id, data }];
-      await detail(id);
+  it.each(hostileDocs())("a chain's page opens with a wrong field: $id", async ({ id, data }) => {
+    store.docs = [{ id, data }];
+    await detail(id);
+    await settled();
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ...hostileDocs().filter(({ id }) => /^(all|reservations|type|selectedBooks|date)/.test(id)),
+    { id: "entries", data: healthy({ reservations: hostileReservations }) },
+  ])("the reading and management pages open with a wrong field: $id", async ({ id, data }) => {
+    store.docs = [{ id, data }];
+    for (const page of [reading, management]) {
+      await page(id);
       await settled();
-      expect(errors, id).toEqual([]);
+      expect(errors).toEqual([]);
       unmount();
     }
-  }, 60_000);
-
-  it("the reading and management pages open whichever field is wrong", async () => {
-    const docs = [
-      ...hostileDocs().filter(({ id }) => /^(all|reservations|type|selectedBooks|date)/.test(id)),
-      { id: "entries", data: healthy({ reservations: hostileReservations }) },
-    ];
-    for (const { id, data } of docs) {
-      store.docs = [{ id, data }];
-      for (const page of [reading, management]) {
-        await page(id);
-        await settled();
-        expect(errors, id).toEqual([]);
-        unmount();
-      }
-    }
-  }, 60_000);
+  });
 });
 
 describe("parseSession", () => {
