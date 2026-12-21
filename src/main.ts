@@ -3,6 +3,7 @@ import "./assets/main.css";
 import { createApp, watch } from "vue";
 import App from "./App.vue";
 import router from "./router";
+import { preloadAuthPopup } from "./firebase/core";
 import i18n, { localeReady, waitsForLocale } from "./i18n";
 import { appPlatform, isNativeApp } from "./composables/useNativeApp";
 import { closeTopOverlay } from "./composables/useOverlayStack";
@@ -132,6 +133,13 @@ app.use(i18n);
 // dans vite:preloadError, et l'utilisateur reste bloqué sur la page de départ
 // sans rien voir. C'est exactement ce qui s'est produit en prod le 28/07.
 router.onError((error) => handleChunkLoadError(error, "router"));
+
+// The only pages with a button that opens the Google popup (signing in, and
+// confirming the deletion of the account): the popup gets ready there, and
+// nowhere else (see src/firebase/authPieces.ts).
+router.afterEach((to) => {
+  if (to.name === "login" || to.name === "profile") preloadAuthPopup();
+});
 
 // Les erreurs de rendu/handlers Vue ne remontent pas jusqu'à window.onerror :
 // sans ce handler, elles seraient invisibles dans l'Error tracking PostHog.
