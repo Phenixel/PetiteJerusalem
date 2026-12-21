@@ -21,6 +21,15 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // The audio of the lessons not published yet: never public. Publishing a
+    // lesson moves its file to chiourim/ (Cloud Functions).
+    match /chiourimDrafts/{chiourId}/{fileName} {
+      allow read, delete: if isAdmin();
+      allow write: if isAdmin()
+        && request.resource.size < 200 * 1024 * 1024          // 200 MB at most
+        && request.resource.contentType.matches('audio/.*');  // audio only
+    }
+
     // Images des choix d'un sondage (informations de l'équipe) : lecture
     // publique, écriture réservée aux admins (voir adminService.uploadPollImage).
     match /announcements/{announcementId}/{fileName} {
@@ -31,19 +40,25 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Zone de dépôt du studio auteurs. Le token (segment de chemin) est validé
-    // contre Firestore (règle cross-service) : seul un porteur de lien actif
-    // peut déposer. Jamais de lecture publique : le fichier n'est servi
-    // qu'après déplacement vers chiourim/ par la Function studioSubmitChiour,
-    // sous un chemin qui ne contient pas le token.
+    // Where the authors' studio drops its files. The token (a path segment) is
+    // checked against Firestore (cross-service rule): only an active link
+    // uploads, and only until it expires, when it carries a date (older links
+    // have none). Never public: the file is served once moved to chiourim/ by
+    // a function, under a path without the token.
+    function studioLinkIsOpen(token) {
+      let link = firestore.get(/databases/(default)/documents/studioTokens/$(token)).data;
+      return link.active == true
+        && (link.get('expiresAt', null) == null || link.expiresAt > request.time);
+    }
+
     match /studioUploads/{token}/{fileName} {
-      allow write: if firestore.get(/databases/(default)/documents/studioTokens/$(token)).data.active == true
-        && request.resource.size < 200 * 1024 * 1024          // 200 Mo max par fichier
-        && request.resource.contentType.matches('audio/.*');  // audio uniquement
+      allow write: if studioLinkIsOpen(token)
+        && request.resource.size < 200 * 1024 * 1024          // 200 MB at most
+        && request.resource.contentType.matches('audio/.*');  // audio only
       allow read, delete: if isAdmin();
     }
 
-    // Tout le reste fermé par défaut
+    // Everything else is closed by default
     match /{allPaths=**} {
       allow read, write: if false;
     }

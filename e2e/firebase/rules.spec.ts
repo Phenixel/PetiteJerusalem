@@ -962,6 +962,54 @@ test.describe("rules: chiourim", () => {
     const draft = await seedChiour({ published: false, views: 0 });
     expect(await update(GUEST, draft, { views: 1 }, ["views"]), "a view on a draft").toBe(DENIED);
   });
+
+  test("the listens counted apart follow the same bounds", async () => {
+    const counterOf = (path: string) => `chiourViews/${docId(path)}`;
+    const counter = counterOf(await seedChiour());
+    await expectAll(DENIED, {
+      "a first listen of 5": () => create(GUEST, counter, { views: 5 }),
+      "a first listen with a field of its own": () =>
+        create(GUEST, counter, { views: 1, note: "x" }),
+      "a lesson that does not exist": () =>
+        create(GUEST, `chiourViews/missing-${uniqueId()}`, { views: 1 }),
+      "changing nothing there": () => update(GUEST, counter, { views: 1 }, ["views"]),
+    });
+    const draft = counterOf(await seedChiour({ published: false }));
+    expect(await create(GUEST, draft, { views: 1 }), "a draft").toBe(DENIED);
+
+    expect(await create(GUEST, counter, { views: 1 }), "the first listen").toBe(ALLOWED);
+    expect(await update(GUEST, counter, { views: 2 }, ["views"]), "one more").toBe(ALLOWED);
+    await expectAll(DENIED, {
+      "two at once": () => update(GUEST, counter, { views: 4 }, ["views"]),
+      "one taken back": () => update(GUEST, counter, { views: 1 }, ["views"]),
+      "a count that is a string": () => update(GUEST, counter, { views: "3" }, ["views"]),
+      "one more field": () => update(GUEST, counter, { views: 3, a: 1 }, ["views", "a"]),
+      "reading them": () => get(GUEST, counter),
+      "listing them": () => list(account(), "chiourViews"),
+      "removing them": () => remove(account(), counter),
+    });
+    expect(await get(admin(), counter), "the admin reads them").toBe(ALLOWED);
+  });
+
+  test("an unpublished lesson is the admin's alone", async () => {
+    const path = `chiourimDrafts/draft-${uniqueId()}`;
+    await seedDoc("chiourimDrafts", docId(path), chiourFields({ published: false }));
+    for (const caller of [GUEST, account(), unverifiedAdmin()]) {
+      await expectAll(DENIED, {
+        reading: () => get(caller, path),
+        listing: () => list(caller, "chiourimDrafts"),
+        creating: () => create(caller, `chiourimDrafts/d-${uniqueId()}`, chiourFields()),
+        changing: () => update(caller, path, { name: "Defaced" }, ["name"]),
+        removing: () => remove(caller, path),
+      });
+    }
+    const boss = admin();
+    await expectAll(ALLOWED, {
+      listing: () => list(boss, "chiourimDrafts"),
+      changing: () => update(boss, path, { name: "Renamed" }, ["name"]),
+      removing: () => remove(boss, path),
+    });
+  });
 });
 
 for (const collection of ["auteurs", "series"]) {
@@ -1221,6 +1269,8 @@ test.describe("rules: userPreferences", () => {
   test("an account writes its own preferences only, within their bounds", async () => {
     const uid = account();
     const path = `userPreferences/${uid}`;
+    const entries = (count: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => [`k${i}`, { at: i }]));
     await expectAll(DENIED, {
       "a guest": () => create(GUEST, path, { theme: "dark" }),
       "another account": () => create(account("other"), path, { theme: "dark" }),
@@ -1235,8 +1285,12 @@ test.describe("rules: userPreferences", () => {
         create(uid, path, { dailyReadingIds: Array.from({ length: 201 }, (_, i) => `id-${i}`) }),
       "a place of four fields": () =>
         create(uid, path, { pushReminderPlace: { lat: 48.9, lng: 2.3, tz: "Europe/Paris", x: 1 } }),
-      "26 fields": () =>
-        create(uid, path, Object.fromEntries(Array.from({ length: 26 }, (_, i) => [`f${i}`, i]))),
+      "61 fields": () =>
+        create(uid, path, Object.fromEntries(Array.from({ length: 61 }, (_, i) => [`f${i}`, i]))),
+      "a color scheme that is a list": () => create(uid, path, { colorScheme: ["dark"] }),
+      "1001 reading positions": () => create(uid, path, { readingPositions: entries(1001) }),
+      "a daily progress of 21 fields": () =>
+        create(uid, path, { dailyReadingProgress: entries(21) }),
     });
     expect(
       await create(uid, path, {
@@ -1246,6 +1300,9 @@ test.describe("rules: userPreferences", () => {
         pushReminderMinute: 30,
         pushReminderPlace: null,
         fcmTokens: ["a-device-token"],
+        colorScheme: "system",
+        readingPositions: entries(400),
+        dailyReadingProgress: { date: "2026-12-21", completedIds: [1], completedSections: {} },
       }),
       "one's own",
     ).toBe(ALLOWED);

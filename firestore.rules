@@ -371,6 +371,31 @@ service cloud.firestore {
       allow update: if isAdmin() || isViewsIncrementOnly();
     }
 
+    // Lessons not published yet: kept out of `chiourim`, which anyone lists.
+    // Guest authors reach theirs through the studio's callables (admin SDK).
+    match /chiourimDrafts/{chiourId} {
+      allow read, write: if isAdmin();
+    }
+
+    // The listens of a published lesson, counted apart: a listen no longer
+    // rewrites the lesson. Same bound as isViewsIncrementOnly, which stays
+    // for the apps already installed: one more at a time, nothing else.
+    match /chiourViews/{chiourId} {
+      function lessonIsPublished() {
+        let lesson = /databases/$(database)/documents/chiourim/$(chiourId);
+        return exists(lesson) && get(lesson).data.get('published', false) == true;
+      }
+
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['views'])
+        && request.resource.data.views == 1
+        && lessonIsPublished();
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views is int
+        && request.resource.data.views == resource.data.views + 1
+        && lessonIsPublished();
+    }
+
     // Auteurs de chiourim : lecture publique (pages auteur), écriture admin
     match /auteurs/{auteurId} {
       allow read: if true;
@@ -436,14 +461,20 @@ service cloud.firestore {
       }
     }
 
-    // Préférences utilisateur (thème, lectures quotidiennes…) : privées
+    // The account's preferences (theme, daily readings...): private.
+    //
+    // The number of fields is only a ceiling on the size of the document: it
+    // stays well above what the app writes (23 today), because past it every
+    // write of every preference is refused, silently, in the apps already
+    // installed. src/__tests__/preferencesRules.test.ts holds the margin.
     match /userPreferences/{userId} {
       allow read: if isAuthenticated() && request.auth.uid == userId;
       allow create, update: if isAuthenticated()
         && request.auth.uid == userId
-        && request.resource.data.size() <= 25
+        && request.resource.data.size() <= 60
         && (!('theme' in request.resource.data) || (request.resource.data.theme is string && request.resource.data.theme.size() <= 20))
-        // Les thèmes des fêtes (voir useHolidayTheme) : un interrupteur.
+        && (!('colorScheme' in request.resource.data) || (request.resource.data.colorScheme is string && request.resource.data.colorScheme.size() <= 20))
+        // The holiday themes (see useHolidayTheme): a switch.
         && (!('holidayThemes' in request.resource.data) || request.resource.data.holidayThemes is bool)
         // Higher contrast (see useContrast): system, more or standard.
         && (!('contrast' in request.resource.data) || (request.resource.data.contrast is string && request.resource.data.contrast.size() <= 20))
@@ -452,7 +483,7 @@ service cloud.firestore {
         && (!('dailyReadingIds' in request.resource.data) || (request.resource.data.dailyReadingIds is list && request.resource.data.dailyReadingIds.size() <= 200))
         // Lectures du moment (paracha de la semaine, cycles Tehilim).
         && (!('dailyReadingOptions' in request.resource.data) || (request.resource.data.dailyReadingOptions is list && request.resource.data.dailyReadingOptions.size() <= 10))
-        && (!('dailyReadingProgress' in request.resource.data) || request.resource.data.dailyReadingProgress is map)
+        && (!('dailyReadingProgress' in request.resource.data) || (request.resource.data.dailyReadingProgress is map && request.resource.data.dailyReadingProgress.size() <= 20))
         // Notifications push (app native) : tokens FCM des appareils, rappels
         // on/off, langue des notifications. 20 tokens max, les tokens morts
         // sont purgés par la Cloud Function dailyReadingReminder quand un
@@ -470,8 +501,9 @@ service cloud.firestore {
         && (!('pushLocale' in request.resource.data) || (request.resource.data.pushLocale is string && request.resource.data.pushLocale.size() <= 5))
         // Chiourim déjà vus (slugs) : marqueur « Vu » des utilisateurs connectés.
         && (!('viewedChiourim' in request.resource.data) || (request.resource.data.viewedChiourim is list && request.resource.data.viewedChiourim.size() <= 1000))
-        // Reprise de lecture (une position par texte) et marque-pages.
-        && (!('readingPositions' in request.resource.data) || request.resource.data.readingPositions is map)
+        // Where each text was left (the client keeps the 50 latest,
+        // MAX_POSITIONS; older versions kept more), and bookmarks.
+        && (!('readingPositions' in request.resource.data) || (request.resource.data.readingPositions is map && request.resource.data.readingPositions.size() <= 1000))
         && (!('bookmarks' in request.resource.data) || (request.resource.data.bookmarks is list && request.resource.data.bookmarks.size() <= 200))
         // Marque-pages supprimés (tombstones de synchronisation). Le client
         // taille à 300 entrées ; borne large pour empêcher un gonflement du doc.
@@ -502,6 +534,8 @@ service cloud.firestore {
 
     // Any other collection: access denied by default (no catch-all rule).
     // So are the authors' Telegram bot collections (telegramChats,
-    // telegramSubmissions, config): admin SDK only, see docs/telegram.md.
+    // telegramSubmissions, config): admin SDK only, see docs/telegram.md; the
+    // copies of the perpetual chain's rounds (perpetualRounds); what the MCP
+    // server and the rate limits keep.
   }
 }
