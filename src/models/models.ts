@@ -292,4 +292,6 @@ export interface StudioTokenDoc {
   auteurName: string;
   active: boolean;
   createdAt?: Date;
+  /** After this date the link no longer opens anything. Absent on the links made before 2027. */
+  expiresAt?: Date;
 }

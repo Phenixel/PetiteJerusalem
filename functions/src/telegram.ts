@@ -59,8 +59,8 @@ import {
   bucket,
   createSerieForAuthor,
   grantDownloadUrl,
-  type StudioAuthor,
 } from "./studio";
+import { authorOfLink, type StudioAuthor } from "./studioLink";
 
 const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
 
@@ -152,24 +152,10 @@ interface ChatDoc {
 const chats = () => getFirestore().collection("telegramChats");
 const submissions = () => getFirestore().collection("telegramSubmissions");
 
-/** The author of an active studio token, or null (same rule as requireAuthor, studio.ts). */
+/** The author of a working studio link, or null. */
 async function authorOfToken(token: string): Promise<StudioAuthor | null> {
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
-  const snap = await getFirestore().collection("studioTokens").doc(token).get();
-  const data = snap.data();
-  if (
-    !snap.exists ||
-    data?.active !== true ||
-    typeof data.auteurId !== "string" ||
-    !data.auteurId
-  ) {
-    return null;
-  }
-  return {
-    auteurId: data.auteurId,
-    auteurName:
-      typeof data.auteurName === "string" && data.auteurName ? data.auteurName : data.auteurId,
-  };
+  return authorOfLink((await getFirestore().collection("studioTokens").doc(token).get()).data());
 }
 
 /** Their series (with the next episode number) and their categories. */

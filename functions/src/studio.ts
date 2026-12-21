@@ -18,6 +18,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { randomUUID } from "node:crypto";
+import { authorOfLink, type StudioAuthor } from "./studioLink";
 
 // Même logique de slug que src/services/chiourService.ts (et que la migration).
 function generateSlug(name: string): string {
@@ -39,8 +40,6 @@ export function bucket() {
   return getStorage().bucket(STORAGE_BUCKET);
 }
 
-export type StudioAuthor = { auteurId: string; auteurName: string };
-
 type ChiourMetadata = {
   name: string;
   description: string;
@@ -60,20 +59,18 @@ type ChiourMetadata = {
   hasTexte: boolean;
 };
 
-/** Valide le token de studio et renvoie l'auteur associé. */
+/** Checks a studio token and returns its author. */
 async function requireAuthor(token: unknown): Promise<StudioAuthor> {
   if (typeof token !== "string" || token.length < 16 || token.length > 128) {
     throw new HttpsError("permission-denied", "Lien invalide.");
   }
-  const snap = await getFirestore().collection("studioTokens").doc(token).get();
-  const data = snap.data();
-  if (!snap.exists || data?.active !== true || typeof data.auteurId !== "string" || !data.auteurId) {
-    throw new HttpsError("permission-denied", "Lien invalide ou révoqué.");
-  }
-  return {
-    auteurId: data.auteurId,
-    auteurName: typeof data.auteurName === "string" && data.auteurName ? data.auteurName : data.auteurId,
-  };
+  // A slash would name a document of another collection, or throw.
+  const link = token.includes("/")
+    ? undefined
+    : (await getFirestore().collection("studioTokens").doc(token).get()).data();
+  const author = authorOfLink(link);
+  if (!author) throw new HttpsError("permission-denied", "Lien invalide, révoqué ou expiré.");
+  return author;
 }
 
 function asTrimmedString(value: unknown, field: string, max: number, required = false): string {

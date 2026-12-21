@@ -5,10 +5,12 @@ import { useI18n } from "vue-i18n";
 import type { ChiourDoc } from "../../models/models";
 import {
   adminService,
+  isWorkingLink,
   type AuteurWithId,
   type SerieWithId,
   type TokenWithId,
 } from "../../services/adminService";
+import { studioLinkExpiry } from "../../services/studioService";
 import { useToast } from "../../composables/useToast";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import { useConfirm } from "../../composables/useConfirm";
@@ -27,7 +29,7 @@ import AdminChiourRow from "../../components/admin/AdminChiourRow.vue";
 
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { confirm } = useConfirm();
 const toast = useToast();
 
@@ -47,7 +49,15 @@ const newSerieName = ref("");
 const isCreatingSerie = ref(false);
 const isDeleting = ref(false);
 
-const activeToken = computed(() => tokens.value.find((tok) => tok.active) ?? null);
+const activeToken = computed(() => tokens.value.find(isWorkingLink) ?? null);
+/** Until when the link works; a link made before the expiry existed has no end. */
+const linkEnd = computed(() => {
+  if (!activeToken.value) return "";
+  const at = studioLinkExpiry(activeToken.value);
+  if (at === null) return t("admin.auteurDetail.linkNoEnd");
+  const date = new Intl.DateTimeFormat(locale.value, { dateStyle: "long" }).format(at);
+  return t("admin.auteurDetail.linkUntil", { date });
+});
 const serieNameById = computed(() => new Map(series.value.map((s) => [s.id, s.name])));
 
 async function refresh() {
@@ -106,6 +116,21 @@ async function regenerate() {
     await refresh();
   } catch (error) {
     console.error("Erreur lors de la régénération du lien:", error);
+    toast.error(t("admin.error"));
+  } finally {
+    isWorkingToken.value = false;
+  }
+}
+
+async function extend() {
+  if (!activeToken.value) return;
+  isWorkingToken.value = true;
+  try {
+    await adminService.extendToken(activeToken.value.id);
+    toast.success(t("admin.auteurDetail.extended"));
+    await refresh();
+  } catch (error) {
+    console.error("Studio link not extended:", error);
     toast.error(t("admin.error"));
   } finally {
     isWorkingToken.value = false;
@@ -298,6 +323,7 @@ async function removeAuteur() {
           />
         </div>
         <p class="text-sm text-text-secondary">{{ t("admin.auteurDetail.linkHint") }}</p>
+        <p v-if="linkEnd" class="text-sm text-text-primary">{{ linkEnd }}</p>
 
         <AdminStudioLink v-if="freshLink" :url="freshLink" />
 
@@ -311,6 +337,16 @@ async function removeAuteur() {
             <AppIcon v-if="isWorkingToken" name="spinner" :size="13" class="animate-spin" />
             <AppIcon v-else name="rotate" :size="13" />
             {{ activeToken ? t("admin.auteurDetail.regenerate") : t("admin.auteurDetail.create") }}
+          </button>
+          <button
+            v-if="activeToken"
+            type="button"
+            class="btn btn-soft btn-sm"
+            :disabled="isWorkingToken"
+            @click="extend"
+          >
+            <AppIcon name="calendar" :size="13" />
+            {{ t("admin.auteurDetail.extend") }}
           </button>
           <button
             v-if="activeToken"

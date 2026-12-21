@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 import type { ChiourDoc } from "../models/models";
 import {
   adminService,
+  isWorkingLink,
   type AuteurWithId,
   type ReportWithId,
   type TokenWithId,
@@ -101,7 +102,7 @@ export function useAdminSummary() {
   const auteurs = computed(() => data.value?.auteurs ?? []);
   const auteursWithoutLink = computed(() => {
     const linked = new Set(
-      (data.value?.tokens ?? []).filter((tok) => tok.active).map((tok) => tok.auteurId),
+      (data.value?.tokens ?? []).filter(isWorkingLink).map((tok) => tok.auteurId),
     );
     return auteurs.value.filter((a) => !linked.has(a.id));
   });

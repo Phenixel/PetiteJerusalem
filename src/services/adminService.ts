@@ -34,7 +34,7 @@ import type {
 import { chiourService } from "./chiourService";
 import { serieService } from "./serieService";
 import { firestoreService } from "./firestoreService";
-import { studioService } from "./studioService";
+import { studioLinkExpired, studioService } from "./studioService";
 import { announcementService, parseAnnouncement } from "./announcementService";
 import { parseStats, type AdminStats } from "./adminStats";
 import { parseAdminThread, type AdminSupportThread, type SupportStatus } from "./support";
@@ -129,6 +129,16 @@ function withDates(chiour: ChiourDoc): ChiourDoc {
 export function generateStudioToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** How long a studio link works before it has to be extended or renewed. */
+export const STUDIO_LINK_DAYS = 365;
+
+const studioLinkEnd = () => Timestamp.fromMillis(Date.now() + STUDIO_LINK_DAYS * 86_400_000);
+
+/** Does this link still open the studio? */
+export function isWorkingLink(link: TokenWithId): boolean {
+  return link.active && !studioLinkExpired(link);
 }
 
 class AdminService {
@@ -413,8 +423,14 @@ class AdminService {
       auteurName,
       active: true,
       createdAt: serverTimestamp(),
+      expiresAt: studioLinkEnd(),
     });
     return token;
+  }
+
+  /** Keeps the same link working for another year: nothing to send to the author. */
+  async extendToken(token: string): Promise<void> {
+    await updateDoc(doc(db, "studioTokens", token), { expiresAt: studioLinkEnd() });
   }
 
   async revokeToken(token: string): Promise<void> {

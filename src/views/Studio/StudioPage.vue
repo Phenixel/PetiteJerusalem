@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { ref, computed, onMounted, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc, SerieDoc } from "../../models/models";
 import { studioService, type StudioAuthor } from "../../services/studioService";
+import { STUDIO_SESSION_SEGMENT } from "../../services/secretLinks";
 import { chiourService } from "../../services/chiourService";
 import { byEpisode, nextEpisodeNumber } from "../../services/serieService";
 import { seoService } from "../../services/seoService";
@@ -12,15 +13,23 @@ import AppIcon from "../../components/icons/AppIcon.vue";
 import StudioChiourForm from "./StudioChiourForm.vue";
 import StudioChiourSummary from "./StudioChiourSummary.vue";
 import { useConfirm } from "../../composables/useConfirm";
+import { forgetStudioToken, openStudioToken } from "./studioToken";
 
 const route = useRoute();
-const { t } = useI18n();
+const router = useRouter();
+const { t, locale } = useI18n();
 const { confirm } = useConfirm();
 const toast = useToast();
 
-const token = computed(() => String(route.params.token ?? ""));
+/** The link's secret, kept here and for the tab, no longer in the address (studioToken.ts). */
+const token = ref("");
 
-const isLoading = ref(true);
+/**
+ * What the page shows before the studio itself. `closed`: the address of an
+ * open studio, in a tab that never received the link. `offline`: the link
+ * could not be checked, which says nothing about it.
+ */
+const access = ref<"loading" | "open" | "invalid" | "closed" | "offline">("loading");
 const author = ref<StudioAuthor | null>(null);
 const chiourim = ref<ChiourDoc[]>([]);
 const series = ref<(SerieDoc & { id: string })[]>([]);
@@ -66,33 +75,70 @@ async function refresh() {
   ]);
 }
 
-onMounted(async () => {
-  // Page privée par nature (lien secret) : pas d'indexation.
-  seoService.setMeta({ title: t("studio.title"), robots: "noindex, nofollow" });
-
+async function openStudio() {
+  if (!token.value) {
+    access.value = "closed";
+    return;
+  }
+  access.value = "loading";
   try {
     author.value = await studioService.resolveToken(token.value);
-    if (author.value) {
-      await refresh();
-      // Suggestions de catégories : celles déjà utilisées dans le catalogue.
-      chiourService
-        .getCategories()
-        .then((cats) => {
-          categorySuggestions.value = cats;
-        })
-        .catch(() => {
-          // Suggestions seulement : sans elles, le champ reste libre.
-        });
+    if (!author.value) {
+      forgetStudioToken();
+      access.value = "invalid";
+      return;
     }
+    await refresh();
+    access.value = "open";
   } catch (error) {
-    // Erreur de chargement : on retombe sur l'écran « lien invalide » plutôt
-    // que de rester bloqué sur le chargement.
-    console.error("Erreur lors du chargement du studio:", error);
-    author.value = null;
-  } finally {
-    isLoading.value = false;
+    console.error("Studio not loaded:", error);
+    access.value = "offline";
+    return;
   }
+  // Suggestions de catégories : celles déjà utilisées dans le catalogue.
+  chiourService
+    .getCategories()
+    .then((cats) => {
+      categorySuggestions.value = cats;
+    })
+    .catch(() => {
+      // Suggestions seulement : sans elles, le champ reste libre.
+    });
+}
+
+/** « 12 janvier 2027 » when the link stops working within the month, or null. */
+const expiresSoon = computed(() => {
+  const at = author.value?.expiresAt;
+  if (!at || at - Date.now() > 30 * 86_400_000) return null;
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: "long" }).format(at);
 });
+
+function readAddress() {
+  const opened = openStudioToken(String(route.params.token ?? ""));
+  token.value = opened.token;
+  if (!opened.hideAddress) return;
+  // Through the router: a bare history.replaceState would be undone by its
+  // next navigation, which writes back the address it remembers.
+  void router.replace({ name: "studio", params: { token: STUDIO_SESSION_SEGMENT } });
+}
+
+onMounted(() => {
+  // Page privée par nature (lien secret) : pas d'indexation.
+  seoService.setMeta({ title: t("studio.title"), robots: "noindex, nofollow" });
+  readAddress();
+  void openStudio();
+});
+
+// Another link pasted into the same tab: the page is reused, not mounted again.
+watch(
+  () => route.params.token,
+  (param) => {
+    if (route.name !== "studio" || !param || param === STUDIO_SESSION_SEGMENT) return;
+    const before = token.value;
+    readAddress();
+    if (token.value !== before) void openStudio();
+  },
+);
 
 function openAdd(presetSerieId: string | null = null) {
   formPresetSerieId.value = presetSerieId;
@@ -186,7 +232,7 @@ async function removeChiour(chiour: ChiourDoc) {
   <main class="mx-auto max-w-3xl px-6 py-12 min-h-screen">
     <!-- Le temps de vérifier le lien : l'en-tête de la page est déjà là,
          seule la zone de contenu attend. -->
-    <template v-if="isLoading">
+    <template v-if="access === 'loading'">
       <div class="text-center mb-10">
         <p class="text-sm font-semibold text-primary mb-2">
           {{ t("studio.title") }}
@@ -198,11 +244,25 @@ async function removeChiour(chiour: ChiourDoc) {
       </div>
     </template>
 
-    <!-- Lien invalide ou révoqué -->
-    <div v-else-if="!author" class="card p-8 text-center animate-[fadeIn_0.5s_ease]">
+    <!-- Link refused, link missing from this tab, or no network to check it -->
+    <div
+      v-else-if="access !== 'open' || !author"
+      class="card p-8 text-center animate-[fadeIn_0.5s_ease]"
+    >
       <AppIcon name="alert-triangle" :size="32" class="mx-auto mb-4 text-text-secondary" />
-      <h1 class="text-2xl font-bold text-text-primary mb-2">{{ t("studio.invalidLink") }}</h1>
-      <p class="text-text-secondary">{{ t("studio.invalidLinkHint") }}</p>
+      <template v-if="access === 'offline'">
+        <h1 class="text-2xl font-bold text-text-primary mb-2">{{ t("studio.unreachable") }}</h1>
+        <p class="text-text-secondary mb-6">{{ t("studio.unreachableHint") }}</p>
+        <button class="btn btn-primary" @click="openStudio">{{ t("common.retry") }}</button>
+      </template>
+      <template v-else-if="access === 'closed'">
+        <h1 class="text-2xl font-bold text-text-primary mb-2">{{ t("studio.linkMissing") }}</h1>
+        <p class="text-text-secondary">{{ t("studio.linkMissingHint") }}</p>
+      </template>
+      <template v-else>
+        <h1 class="text-2xl font-bold text-text-primary mb-2">{{ t("studio.invalidLink") }}</h1>
+        <p class="text-text-secondary">{{ t("studio.invalidLinkHint") }}</p>
+      </template>
     </div>
 
     <template v-else>
@@ -214,6 +274,9 @@ async function removeChiour(chiour: ChiourDoc) {
           {{ t("studio.hello", { name: author.auteurName }) }}
         </h1>
         <p class="text-text-secondary text-lg">{{ t("studio.intro") }}</p>
+        <p v-if="expiresSoon" class="mt-3 text-sm text-text-secondary">
+          {{ t("studio.linkExpiresSoon", { date: expiresSoon }) }}
+        </p>
       </div>
 
       <!-- Formulaire (ajout ou édition) -->

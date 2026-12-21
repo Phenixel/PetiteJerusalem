@@ -45,6 +45,8 @@ export interface StudioChiourPayload {
 export interface StudioAuthor {
   auteurId: string;
   auteurName: string;
+  /** When the link stops working (milliseconds); null for a link without an end. */
+  expiresAt: number | null;
 }
 
 function audioExt(file: File): string | null {
@@ -52,21 +54,48 @@ function audioExt(file: File): string | null {
   return ext in AUDIO_MIME_BY_EXT ? ext : null;
 }
 
+/** A Firestore date (Timestamp or Date) in milliseconds, null without one. */
+function millis(value: unknown): number | null {
+  if (value instanceof Date) return value.getTime();
+  const maybe = value as { toMillis?: () => number } | null | undefined;
+  return typeof maybe?.toMillis === "function" ? maybe.toMillis() : null;
+}
+
+/** When a studio link stops working; null for the links made before the expiry existed. */
+export function studioLinkExpiry(link: { expiresAt?: unknown }): number | null {
+  return millis(link.expiresAt);
+}
+
+export function studioLinkExpired(link: { expiresAt?: unknown }, now = Date.now()): boolean {
+  const at = studioLinkExpiry(link);
+  return at !== null && at <= now;
+}
+
 class StudioService {
-  /** Résout un token de lien studio. Renvoie null si inconnu ou révoqué. */
+  /**
+   * The author behind a studio link; null when the link is unknown, revoked
+   * or expired. A network failure is thrown: it says nothing about the link,
+   * and an author offline must not read that theirs no longer works.
+   */
   async resolveToken(token: string): Promise<StudioAuthor | null> {
-    if (!token || token.length > 128) return null;
+    // A slash would name a document of another collection, or throw.
+    if (!token || token.length > 128 || token.includes("/")) return null;
+    let data: StudioTokenDoc | undefined;
     try {
-      const snap = await getDoc(doc(db, "studioTokens", token));
-      const data = snap.data() as StudioTokenDoc | undefined;
-      if (!snap.exists() || data?.active !== true) return null;
-      // Doc token incomplet (ne devrait pas arriver) : traité comme invalide
-      // plutôt que de laisser des requêtes partir avec un auteurId undefined.
-      if (typeof data.auteurId !== "string" || !data.auteurId) return null;
-      return { auteurId: data.auteurId, auteurName: data.auteurName ?? data.auteurId };
-    } catch {
-      return null;
+      data = (await getDoc(doc(db, "studioTokens", token))).data() as StudioTokenDoc | undefined;
+    } catch (error) {
+      if ((error as { code?: string }).code === "permission-denied") return null;
+      throw error;
     }
+    if (data?.active !== true || studioLinkExpired(data)) return null;
+    // An incomplete link document (should not happen) is refused rather than
+    // letting queries leave with an undefined author.
+    if (typeof data.auteurId !== "string" || !data.auteurId) return null;
+    return {
+      auteurId: data.auteurId,
+      auteurName: data.auteurName ?? data.auteurId,
+      expiresAt: studioLinkExpiry(data),
+    };
   }
 
   /** Tous les chiourim de l'auteur, brouillons inclus (lecture publique). */

@@ -6,6 +6,7 @@ import { getConsentChoice, onConsentChange } from "../composables/useConsent";
 import { resolveUserType } from "../config/analyticsAudience";
 import { isIgnoredException } from "../config/ignoredExceptions";
 import { i18n } from "../i18n";
+import { redactSecrets } from "./secretLinks";
 import type { User } from "../models/models";
 
 /**
@@ -180,6 +181,33 @@ function rewriteNativeUrls(bag: Properties | undefined): void {
  */
 const INTERNAL_PATHS = /^\/(admin|studio)(\/|$)/;
 
+function onInternalPage(): boolean {
+  return INTERNAL_PATHS.test(window.location.pathname);
+}
+
+/**
+ * Resolves once the visitor is on a page of the product. Nothing of the
+ * internal pages is measured, so the SDK does not start there: at its start
+ * it records the address in its persistence (`$initial_person_info`, the
+ * session's entry address), then repeats it in the requests `before_send`
+ * does not see, such as the feature flags. A studio address is a secret.
+ */
+async function publicPage(): Promise<void> {
+  if (!onInternalPage()) return;
+  const { default: router } = await import("../router");
+  await new Promise<void>((resolve) => {
+    const stop = router.afterEach(() => {
+      if (onInternalPage()) return;
+      stop();
+      resolve();
+    });
+    if (!onInternalPage()) {
+      stop();
+      resolve();
+    }
+  });
+}
+
 /** Messages portés par un événement $exception (un par exception chaînée). */
 function exceptionValues(bag: Properties | undefined): unknown[] {
   const list = bag?.$exception_list;
@@ -223,7 +251,7 @@ function stripPersonalParams(bag: Properties | undefined): void {
 
 const stampPlatform: BeforeSendFn = (event) => {
   if (!event) return event;
-  if (INTERNAL_PATHS.test(window.location.pathname)) return null;
+  if (onInternalPage()) return null;
   // Bruit connu et inactionnable (voir config/ignoredExceptions) : écarté ici
   // plutôt que supprimé côté PostHog, pour que la règle soit versionnée.
   if (event.event === "$exception" && isIgnoredException(exceptionValues(event.properties))) {
@@ -237,6 +265,12 @@ const stampPlatform: BeforeSendFn = (event) => {
   stripPersonalParams(event.properties);
   stripPersonalParams(event.$set);
   stripPersonalParams(event.$set_once);
+  // The studio links, wherever posthog-js copied an address: the entry page
+  // of the session, the previous page, the referrer, the first page of a
+  // profile, a clicked link, an error message.
+  event.properties = redactSecrets(event.properties);
+  if (event.$set) event.$set = redactSecrets(event.$set);
+  if (event.$set_once) event.$set_once = redactSecrets(event.$set_once);
   if (isNativeApp) {
     rewriteNativeUrls(event.properties);
     rewriteNativeUrls(event.$set);
@@ -244,6 +278,21 @@ const stampPlatform: BeforeSendFn = (event) => {
   }
   return event;
 };
+
+/**
+ * A browser that opened a studio link before this version still holds its
+ * address in the SDK's storage, which the requests outside `before_send`
+ * repeat (feature flags). It is cleaned as soon as the SDK starts.
+ */
+const STORED_ADDRESS_KEYS = ["$initial_person_info", "$initial_referrer_info", "$client_session_props"];
+
+function cleanStoredAddresses(posthog: PostHog): void {
+  for (const key of STORED_ADDRESS_KEYS) {
+    const stored: unknown = posthog.get_property?.(key);
+    const clean = redactSecrets(stored);
+    if (clean !== stored) posthog.register({ [key]: clean });
+  }
+}
 
 // Tenu à jour par l'abonnement auth de load() ; false tant que Firebase n'a
 // pas restauré la session (les tout premiers événements d'un utilisateur
@@ -268,6 +317,7 @@ interface QueuedEvent {
 class AnalyticsService {
   private posthog: PostHog | null = null;
   private queue: QueuedEvent[] = [];
+  private loading = false;
 
   /**
    * ePrivacy/RGPD : rien ne se charge tant que l'utilisateur n'a pas accepté
@@ -295,7 +345,13 @@ class AnalyticsService {
   }
 
   private async load(): Promise<void> {
+    // The wait for a public page can be long: one load at a time.
+    if (this.loading) return;
+    this.loading = true;
     try {
+      await publicPage();
+      // Refused while waiting: nothing loads.
+      if (getConsentChoice() !== "granted") return;
       const { default: posthog } = await import("posthog-js");
       posthog.init(POSTHOG_KEY, {
         api_host: POSTHOG_HOST,
@@ -347,6 +403,7 @@ class AnalyticsService {
       // mesurés de 47 ms à 30 s, et des sessions courtes entièrement non
       // taguées). `stampPlatform` rattrape le reste, voir son commentaire.
       posthog.register(SUPER_PROPERTIES);
+      cleanStoredAddresses(posthog);
       this.posthog = posthog;
       // On ne charge qu'après un accord. Un refus d'une session précédente
       // reste pourtant gardé par posthog-js (opt_out_capturing persiste) :
@@ -375,6 +432,8 @@ class AnalyticsService {
       this.flushQueue();
     } catch {
       // PostHog bloqué (adblock...) : sans impact sur l'app.
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -389,6 +448,8 @@ class AnalyticsService {
 
   /** Événement métier nommé. Convention : snake_case, verbe au passé. */
   capture(event: string, properties?: Record<string, unknown>): void {
+    // Queued on an internal page, an event would leave later from a public one.
+    if (onInternalPage()) return;
     if (this.posthog) {
       this.posthog.capture(event, properties);
       return;

@@ -406,6 +406,11 @@ const frAdmin = {
     regenerate: "Régénérer le lien",
     regenerateConfirm: "Régénérer le lien ? L'ancien lien cessera de fonctionner immédiatement.",
     regenerated: "Nouveau lien généré.",
+    extend: "Prolonger d'un an",
+    extended: "Lien prolongé d'un an.",
+    linkUntil: "Fonctionne jusqu'au {date}.",
+    linkNoEnd:
+      "Ce lien n'a pas de date de fin. Régénérez-le s'il a pu être vu, ou prolongez-le pour lui en donner une.",
     revoke: "Révoquer",
     revokeConfirm: "Révoquer ce lien ? L'auteur ne pourra plus rien ajouter.",
     revoked: "Lien révoqué.",

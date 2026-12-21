@@ -3315,6 +3315,13 @@ const fr = {
     intro: "Ajoutez vos chiourim : ils seront relus puis publiés par l'administrateur.",
     invalidLink: "Ce lien n'est pas valide ou a été désactivé",
     invalidLinkHint: "Contactez l'administrateur de Petite Jérusalem pour obtenir un nouveau lien.",
+    linkMissing: "Ouvrez votre lien personnel",
+    linkMissingHint:
+      "Par sécurité, l'adresse du studio ne garde pas votre lien. Rouvrez le lien que vous avez reçu.",
+    unreachable: "Le studio n'a pas pu se charger",
+    unreachableHint: "Vérifiez votre connexion internet, puis réessayez.",
+    linkExpiresSoon:
+      "Votre lien fonctionne jusqu'au {date}. Demandez à l'administrateur de le prolonger.",
     yourChiourim: "Vos chiourim",
     yourSeries: "Vos séries",
     seriesHint: "Cliquez sur une série pour voir ses épisodes et les réordonner.",

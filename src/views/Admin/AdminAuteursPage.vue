@@ -2,7 +2,12 @@
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc } from "../../models/models";
-import { adminService, type AuteurWithId, type TokenWithId } from "../../services/adminService";
+import {
+  adminService,
+  isWorkingLink,
+  type AuteurWithId,
+  type TokenWithId,
+} from "../../services/adminService";
 import { useToast } from "../../composables/useToast";
 import { refreshAdminSummary } from "../../composables/useAdminSummary";
 import AppIcon from "../../components/icons/AppIcon.vue";
@@ -47,7 +52,7 @@ const statsByAuteur = computed(() => {
 });
 
 const linked = computed(
-  () => new Set(tokens.value.filter((tok) => tok.active).map((tok) => tok.auteurId)),
+  () => new Set(tokens.value.filter(isWorkingLink).map((tok) => tok.auteurId)),
 );
 
 const filtered = computed(() =>
