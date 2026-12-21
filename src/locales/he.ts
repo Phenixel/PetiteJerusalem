@@ -3439,6 +3439,7 @@ const he: LocaleMessages = {
     },
     title: "ניהול",
     error: "הפעולה נכשלה. נסו שוב.",
+    loadError: "לא ניתן לקרוא את הנתונים. בדקו את החיבור ונסו שוב.",
     nav: {
       dashboard: "סקירה",
       stats: "נתונים",

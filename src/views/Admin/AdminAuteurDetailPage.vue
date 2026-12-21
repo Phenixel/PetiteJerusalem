@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, shallowRef, triggerRef, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc } from "../../models/models";
@@ -17,6 +17,7 @@ import { useConfirm } from "../../composables/useConfirm";
 import { refreshAdminSummary } from "../../composables/useAdminSummary";
 import { formatCount } from "../../services/adminFormat";
 import AdminStatus from "../../components/admin/AdminStatus.vue";
+import AdminLoadError from "../../components/admin/AdminLoadError.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import AdminStudioLink from "../../components/admin/AdminStudioLink.vue";
 import AdminChiourRow from "../../components/admin/AdminChiourRow.vue";
@@ -36,10 +37,14 @@ const toast = useToast();
 const auteurId = computed(() => String(route.params.auteurId ?? ""));
 
 const isLoading = ref(true);
+const loadFailed = ref(false);
 const auteur = ref<AuteurWithId | null>(null);
 const tokens = ref<TokenWithId[]>([]);
 const series = ref<SerieWithId[]>([]);
-const chiourim = ref<ChiourDoc[]>([]);
+const chiourim = shallowRef<ChiourDoc[]>([]);
+/** An author can have more than a thousand lessons. */
+const PAGE = 50;
+const shown = ref(PAGE);
 
 const editedName = ref("");
 const isRenaming = ref(false);
@@ -58,30 +63,44 @@ const linkEnd = computed(() => {
   const date = new Intl.DateTimeFormat(locale.value, { dateStyle: "long" }).format(at);
   return t("admin.auteurDetail.linkUntil", { date });
 });
+const countBySerie = computed(() => {
+  const counts = new Map<string, number>();
+  for (const { serieId } of chiourim.value) {
+    if (serieId) counts.set(serieId, (counts.get(serieId) ?? 0) + 1);
+  }
+  return counts;
+});
 const serieNameById = computed(() => new Map(series.value.map((s) => [s.id, s.name])));
 
 async function refresh() {
   const id = auteurId.value;
-  const [a, toks, ser, allChiourim] = await Promise.all([
+  const [a, toks, ser, own] = await Promise.all([
     adminService.getAuteur(id),
     adminService.listTokens(id),
     adminService.listSeries(id),
-    adminService.listAllChiourim(),
+    adminService.listChiourimOf(id),
   ]);
   auteur.value = a;
   tokens.value = toks;
   series.value = ser;
-  chiourim.value = allChiourim.filter((c) => c.auteurId === id);
+  chiourim.value = own;
   if (a) editedName.value = a.name;
 }
 
-onMounted(async () => {
+async function load() {
+  isLoading.value = true;
+  loadFailed.value = false;
   try {
     await refresh();
+  } catch (error) {
+    console.error("Author not loaded:", error);
+    loadFailed.value = true;
   } finally {
     isLoading.value = false;
   }
-});
+}
+
+onMounted(load);
 
 async function rename() {
   if (!auteur.value || !editedName.value.trim() || editedName.value.trim() === auteur.value.name)
@@ -173,6 +192,7 @@ async function publish(chiour: ChiourDoc) {
   try {
     await adminService.setPublished(chiour.slug, true);
     chiour.published = true;
+    triggerRef(chiourim);
     toast.success(t("admin.chiourim.publishedOk"));
     void refreshAdminSummary(true);
   } catch (error) {
@@ -248,6 +268,7 @@ async function removeAuteur() {
 
 <template>
   <AdminSkeleton v-if="isLoading" :rows="3" />
+  <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
   <p v-else-if="!auteur" class="card p-8 text-center text-text-secondary">
     {{ t("admin.auteurDetail.notFound") }}
@@ -372,7 +393,7 @@ async function removeAuteur() {
             <span class="text-xs text-text-secondary">
               {{
                 t("admin.auteurDetail.serieCount", {
-                  count: chiourim.filter((c) => c.serieId === serie.id).length,
+                  count: countBySerie.get(serie.id) ?? 0,
                 })
               }}
             </span>
@@ -413,7 +434,7 @@ async function removeAuteur() {
         <span class="font-normal text-text-secondary">({{ formatCount(chiourim.length) }})</span>
       </h3>
       <ul v-if="chiourim.length" class="card divide-y divide-line overflow-hidden">
-        <li v-for="chiour in sortedChiourim" :key="chiour.slug">
+        <li v-for="chiour in sortedChiourim.slice(0, shown)" :key="chiour.slug">
           <AdminChiourRow
             :chiour="chiour"
             :serie-name="chiour.serieId ? serieNameById.get(chiour.serieId) : null"
@@ -425,6 +446,11 @@ async function removeAuteur() {
       <p v-else class="card p-5 text-sm text-text-secondary">
         {{ t("admin.auteurDetail.chiourimEmpty") }}
       </p>
+      <div v-if="chiourim.length > shown" class="mt-4 text-center">
+        <button type="button" class="btn btn-soft" @click="shown += PAGE">
+          {{ t("admin.showMore", { n: Math.min(PAGE, chiourim.length - shown) }) }}
+        </button>
+      </div>
     </section>
 
     <!-- Zone sensible -->

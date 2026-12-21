@@ -48,6 +48,7 @@ const frAdmin = {
   },
   title: "Backoffice",
   error: "L'opération a échoué. Réessayez.",
+  loadError: "Impossible de lire ces données. Vérifiez la connexion, puis réessayez.",
   nav: {
     dashboard: "Vue d'ensemble",
     stats: "Statistiques",

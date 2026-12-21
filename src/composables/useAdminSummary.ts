@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import type { ChiourDoc } from "../models/models";
 import {
   adminService,
@@ -31,7 +31,7 @@ interface SummaryData {
   supportToHandle: number;
 }
 
-const data = ref<SummaryData | null>(null);
+const data = shallowRef<SummaryData | null>(null);
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
 let loadedAt = 0;
 let inflight: Promise<void> | null = null;

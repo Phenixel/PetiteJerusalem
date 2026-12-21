@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, shallowRef, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc, SerieDoc } from "../../models/models";
@@ -31,7 +31,7 @@ const token = ref("");
  */
 const access = ref<"loading" | "open" | "invalid" | "closed" | "offline">("loading");
 const author = ref<StudioAuthor | null>(null);
-const chiourim = ref<ChiourDoc[]>([]);
+const chiourim = shallowRef<ChiourDoc[]>([]);
 const series = ref<(SerieDoc & { id: string })[]>([]);
 const categorySuggestions = ref<string[]>([]);
 
@@ -66,13 +66,26 @@ const serieEpisodes = computed(() =>
 
 // Chiourim hors série sur l'accueil (les autres se gèrent depuis leur série).
 const horsSerie = computed(() => chiourim.value.filter((c) => !c.serieId));
+/** An author can have more than a thousand of them. */
+const PAGE = 50;
+const shown = ref(PAGE);
 
 async function refresh() {
   if (!author.value) return;
   [chiourim.value, series.value] = await Promise.all([
-    studioService.listMyChiourim(author.value.auteurId),
+    studioService.listMyChiourim(token.value, author.value.auteurId),
     studioService.listMySeries(author.value.auteurId),
   ]);
+}
+
+/** Reads the lists again after a change: failing here does not undo it. */
+async function reload() {
+  try {
+    await refresh();
+  } catch (error) {
+    console.error("Studio not read again:", error);
+    toast.error(t("studio.unreachableHint"));
+  }
 }
 
 async function openStudio() {
@@ -158,7 +171,7 @@ function closeForm() {
 async function onSaved() {
   toast.success(editing.value ? t("studio.form.updateSuccess") : t("studio.form.success"));
   closeForm();
-  await refresh();
+  await reload();
 }
 
 async function createSerie() {
@@ -170,7 +183,7 @@ async function createSerie() {
     serieName.value = "";
     addingSerie.value = false;
     toast.success(t("studio.serieCreated"));
-    await refresh();
+    await reload();
     openSerieId.value = serieId;
   } catch (error) {
     console.error("Erreur lors de la création de la série:", error);
@@ -201,7 +214,7 @@ async function moveEpisode(index: number, delta: number) {
   } catch (error) {
     console.error("Erreur lors du réordonnancement:", error);
     toast.error(t("studio.form.error"));
-    await refresh();
+    await reload();
   } finally {
     isReordering.value = false;
   }
@@ -218,7 +231,7 @@ async function removeChiour(chiour: ChiourDoc) {
   try {
     await studioService.deleteChiour(token.value, chiour.slug);
     toast.success(t("studio.deleted"));
-    await refresh();
+    await reload();
   } catch (error) {
     console.error("Erreur lors de la suppression du chiour:", error);
     toast.error(t("studio.form.error"));
@@ -229,7 +242,8 @@ async function removeChiour(chiour: ChiourDoc) {
 </script>
 
 <template>
-  <main class="mx-auto max-w-3xl px-6 py-12 min-h-screen">
+  <!-- data-ph-mask: lessons not published yet, masked in the session replay. -->
+  <main data-ph-mask class="mx-auto max-w-3xl px-6 py-12 min-h-screen">
     <!-- Le temps de vérifier le lien : l'en-tête de la page est déjà là,
          seule la zone de contenu attend. -->
     <template v-if="access === 'loading'">
@@ -444,7 +458,11 @@ async function removeChiour(chiour: ChiourDoc) {
           <ul v-else class="space-y-3">
             <!-- Même disposition que la page série : titre pleine largeur,
                  statut et actions en dessous (lisible sur mobile). -->
-            <li v-for="chiour in horsSerie" :key="chiour.slug" class="card p-4 md:p-5">
+            <li
+              v-for="chiour in horsSerie.slice(0, shown)"
+              :key="chiour.slug"
+              class="card p-4 md:p-5"
+            >
               <StudioChiourSummary
                 :chiour="chiour"
                 :deleting="deletingSlug === chiour.slug"
@@ -453,6 +471,11 @@ async function removeChiour(chiour: ChiourDoc) {
               />
             </li>
           </ul>
+          <div v-if="horsSerie.length > shown" class="mt-4 text-center">
+            <button class="btn btn-soft" @click="shown += PAGE">
+              {{ t("chiourim.showMore") }}
+            </button>
+          </div>
         </section>
       </template>
     </template>

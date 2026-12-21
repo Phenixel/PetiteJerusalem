@@ -140,9 +140,9 @@ by a script, for example to find an identifier).
 
 ### Status
 
-| Command | What it does                                                                                                                                                                                 |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `etat`  | What « À traiter » ("To do") shows in the backoffice: chiourim to review, without an author, reported sessions, ongoing incident, drafts, authors without a studio link, messages to handle. |
+| Command | What it does                                                                                                                                                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `etat`  | What « À traiter » ("To do") shows in the backoffice: chiourim to review, without an author, reported sessions, ongoing incident, drafts, authors without a working studio link, messages to handle, lessons stuck between Telegram and the drafts. |
 
 ### Information items (`announcements` collection, see `docs/informations.md`)
 
@@ -200,6 +200,15 @@ non-breaking spaces (U+202F before ! ? ;, U+00A0 before : and inside « »).
 | `chiour:modifier <slug>`   | `--titre`, `--description`, `--auteur <id>`, `--serie <id>` or `--sans-serie`, `--episode N`, `--categories a,b`, `--niveau`, `--livre <id>` (or `aucun`), `--chapitre N` (or `aucun`), `--publier` / `--depublier`.                                                                       |
 | `chiour:ajouter <fichier>` | Adds a chiour with its audio (mp3, m4a, wav, ogg, aac), like an author's studio: `--titre`, `--auteur <id>` required; `--description`, `--categories`, `--serie`, `--episode`, `--niveau`, `--publier`. Duration measured by `ffprobe` if it is installed, otherwise `--duree <secondes>`. |
 
+A draft is private: its document is in `chiourimDrafts` and its audio in the
+folder of the same name, which only the administrator reads (and its author,
+through their studio). Publishing moves both to `chiourim`, unpublishing moves
+them back (`functions/src/lessonStore.js`, shared with the functions).
+
+`chiour:ranger-brouillons` is a one-time migration: it takes the drafts made
+before that out of the public collection. Without `--confirmer`, it lists
+them.
+
 ### The book of a chiour
 
 A class can state the library book it studies, and its chapter: it is then
@@ -232,8 +241,12 @@ both.
 | `auteur:voir <id>`             | An author and their series (identifiers to pass to `--serie`).                            |
 | `auteur:creer "Nom"`           | Creates the author and their studio link, displayed only once: pass it on to the author.  |
 | `auteur:lien <id>`             | New studio link; the old one stops working.                                               |
+| `auteur:lien <id> --prolonger` | Another year for the link the author already has.                                         |
 | `serie:creer <auteurId> "Nom"` | Creates a series for this author.                                                         |
 | `auteur:telegram <id>`         | Their link to the Telegram bot, taken from their active studio link (see below).          |
+
+A studio link works for a year. The ones made before December 2026 carry no
+date and keep working: renew them (`auteur:lien`).
 
 ### Telegram bot (see `docs/telegram.md`)
 

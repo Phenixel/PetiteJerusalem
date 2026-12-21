@@ -10,8 +10,8 @@
  *
  * Drafts used to be `chiourim` documents with `published: false`, which
  * anyone could read. The ones made then are still understood everywhere
- * ("legacy" below): `unpublish` moves them, and so does the migration
- * (scripts/migrate-chiourim-drafts.mjs).
+ * ("legacy" below): `unpublish` moves them, and `admin.mjs
+ * chiour:ranger-brouillons` moves them all.
  *
  * Plain CommonJS on purpose: the functions and the command line
  * (scripts/admin.mjs, which runs without a build) share this one

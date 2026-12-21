@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, triggerRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc } from "../../models/models";
 import { adminService, type AuteurWithId, type SerieWithId } from "../../services/adminService";
+import { useDebouncedValue } from "../../composables/useDebouncedValue";
 import { useToast } from "../../composables/useToast";
 import { useConfirm } from "../../composables/useConfirm";
 import { useAdminQueryFilter } from "../../composables/useAdminQueryFilter";
@@ -14,6 +15,7 @@ import AdminSectionHeader from "../../components/admin/AdminSectionHeader.vue";
 import AdminFilterBar from "../../components/admin/AdminFilterBar.vue";
 import AdminChiourRow from "../../components/admin/AdminChiourRow.vue";
 import AdminEmpty from "../../components/admin/AdminEmpty.vue";
+import AdminLoadError from "../../components/admin/AdminLoadError.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import { searchItems } from "../../services/fuzzySearch";
 
@@ -30,7 +32,8 @@ const route = useRoute();
 const router = useRouter();
 
 const isLoading = ref(true);
-const chiourim = ref<ChiourDoc[]>([]);
+const loadFailed = ref(false);
+const chiourim = shallowRef<ChiourDoc[]>([]);
 const auteurs = ref<AuteurWithId[]>([]);
 const series = ref<SerieWithId[]>([]);
 
@@ -38,6 +41,7 @@ const FILTERS = ["all", "draft", "published", "noAuteur", "noSerie", "noTexte"] 
 type Filter = (typeof FILTERS)[number];
 const filter = useAdminQueryFilter<Filter>(FILTERS, "all");
 const search = ref("");
+const searched = useDebouncedValue(search, 120);
 
 const SORTS = ["recent", "name", "views"] as const;
 type Sort = (typeof SORTS)[number];
@@ -98,7 +102,7 @@ const filterItems = computed(() =>
 const filtered = computed(() => {
   const list = searchItems(
     chiourim.value.filter(matches[filter.value]),
-    search.value,
+    searched.value,
     (c) => [c.name, c.auteur, ...c.categories],
     { keepOrder: true },
   );
@@ -117,7 +121,7 @@ const visible = computed(() => filtered.value.slice(0, shown.value));
 // la sélection ne garde que ce qui est encore à l'écran : sinon « Publier »
 // emporterait des brouillons cochés sous un autre filtre, que l'on ne voit
 // plus.
-watch([filter, search, sort], () => {
+watch([filter, searched, sort], () => {
   shown.value = PAGE;
   const onScreen = new Set(visible.value.map((c) => c.slug));
   const kept = [...selected.value].filter((slug) => onScreen.has(slug));
@@ -149,18 +153,20 @@ async function refresh() {
   ]);
 }
 
-onMounted(async () => {
+async function load() {
+  isLoading.value = true;
+  loadFailed.value = false;
   try {
     await refresh();
   } catch (error) {
-    // Sans ce rattrapage, l'échec restait un rejet non géré et l'écran
-    // affichait « Aucun chiour » comme si le catalogue était vide.
-    console.error("Erreur lors du chargement des chiourim:", error);
-    toast.error(t("admin.error"));
+    console.error("Lessons not loaded:", error);
+    loadFailed.value = true;
   } finally {
     isLoading.value = false;
   }
-});
+}
+
+onMounted(load);
 
 function toggleSelect(slug: string) {
   const next = new Set(selected.value);
@@ -193,20 +199,22 @@ function clearSelection() {
  */
 const selectedOnScreen = computed(() => visible.value.filter((c) => selected.value.has(c.slug)));
 
-async function runBatch(fields: Record<string, unknown>, doneKey: string) {
+async function runBatch(apply: (slugs: string[]) => Promise<void>) {
   const slugs = selectedOnScreen.value.map((c) => c.slug);
   const count = slugs.length;
   if (count === 0) return;
   isBatchSaving.value = true;
   try {
-    await adminService.batchUpdateChiourim(slugs, fields);
-    toast.success(t(doneKey, { count }));
+    await apply(slugs);
+    toast.success(t("admin.chiourim.batchDone", { count }));
     clearSelection();
     await refresh();
     void refreshAdminSummary(true);
   } catch (error) {
-    console.error("Erreur lors du traitement en masse:", error);
+    console.error("Batch not finished:", error);
     toast.error(t("admin.error"));
+    // Some of them may have gone through: show where each one stands.
+    await refresh().catch(() => undefined);
   } finally {
     isBatchSaving.value = false;
   }
@@ -220,7 +228,7 @@ async function applyAttach() {
     auteur: auteur?.name ?? null,
   };
   if (batchSerieId.value) fields.serieId = batchSerieId.value;
-  await runBatch(fields, "admin.chiourim.batchDone");
+  await runBatch((slugs) => adminService.batchUpdateChiourim(slugs, fields));
 }
 
 async function batchPublish(published: boolean) {
@@ -234,7 +242,7 @@ async function batchPublish(published: boolean) {
     danger: !published,
   });
   if (!accepted) return;
-  await runBatch({ published }, "admin.chiourim.batchDone");
+  await runBatch((slugs) => adminService.publishChiourim(slugs, published));
 }
 
 async function publish(chiour: ChiourDoc) {
@@ -242,6 +250,7 @@ async function publish(chiour: ChiourDoc) {
   try {
     await adminService.setPublished(chiour.slug, true);
     chiour.published = true;
+    triggerRef(chiourim);
     toast.success(t("admin.chiourim.publishedOk"));
     void refreshAdminSummary(true);
   } catch (error) {
@@ -255,6 +264,7 @@ async function publish(chiour: ChiourDoc) {
 
 <template>
   <AdminSkeleton v-if="isLoading" />
+  <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
   <div v-else class="animate-[fadeIn_0.3s_ease]" :class="{ 'pb-28': selected.size > 0 }">
     <AdminSectionHeader :title="t('admin.nav.chiourim')" :description="description" />

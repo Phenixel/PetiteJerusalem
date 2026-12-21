@@ -3509,6 +3509,7 @@ const en: LocaleMessages = {
     },
     title: "Backoffice",
     error: "The operation failed. Try again.",
+    loadError: "This data could not be read. Check the connection, then try again.",
     nav: {
       dashboard: "Overview",
       stats: "Statistics",

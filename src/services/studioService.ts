@@ -7,13 +7,14 @@ import { functions } from "../firebase/functions";
 import type { ChiourDoc, SerieDoc, StudioTokenDoc } from "../models/models";
 
 /**
- * Studio auteurs (/studio/:token) : accès par lien secret, sans compte.
+ * Authors' studio (/studio/:token): opened by a secret link, without an
+ * account.
  *
- * L'audio part en direct vers la zone de staging Storage
- * `studioUploads/{token}/{uuid}.{ext}` (autorisée par une règle cross-service
- * qui valide le token), puis la callable `studioSubmitChiour` déplace le
- * fichier vers son chemin public et crée le doc en brouillon. Le token ne
- * transite jamais dans une URL publique.
+ * The audio goes straight to the staging area of Storage,
+ * `studioUploads/{token}/{uuid}.{ext}` (opened by a rule that checks the
+ * token), then the callable `studioSubmitChiour` creates the draft and moves
+ * the file next to it. Nothing public holds the token, nor a draft: the author
+ * reads theirs through `studioListDrafts`.
  */
 
 const MAX_AUDIO_BYTES = 200 * 1024 * 1024; // aligné sur storage.rules
@@ -71,6 +72,9 @@ export function studioLinkExpired(link: { expiresAt?: unknown }, now = Date.now(
   return at !== null && at <= now;
 }
 
+/** Dates cross a callable as milliseconds. */
+type Dates = { createdAt?: number | null; updatedAt?: number | null };
+
 class StudioService {
   /**
    * The author behind a studio link; null when the link is unknown, revoked
@@ -98,12 +102,36 @@ class StudioService {
     };
   }
 
-  /** Tous les chiourim de l'auteur, brouillons inclus (lecture publique). */
-  async listMyChiourim(auteurId: string): Promise<ChiourDoc[]> {
-    const snap = await getDocs(
-      query(collection(db, "chiourim"), where("auteurId", "==", auteurId)),
-    );
-    const docs = snap.docs.map((d) => d.data() as ChiourDoc);
+  /**
+   * Every lesson of the author. The published ones are public; the drafts and
+   * the counts of views come from a callable, which checks the link.
+   */
+  async listMyChiourim(token: string, auteurId: string): Promise<ChiourDoc[]> {
+    const listDrafts = httpsCallable<
+      { token: string },
+      { drafts: (Omit<ChiourDoc, keyof Dates> & Dates)[]; views: Record<string, number> }
+    >(functions, "studioListDrafts");
+    const [snap, own] = await Promise.all([
+      getDocs(query(collection(db, "chiourim"), where("auteurId", "==", auteurId))),
+      listDrafts({ token }),
+    ]);
+    const { drafts, views } = own.data;
+    const published = snap.docs.map((d) => {
+      const chiour = d.data() as ChiourDoc;
+      return { ...chiour, views: (chiour.views ?? 0) + (views[d.id] ?? 0) };
+    });
+    // Published between the two readings: listed once.
+    const slugs = new Set(published.map((c) => c.slug));
+    const docs: ChiourDoc[] = [
+      ...published,
+      ...drafts
+        .filter((d) => !slugs.has(d.slug))
+        .map(({ createdAt, updatedAt, ...draft }) => ({
+          ...draft,
+          createdAt: createdAt ? new Date(createdAt) : undefined,
+          updatedAt: updatedAt ? new Date(updatedAt) : undefined,
+        })),
+    ];
     // Brouillons d'abord (ce sont eux que l'auteur retouche), puis par nom.
     docs.sort((a, b) => {
       if (a.published !== b.published) return a.published ? 1 : -1;

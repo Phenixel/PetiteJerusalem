@@ -38,6 +38,7 @@ import {
   linkWithPollPage,
   pollFields,
   downloadUrl,
+  isWorkingLink,
   localizedText,
   parseKind,
   parseSupportStatus,
@@ -49,12 +50,18 @@ import {
   searchCatalog,
   slugify,
   studioLink,
+  studioLinkExpiry,
   telegramLink,
   telegramWebhookSecret,
   topicSummaries,
   texteFields,
   versionOf,
 } from "./lib/backoffice.mjs";
+
+/** Where the lessons live, and how they go online: shared with the functions. */
+const { DRAFTS, PUBLISHED, lessonStore } = createRequire(import.meta.url)(
+  "../functions/src/lessonStore.js",
+);
 
 const PROJECT_ID = "petite-jerusalem-dev";
 const STORAGE_BUCKET = "petite-jerusalem-dev.firebasestorage.app";
@@ -109,6 +116,7 @@ const OPTIONS = {
   categories: { type: "string" },
   niveau: { type: "string" },
   duree: { type: "string" },
+  prolonger: { type: "boolean" },
   filtre: { type: "string" },
   recherche: { type: "string" },
   livre: { type: "string" },
@@ -759,10 +767,39 @@ commands["info:depuis-release"] = async () => {
 
 // ---- Chiourim ------------------------------------------------------------------
 
+let storeCache = null;
+function lessons() {
+  const { db, bucket, FieldValue } = firebase();
+  storeCache ??= lessonStore({ db, bucket, serverTimestamp: () => FieldValue.serverTimestamp() });
+  return storeCache;
+}
+
+/** A lesson, draft or published, with its views (see allChiourim). */
 async function getChiour(slug) {
-  const snap = await firebase().db.collection("chiourim").doc(slug).get();
-  if (!snap.exists) fail(`chiour introuvable : ${slug}`);
-  return snap.data();
+  const [lesson, views] = await Promise.all([
+    lessons().find(slug),
+    firebase().db.collection("chiourViews").doc(slug).get(),
+  ]);
+  if (!lesson) fail(`chiour introuvable : ${slug}`);
+  return { ...lesson.data, views: (lesson.data.views ?? 0) + (views.data()?.views ?? 0) };
+}
+
+/**
+ * Every lesson, drafts included. The views are counted apart from the lessons;
+ * those the released apps add on the lesson itself are added up.
+ */
+async function allChiourim() {
+  const { db } = firebase();
+  const [open, drafts, views] = await Promise.all([
+    db.collection(PUBLISHED).get(),
+    db.collection(DRAFTS).get(),
+    db.collection("chiourViews").get(),
+  ]);
+  const counted = new Map(views.docs.map((d) => [d.id, d.data().views ?? 0]));
+  return [...open.docs, ...drafts.docs].map((d) => {
+    const c = d.data();
+    return { ...c, views: (c.views ?? 0) + (counted.get(d.id) ?? 0) };
+  });
 }
 
 async function getAuteur(auteurId) {
@@ -801,8 +838,7 @@ function describeChiour(c) {
 }
 
 commands["chiour:liste"] = async () => {
-  const snap = await firebase().db.collection("chiourim").get();
-  let list = snap.docs.map((d) => d.data());
+  let list = await allChiourim();
   const filters = {
     brouillons: (c) => !c.published,
     publies: (c) => c.published,
@@ -840,24 +876,26 @@ commands["chiour:voir"] = async ([slug]) => {
   );
 };
 
+/** The document changes collection, and its audio folder: a draft is private. */
+async function movePublished(slug, published) {
+  try {
+    if (published) await lessons().publish(slug, { updatedVia: VIA });
+    else await lessons().unpublish(slug, { updatedVia: VIA });
+  } catch (error) {
+    if (error.code === "audio-missing") fail(`${slug} n'a pas son fichier audio : non publié.`);
+    throw error;
+  }
+}
+
 async function setPublished(slugs, published) {
   if (slugs.length === 0) fail(`usage : chiour:${published ? "publier" : "depublier"} <slug>…`);
   const docs = await Promise.all(slugs.map(getChiour));
-  const { db, FieldValue } = firebase();
   const names = docs.map((c) => `« ${c.name} »`).join(", ");
   if (
     await write(
       `${published ? "Publier" : "Dépublier"} ${slugs.length} chiour(im) : ${names}.`,
       async () => {
-        const batch = db.batch();
-        for (const slug of slugs) {
-          batch.update(db.collection("chiourim").doc(slug), {
-            published,
-            updatedAt: FieldValue.serverTimestamp(),
-            updatedVia: VIA,
-          });
-        }
-        await batch.commit();
+        for (const slug of slugs) await movePublished(slug, published);
       },
     )
   ) {
@@ -891,20 +929,25 @@ commands["chiour:modifier"] = async ([slug]) => {
     fields.serieId = opts.serie;
   }
   Object.assign(fields, texteFields({ livre: opts.livre, chapitre: opts.chapitre }, catalog(), c));
-  if (opts.publier) fields.published = true;
-  if (opts.depublier) fields.published = false;
+  const published = opts.publier ? true : opts.depublier ? false : undefined;
   if (fields.name === "") fail("le titre ne peut pas être vide.");
-  if (Object.keys(fields).length === 0) fail("rien à modifier (voir `aide`).");
-  const { db, FieldValue } = firebase();
+  if (Object.keys(fields).length === 0 && published === undefined)
+    fail("rien à modifier (voir `aide`).");
+  const { FieldValue } = firebase();
+  const changes = { ...fields, ...(published === undefined ? {} : { published }) };
   if (
-    await write(`Modifier ${slug} : ${JSON.stringify(fields)}.`, () =>
-      db
-        .collection("chiourim")
-        .doc(slug)
-        .update({ ...fields, updatedAt: FieldValue.serverTimestamp(), updatedVia: VIA }),
-    )
+    await write(`Modifier ${slug} : ${JSON.stringify(changes)}.`, async () => {
+      const lesson = await lessons().find(slug);
+      await lesson.ref.update({
+        ...fields,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedVia: VIA,
+      });
+      // Last: it goes online with its corrections, not before them.
+      if (published !== undefined) await movePublished(slug, published);
+    })
   ) {
-    out([`Chiour modifié : ${slug}`], { slug, ...fields });
+    out([`Chiour modifié : ${slug}`], { slug, ...changes });
   }
 };
 
@@ -924,10 +967,9 @@ function probeDuration(path) {
 }
 
 /**
- * Ajoute un chiour avec son audio, comme le dépose le studio d'un auteur
- * (functions/src/studio.ts, studioSubmitChiour) : fichier sous
- * `chiourim/{slug}/audio.{ext}` avec un jeton de téléchargement permanent,
- * document au même slug, en brouillon sauf --publier.
+ * Adds a lesson with its audio, as an author's studio does
+ * (functions/src/studio.ts, studioSubmitChiour): the draft first, which
+ * reserves the slug, then its audio next to it, and online with --publier.
  */
 commands["chiour:ajouter"] = async ([file]) => {
   if (!file || !existsSync(file))
@@ -941,61 +983,77 @@ commands["chiour:ajouter"] = async ([file]) => {
   const texte = texteFields({ livre: opts.livre, chapitre: opts.chapitre }, catalog());
   const base = slugify(name);
   if (!base) fail("titre invalide.");
-  const { db, FieldValue, bucket } = firebase();
+  const { bucket, FieldValue } = firebase();
+  const taken = await lessons().find(base);
   let slug = base;
-  for (let i = 2; (await db.collection("chiourim").doc(slug).get()).exists; i += 1) {
-    slug = `${base}-${i}`;
-  }
   const duration = opts.duree ? Math.round(Number(opts.duree)) : probeDuration(file);
   const fileSize = statSync(file).size;
-  const audioPath = `chiourim/${slug}/audio.${ext}`;
   const published = opts.publier === true;
-  const summary = `Ajouter le chiour ${slug} (« ${name} », ${auteur.name}, ${duration ? `${Math.round(duration / 60)} min` : "durée inconnue"}, ${(fileSize / 1048576).toFixed(1)} Mo, ${published ? "publié" : "brouillon"}) : envoi de ${basename(file)} vers ${audioPath}.`;
+  const summary = `Ajouter le chiour ${base}${taken ? " (titre déjà pris : numéroté à la suite)" : ""} (« ${name} », ${auteur.name}, ${duration ? `${Math.round(duration / 60)} min` : "durée inconnue"}, ${(fileSize / 1048576).toFixed(1)} Mo, ${published ? "publié" : "brouillon"}) : envoi de ${basename(file)}.`;
   const done = await write(summary, async () => {
-    const token = randomUUID();
-    await bucket.upload(file, {
-      destination: audioPath,
-      metadata: {
-        contentType: AUDIO_CONTENT_TYPES[ext],
-        metadata: { firebaseStorageDownloadTokens: token },
-      },
-    });
-    const mediaUrl = downloadUrl(
-      bucket.name,
-      audioPath,
-      token,
-      process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? null,
-    );
-    await db
-      .collection("chiourim")
-      .doc(slug)
-      .set({
-        slug,
-        name,
-        description: opts.description?.trim() ?? "",
-        auteur: auteur.name,
-        auteurId: auteur.id,
-        categories: parseList(opts.categories),
-        niveau: opts.niveau?.trim() || null,
-        serieId: opts.serie ?? null,
-        episode: episodeOf(opts.episode),
-        texteId: texte.texteId ?? null,
-        texteChapitre: texte.texteChapitre ?? null,
-        audioPath,
-        mediaUrl,
-        duration,
-        fileSize,
-        published,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedVia: VIA,
+    const fields = {
+      name,
+      description: opts.description?.trim() ?? "",
+      auteur: auteur.name,
+      auteurId: auteur.id,
+      categories: parseList(opts.categories),
+      niveau: opts.niveau?.trim() || null,
+      serieId: opts.serie ?? null,
+      episode: episodeOf(opts.episode),
+      texteId: texte.texteId ?? null,
+      texteChapitre: texte.texteChapitre ?? null,
+      duration,
+      updatedVia: VIA,
+    };
+    slug = await lessons().reserve(base, () => fields);
+    try {
+      const audioPath = `${DRAFTS}/${slug}/audio.${ext}`;
+      await bucket.upload(file, {
+        destination: audioPath,
+        metadata: { contentType: AUDIO_CONTENT_TYPES[ext] },
       });
+      const lesson = await lessons().find(slug);
+      await lesson.ref.update({
+        ...(await lessons().audioFields(audioPath)),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      // Nothing half done stays under this title.
+      await lessons().remove(slug);
+      throw error;
+    }
+    if (published) await movePublished(slug, true);
   });
   if (done) {
     out([`Chiour ajouté : ${slug}`, `Fiche : https://petite-jerusalem.fr/admin/chiourim/${slug}`], {
       slug,
       published,
     });
+  }
+};
+
+/**
+ * One-time: takes the drafts made before the private collection existed out of
+ * the public one, audio included. They keep their slug, and nobody who knew
+ * their address can open them any more.
+ */
+commands["chiour:ranger-brouillons"] = async () => {
+  const { db } = firebase();
+  const old = await db.collection(PUBLISHED).where("published", "==", false).get();
+  if (old.empty) {
+    out(["Aucun brouillon dans la collection publique."], { moved: [] });
+    return;
+  }
+  const names = old.docs.map((d) => `« ${d.data().name} » (${d.id})`).join(", ");
+  const done = await write(
+    `Déplacer ${old.size} brouillon(s) et leur audio hors de la collection publique : ${names}.`,
+    async () => {
+      for (const d of old.docs) await lessons().unpublish(d.id, { updatedVia: VIA });
+    },
+  );
+  if (done) {
+    const moved = old.docs.map((d) => d.id);
+    out([`Déplacé(s) : ${moved.join(", ")}`], { moved });
   }
 };
 
@@ -1017,12 +1075,12 @@ commands["auteur:liste"] = async () => {
   const [auteurs, tokens, chiourim] = await Promise.all([
     db.collection("auteurs").get(),
     db.collection("studioTokens").where("active", "==", true).get(),
-    db.collection("chiourim").get(),
+    allChiourim(),
   ]);
-  const linked = new Set(tokens.docs.map((d) => d.data().auteurId));
+  const linked = authorsLinked(tokens);
   const rows = auteurs.docs
     .map((d) => {
-      const own = chiourim.docs.map((c) => c.data()).filter((c) => c.auteurId === d.id);
+      const own = chiourim.filter((c) => c.auteurId === d.id);
       return {
         id: d.id,
         name: d.data().name,
@@ -1057,16 +1115,30 @@ commands["auteur:voir"] = async ([auteurId]) => {
   );
 };
 
-/** Un lien studio neuf : 32 octets aléatoires, le document EST le secret. */
+/** The authors whose link still opens the studio. */
+function authorsLinked(tokens) {
+  return new Set(
+    tokens.docs
+      .map((d) => d.data())
+      .filter((link) => isWorkingLink(link))
+      .map((link) => link.auteurId),
+  );
+}
+
+/** A new studio link: 32 random bytes, the document IS the secret. */
 async function createStudioToken(auteurId, auteurName) {
-  const { db, FieldValue } = firebase();
+  const { db, FieldValue, Timestamp } = firebase();
   const token = randomBytes(32).toString("hex");
-  await db.collection("studioTokens").doc(token).set({
-    auteurId,
-    auteurName,
-    active: true,
-    createdAt: FieldValue.serverTimestamp(),
-  });
+  await db
+    .collection("studioTokens")
+    .doc(token)
+    .set({
+      auteurId,
+      auteurName,
+      active: true,
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt: Timestamp.fromDate(studioLinkExpiry()),
+    });
   return token;
 }
 
@@ -1106,12 +1178,31 @@ commands["auteur:creer"] = async (words) => {
   }
 };
 
-/** Remplace le lien studio d'un auteur : l'ancien cesse de fonctionner. */
+/**
+ * Replaces an author's studio link: the old one stops working. With
+ * --prolonger, the same link gets another year instead.
+ */
 commands["auteur:lien"] = async ([auteurId]) => {
-  if (!auteurId) fail("usage : auteur:lien <id>");
+  if (!auteurId) fail("usage : auteur:lien <id> [--prolonger]");
   const auteur = await getAuteur(auteurId);
-  const { db } = firebase();
+  const { db, Timestamp } = firebase();
   const existing = await db.collection("studioTokens").where("auteurId", "==", auteurId).get();
+  if (opts.prolonger) {
+    const active = existing.docs.filter((d) => d.data().active === true);
+    if (active.length === 0) fail(`${auteur.name} n'a pas de lien studio actif à prolonger.`);
+    const expiresAt = studioLinkExpiry();
+    const until = expiresAt.toLocaleDateString("fr-FR");
+    const extended = await write(
+      `Prolonger ${active.length} lien(s) studio de ${auteur.name} jusqu'au ${until}, sans le(s) changer.`,
+      async () => {
+        const batch = db.batch();
+        active.forEach((d) => batch.update(d.ref, { expiresAt: Timestamp.fromDate(expiresAt) }));
+        await batch.commit();
+      },
+    );
+    if (extended) out([`Prolongé jusqu'au ${until}.`], { expiresAt: expiresAt.toISOString() });
+    return;
+  }
   let token = null;
   const done = await write(
     `Nouveau lien studio pour ${auteur.name} (${existing.size} ancien(s) lien(s) supprimé(s)).`,
@@ -1153,10 +1244,11 @@ commands["auteur:telegram"] = async ([auteurId]) => {
       .get(),
     db.collection("telegramChats").where("auteurId", "==", auteurId).get(),
   ]);
-  if (tokens.empty) {
+  const working = tokens.docs.filter((d) => isWorkingLink(d.data()));
+  if (working.length === 0) {
     fail(`${auteur.name} n'a pas de lien studio actif : en créer un avec auteur:lien ${auteurId}.`);
   }
-  const links = tokens.docs.map((d) => telegramLink(bot, d.id));
+  const links = working.map((d) => telegramLink(bot, d.id));
   const people = linkedChats.docs.map((d) => {
     const user = d.data().telegramUser ?? {};
     return user.username ? `@${user.username}` : (user.firstName ?? d.id);
@@ -1752,18 +1844,21 @@ commands["chaine:retirer-nom"] = async ([nameId]) => {
 /** Ce que la vue d'ensemble du backoffice met dans « À traiter ». */
 commands.etat = async () => {
   const { db } = firebase();
-  const [chiourim, reports, announcements, tokens, auteurs, support] = await Promise.all([
-    db.collection("chiourim").get(),
+  const [list, reports, announcements, tokens, auteurs, support, sent] = await Promise.all([
+    allChiourim(),
     db.collection("reports").where("status", "==", "open").get(),
     db.collection("announcements").get(),
     db.collection("studioTokens").where("active", "==", true).get(),
     db.collection("auteurs").get(),
     db.collection("support").where("status", "==", "new").get(),
+    db.collection("telegramSubmissions").where("status", "in", ["pending", "processing"]).get(),
   ]);
-  const list = chiourim.docs.map((d) => d.data());
   const anns = announcements.docs.map((d) => ({ id: d.id, ...d.data() }));
   const incidents = anns.filter((a) => a.kind === "incident" && a.published && !a.resolved);
-  const linked = new Set(tokens.docs.map((d) => d.data().auteurId));
+  const linked = authorsLinked(tokens);
+  // The bot takes a lesson up again by itself for a day (telegramQueue.ts).
+  const dayAgo = Date.now() - 24 * 60 * 60_000;
+  const stuck = sent.docs.filter((d) => (d.data().createdAt?.toMillis?.() ?? 0) < dayAgo);
   const state = {
     chiourimPublished: list.filter((c) => c.published).length,
     chiourimDrafts: list.filter((c) => !c.published).map((c) => c.slug),
@@ -1773,6 +1868,7 @@ commands.etat = async () => {
     announcementDrafts: anns.filter((a) => !a.published).map((a) => a.id),
     authorsWithoutStudioLink: auteurs.docs.filter((d) => !linked.has(d.id)).map((d) => d.id),
     supportToHandle: support.docs.map((d) => d.id),
+    telegramStuck: stuck.map((d) => d.id),
   };
   out(
     [
@@ -1785,6 +1881,7 @@ commands.etat = async () => {
       `Informations en brouillon : ${state.announcementDrafts.length}`,
       `Auteurs sans lien studio : ${state.authorsWithoutStudioLink.length}`,
       `Messages à traiter : ${state.supportToHandle.length}`,
+      `Cours restés bloqués sur Telegram : ${stuck.length}${stuck.length ? `  (${stuck.map((d) => `${d.data().auteurId ?? "?"}, ${d.id}`).join(" ; ")})` : ""}`,
     ],
     state,
   );
@@ -1831,6 +1928,7 @@ Chiourim
   chiour:modifier <slug> [--titre … --description … --auteur <id> --serie <id>|--sans-serie
                   --episode N --categories a,b --niveau … --livre <id>|aucun --chapitre N|aucun
                   --publier|--depublier]
+  chiour:ranger-brouillons   (une seule fois : sort les anciens brouillons de la collection publique)
   chiour:ajouter <fichier.mp3> --titre … --auteur <id> [--description … --categories a,b
                  --serie <id> --episode N --niveau … --livre <id> --chapitre N
                  --duree <secondes> --publier]
@@ -1842,7 +1940,8 @@ Auteurs et séries
   auteur:liste
   auteur:voir <id>
   auteur:creer "Nom"
-  auteur:lien <id>           (nouveau lien studio, l'ancien cesse de marcher)
+  auteur:lien <id>           (nouveau lien studio, valable un an ; l'ancien cesse de marcher)
+  auteur:lien <id> --prolonger   (garde le même lien, un an de plus)
   auteur:telegram <id>       (son lien vers le bot Telegram, tiré du lien studio)
   serie:creer <auteurId> "Nom de la série"
 

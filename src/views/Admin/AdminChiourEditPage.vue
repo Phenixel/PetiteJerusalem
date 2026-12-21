@@ -18,6 +18,7 @@ import ProgressBar from "../../components/ProgressBar.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import ChiourTexteField from "../../components/ChiourTexteField.vue";
 import AdminStatus from "../../components/admin/AdminStatus.vue";
+import AdminLoadError from "../../components/admin/AdminLoadError.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 
 /**
@@ -37,6 +38,7 @@ const returnTo = useAdminReturnTo("/admin/chiourim");
 const slug = computed(() => String(route.params.slug ?? ""));
 
 const isLoading = ref(true);
+const loadFailed = ref(false);
 const chiour = ref<ChiourDoc | null>(null);
 const auteurs = ref<AuteurWithId[]>([]);
 const series = ref<SerieWithId[]>([]);
@@ -90,13 +92,16 @@ const facts = computed(() => {
   ].filter((fact): fact is string => !!fact);
 });
 
-onMounted(async () => {
+async function load() {
+  isLoading.value = true;
+  loadFailed.value = false;
   try {
     const [doc, auteursList, seriesList, cats] = await Promise.all([
       adminService.getChiour(slug.value),
       adminService.listAuteurs(),
       adminService.listSeries(),
-      chiourService.getCategories(),
+      // Suggestions only: without them the field stays free.
+      chiourService.getCategories().catch(() => []),
     ]);
     chiour.value = doc;
     auteurs.value = auteursList;
@@ -115,10 +120,15 @@ onMounted(async () => {
       texteId.value = typeof doc.texteId === "number" ? doc.texteId : null;
       texteChapitre.value = typeof doc.texteChapitre === "number" ? doc.texteChapitre : null;
     }
+  } catch (error) {
+    console.error("Lesson not loaded:", error);
+    loadFailed.value = true;
   } finally {
     isLoading.value = false;
   }
-});
+}
+
+onMounted(load);
 
 function toggleCategory(cat: string) {
   const i = selectedCategories.value.indexOf(cat);
@@ -178,10 +188,13 @@ async function save() {
       niveau: niveau.value.trim() || null,
       serieId: serieId.value || null,
       episode: episodeFromField(episode.value),
-      published: published.value,
       texteId: texteId.value,
       texteChapitre: texteId.value === null ? null : texteChapitre.value,
     });
+    // Last: it goes online with its corrections, not before them.
+    if (published.value !== chiour.value.published) {
+      await adminService.setPublished(chiour.value.slug, published.value);
+    }
     toast.success(t("admin.chiourEdit.saved"));
     void refreshAdminSummary(true);
     void router.push(returnTo);
@@ -217,6 +230,7 @@ async function remove() {
 
 <template>
   <AdminSkeleton v-if="isLoading" :rows="3" />
+  <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
   <p v-else-if="!chiour" class="card p-8 text-center text-text-secondary">
     {{ t("admin.chiourEdit.notFound") }}
