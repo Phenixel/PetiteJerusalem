@@ -25,8 +25,8 @@ function mount() {
   const router: Router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: "/bibliotheque", component: { render: () => null } },
-      { path: "/bibliotheque/:corpus", component: { render: () => null } },
+      { path: "/bibliotheque", name: "study", component: { render: () => null } },
+      { path: "/bibliotheque/:corpus", name: "study-corpus", component: { render: () => null } },
       { path: "/bibliotheque/:corpus/:slug", component: { render: () => null } },
     ],
   });

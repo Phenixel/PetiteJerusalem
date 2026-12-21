@@ -11,8 +11,9 @@ import {
   onBeforeUnmount,
 } from "vue";
 import { HDate } from "@hebcal/core";
-import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
-import type { RouteLocationRaw } from "vue-router";
+import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
+import type { LocationQuery, RouteLocationRaw } from "vue-router";
+import { useHeldRoute } from "../../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
 import textStudiesJson from "../../datas/textStudies.json";
 import type {
@@ -210,7 +211,16 @@ import {
 /** Les pages traduites suivent l'espace de langue de l'URL ouverte. */
 const { localePath } = useLocalePath();
 
-const route = useRoute();
+/** The reader's own addresses: the public pages, and the reading of a chain. */
+const READER_ROUTES = [
+  "etude-reading",
+  "etude-reading-section",
+  "text-reading",
+  "text-reading-section",
+];
+// Kept to the end: the reader is still on the screen, and answers to the
+// touch, for a moment after the address has moved on.
+const route = useHeldRoute(READER_ROUTES);
 const router = useRouter();
 const { t, locale } = useI18n();
 const { confirm } = useConfirm();
@@ -935,6 +945,26 @@ async function loadContent() {
   }
 }
 
+/** What the query carries for the whole reading, whatever the chapter. */
+const READING_QUERY = ["session", "tirage", "objectif", "avance"];
+
+/**
+ * The query of the address, for another chapter or another text: the reading
+ * chain, and the objective of Mon parcours, whose card waits at the end of
+ * the portion, sometimes a chapter further. What names a place in the text
+ * being left (the verse of a bookmark, the daf or the day it opened on, the
+ * chapter of a lesson) stays behind: "Suivant" used to open the next chapter
+ * on the verse one had arrived on in the first.
+ */
+function readingQuery(): LocationQuery {
+  return Object.fromEntries(
+    READING_QUERY.filter((key) => route.query[key] !== undefined).map((key) => [
+      key,
+      route.query[key],
+    ]),
+  );
+}
+
 // Entering a chapter from the list pushes a new entry; paging between chapters
 // (next/previous) replaces it, since moving along is lateral navigation within
 // the same text rather than a new page to step back through.
@@ -943,11 +973,11 @@ function goToSection(index: number, replace = false) {
   userNavigated = true;
   const to =
     isEtudeRoute.value && textEntry.value
-      ? sectionPath(textEntry.value, index)
+      ? { path: sectionPath(textEntry.value, index), query: readingQuery() }
       : {
           name: "text-reading-section",
           params: { textId: textId.value, section: index },
-          query: route.query,
+          query: readingQuery(),
         };
   if (replace) void router.replace(to);
   else void router.push(to);
@@ -985,6 +1015,7 @@ function libraryLocation(): string {
  * texte → chapitre, sans fin.
  */
 function goUp(target: RouteLocationRaw, preferHistory: boolean) {
+  flushScrollSave();
   rememberOnTable();
   const action = resolveBackNavigation({
     previousPath: previousHistoryPath(),
@@ -1005,8 +1036,8 @@ function goUp(target: RouteLocationRaw, preferHistory: boolean) {
 
 function sectionListLocation(): RouteLocationRaw {
   return isEtudeRoute.value && textEntry.value
-    ? hubPath(textEntry.value)
-    : { name: "text-reading", params: { textId: textId.value }, query: route.query };
+    ? { path: hubPath(textEntry.value), query: readingQuery() }
+    : { name: "text-reading", params: { textId: textId.value }, query: readingQuery() };
 }
 
 function backToSectionList() {
@@ -1091,10 +1122,11 @@ const nextText = computed<TextStudyJsonEntry | null>(() =>
 // That way "Retour" (and the browser back button) returns to the list the
 // reader came from instead of stepping back through every text already read.
 function goToText(target: TextStudyJsonEntry) {
+  flushScrollSave();
   rememberOnTable();
   const to = isEtudeRoute.value
-    ? hubPath(target)
-    : { name: "text-reading", params: { textId: String(target.id) }, query: route.query };
+    ? { path: hubPath(target), query: readingQuery() }
+    : { name: "text-reading", params: { textId: String(target.id) }, query: readingQuery() };
   void router.replace(to);
   scrollTopProgrammatic();
 }
@@ -1179,11 +1211,14 @@ function goToPlace(section: number | null, line: number) {
   if (!isSingleSection.value && section !== null && section !== sectionParam.value) {
     const to =
       isEtudeRoute.value && textEntry.value
-        ? { path: sectionPath(textEntry.value, section), query: { verset: String(line) } }
+        ? {
+            path: sectionPath(textEntry.value, section),
+            query: { ...readingQuery(), verset: String(line) },
+          }
         : {
             name: "text-reading-section",
             params: { textId: textId.value, section },
-            query: { ...route.query, verset: String(line) },
+            query: { ...readingQuery(), verset: String(line) },
           };
     void router.push(to);
   } else {
@@ -1334,6 +1369,17 @@ function clearScrollSaveTimer() {
     clearTimeout(scrollSaveTimer);
     scrollSaveTimer = null;
   }
+}
+
+/**
+ * A capture still waiting for its delay is taken at once, before the page is
+ * put back at its top or left: the last lines read counted for nothing when
+ * one went away within the half second.
+ */
+function flushScrollSave() {
+  if (scrollSaveTimer === null) return;
+  clearScrollSaveTimer();
+  capturePosition();
 }
 
 function savePositionNow(line: number, sectionIndex = positionSection.value) {
@@ -1588,7 +1634,10 @@ function rememberOnTable() {
   if (Date.now() - programmaticScrollAt < 300) return;
   if (isOnTable(textId.value)) refreshOnTable(tableSnapshot(true));
 }
-onBeforeRouteLeave(rememberOnTable);
+onBeforeRouteLeave(() => {
+  flushScrollSave();
+  rememberOnTable();
+});
 onBeforeRouteUpdate(rememberOnTable);
 
 // Rouvert depuis la table : une fois le chapitre rendu, le verset retrouvé
@@ -2481,7 +2530,7 @@ async function claimDrawnText() {
       void router.replace({
         name: "text-reading",
         params: { textId: result.text.id },
-        query: route.query,
+        query: readingQuery(),
       });
       scrollTopProgrammatic();
     }
@@ -2686,7 +2735,7 @@ async function drawAnother() {
       void router.replace({
         name: "text-reading",
         params: { textId: result.text.id },
-        query: route.query,
+        query: readingQuery(),
       });
       scrollTopProgrammatic();
     }
@@ -2884,11 +2933,8 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  if (scrollSaveTimer !== null) {
-    clearScrollSaveTimer();
-    // Une capture était en attente : on fige la position avant de partir.
-    capturePosition();
-  }
+  // The page may be taken away without a navigation of its own.
+  flushScrollSave();
 });
 
 // Les quatre barres de navigation et les deux encadrés de réservation du

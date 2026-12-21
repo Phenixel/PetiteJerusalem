@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, onMounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useHeldRoute } from "../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
 import textStudiesJson from "../datas/textStudies.json";
 import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
@@ -84,7 +84,9 @@ const TehilimDivisionList = defineAsyncComponent(
 const { t, locale } = useI18n();
 const toast = useToast();
 const { confirm } = useConfirm();
-const route = useRoute();
+// Held to the end: leaving a book of halakha (`?livre=`) must not turn the
+// page into the shelf while it goes.
+const route = useHeldRoute(["study", "study-corpus"]);
 
 // App native : état de téléchargement affiché sur chaque carte de la
 // bibliothèque. Une Map calculée une fois par changement de l'index des

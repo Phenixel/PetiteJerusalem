@@ -27,7 +27,7 @@ function mount(component: unknown) {
   const router: Router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: "/bibliotheque/chnei-mikra", component: { render: () => null } },
+      { path: "/bibliotheque/chnei-mikra", name: "chnei-mikra", component: { render: () => null } },
       { path: "/bibliotheque/:corpus", component: { render: () => null } },
     ],
   });

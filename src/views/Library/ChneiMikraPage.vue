@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
+import { useHeldRoute } from "../../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
 import {
   adjacentParasha,
@@ -63,7 +64,9 @@ import { SITE_URL } from "../../config/site";
  */
 
 const { t, locale } = useI18n();
-const route = useRoute();
+// Held to the end: leaving another week (`?semaine=`) must not bring this
+// week's parasha back on a page that is going.
+const route = useHeldRoute(["chnei-mikra"]);
 const router = useRouter();
 // App native : pincer dans la page agrandit le texte lu, pas la page.
 useReadingPinch();
