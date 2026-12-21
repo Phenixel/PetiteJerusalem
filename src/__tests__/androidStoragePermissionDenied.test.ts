@@ -46,6 +46,16 @@ vi.mock("@capacitor/filesystem", () => ({
     getUri: ({ path }: { path: string }) => Promise.resolve({ uri: `file:///data/${path}` }),
     stat: ({ path }: { path: string }) =>
       Promise.resolve({ size: (disque[`file:///data/${path}`] ?? "").length }),
+    rmdir: () => Promise.resolve(),
+    deleteFile: ({ path }: { path: string }) => {
+      delete disque[`file:///data/${path}`];
+      return Promise.resolve();
+    },
+    rename: ({ from, to }: { from: string; to: string }) => {
+      disque[`file:///data/${to}`] = disque[`file:///data/${from}`];
+      delete disque[`file:///data/${from}`];
+      return Promise.resolve();
+    },
   },
 }));
 vi.mock("@capacitor/file-transfer", () => ({

@@ -4,6 +4,7 @@ import { appPlatform, isNativeApp } from "../config/platform";
 import { APP_BUNDLE_ID } from "../config/stores";
 import { analyticsService } from "./analyticsService";
 import { versionFromPlayCode } from "./updatePrompt";
+import { withTimeout } from "./withTimeout";
 
 /**
  * Détection d'une version périmée de l'app native, pour proposer la mise à
@@ -39,6 +40,9 @@ import { versionFromPlayCode } from "./updatePrompt";
  */
 
 const ITUNES_LOOKUP_URL = `https://itunes.apple.com/lookup?bundleId=${APP_BUNDLE_ID}`;
+
+/** Past this, the store is taken for unreachable: no banner this time. */
+const STORE_TIMEOUT_MS = 15_000;
 
 /** Version dont le bandeau a été refusé : la suivante le fera réapparaître. */
 const DISMISSED_KEY = "pj_update_dismissed";
@@ -112,7 +116,17 @@ export function shouldOfferUpdate(check: StoreCheck, dismissed: string | null): 
  */
 async function getJson(url: string): Promise<unknown | null> {
   try {
-    const response = await CapacitorHttp.get({ url, headers: { Accept: "application/json" } });
+    // Ten minutes by default on iOS: a silent store would keep the connection.
+    const response = await withTimeout(
+      CapacitorHttp.get({
+        url,
+        headers: { Accept: "application/json" },
+        connectTimeout: STORE_TIMEOUT_MS,
+        readTimeout: STORE_TIMEOUT_MS,
+      }),
+      STORE_TIMEOUT_MS,
+      "App Store lookup",
+    );
     if (response.status < 200 || response.status >= 300) return null;
     return typeof response.data === "string" ? JSON.parse(response.data) : response.data;
   } catch {

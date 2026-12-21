@@ -50,6 +50,12 @@ vi.mock("@capacitor/filesystem", () => ({
       delete disque[`file:///data/${path}`];
       return Promise.resolve();
     },
+    rmdir: () => Promise.resolve(),
+    rename: ({ from, to }: { from: string; to: string }) => {
+      disque[`file:///data/${to}`] = disque[`file:///data/${from}`];
+      delete disque[`file:///data/${from}`];
+      return Promise.resolve();
+    },
   },
 }));
 vi.mock("@capacitor/file-transfer", () => ({
