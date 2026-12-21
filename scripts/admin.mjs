@@ -53,6 +53,8 @@ import {
   texteFields,
   versionOf,
 } from "./lib/backoffice.mjs";
+import { cleanGuestEmails } from "./lib/guest-emails.mjs";
+import { roundReaders, roundToRestore } from "./lib/perpetual-rounds.mjs";
 
 const PROJECT_ID = "petite-jerusalem-dev";
 const STORAGE_BUCKET = "petite-jerusalem-dev.firebasestorage.app";
@@ -113,6 +115,8 @@ const OPTIONS = {
   chapitre: { type: "string" },
   // Nous écrire
   clore: { type: "boolean" },
+  // Perpetual chain
+  sans: { type: "string", multiple: true },
   // Access
   compte: { type: "string" },
   // Telegram
@@ -1478,6 +1482,82 @@ commands["session:demasquer"] = async ([sessionId]) => {
   }
 };
 
+/** The contacts of a session, oldest first: the first one wins. */
+async function guestContactsOf(ref, reader) {
+  const query = ref.collection("guestContacts");
+  const snap = reader ? await reader.get(query) : await query.get();
+  return snap.docs
+    .map((d) => ({ ref: d.ref, ...d.data() }))
+    .sort((a, b) => millis(a.createdAt) - millis(b.createdAt));
+}
+
+/**
+ * Takes the guests' emails out of the public sessions, into the contacts only
+ * the chain's owner reads (docs/chaines-reservations.md), and removes the
+ * contacts of deleted sessions. Prints counts, never an email. Older versions
+ * of the app keep writing emails: to be run again until they are gone.
+ */
+commands["session:emails-invites"] = async () => {
+  const { db, FieldValue } = firebase();
+  const newGuestId = () => `guest-${randomUUID()}`;
+  const [sessions, contacts] = await Promise.all([
+    db.collection("sessions").select("reservations").get(),
+    db.collectionGroup("guestContacts").select().get(),
+  ]);
+  const existing = new Set(sessions.docs.map((d) => d.id));
+  const orphans = contacts.docs.filter((d) => !existing.has(d.ref.parent.parent.id));
+  const todo = sessions.docs
+    .map((d) => ({ ref: d.ref, plan: cleanGuestEmails(d.data().reservations, [], newGuestId) }))
+    .filter(({ plan }) => plan !== null);
+  const bookings = todo.reduce((sum, { plan }) => sum + plan.cleaned, 0);
+
+  const lines = [
+    ...todo.map(
+      ({ ref, plan }) =>
+        `${ref.id}  ${plan.cleaned} réservation(s), ${plan.contacts.length} invité(s)`,
+    ),
+    `${todo.length} session(s) à nettoyer sur ${sessions.size}, ${bookings} réservation(s) ; ${orphans.length} contact(s) sans session`,
+  ];
+  if (todo.length === 0 && orphans.length === 0) {
+    out(["Aucun email d'invité dans les sessions."], { sessions: 0, bookings: 0, orphans: 0 });
+    return;
+  }
+  // Which sessions, on the dry run as on the real one; on stderr, so that
+  // --json stays readable.
+  for (const line of lines) console.error(line);
+  if (
+    await write(
+      `Remplacer ${bookings} email(s) d'invités dans ${todo.length} session(s), supprimer ${orphans.length} contact(s) orphelin(s).`,
+      async () => {
+        for (const { ref } of todo) {
+          // Read again in the transaction: someone may be booking meanwhile.
+          await db.runTransaction(async (transaction) => {
+            const snap = await transaction.get(ref);
+            if (!snap.exists) return;
+            const known = await guestContactsOf(ref, transaction);
+            const plan = cleanGuestEmails(snap.data().reservations, known, newGuestId);
+            if (!plan) return;
+            transaction.update(ref, { reservations: plan.reservations });
+            for (const contact of plan.contacts) {
+              transaction.set(ref.collection("guestContacts").doc(), {
+                ...contact,
+                createdAt: FieldValue.serverTimestamp(),
+              });
+            }
+          });
+        }
+        for (const orphan of orphans) await orphan.ref.delete();
+      },
+    )
+  ) {
+    out([`${todo.length} session(s) nettoyée(s).`], {
+      sessions: todo.length,
+      bookings,
+      orphans: orphans.length,
+    });
+  }
+};
+
 // ---- Nous écrire (voir docs/feedback.md) -------------------------------------------
 
 const SUPPORT_FILTERS = {
@@ -1647,6 +1727,102 @@ commands["chaine:retirer-nom"] = async ([nameId]) => {
   }
 };
 
+const COPY_KINDS = {
+  hourly: "copie de l'heure",
+  closed: "tour terminé",
+  discarded: "tour écarté",
+  replaced: "remplacé par une restauration",
+};
+
+function describeRound(id, copy) {
+  return `${id}  ${COPY_KINDS[copy.kind] ?? copy.kind}  ${day(copy.savedAt)}  tour ${copy.counters?.cycle ?? "?"}, ${copy.read} lu(s), ${copy.readers} lecteur(s)`;
+}
+
+/** The copies of the chain's rounds, or one of them with its readers. */
+commands["chaine:tours"] = async ([copyId]) => {
+  const { db } = firebase();
+  const rounds = db.collection("perpetualRounds");
+  if (copyId) {
+    const snap = await rounds.doc(copyId).get();
+    if (!snap.exists) fail(`copie introuvable : ${copyId}`);
+    const readers = roundReaders(snap.data().reservations);
+    out(
+      [
+        describeRound(copyId, snap.data()),
+        ...readers.map((r) => `    ${r.key}  « ${r.name} »  ${r.read} lu(s) sur ${r.held}`),
+      ],
+      { id: copyId, readers },
+    );
+    return;
+  }
+  const snap = await rounds.orderBy("savedAt", "desc").limit(50).get();
+  out(
+    snap.empty ? ["Aucune copie."] : snap.docs.map((d) => describeRound(d.id, d.data())),
+    snap.docs.map((d) => ({ id: d.id, ...d.data(), reservations: undefined })),
+  );
+};
+
+/**
+ * Puts a copy back in place of the current round, which is copied first.
+ * `--sans` leaves a reader out (the keys: chaine:tours <id>): a complete round
+ * put back whole would close again at once.
+ */
+commands["chaine:restaurer"] = async ([copyId]) => {
+  if (!copyId) fail("usage : chaine:restaurer <id> [--sans <lecteur>]…   (chaine:tours)");
+  const { db, Timestamp } = firebase();
+  const ref = perpetualRef();
+  const [copySnap, chainSnap] = await Promise.all([
+    db.collection("perpetualRounds").doc(copyId).get(),
+    ref.get(),
+  ]);
+  if (!copySnap.exists) fail(`copie introuvable : ${copyId}`);
+  if (!chainSnap.exists) fail("la chaîne perpétuelle n'existe pas encore : chaine:creer");
+  const copy = copySnap.data();
+  const without = opts.sans ?? [];
+  const kept = roundToRestore(copy.reservations, without);
+  const read = kept.filter((r) => r.isCompleted === true).length;
+  if (read >= chainSnap.data().slotCount) {
+    fail(
+      "cette copie est un tour entier : la remettre le terminerait aussitôt. --sans <lecteur> retire quelqu'un, ou choisir une copie de l'heure.",
+    );
+  }
+  // A copy may hold the emails of older apps' guests: they do not go back
+  // into the public document.
+  const clean = cleanGuestEmails(kept, [], () => `guest-${randomUUID()}`);
+  if (
+    await write(
+      `Remettre la chaîne à ${describeRound(copyId, copy)}${without.length ? `, sans ${without.join(", ")}` : ""} : ${read} lu(s). Le tour en cours est copié avant.`,
+      () =>
+        db.runTransaction(async (transaction) => {
+          const chain = (await transaction.get(ref)).data();
+          const now = Timestamp.now();
+          const reservations = Array.isArray(chain.reservations) ? chain.reservations : [];
+          transaction.set(db.collection("perpetualRounds").doc(`${ref.id}-${now.toMillis()}`), {
+            sessionId: ref.id,
+            kind: "replaced",
+            savedAt: now,
+            expiresAt: Timestamp.fromMillis(now.toMillis() + 90 * 24 * 60 * 60 * 1000),
+            counters: Object.fromEntries(
+              Object.keys(copy.counters ?? {})
+                .filter((key) => chain[key] !== undefined)
+                .map((key) => [key, chain[key]]),
+            ),
+            readers: roundReaders(reservations).length,
+            read: reservations.filter((r) => r?.isCompleted === true).length,
+            reservations: reservations.slice(0, 300),
+          });
+          transaction.update(ref, {
+            ...copy.counters,
+            reservations: clean?.reservations ?? kept,
+            updatedAt: now,
+          });
+        }),
+    )
+  ) {
+    out([`Chaîne remise à la copie ${copyId}.`], { id: copyId, read });
+  }
+};
+
 // ---- État ----------------------------------------------------------------------
 
 /** Ce que la vue d'ensemble du backoffice met dans « À traiter ». */
@@ -1753,6 +1929,7 @@ Bot Telegram (docs/telegram.md)
 Sessions
   session:signalements
   session:masquer <id>       session:demasquer <id>
+  session:emails-invites     (sort les emails des invités des sessions publiques)
 
 Nous écrire (messages des utilisateurs)
   support:liste [--filtre ouverts|a-traiter|en-cours|repondus|termines|tous]
@@ -1763,7 +1940,9 @@ Nous écrire (messages des utilisateurs)
 Chaîne perpétuelle
   chaine:creer
   chaine:noms
-  chaine:retirer-nom <id>`);
+  chaine:retirer-nom <id>
+  chaine:tours [<id>]        (les copies des tours, ou les lecteurs de l'une)
+  chaine:restaurer <id> [--sans <lecteur>]…`);
 };
 
 // ---- Lancement -----------------------------------------------------------------

@@ -13,6 +13,7 @@ export interface RoundReservation {
   chosenById?: unknown;
   chosenByGuestId?: unknown;
   expiresAt?: unknown;
+  id?: unknown;
 }
 
 /**
@@ -153,4 +154,157 @@ export function nextRound<T>(
     lastCycleParticipants: roundParticipants(session.reservations),
     updatedAt: now,
   };
+}
+
+/*
+ * The guard of the round (docs/chaine-perpetuelle.md, "What protects a
+ * round"). The rules cannot look inside the reservations array, so a write
+ * that no app makes has to be recognised here, once it is done.
+ */
+
+/**
+ * The reading a round needs at the very least, all its readers together: the
+ * 150 psalms take two to three hours aloud, a fast reader about one.
+ */
+export const MIN_ROUND_READING_MS = 60 * 60 * 1000;
+/** However many readers: identifiers cost nothing to make up. */
+export const MIN_ROUND_ELAPSED_MS = 5 * 60 * 1000;
+
+const isDateLike = (value: unknown): value is { toMillis(): number } | Date =>
+  value instanceof Date || typeof (value as { toMillis?: unknown } | null)?.toMillis === "function";
+
+function millisOf(value: unknown): number | null {
+  if (!isDateLike(value)) return null;
+  return value instanceof Date ? value.getTime() : value.toMillis();
+}
+
+/**
+ * Why a complete round cannot have been read, or null. Without a start date
+ * there is nothing to say, and the round counts.
+ */
+export function implausibleRound(
+  session: { reservations?: unknown; cycleStartedAt?: unknown },
+  nowMs: number,
+): string | null {
+  const startedAt = millisOf(session.cycleStartedAt);
+  if (startedAt === null) return null;
+  const elapsed = nowMs - startedAt;
+  const readers = roundParticipants(session.reservations);
+  if (elapsed >= MIN_ROUND_ELAPSED_MS && elapsed * readers >= MIN_ROUND_READING_MS) return null;
+  return `${readers} reader(s) in ${Math.round(elapsed / 60000)} min`;
+}
+
+/**
+ * How many psalms one write may mark read, or lose. The app moves one at a
+ * time, each in its own write.
+ */
+export const MAX_READS_PER_WRITE = 5;
+
+/** The psalms read in a list of reservations. */
+function readTexts(reservations: unknown): Set<string> {
+  const texts = new Set<string>();
+  if (!Array.isArray(reservations)) return texts;
+  for (const r of reservations as RoundReservation[]) {
+    if (r && r.isCompleted === true && typeof r.textStudyId === "string") texts.add(r.textStudyId);
+  }
+  return texts;
+}
+
+/**
+ * Whether one write of the reservations did what no app does: mark many
+ * psalms read, or make many read ones disappear.
+ */
+export function isMassRewrite(before: unknown, after: unknown): boolean {
+  const had = readTexts(before);
+  const has = readTexts(after);
+  const gained = [...has].filter((text) => !had.has(text)).length;
+  const lost = [...had].filter((text) => !has.has(text)).length;
+  return gained > MAX_READS_PER_WRITE || lost > MAX_READS_PER_WRITE;
+}
+
+/**
+ * The reservations as they were before a mass rewrite, with what others have
+ * done since: a booking the rewrite did not touch keeps its latest state.
+ */
+export function undoRewrite(before: unknown, after: unknown, current: unknown): unknown[] {
+  const list = (value: unknown) => (Array.isArray(value) ? (value as RoundReservation[]) : []);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const byId = (reservations: RoundReservation[]) =>
+    new Map(reservations.filter((r) => r && r.id !== undefined).map((r) => [r.id, r]));
+  const wasThere = byId(list(before));
+  const rewritten = byId(list(after));
+  const now = byId(list(current));
+
+  // Back to its state of before, unless it was left alone then and changed since.
+  const restored = list(before).flatMap((r) => {
+    const untouched = r && r.id !== undefined && same(rewritten.get(r.id), r);
+    if (!untouched) return [r];
+    const latest = now.get(r.id);
+    return latest ? [latest] : [];
+  });
+  const readAgain = readTexts(restored);
+  // Added after the rewrite, by someone else. A place the restored list holds
+  // as read is not free.
+  const added = list(current).filter(
+    (r) =>
+      r &&
+      r.id !== undefined &&
+      !wasThere.has(r.id) &&
+      !rewritten.has(r.id) &&
+      !readAgain.has(String(r.textStudyId)),
+  );
+  return [...restored, ...added];
+}
+
+/**
+ * The chain's places worth keeping in a copy: one reservation per psalm, the
+ * read one first. Bounded, whatever was pushed into the array: a copy too
+ * heavy to be written would keep the round from closing.
+ */
+export function roundReservations(reservations: unknown, slotCount: unknown): RoundReservation[] {
+  if (!Array.isArray(reservations) || typeof slotCount !== "number") return [];
+  const byText = new Map<string, RoundReservation>();
+  for (const r of reservations as RoundReservation[]) {
+    if (!r || !isChainSlot(r.textStudyId, slotCount)) continue;
+    const kept = byText.get(r.textStudyId);
+    if (!kept || (kept.isCompleted !== true && r.isCompleted === true))
+      byText.set(r.textStudyId, r);
+  }
+  return [...byText.values()].map((r) => {
+    const copy: Record<string, unknown> = {};
+    for (const key of COPIED_FIELDS) {
+      const value = (r as Record<string, unknown>)[key];
+      if (typeof value === "boolean" || typeof value === "number") copy[key] = value;
+      else if (typeof value === "string") copy[key] = value.slice(0, 200);
+    }
+    return copy;
+  });
+}
+
+const COPIED_FIELDS = [
+  "id",
+  "textStudyId",
+  "section",
+  "chosenById",
+  "chosenByGuestId",
+  "chosenByName",
+  "isCompleted",
+  "createdAt",
+  "expiresAt",
+];
+
+/** The counters a copy carries, so that restoring it brings them back too. */
+export const ROUND_COUNTERS = [
+  "cycle",
+  "completedCycles",
+  "cycleStartedAt",
+  "lastCycleStartedAt",
+  "lastCycleEndedAt",
+  "lastCycleParticipants",
+] as const;
+
+export function roundCounters(session: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    ROUND_COUNTERS.filter((key) => session[key] !== undefined).map((key) => [key, session[key]]),
+  );
 }
