@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import { useOnboarding } from "../../composables/useOnboarding";
 import { useConsent, type ConsentChoice } from "../../composables/useConsent";
 import { prefersReducedMotion } from "../../composables/useMotion";
+import { useFocusTrap } from "../../composables/useFocusTrap";
 import { pushOverlay } from "../../composables/useOverlayStack";
 import { lockPageScroll } from "../../composables/usePageScrollLock";
 import { authService } from "../../services/authService";
@@ -105,30 +106,29 @@ function onConsent(newChoice: ConsentChoice): void {
   goTo(index.value + 1);
 }
 
-// Escape is worth « Passer », which every page offers.
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") finish("escape");
-}
-
 let releaseScroll: (() => void) | null = null;
 onMounted(() => {
   analyticsService.capture("onboarding_started", { steps: steps.length });
   // The page behind must not scroll under the introduction, which has its
   // own scrolling (the shared lock, see usePageScrollLock).
   releaseScroll = lockPageScroll();
-  document.addEventListener("keydown", onKeydown);
 });
 
 onBeforeUnmount(() => {
   releaseScroll?.();
   releaseScroll = null;
-  document.removeEventListener("keydown", onKeydown);
   stopAuth();
   removeOverlay();
 });
 
 /** The scrolling surface of the introduction, back to the top on each page. */
 const scroller = ref<HTMLElement | null>(null);
+// Escape is worth « Passer », which every page offers. The keyboard lands on
+// the introduction itself: its first control is « Passer ».
+const { keepFocus } = useFocusTrap(ref(true), scroller, {
+  onEscape: () => finish("escape"),
+  initial: "root",
+});
 /** The pinned bar of « Continuer », measured so a scroll does not hide under it. */
 const footer = ref<HTMLElement | null>(null);
 
@@ -165,6 +165,8 @@ watch(
   current,
   (step) => {
     if (scroller.value) scroller.value.scrollTop = 0;
+    // The buttons of the consent page leave with it.
+    void keepFocus();
     analyticsService.capture("onboarding_step_viewed", { step, index: index.value });
   },
   { immediate: true },
@@ -174,7 +176,8 @@ watch(
 <template>
   <div
     ref="scroller"
-    class="fixed inset-0 edge-pad z-[90] overflow-y-auto bg-bg-beige dark:bg-gray-900"
+    tabindex="-1"
+    class="fixed inset-0 edge-pad z-[90] overflow-y-auto outline-none bg-bg-beige dark:bg-gray-900"
     role="dialog"
     aria-modal="true"
     :aria-label="t('onboarding.ariaLabel')"

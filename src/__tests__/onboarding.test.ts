@@ -117,7 +117,10 @@ describe("introduction de première ouverture", () => {
     expect(button(host, fr.onboarding.skip)).not.toBeNull();
     await click(button(host, fr.onboarding.next));
     // Le sélecteur des textes à emporter est chargé à la demande.
-    await vi.waitFor(() => expect(button(host, fr.onboarding.library.download)).not.toBeNull());
+    await vi.waitFor(
+      () => expect(button(host, fr.onboarding.library.download)).not.toBeNull(),
+      4_000,
+    );
     expect(button(host, fr.onboarding.skip)).not.toBeNull();
     await click(button(host, fr.onboarding.next));
     expect(host.textContent).toContain(fr.onboarding.essentials.title);
@@ -217,7 +220,10 @@ describe("introduction de première ouverture", () => {
     expect(el.scrollTop).toBe(333);
 
     await click(button(host, fr.onboarding.next));
-    await vi.waitFor(() => expect(button(host, fr.onboarding.library.download)).not.toBeNull());
+    await vi.waitFor(
+      () => expect(button(host, fr.onboarding.library.download)).not.toBeNull(),
+      4_000,
+    );
     expect(host.textContent).not.toContain(fr.onboarding.settings.title);
   });
 

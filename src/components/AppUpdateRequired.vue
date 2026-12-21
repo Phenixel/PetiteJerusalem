@@ -6,19 +6,27 @@
  * has no way out on purpose: a major version is required (the owner's rule,
  * services/updatePrompt.ts).
  */
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useFocusTrap } from "../composables/useFocusTrap";
 import { answerRequiredUpdate } from "../composables/useUpdatePrompt";
 
 const { t } = useI18n();
+
+// The keyboard stays on the one button; Escape does nothing, by the same rule.
+const screen = ref<HTMLElement | null>(null);
+useFocusTrap(ref(true), screen);
 </script>
 
 <template>
   <div
+    ref="screen"
+    tabindex="-1"
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="app-update-required-title"
     aria-describedby="app-update-required-text"
-    class="fixed inset-0 edge-pad z-[10000] flex flex-col items-center justify-center bg-bg-beige px-8 text-center dark:bg-gray-900"
+    class="fixed inset-0 edge-pad z-[10000] flex flex-col items-center justify-center bg-bg-beige px-8 text-center outline-none dark:bg-gray-900"
   >
     <p id="app-update-required-title" class="font-display text-[28px] font-bold leading-tight">
       {{ t("appUpdate.requiredTitle") }}

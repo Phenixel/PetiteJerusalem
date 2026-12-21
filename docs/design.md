@@ -1776,6 +1776,17 @@ commentary panel, which stands on the reading sheet, and the klaf photo and
 the tefillin mirror, whose image goes from edge to edge with the cross laid
 over it.
 
+### The keyboard stays in the window that covers the page
+
+A window that says `aria-modal` keeps the keyboard: it comes in when the
+window opens, Tab goes round inside, Escape closes the window on top alone,
+and what had the keyboard before gets it back. `useFocusTrap` does it for
+`AppModal` and for the screens that are not one: the introduction, the video
+of what changed, the required update (where Escape does nothing, there is no
+way out) and the study table. It lands on the first control, or on the window
+itself when that first control is the way out: a touch of Enter must not skip
+the introduction. A new full screen uses it too, or says it is not modal.
+
 ### One drawing for short choices
 
 Two to four words to choose from are a segmented control, and there is one:
