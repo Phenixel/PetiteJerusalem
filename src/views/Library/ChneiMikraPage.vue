@@ -66,7 +66,7 @@ import { SITE_URL } from "../../config/site";
 const { t, locale } = useI18n();
 // Held to the end: leaving another week (`?semaine=`) must not bring this
 // week's parasha back on a page that is going.
-const route = useHeldRoute(["chnei-mikra"]);
+const { route } = useHeldRoute(["chnei-mikra"]);
 const router = useRouter();
 // App native : pincer dans la page agrandit le texte lu, pas la page.
 useReadingPinch();

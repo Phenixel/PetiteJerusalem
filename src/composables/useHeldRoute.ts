@@ -1,4 +1,4 @@
-import { computed, provide, shallowReactive } from "vue";
+import { computed, provide, shallowReactive, type ComputedRef } from "vue";
 import {
   START_LOCATION,
   routeLocationKey,
@@ -31,12 +31,21 @@ function snapshot(route: RouteLocationNormalizedLoaded): RouteLocationNormalized
  * left is then done on what it still shows. What the page is made of
  * (`useRoute()` in its components) is given the same one: the card of Mon
  * parcours at the end of a text marks the portion the page was opened for.
+ *
+ * `here` says whether the address is still the page's. Whatever acts by
+ * itself after a wait (a text that arrives, a reservation that lands, a
+ * scroll) must ask it: the page being left answers to the touch, but no
+ * longer moves the reader nor writes in their name.
  */
-export function useHeldRoute(own: readonly string[]): RouteLocationNormalizedLoaded {
+export function useHeldRoute(own: readonly string[]): {
+  route: RouteLocationNormalizedLoaded;
+  here: ComputedRef<boolean>;
+} {
   const live = useRoute();
   let last = snapshot(live);
+  const here = computed(() => own.includes(String(live.name)));
   const held = computed(() => {
-    if (own.includes(String(live.name))) last = snapshot(live);
+    if (here.value) last = snapshot(live);
     return last;
   });
   const route = {} as Record<string, unknown>;
@@ -45,5 +54,5 @@ export function useHeldRoute(own: readonly string[]): RouteLocationNormalizedLoa
   }
   const kept = shallowReactive(route) as unknown as RouteLocationNormalizedLoaded;
   provide(routeLocationKey, kept);
-  return kept;
+  return { route: kept, here };
 }

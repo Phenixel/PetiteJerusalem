@@ -220,7 +220,7 @@ const READER_ROUTES = [
 ];
 // Kept to the end: the reader is still on the screen, and answers to the
 // touch, for a moment after the address has moved on.
-const route = useHeldRoute(READER_ROUTES);
+const { route, here } = useHeldRoute(READER_ROUTES);
 const router = useRouter();
 const { t, locale } = useI18n();
 const { confirm } = useConfirm();
@@ -885,7 +885,9 @@ let contentTextId: string | null = null;
 async function loadContent() {
   if (!textEntry.value) return;
   const sequence = ++loadSequence;
-  const stale = () => sequence !== loadSequence;
+  // Left in the meantime: the text has nothing to open any more, neither a
+  // verse to go down to nor a chapter to take the place of the list.
+  const stale = () => sequence !== loadSequence || !here.value;
   const forText = textId.value;
   // Usage de la bibliothèque vs lecture dans le cadre d'une chaîne.
   analyticsService.capture("text_opened", {
@@ -1072,7 +1074,8 @@ watch(
   [onDesk, showSectionList, content],
   ([desk, list, loaded]) => {
     const entry = textEntry.value;
-    if (!desk || !list || !loaded || !entry || contentTextId !== textId.value) return;
+    if (!here.value || !desk || !list || !loaded || !entry) return;
+    if (contentTextId !== textId.value) return;
     const saved = readingProgressService.getPosition(textId.value)?.section;
     const open = loaded.sections.find((s) => s.index === saved) ?? loaded.sections[0];
     if (open) void router.replace({ path: sectionPath(entry, open.index), query: route.query });
@@ -1426,7 +1429,16 @@ watch(
   () => onScroll(),
 );
 
+/** The page has been seen below its top since it opened. */
+let leftTop = false;
+
 function onScroll() {
+  // The next page put at its top is not a reading of this one. Nor is this
+  // one put there by the router as it opens, coming from a list scrolled
+  // down: the place to resume was lost by merely opening the text.
+  if (!here.value) return;
+  if (scrollFrame.value.scrollY > 0) leftTop = true;
+  else if (!leftTop) return;
   // Un scroll est un signe de présence : il sert au renouvellement du tirage
   // (voir renewDrawIfNeeded), même quand la capture de position s'abstient.
   noteReadingActivity();
@@ -1658,6 +1670,7 @@ watch(
     // quitter la page entre-temps. La table ne reprend alors pas la main.
     const stillHere = () =>
       !readerGone &&
+      here.value &&
       awaitingReaderGesture &&
       route.path === text.path &&
       contentTextId === textId.value;
@@ -2474,7 +2487,7 @@ function isOwnUnreadDraw(s: Session, r: TextStudyReservation): boolean {
  * pu être quittée, et remplacer la route ramènerait le lecteur de force.
  */
 function stillReading(startedOnTextId: string): boolean {
-  return isRandomDraw.value && textId.value === startedOnTextId;
+  return here.value && isRandomDraw.value && textId.value === startedOnTextId;
 }
 
 /**
@@ -2900,7 +2913,8 @@ onMounted(async () => {
   if (isNativeApp) void ensureManifestLoaded();
 
   await loadContent();
-  if (sessionSlug.value) {
+  // Left while the text was loading: nothing is reserved for who has gone.
+  if (sessionSlug.value && here.value) {
     // La chaîne peut manquer (supprimée, hors ligne) sans que le texte, lui,
     // manque : le lecteur reste utilisable, seule la barre de réservation
     // n'apparaît pas. Sans ce garde-fou, le montage rejetait en silence.
@@ -2928,7 +2942,7 @@ onMounted(async () => {
     // texte est à l'écran. Uniquement au montage : la navigation latérale
     // (texte suivant, précédent) ne réserve rien, et « Un autre Téhilim » pose
     // la sienne lui-même.
-    if (isRandomDraw.value) pendingClaim = claimDrawnText();
+    if (isRandomDraw.value && here.value) pendingClaim = claimDrawnText();
   }
 });
 

@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installBrowser, layVerses, makeSession, mountReader, unmountReader } from "./mountReader";
+import {
+  holdFiles,
+  installBrowser,
+  layVerses,
+  makeReservation,
+  makeSession,
+  mountReader,
+  unmountReader,
+} from "./mountReader";
 
 /**
  * What the reader carries from one address to the next, and what it does
@@ -53,6 +61,41 @@ describe("another chapter", () => {
     const reader = await mountReader("/lire/103?session=ma-chaine&verset=2");
     await reader.click(reader.button("Tehilim 2 (ב)"));
     expect(reader.router.currentRoute.value.fullPath).toBe("/lire/104?session=ma-chaine");
+  });
+});
+
+describe("opening a text", () => {
+  it("from a list scrolled down does not lose the place to resume", async () => {
+    const { readingProgressService } = await import("../services/readingProgressService");
+    const scrollTo = async (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((done) => requestAnimationFrame(done));
+      await new Promise((done) => setTimeout(done, 0));
+    };
+    readingProgressService.savePosition({
+      textId: "41",
+      section: 2,
+      line: 4,
+      path: "/bibliotheque/michna/berakhot/2",
+      label: "Berakhot",
+    });
+    const reader = await mountReader("/bibliotheque/michna/berakhot/2");
+    await scrollTo(800);
+    readingProgressService.savePosition({
+      textId: "42",
+      section: 1,
+      line: 3,
+      path: "/bibliotheque/michna/peah/1",
+      label: "Peah",
+    });
+    // The other text, read before: it comes at once, the page goes to its top.
+    await reader.router.push("/bibliotheque");
+    await reader.router.push("/bibliotheque/michna/peah/1");
+    await reader.settle();
+    await scrollTo(0);
+    await reader.go("/bibliotheque");
+    expect(readingProgressService.getPosition("42")).toMatchObject({ line: 3 });
   });
 });
 
@@ -114,5 +157,70 @@ describe("the place one had reached", () => {
     window.scrollTo = vi.fn(() => layVerses(reader.host, 200, 0)) as never;
     await reader.click(reader.button("Tous les passages"));
     expect(await saved()).toMatchObject({ section: 2, line: 4 });
+  });
+});
+
+describe("the page one has left", () => {
+  /** A draw whose reservation is only answered when `land` is called. */
+  async function drawInFlight() {
+    const { sessionService } = await import("../services/sessionService");
+    const { reservationService } = await import("../services/reservationService");
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    // Tehilim 1 is taken: the draw moves on to Tehilim 2.
+    vi.spyOn(sessionService, "resolveSession").mockResolvedValue(
+      makeSession({ reservations: [makeReservation({ chosenById: "other" })] }),
+    );
+    let land = (_id: string) => {};
+    const create = vi
+      .spyOn(reservationService, "createReservation")
+      .mockImplementation(() => new Promise((resolve) => (land = resolve)));
+    const remove = vi
+      .spyOn(reservationService, "deleteReservation")
+      .mockResolvedValue(undefined as never);
+    return { create, remove, land: (id: string) => land(id) };
+  }
+
+  it.each([false, true])("does not call the reader back (still drawn: %s)", async (keepLeaving) => {
+    const { land } = await drawInFlight();
+    const reader = await mountReader("/lire/103?session=ma-chaine&tirage=1", { keepLeaving });
+    await reader.go("/bibliotheque");
+    land("draw-1");
+    await reader.settle();
+    expect(reader.router.currentRoute.value.path).toBe("/bibliotheque");
+  });
+
+  it("reserves nothing for who left before the text arrived", async () => {
+    const { create } = await drawInFlight();
+    // A text no other test has opened: it comes from the files, held here.
+    const release = holdFiles();
+    const reader = await mountReader("/lire/47/1?session=ma-chaine&tirage=1", {
+      keepLeaving: true,
+      settled: false,
+    });
+    await reader.router.push("/bibliotheque");
+    release();
+    await reader.settle();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("does not take the scroll of the next page for a reading", async () => {
+    const { readingProgressService } = await import("../services/readingProgressService");
+    const reader = await mountReader("/bibliotheque/michna/berakhot/2", { keepLeaving: true });
+    readingProgressService.savePosition({
+      textId: "41",
+      section: 2,
+      line: 4,
+      path: "/bibliotheque/michna/berakhot/2",
+      label: "Berakhot",
+    });
+    await reader.go("/bibliotheque");
+    for (const y of [500, 0]) {
+      layVerses(reader.host, 200, y);
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((done) => requestAnimationFrame(done));
+      await reader.settle();
+    }
+    unmountReader();
+    expect(readingProgressService.getPosition("41")).toMatchObject({ line: 4 });
   });
 });

@@ -86,7 +86,7 @@ const toast = useToast();
 const { confirm } = useConfirm();
 // Held to the end: leaving a book of halakha (`?livre=`) must not turn the
 // page into the shelf while it goes.
-const route = useHeldRoute(["study", "study-corpus"]);
+const { route } = useHeldRoute(["study", "study-corpus"]);
 
 // App native : état de téléchargement affiché sur chaque carte de la
 // bibliothèque. Une Map calculée une fois par changement de l'index des

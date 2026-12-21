@@ -70,12 +70,26 @@ export function restoreFiles(): void {
   failing.clear();
 }
 
+let held: Promise<void> | null = null;
+/** Keeps every file waiting until the function returned is called. */
+export function holdFiles(): () => void {
+  let release = () => {};
+  held = new Promise((resolve) => {
+    release = () => {
+      held = null;
+      resolve();
+    };
+  });
+  return release;
+}
+
 /** Every file asked for, in order, without its version. */
 export const requested: string[] = [];
 
 async function readPublic(input: RequestInfo | URL): Promise<Response> {
   const path = String(input).split("?")[0];
   requested.push(path);
+  if (held) await held;
   for (const [prefix, how] of failing) {
     if (!path.startsWith(prefix)) continue;
     if (how === "offline") throw new TypeError("Failed to fetch");
@@ -147,11 +161,12 @@ export function unmountReader(): void {
 /**
  * `keepLeaving`: the page left stays mounted once the address has moved on,
  * as in the app while a transition plays (App.vue): its view goes on being
- * drawn beside the one of the new address.
+ * drawn beside the one of the new address. `settled: false`: answers at once,
+ * before the text has arrived.
  */
 export async function mountReader(
   path: string,
-  { keepLeaving = false }: { keepLeaving?: boolean } = {},
+  { keepLeaving = false, settled = true }: { keepLeaving?: boolean; settled?: boolean } = {},
 ): Promise<MountedReader> {
   // The same i18n as the app: some services translate outside of a component.
   i18n.global.setLocaleMessage("fr", fr as never);
@@ -244,7 +259,7 @@ export async function mountReader(
     },
   };
   mounted = reader;
-  await settle();
+  if (settled) await settle();
   return reader;
 }
 

@@ -30,7 +30,7 @@ async function open(path: string) {
   });
   const Page = defineComponent({
     setup() {
-      const route = useHeldRoute(["book"]);
+      const { route } = useHeldRoute(["book"]);
       return () => h("div", [h("b", `${String(route.params.id)} ${route.path}`), h(Card)]);
     },
   });
