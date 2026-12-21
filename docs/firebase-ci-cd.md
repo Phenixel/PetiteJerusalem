@@ -26,6 +26,47 @@ workflow spots that warning and releases the site a second time after the
 functions, now that they exist. The files are already uploaded, so only the
 configuration changes. `deploy-staging.yml` does the same on staging.
 
+## Where the credentials are
+
+No job that holds Google credentials runs the site's npm tree. Building the
+site executes several hundred packages; one of them hijacked, in the same
+job as the deploy key, would leave with it. So each deploying workflow has
+two jobs:
+
+- the build job installs and builds, with a read-only token and no Google
+  credentials, and hands over a tar of `dist` as an artifact (a tar because
+  `upload-artifact` leaves out hidden folders, and `dist/.well-known` is
+  one);
+- the deploy job unpacks it, installs the Firebase CLI from its lockfile
+  and, where functions are deployed, the functions' own dependencies
+  without their install scripts, and authenticates **last**.
+
+What remains exposed: deploying the functions loads their code, so the
+functions' dependencies do run next to the credentials.
+
+`src/__tests__/workflows.test.ts` holds this, along with actions pinned to a
+commit, a time limit and explicit permissions on every job, and no text
+written by a third party pasted into a script.
+
+### The Firebase CLI
+
+`.github/firebase-cli/` holds its version and the lockfile of its whole
+dependency tree; the `install-firebase-cli` action installs exactly that. To
+move to another version:
+
+```bash
+cd .github/firebase-cli
+npm install --save-exact --ignore-scripts firebase-tools@<version>
+rm -rf node_modules
+```
+
+Dependabot proposes the updates (`.github/dependabot.yml`), one grouped pull
+request a month at most for each of the site, the functions, the CLI and the
+actions, a week after a version came out. Its pull requests get no preview:
+GitHub gives them no secret.
+
+### The key today, no key tomorrow
+
 Everything goes through a single service account, whose JSON key is in the
 GitHub secret `FIREBASE_SERVICE_ACCOUNT`:
 
@@ -33,12 +74,86 @@ GitHub secret `FIREBASE_SERVICE_ACCOUNT`:
 github-action-769913390@petite-jerusalem-dev.iam.gserviceaccount.com
 ```
 
+The key never expires, works from anywhere, and opens everything the
+account can do. `scripts/setup-production-iam.sh` prepares its replacement,
+the identity federation staging already uses: GitHub signs who is running,
+Google trades that for a token of one hour. The script grants the right to a
+**workflow file on a kind of ref**, not to the repository:
+
+| Workflow | From | Acts as |
+|---|---|---|
+| `deploy.yml` | a `v*` or `web-v*` tag | the deploy account above |
+| `refresh-seo.yml` | `main` | `github-hosting@`, Hosting only |
+| `preview.yml` | a pull request | `github-hosting@`, Hosting only |
+| `release-info.yml` | a tag or `main` | `github-release-info@`, Firestore documents only |
+
+A copy of `deploy.yml` pushed to a branch gets nothing. The workflows know
+both ways: they use the key until the `PROD_WIF_PROVIDER` repository variable
+exists. For the owner, in order:
+
+1. `bash scripts/setup-production-iam.sh` prints every command, and
+   `--confirmer` applies them.
+2. Set the variable with the command the script ends on.
+3. Re-run the Preview Deploy of an open pull request, then run
+   `refresh-seo.yml` by hand: both must be green.
+4. Let the next release go through. If its deploy job stops at
+   « Authenticate to Google Cloud », nothing has been deployed: delete the
+   variable and re-run the job, it takes the key again.
+5. Then delete the key and the secret, with the commands the script prints.
+
+Two limits to know. `roles/firebasehosting.admin` is the narrowest role
+that deploys a preview, and it also allows releasing the live site: Google
+has no role for channels alone. Taking production out of pull requests for
+good means deploying previews to the staging project, with staging data: a
+choice for the owner. And the Hosting-only account cannot declare a preview's
+address to Firebase Auth (that role would also manage the accounts): Google
+sign-in then refuses to open on a new preview, email and password still work.
+
+### Who can release
+
+Pushing a `v*` or `web-v*` tag deploys to production, and `v*` also ships
+the apps. Today anyone, or any token, that can push to the repository can
+push that tag. Two settings close it, both on GitHub, both for the owner:
+
+1. **Tag ruleset.** Settings, Rules, Rulesets, New tag ruleset. Name
+   « release tags », enforcement active, bypass list: « Repository admin »
+   only. Target tags: include `v*` and `web-v*`. Rules: restrict creations,
+   restrict updates, restrict deletions. The same from a terminal:
+
+   ```bash
+   gh api -X POST repos/Phenixel/PetiteJerusalem/rulesets --input - <<'JSON'
+   {
+     "name": "release tags",
+     "target": "tag",
+     "enforcement": "active",
+     "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
+     "conditions": { "ref_name": { "include": ["refs/tags/v*", "refs/tags/web-v*"], "exclude": [] } },
+     "rules": [{ "type": "creation" }, { "type": "update" }, { "type": "deletion" }]
+   }
+   JSON
+   ```
+
+2. **`production` environment.** The deploy job of `deploy.yml` names it;
+   GitHub creates it, with no rule, at the first release. Settings,
+   Environments, `production`: under « Deployment branches and tags »,
+   choose « Selected branches and tags » and add the tags `v*` and `web-v*`;
+   under « Required reviewers », add yourself to approve each release by
+   hand (optional: the release then waits for that click). `refresh-seo.yml`
+   does not use it: it runs from `main`, unattended, twice a week.
+
+Also worth turning on, in Settings, Advanced Security, free on a public
+repository: Dependabot alerts and security updates (without them
+`dependabot.yml` only brings the monthly updates), secret scanning and push
+protection.
+
+## The deploy account
+
 For a long time this account could deploy hosting **and nothing else**: the
 rules and functions failed with a 403, and had to be pushed by hand after
 each change. The roles below fix that; they are recorded here so they can
 be replayed as is if the account is ever recreated.
 
-## Service account roles
+### Service account roles
 
 | Role | Why |
 |---|---|
@@ -92,9 +207,9 @@ gcloud projects add-iam-policy-binding "$PROJECT" \
   --member="serviceAccount:$PUBSUB_SA" --role="roles/iam.serviceAccountTokenCreator"
 ```
 
-To check a permission without waiting for a tag, authenticate **with the
-service account key**, not with an owner account, otherwise the test proves
-nothing:
+To check a permission without waiting for a tag, authenticate **as the
+service account**, not as an owner, otherwise the test proves nothing. While
+the key exists:
 
 ```bash
 gcloud auth activate-service-account --key-file=<clé.json>

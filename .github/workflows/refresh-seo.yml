@@ -30,23 +30,23 @@ concurrency:
   group: hosting-deploy
   cancel-in-progress: false
 
-env:
-  # Pinned: an unpinned install took whatever the CLI published that day.
-  # Bump it here, in one place per workflow.
-  FIREBASE_TOOLS_VERSION: 15.36.0
+permissions:
+  contents: read
 
+# Two jobs on purpose, as in deploy.yml: the one that runs the site's npm tree
+# never sees the credentials, the one that holds them runs only the locked CLI.
 jobs:
-  refresh:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 20
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Tout l'historique : les tags, pour retrouver la version publiée,
           # et les dates de dernier commit des contenus (lastmod du sitemap).
           fetch-depth: 0
+          persist-credentials: false
 
       # Le dernier tag de déploiement web posé (vX.Y.Z ou web-vX.Y.Z) : le plus
       # récent par date de création, c'est celui qui est en ligne.
@@ -64,7 +64,7 @@ jobs:
           git checkout --quiet "$tag"
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: "npm"
@@ -80,13 +80,61 @@ jobs:
           ANDROID_APP_LINK_SHA256: ${{ secrets.ANDROID_APP_LINK_SHA256 }}
         run: npm run build
 
+      # The hosting configuration of the tag goes with its pages: main may
+      # already carry rewrites to functions that are not deployed yet.
+      # A tar, not the folder: upload-artifact leaves out hidden folders
+      # (dist/.well-known) unless told otherwise.
+      - name: Pack the site
+        run: tar -czf "$RUNNER_TEMP/site.tgz" dist firebase.json
+
+      - name: Hand the site to the deploy job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tgz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  refresh:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Workload Identity Federation, once PROD_WIF_PROVIDER is set.
+      id-token: write
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Fetch the site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: site
+          path: ${{ runner.temp }}
+
+      - name: Unpack the site
+        run: tar -xzf "$RUNNER_TEMP/site.tgz"
+
+      - name: Install Firebase CLI
+        uses: ./.github/actions/install-firebase-cli
+
+      # The Hosting-only account once the federation is set up
+      # (scripts/setup-production-iam.sh), the JSON key until then.
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
-          credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"
-
-      - name: Install Firebase CLI
-        run: npm install -g "firebase-tools@$FIREBASE_TOOLS_VERSION"
+          workload_identity_provider: ${{ vars.PROD_WIF_PROVIDER }}
+          service_account: ${{ vars.PROD_WIF_PROVIDER && 'github-hosting@petite-jerusalem-dev.iam.gserviceaccount.com' || '' }}
+          credentials_json: ${{ !vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
 
       # Même tolérance que deploy.yml : firebase-tools sort parfois en erreur
       # « is the current active version » alors que le contenu est en ligne.

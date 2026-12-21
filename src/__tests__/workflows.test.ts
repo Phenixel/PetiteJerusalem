@@ -1,0 +1,144 @@
+// @vitest-environment node
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * What keeps the production credentials away from code nobody reviewed
+ * (docs/firebase-ci-cd.md). A workflow is only exercised by a tag, a schedule
+ * or a merge: a rule broken by an edit would show on the day of a release.
+ */
+
+const root = resolve(__dirname, "../..");
+const folder = join(root, ".github/workflows");
+const workflows = readdirSync(folder)
+  .filter((name) => name.endsWith(".yml"))
+  .map((name) => ({ name, text: readFileSync(join(folder, name), "utf8") }));
+
+/** The jobs of a workflow, each with its own lines, comments left out. */
+function jobsOf(text: string): { name: string; body: string }[] {
+  const lines = text.split("\n").filter((line) => !/^\s*#/.test(line));
+  const jobs: { name: string; body: string }[] = [];
+  for (const line of lines.slice(lines.indexOf("jobs:") + 1)) {
+    const header = /^ {2}([\w-]+):\s*$/.exec(line);
+    if (header) jobs.push({ name: header[1], body: "" });
+    else if (jobs.length > 0) jobs[jobs.length - 1].body += `${line}\n`;
+  }
+  return jobs;
+}
+
+// Built and signed by their own chain, with other credentials.
+const NATIVE = ["deploy-android.yml", "deploy-ios.yml"];
+const deployed = workflows.filter(({ name }) => !NATIVE.includes(name));
+const authenticated = deployed.flatMap(({ name, text }) =>
+  jobsOf(text)
+    .filter(({ body }) => body.includes("google-github-actions/auth@"))
+    .map((job) => ({ ...job, workflow: name })),
+);
+
+describe("GitHub Actions workflows", () => {
+  it("finds the jobs it checks", () => {
+    expect(authenticated.map(({ workflow, name }) => `${workflow} ${name}`).sort()).toEqual([
+      "deploy-staging.yml web",
+      "deploy.yml deploy",
+      "preview.yml deploy",
+      "refresh-seo.yml refresh",
+      "release-info.yml information",
+    ]);
+  });
+
+  it("pins every action to a commit", () => {
+    const loose = deployed.flatMap(({ name, text }) =>
+      [...text.matchAll(/uses:\s*(\S+)/g)]
+        .map((match) => match[1])
+        .filter((used) => !used.startsWith("./") && !/@[0-9a-f]{40}$/.test(used))
+        .map((used) => `${name}: ${used}`),
+    );
+    expect(loose).toEqual([]);
+  });
+
+  it("never runs the site's npm tree in a job that holds Google credentials", () => {
+    for (const { workflow, name, body } of authenticated) {
+      const commands = [...body.matchAll(/\bnpm (?:ci|install|run|i)\b.*|\bnpx\b.*/g)].map(
+        (match) => match[0].trim(),
+      );
+      const allowed = ["npm ci --prefix functions --ignore-scripts"];
+      expect({ workflow, name, extra: commands.filter((c) => !allowed.includes(c)) }).toEqual({
+        workflow,
+        name,
+        extra: [],
+      });
+    }
+  });
+
+  it("installs nothing once the credentials are there", () => {
+    for (const { workflow, name, body } of authenticated) {
+      const after = body.slice(body.indexOf("google-github-actions/auth@"));
+      expect({ workflow, name, late: /npm |npx |install-firebase-cli/.test(after) }).toEqual({
+        workflow,
+        name,
+        late: false,
+      });
+    }
+  });
+
+  it("installs the Firebase CLI from its lockfile only", () => {
+    for (const { name, text } of workflows) {
+      expect({
+        name,
+        loose: /npm (?:install|i) .*firebase-tools|firebase-tools@/.test(text),
+      }).toEqual({ name, loose: false });
+    }
+    const cli = JSON.parse(readFileSync(join(root, ".github/firebase-cli/package.json"), "utf8"));
+    const lock = JSON.parse(
+      readFileSync(join(root, ".github/firebase-cli/package-lock.json"), "utf8"),
+    );
+    const version = cli.dependencies["firebase-tools"];
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(lock.packages["node_modules/firebase-tools"].version).toBe(version);
+  });
+
+  it("bounds every job in time and in rights", () => {
+    for (const { name, text } of deployed) {
+      for (const job of jobsOf(text)) {
+        // A called workflow sets its own limits.
+        if (/^ {4}uses:/m.test(job.body)) continue;
+        expect({ name, job: job.name, timeout: /timeout-minutes:/.test(job.body) }).toEqual({
+          name,
+          job: job.name,
+          timeout: true,
+        });
+        expect({
+          name,
+          job: job.name,
+          permissions: /^permissions:/m.test(text) || /^ {4}permissions:/m.test(job.body),
+        }).toEqual({ name, job: job.name, permissions: true });
+      }
+    }
+  });
+
+  it("never pastes text written by someone else into a script", () => {
+    // `${{ github.head_ref }}` inside `run:` is replaced before the shell
+    // reads the line: a branch named `$(command)` would run it.
+    const untrusted =
+      /\$\{\{[^}]*(?:head_ref|head\.ref|event\.(?:issue|comment|review|release|pull_request\.(?:title|body))|inputs\.|ref_name)[^}]*\}\}/;
+    for (const { name, text } of deployed) {
+      const scripts = [...text.matchAll(/run: \|\n((?: {10,}.*\n|\n)+)|run: (?!\|)(.+)/g)].map(
+        (match) => match[1] ?? match[2],
+      );
+      expect({ name, pasted: scripts.filter((script) => untrusted.test(script)) }).toEqual({
+        name,
+        pasted: [],
+      });
+    }
+  });
+
+  it("lets a production deploy use the key or the federation, never both", () => {
+    for (const { workflow, body } of authenticated) {
+      if (workflow === "deploy-staging.yml") continue;
+      expect(body).toContain("workload_identity_provider: ${{ vars.PROD_WIF_PROVIDER }}");
+      expect(body).toContain("!vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT");
+      expect(body).toMatch(/id-token: write/);
+    }
+  });
+});
