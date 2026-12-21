@@ -33,8 +33,8 @@ export interface McpAppOptions {
   /** The site the server answers on ("https://petite-jerusalem.fr"). */
   siteUrl: string;
   /**
-   * The SDK's per-instance rate limits (on by default). The tests turn them
-   * off: every request comes from the same address there.
+   * The SDK's per-instance limit on the token and revocation endpoints (on
+   * by default). The tests turn it off.
    */
   rateLimit?: false;
 }
@@ -61,14 +61,26 @@ const JSON_RPC_METHOD_NOT_ALLOWED = {
 export function createMcpApp(options: McpAppOptions): express.Express {
   const { provider, context } = options;
   const urls = mcpUrls(options.siteUrl);
-  // The SDK's limiter counts per address, in this instance's memory: a guard
-  // against a script hammering one endpoint, not a quota. Its configuration
-  // checks would complain about the proxies in front of the function.
-  const rateLimit = options.rateLimit === false ? false : { validate: false };
+  // The token and revocation endpoints count per client, in this instance's
+  // memory. Not per address: behind Hosting every caller shares the address
+  // Hosting calls from (rateLimit.ts), so anyone could have used up the count
+  // of the owner's connector and cut it. A client id is not guessable.
+  // Registering and asking for consent, which write documents, are counted in
+  // Firestore by the provider.
+  const rateLimit =
+    options.rateLimit === false
+      ? false
+      : {
+          validate: false,
+          keyGenerator: (req: Request) =>
+            String((req.body as { client_id?: unknown } | undefined)?.client_id ?? "").slice(
+              0,
+              100,
+            ),
+        };
 
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", true);
 
   const authorizationServerMetadata = {
     issuer: urls.issuer,
@@ -114,10 +126,10 @@ export function createMcpApp(options: McpAppOptions): express.Express {
       // The secret alone opens nothing (a token still needs the owner's
       // consent), and an expired one would silently break the connector.
       clientSecretExpirySeconds: 0,
-      rateLimit,
+      rateLimit: false,
     }),
   );
-  app.use("/mcp/oauth/authorize", authorizationHandler({ provider, rateLimit }));
+  app.use("/mcp/oauth/authorize", authorizationHandler({ provider, rateLimit: false }));
   app.use("/mcp/oauth/token", tokenHandler({ provider, rateLimit }));
   app.use("/mcp/oauth/revoke", revocationHandler({ provider, rateLimit }));
 

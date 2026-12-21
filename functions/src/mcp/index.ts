@@ -23,6 +23,7 @@ async function buildApp(): Promise<Express> {
     { firestoreSupportReplies, firestoreSupportSource },
     { firestoreTopicFiling, firestoreTopicSource },
     { isOwner, ownerVerdict, refreshSurvivesLookupError },
+    { firestoreRateLimiter },
   ] = await Promise.all([
     import("firebase-admin/firestore"),
     import("firebase-admin/auth"),
@@ -32,11 +33,14 @@ async function buildApp(): Promise<Express> {
     import("./supportSource"),
     import("./topicSource"),
     import("./owner"),
+    import("../rateLimit"),
   ]);
   const siteUrl = process.env.SITE_URL || "https://petite-jerusalem.fr";
   const db = getFirestore();
   const auth = getAuth();
+  const limiter = firestoreRateLimiter(db);
   const provider = new PjOAuthProvider({
+    limiter,
     store: firestoreStore(db),
     resource: new URL(mcpUrls(siteUrl).resource),
     owner: {
@@ -55,7 +59,7 @@ async function buildApp(): Promise<Express> {
           };
         }
         const verdict = ownerVerdict(decoded, Math.floor(Date.now() / 1000));
-        if ("refused" in verdict) console.warn("mcp owner check: refused", verdict.refused);
+        if ("refused" in verdict) console.warn("mcp owner check: refused", verdict.reason);
         return verdict;
       },
       async isStillOwner(uid) {
@@ -87,6 +91,7 @@ async function buildApp(): Promise<Express> {
       replies: firestoreSupportReplies(db),
       topics: firestoreTopicSource(db),
       filing: firestoreTopicFiling(db),
+      limiter,
     },
     siteUrl,
   });

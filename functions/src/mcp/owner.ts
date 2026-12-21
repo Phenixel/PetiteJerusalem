@@ -33,7 +33,10 @@ export interface OwnerIdClaims extends OwnerCandidate {
 /** How fresh the ID token behind an approval must be (the page asks for a new one). */
 export const OWNER_TOKEN_MAX_AGE_S = 5 * 60;
 
-export type OwnerVerdict = { uid: string } | { refused: string };
+/** Why an account is refused, for the logs: they never carry its address. */
+export type RefusalReason = "other_account" | "no_email" | "unverified" | "stale_token";
+
+export type OwnerVerdict = { uid: string } | { refused: string; reason: RefusalReason };
 
 /**
  * Whether the account behind a freshly decoded ID token may approve, and if
@@ -50,34 +53,46 @@ export function ownerVerdict(claims: OwnerIdClaims, nowSeconds: number): OwnerVe
       refused: email
         ? `Connecté avec ${email} : ce n'est pas le compte propriétaire. Changez de compte.`
         : "Ce compte n'a pas d'adresse e-mail : ce n'est pas le compte propriétaire.",
+      reason: email ? "other_account" : "no_email",
     };
   }
   if (!isOwner(claims)) {
     return {
       refused: `L'adresse ${email} n'est pas marquée comme vérifiée par Firebase Auth : l'accès ne peut pas être accordé.`,
+      reason: "unverified",
     };
   }
   if (!(nowSeconds - claims.iat <= OWNER_TOKEN_MAX_AGE_S)) {
-    return { refused: "La connexion date de trop longtemps. Réessayez." };
+    return {
+      refused: "La connexion date de trop longtemps. Réessayez.",
+      reason: "stale_token",
+    };
   }
   return { uid: claims.uid };
 }
+
+/** The Admin SDK's answers that speak of the account, not of the call. */
+const ACCOUNT_GONE: ReadonlySet<string> = new Set([
+  "auth/user-not-found",
+  "auth/user-disabled",
+  "auth/invalid-uid",
+]);
 
 /**
  * Whether a token refresh goes on when looking the account up failed, from
  * the Admin SDK's error code. The lookup (`auth.getUser`) is the server's
  * only call to the Auth API, and the function's runtime service account
  * may hold no Firebase Authentication role (scripts/setup-staging-iam.sh
- * grants none): the call is then refused, and refusing the refresh for that
+ * grants the role on staging only): the call is then refused, and refusing the refresh for that
  * reason cuts the connector one hour after every sign-in, when the first
  * access token expires.
  *
- * So only an answer about the account refuses: no such account (or a
- * malformed uid). A disabled account, or one whose email changed, still
- * comes back from a lookup that works and is refused by `isOwner`. A lookup
- * that cannot be made keeps the access the owner granted at the consent
- * step, and is logged.
+ * So only an answer about the account refuses: no such account, a disabled
+ * one, or a uid that cannot be one. An account whose email changed comes back
+ * from a lookup that works and is refused by `isOwner`. A lookup that cannot
+ * be made keeps the access the owner granted at the consent step, and is
+ * logged; deleting the account deletes its tokens anyway (accountCleanup.ts).
  */
 export function refreshSurvivesLookupError(code: string): boolean {
-  return code !== "auth/user-not-found" && code !== "auth/invalid-uid";
+  return !ACCOUNT_GONE.has(code);
 }

@@ -11,6 +11,10 @@
  * - Codes live 5 minutes and are used once; access tokens live an hour;
  *   refresh tokens 30 days, rotated at each use, and refused once the owner's
  *   account is disabled or no longer the owner's.
+ * - Only Claude's own callback, or a program on the owner's machine, may
+ *   receive a code (isAllowedRedirectUri).
+ * - The tokens of one approval form a connection: revoking one of them cuts
+ *   them all.
  * - Every token is bound to this server (RFC 8707 resource) and to the scopes
  *   the owner approved (scopes.ts).
  */
@@ -29,13 +33,16 @@ import {
   InvalidRequestError,
   InvalidTargetError,
   InvalidTokenError,
+  TooManyRequestsError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type {
   OAuthClientInformationFull,
   OAuthTokenRevocationRequest,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import { renderConsentPage } from "./consentPage";
+import type { RateLimiter, RateRule } from "../rateLimit";
+import { cutConnection } from "./connections";
+import { renderConsentPage, renderMessagePage } from "./consentPage";
 import { approvedScopes, narrowScopes, offeredScopes, SCOPES, type Scope } from "./scopes";
 import type { McpStore } from "./store";
 
@@ -43,6 +50,32 @@ export const CODE_TTL_S = 5 * 60;
 export const REQUEST_TTL_S = 10 * 60;
 export const ACCESS_TTL_S = 60 * 60;
 export const REFRESH_TTL_S = 30 * 24 * 60 * 60;
+/** How long a registered client waits for its first approval. */
+export const CLIENT_TTL_S = 24 * 60 * 60;
+
+/**
+ * Anyone may register a client and open a consent page, and each writes a
+ * document: at most this many an hour, everyone together (behind Hosting, one
+ * caller cannot be told from another, see rateLimit.ts). Someone using them
+ * up keeps the owner from adding a connector for an hour; the connected ones
+ * go on, these limits are not on their path.
+ */
+const HOUR = 60 * 60 * 1000;
+export const REGISTER_LIMIT: RateRule = {
+  scope: "mcp:register",
+  key: "all",
+  max: 20,
+  windowMs: HOUR,
+};
+export const AUTHORIZE_LIMIT: RateRule = {
+  scope: "mcp:authorize",
+  key: "all",
+  max: 60,
+  windowMs: HOUR,
+};
+
+/** A registered client; `expiresAt` until the owner approves it once. */
+type ClientRecord = OAuthClientInformationFull & { expiresAt?: number };
 
 interface PendingRequest {
   clientId: string;
@@ -63,13 +96,20 @@ interface CodeRecord {
   expiresAt: number;
 }
 
-interface TokenRecord {
+export interface TokenRecord {
   kind: "access" | "refresh";
   clientId: string;
   scopes: Scope[];
   uid: string;
   expiresAt: number;
+  /** The approval this token comes from. Tokens issued before it have none. */
+  connection?: string;
+  /** When the owner approved, in milliseconds. */
+  approvedAt?: number;
 }
+
+/** What a token is issued for; it does not change from refresh to refresh. */
+type Grant = Pick<TokenRecord, "clientId" | "scopes" | "uid" | "connection" | "approvedAt">;
 
 /** How the provider learns who the owner is (Firebase Auth in production). */
 export interface OwnerCheck {
@@ -87,6 +127,7 @@ export interface ProviderOptions {
   owner: OwnerCheck;
   /** This MCP server's URL, the resource every token is bound to. */
   resource: URL;
+  limiter: RateLimiter;
   now?: () => number;
 }
 
@@ -106,54 +147,85 @@ function sameResource(a: URL, b: URL): boolean {
 }
 
 /**
- * Where a client may send the owner back: an https page, or a loopback
- * address for a local client. Never `javascript:` or another scheme: the
- * consent page navigates there from the site's own origin.
+ * Where Claude receives the code: claude.ai, the desktop and mobile apps all
+ * go through this page (claude.com/docs/connectors/building/authentication).
+ * claude.com is the address the docs announce it may move to.
  */
-export function isSafeRedirectUri(value: string): boolean {
+const CLAUDE_CALLBACKS = [
+  "https://claude.ai/api/mcp/auth_callback",
+  "https://claude.com/api/mcp/auth_callback",
+];
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/** Whether the address is a program on the machine the browser runs on. */
+export function isLoopback(url: URL): boolean {
+  return url.protocol === "http:" && LOOPBACK_HOSTS.includes(url.hostname);
+}
+
+/**
+ * Where a client may send the owner back. Anyone can register a client under
+ * any name, so the name on the consent page proves nothing: what decides who
+ * receives the access is this address. Hence a list, not a warning: Claude's
+ * callback, or the owner's own machine (Claude Code, the MCP inspector).
+ */
+export function isAllowedRedirectUri(value: string): boolean {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
     return false;
   }
-  if (url.username || url.password) return false;
-  if (url.protocol === "https:") return true;
-  return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.username || url.password || url.hash) return false;
+  return isLoopback(url) || CLAUDE_CALLBACKS.includes(url.href);
 }
 
 export class PjOAuthProvider implements OAuthServerProvider {
   private readonly store: McpStore;
   private readonly owner: OwnerCheck;
   readonly resource: URL;
+  private readonly limiter: RateLimiter;
   private readonly now: () => number;
 
   constructor(options: ProviderOptions) {
     this.store = options.store;
     this.owner = options.owner;
     this.resource = options.resource;
+    this.limiter = options.limiter;
     this.now = options.now ?? Date.now;
   }
 
   get clientsStore(): OAuthRegisteredClientsStore {
-    const store = this.store;
+    const { store, now } = this;
+    const limit = (rule: RateRule) => this.limit(rule);
     return {
       async getClient(clientId: string) {
-        if (!clientId || clientId.length > 200) return undefined;
-        return store.get<OAuthClientInformationFull>("mcpClients", clientId);
+        // A document id: a slash would name another path.
+        if (!clientId || clientId.length > 200 || clientId.includes("/")) return undefined;
+        const record = await store.get<ClientRecord>("mcpClients", clientId);
+        if (!record) return undefined;
+        const { expiresAt, ...client } = record;
+        return expiresAt !== undefined && expiresAt < now() ? undefined : client;
       },
       async registerClient(client) {
-        if (!client.redirect_uris.length || !client.redirect_uris.every(isSafeRedirectUri)) {
+        if (!client.redirect_uris.length || !client.redirect_uris.every(isAllowedRedirectUri)) {
           throw new InvalidClientMetadataError(
-            "redirect_uris must be https URLs (or loopback addresses).",
+            "redirect_uris must be Claude's callback, or an http address on this machine.",
           );
         }
+        await limit(REGISTER_LIMIT);
         const full = client as OAuthClientInformationFull;
         if (!full.client_id) throw new InvalidClientMetadataError("client_id missing.");
-        await store.set("mcpClients", full.client_id, full);
+        const record: ClientRecord = { ...full, expiresAt: now() + CLIENT_TTL_S * 1000 };
+        await store.set("mcpClients", full.client_id, record);
         return full;
       },
     };
+  }
+
+  private async limit(rule: RateRule) {
+    if (await this.limiter.consume([rule])) {
+      throw new TooManyRequestsError("Too many requests, try again in an hour.");
+    }
   }
 
   private checkResource(resource: URL | undefined) {
@@ -164,9 +236,22 @@ export class PjOAuthProvider implements OAuthServerProvider {
 
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response) {
     this.checkResource(params.resource);
-    if (!isSafeRedirectUri(params.redirectUri)) {
-      throw new InvalidRequestError("Unsupported redirect_uri.");
+    const redirect = new URL(params.redirectUri);
+    if (!isAllowedRedirectUri(params.redirectUri)) {
+      // Not thrown: the SDK would send the browser to that very address with
+      // the error (a client registered before the list, for instance).
+      res
+        .status(400)
+        .type("html")
+        .send(
+          renderMessagePage(
+            "Connexion refusée",
+            "Cet assistant demande à recevoir l'accès à une adresse qui n'est pas autorisée.",
+          ),
+        );
+      return;
     }
+    await this.limit(AUTHORIZE_LIMIT);
     const requestId = randomToken();
     const scopes = offeredScopes(params.scopes);
     const pending: PendingRequest = {
@@ -182,12 +267,16 @@ export class PjOAuthProvider implements OAuthServerProvider {
     res
       .status(200)
       .set("Cache-Control", "no-store")
+      // The page grants an access: never inside someone else's.
+      .set("X-Frame-Options", "DENY")
+      .set("Content-Security-Policy", "frame-ancestors 'none'")
       .type("html")
       .send(
         renderConsentPage({
           requestId,
           clientName: pending.clientName,
-          redirectHost: new URL(params.redirectUri).host,
+          redirectHost: redirect.host,
+          local: isLoopback(redirect),
           scopes: scopes.map((scope) => ({
             scope,
             label: SCOPES[scope].label,
@@ -231,6 +320,7 @@ export class PjOAuthProvider implements OAuthServerProvider {
     const request = await this.takeRequest(requestId);
     const scopes = approvedScopes(request.scopes, chosen);
     if (!scopes.length) throw new InvalidRequestError("Aucun des accès cochés n'était demandé.");
+    await this.keepClient(request.clientId);
     const code = randomToken();
     const record: CodeRecord = {
       clientId: request.clientId,
@@ -245,6 +335,17 @@ export class PjOAuthProvider implements OAuthServerProvider {
     url.searchParams.set("code", code);
     if (request.state) url.searchParams.set("state", request.state);
     return url.href;
+  }
+
+  /** An approved client no longer expires: its connector comes back with it. */
+  private async keepClient(clientId: string) {
+    const client = await this.store.get<ClientRecord>("mcpClients", clientId);
+    if (!client) {
+      throw new InvalidRequestError("Cette demande a expiré : relancez la connexion.");
+    }
+    if (client.expiresAt === undefined) return;
+    delete client.expiresAt;
+    await this.store.set("mcpClients", clientId, client);
   }
 
   /** The owner refused: the client hears `access_denied`. */
@@ -283,7 +384,13 @@ export class PjOAuthProvider implements OAuthServerProvider {
     if (redirectUri !== undefined && redirectUri !== record.redirectUri) {
       throw new InvalidGrantError("redirect_uri does not match the authorization request.");
     }
-    return this.issueTokens(client.client_id, record.scopes, record.uid);
+    return this.issueTokens({
+      clientId: client.client_id,
+      scopes: record.scopes,
+      uid: record.uid,
+      connection: randomBytes(9).toString("base64url"),
+      approvedAt: this.now(),
+    });
   }
 
   async exchangeRefreshToken(
@@ -307,25 +414,28 @@ export class PjOAuthProvider implements OAuthServerProvider {
     }
     const kept = narrowScopes(record.scopes, scopes);
     if (!kept.length) throw new InvalidGrantError("No scope left to grant.");
-    return this.issueTokens(client.client_id, kept, record.uid);
+    return this.issueTokens({
+      clientId: client.client_id,
+      scopes: kept,
+      uid: record.uid,
+      // A connection made before connections had an id gets one here.
+      connection: record.connection ?? randomBytes(9).toString("base64url"),
+      ...(record.approvedAt === undefined ? {} : { approvedAt: record.approvedAt }),
+    });
   }
 
-  private async issueTokens(clientId: string, scopes: Scope[], uid: string): Promise<OAuthTokens> {
+  private async issueTokens(grant: Grant): Promise<OAuthTokens> {
     const accessToken = randomToken();
     const refreshToken = randomToken();
     const now = this.now();
     const access: TokenRecord = {
+      ...grant,
       kind: "access",
-      clientId,
-      scopes,
-      uid,
       expiresAt: now + ACCESS_TTL_S * 1000,
     };
     const refresh: TokenRecord = {
+      ...grant,
       kind: "refresh",
-      clientId,
-      scopes,
-      uid,
       expiresAt: now + REFRESH_TTL_S * 1000,
     };
     await Promise.all([
@@ -337,7 +447,7 @@ export class PjOAuthProvider implements OAuthServerProvider {
       token_type: "Bearer",
       expires_in: ACCESS_TTL_S,
       refresh_token: refreshToken,
-      scope: scopes.join(" "),
+      scope: grant.scopes.join(" "),
     };
   }
 
@@ -357,9 +467,15 @@ export class PjOAuthProvider implements OAuthServerProvider {
     };
   }
 
+  /**
+   * Revoking either token of a connection revokes both: an access token cut
+   * alone would come back at the next refresh.
+   */
   async revokeToken(client: OAuthClientInformationFull, request: OAuthTokenRevocationRequest) {
     const key = tokenKey(request.token);
     const record = await this.store.get<TokenRecord>("mcpTokens", key);
-    if (record && record.clientId === client.client_id) await this.store.delete("mcpTokens", key);
+    if (!record || record.clientId !== client.client_id) return;
+    await cutConnection(this.store, record);
+    await this.store.delete("mcpTokens", key);
   }
 }
