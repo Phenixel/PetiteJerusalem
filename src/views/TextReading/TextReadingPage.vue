@@ -16,14 +16,7 @@ import type { LocationQuery, RouteLocationRaw } from "vue-router";
 import { useHeldRoute } from "../../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
 import textStudiesJson from "../../datas/textStudies.json";
-import type {
-  PrayerName,
-  Session,
-  TextStudyReservation,
-  TextStudiesJson,
-  TextStudyJsonEntry,
-} from "../../models/models";
-import type { User } from "../../services/authService";
+import type { TextStudiesJson, TextStudyJsonEntry } from "../../models/models";
 import {
   calendarDay,
   loadText,
@@ -77,10 +70,6 @@ import { usePlaceLabel } from "../../composables/usePlaceLabel";
 import { localeMessagesReady } from "../../i18n";
 import { transliterate, hasNiqqud } from "../../services/hebrewTransliteration";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
-import type { sessionService as SessionServiceInstance } from "../../services/sessionService";
-import { isPerpetual, isRoundFinished, waitForNextRound } from "../../services/perpetualChain";
-import { ReservationGoneError, SlotTakenError } from "../../services/appError";
-import { isOffline } from "../../services/userPreferencesService";
 import { pageTitle as siteTitle, seoService } from "../../services/seoService";
 import {
   hubPath,
@@ -153,6 +142,7 @@ const OfficeDoneCard = defineAsyncComponent(
   () => import("../../components/parcours/OfficeDoneCard.vue"),
 );
 import { useToast } from "../../composables/useToast";
+import { useChainReading } from "./useChainReading";
 import { usePageFormSize, useReadingSize } from "../../composables/useReadingSize";
 import { readingProgressService } from "../../services/readingProgressService";
 import type { Bookmark, ReadingPosition } from "../../services/readingProgressService";
@@ -177,7 +167,6 @@ import { useKeepAwake } from "../../composables/useKeepAwake";
 import { enterPrayer, leavePrayer, PRAYER_QUIET_DELAY_MS } from "../../composables/usePrayerQuiet";
 import { analyticsService } from "../../services/analyticsService";
 import { useLocalePath } from "../../composables/useLocalePath";
-import { useConfirm } from "../../composables/useConfirm";
 import {
   hasTableRestore,
   isOnTable,
@@ -200,7 +189,6 @@ import {
 import { useDeskWidth } from "../../composables/useStudyWidth";
 import type { DeskChapter } from "../../components/studyDesk/StudyChapters.vue";
 import { waitUntilPositionReachable } from "../../router/scrollRestoration";
-import { staysUnderPageSheet } from "../../router/pageSheet";
 import {
   clearPassage,
   selectedPassageKey,
@@ -223,7 +211,6 @@ const READER_ROUTES = [
 const { route, here } = useHeldRoute(READER_ROUTES);
 const router = useRouter();
 const { t, locale } = useI18n();
-const { confirm } = useConfirm();
 const toast = useToast();
 const readingSize = useReadingSize();
 // The form of the page (daf, Sefer Torah) has a size of its own.
@@ -1439,9 +1426,6 @@ function onScroll() {
   if (!here.value) return;
   if (scrollFrame.value.scrollY > 0) leftTop = true;
   else if (!leftTop) return;
-  // Un scroll est un signe de présence : il sert au renouvellement du tirage
-  // (voir renewDrawIfNeeded), même quand la capture de position s'abstient.
-  noteReadingActivity();
   if (Date.now() - programmaticScrollAt < 300 || awaitingReaderGesture) return;
   if (scrollSaveTimer !== null || !currentSection.value || showSectionList.value) return;
   scrollSaveTimer = window.setTimeout(() => {
@@ -1632,8 +1616,6 @@ let readerGone = false;
 onBeforeUnmount(() => {
   readerGone = true;
   unregisterTableReader?.();
-  // Left for good while the times' window was over it: see the route guard.
-  if (underPageSheet) void releaseUnreadRandomDraw();
 });
 
 // En quittant un texte posé sur la table (un autre texte, un autre chapitre,
@@ -2178,658 +2160,36 @@ function refreshProgressState() {
   showBookmarksPanel.value = false;
 }
 
-// --- Reservation (session mode) ---
-const session = ref<Session | null>(null);
-
-/**
- * The service of the reading chains, loaded with the first chain (onMounted):
- * it brings the whole Firestore SDK with it (about 170 kB gzip), which every
- * reader of a psalm used to wait for before seeing the text, chain or not.
- * Every use below sits behind `session.value`, which this service alone
- * fills. Held by initialBundle.test.ts.
- */
-let sessionService!: typeof SessionServiceInstance;
-/** Chaîne perpétuelle : les noms pour lesquels on lit (voir PrayerNamesLine). */
-const prayerNames = ref<PrayerName[]>([]);
-const currentUser = ref<User | null>(null);
-const reservationForm = ref({ name: "", email: "" });
-
-// Absent sur les sessions créées avant l'introduction du réglage : l'email
-// des invités y est optionnel.
-const guestEmailRequired = computed(() => session.value?.guestEmailRequired === true);
-
-const guestIntroText = computed(() =>
-  guestEmailRequired.value ? t("textReading.guestIntro") : t("textReading.guestIntroNameOnly"),
-);
-const isReserving = ref(false);
-
-/**
- * La réservation du tirage est en route, le texte est déjà à l'écran. On
- * masque l'encadré le temps qu'elle atterrisse : montrer « Réserver » pendant
- * une demi-seconde, puis basculer sur « Vous avez réservé ce passage »,
- * donnerait à croire qu'il faut agir alors que tout est déjà en cours.
- */
-const isClaimingDraw = ref(false);
-
-const isSessionMode = computed(() => sessionSlug.value !== null && session.value !== null);
-
-// Reservation unit: the current chapter, or 1 for a single-section text.
-const reservationUnit = computed(() => (isSingleSection.value ? 1 : sectionParam.value));
-
-const showReservationBar = computed(
-  () => isSessionMode.value && reservationUnit.value !== undefined && !isClaimingDraw.value,
-);
-
-function findReservation(unit: number | undefined): TextStudyReservation | null {
-  if (!session.value || unit === undefined) return null;
-  return (
-    session.value.reservations.find(
-      (r) =>
-        r.textStudyId === textId.value &&
-        r.section === unit &&
-        // Un tirage expiré sans lecture ne tient plus l'emplacement.
-        !sessionService.isReservationExpired(r),
-    ) ?? null
-  );
-}
-
-const currentReservation = computed(() => findReservation(reservationUnit.value));
-
-const reservedStatus = computed(() => {
-  if (!session.value || reservationUnit.value === undefined) return { isReserved: false } as const;
-  return sessionService.isTextOrSectionReserved(textId.value, reservationUnit.value, session.value);
+// --- The text read for a reading chain (useChainReading) ---
+const chain = useChainReading({
+  sessionSlug,
+  drawn: computed(() => route.query.tirage !== undefined),
+  here,
+  textId,
+  // The current chapter, or 1 for a text of one section.
+  unit: computed(() => (isSingleSection.value ? 1 : sectionParam.value)),
+  openText: (id) => {
+    void router.replace({
+      name: "text-reading",
+      params: { textId: id },
+      query: readingQuery(),
+    });
+    scrollTopProgrammatic();
+  },
+  exit: exitReading,
 });
+const { isSessionMode, showReservationBar, findReservation, prayerNames } = chain;
+const reservationForm = chain.form;
+const reservationCardProps = chain.cardProps;
 
-/** Le nom du réservataire, quand la section est prise par quelqu'un d'autre. */
-const reservedByName = computed(() =>
-  "reservedBy" in reservedStatus.value ? (reservedStatus.value.reservedBy ?? null) : null,
-);
-
-const isMine = computed(() => {
-  const r = currentReservation.value;
-  return (
-    !!r &&
-    sessionService.canUserDeleteReservation(r, currentUser.value, reservationForm.value.email)
-  );
-});
-
-// Entrée du funnel de réservation : le lecteur atteint une section libre et la
-// barre de réservation s'affiche. C'était le pas manquant entre session_viewed
-// et reservation_confirm_clicked, le trou de conversion à mesurer est là,
-// entre voir le formulaire et cliquer sur « Confirmer ».
-const canReserveNow = computed(() => showReservationBar.value && !reservedStatus.value.isReserved);
-
-// Une seule fois par unité réservable : la navigation latérale entre textes
-// (goToText) ne recrée pas le composant, et le formulaire invité fait changer
-// les computeds à chaque frappe.
-let lastReservationStartKey: string | null = null;
-
-watch([canReserveNow, reservationUnit], ([canReserve, unit]) => {
-  if (!canReserve || !session.value) return;
-  const key = `${session.value.id}#${textId.value}#${unit}`;
-  if (lastReservationStartKey === key) return;
-  lastReservationStartKey = key;
-  analyticsService.capture("reservation_started", {
-    session_id: session.value.id,
-    text_type: session.value.type,
-    sections_count: 1,
-    is_guest: currentUser.value == null,
-    source: "reading_page",
-  });
-});
-
-// Même signal que sur la page de chaîne : la première frappe dans le
-// formulaire invité, une seule fois par visite (voir trackGuestFormFilled dans
-// DetailSession.vue).
-let hasTrackedGuestForm = false;
-
-function trackGuestFormFilled(field: "name" | "email") {
-  if (hasTrackedGuestForm || !session.value) return;
-  hasTrackedGuestForm = true;
-  analyticsService.capture("guest_form_filled", {
-    session_id: session.value.id,
-    field,
-    // Toujours vrai ici : le formulaire ne s'affiche que sur une section libre
-    // déjà ouverte, il n'y a rien à cocher au préalable.
-    has_selection: true,
-    source: "reading_page",
-  });
-}
-
-async function reserve() {
-  if (!session.value || reservationUnit.value === undefined) return;
-  analyticsService.capture("reservation_confirm_clicked", {
-    session_id: session.value.id,
-    sections_count: 1,
-    is_guest: currentUser.value == null,
-    source: "reading_page",
-  });
-  if (
-    !currentUser.value &&
-    (!reservationForm.value.name || (guestEmailRequired.value && !reservationForm.value.email))
-  ) {
-    analyticsService.capture("reservation_failed", {
-      session_id: session.value.id,
-      reason: !reservationForm.value.name ? "missing_name" : "missing_email",
-      source: "reading_page",
-    });
-    toast.info(guestIntroText.value);
-    return;
-  }
-  isReserving.value = true;
-  try {
-    const id = await sessionService.createReservationForUser(
-      session.value.id,
-      textId.value,
-      reservationUnit.value,
-      currentUser.value,
-      reservationForm.value,
-      guestEmailRequired.value,
-    );
-    const local = sessionService.createLocalReservation(
-      id,
-      textId.value,
-      reservationUnit.value,
-      currentUser.value,
-      reservationForm.value,
-    );
-    session.value.reservations = [...session.value.reservations, local];
-    analyticsService.capture("reservation_completed", {
-      session_id: session.value.id,
-      text_type: session.value.type,
-      sections_count: 1,
-      is_guest: currentUser.value == null,
-      guest_has_email: currentUser.value == null && reservationForm.value.email.trim() !== "",
-      source: "reading_page",
-    });
-    toast.success(t("textReading.reserveSuccess"));
-  } catch (e) {
-    analyticsService.capture("reservation_failed", {
-      session_id: session.value.id,
-      reason: e instanceof SlotTakenError ? "conflict" : "error",
-      error_message: e instanceof Error ? e.message : String(e),
-      source: "reading_page",
-    });
-    // The section was taken while the passage was open: the chain is re-read
-    // so the bar says who holds it instead of still offering it. Without it
-    // the reader pressed "Reserve" again and again on the same section (four
-    // attempts in one minute, in October 2026).
-    if (e instanceof SlotTakenError && session.value) {
-      await sessionService.refreshReservations(session.value);
-    }
-    // Le message affiché vient du code de l'erreur (errors.*), jamais du
-    // message brut du service.
-    toast.errorFromException(e, t("textReading.reserveError"));
-  } finally {
-    isReserving.value = false;
-  }
-}
-
-async function cancelReservation() {
-  const r = currentReservation.value;
-  if (!session.value || !r || !isMine.value) return;
-  if (!(await confirm({ title: t("textReading.cancelConfirm"), danger: true }))) return;
-  isReserving.value = true;
-  try {
-    await sessionService.deleteReservation(session.value.id, r.id);
-    session.value.reservations = session.value.reservations.filter((x) => x.id !== r.id);
-    analyticsService.capture("reservation_cancelled", {
-      session_id: session.value.id,
-      is_guest: currentUser.value == null,
-      source: "reading_page",
-    });
-    // En mode tirage, annuler signifie renoncer à ce texte : on ramène le
-    // lecteur à la chaîne, où il peut en retirer un autre.
-    if (isRandomDraw.value) exitReading();
-  } catch (e) {
-    // Contrepartie manquante de `reservation_cancelled` : une annulation qui
-    // échoue laisse la section affichée comme réservée, et le lecteur croit
-    // l'avoir rendue.
-    analyticsService.capture("reservation_cancel_failed", {
-      session_id: session.value.id,
-      is_guest: currentUser.value == null,
-      error_message: e instanceof Error ? e.message : String(e),
-      source: "reading_page",
-    });
-    toast.errorFromException(e, t("textReading.cancelError"));
-  } finally {
-    isReserving.value = false;
-  }
-}
-
-async function toggleRead() {
-  const r = currentReservation.value;
-  if (!session.value || !r) return;
-  const next = !r.isCompleted;
-  isReserving.value = true;
-  try {
-    await sessionService.markReservationAsCompleted(session.value.id, r.id, next);
-    r.isCompleted = next;
-    // La transaction a effacé l'échéance du tirage : l'état local doit suivre,
-    // sinon « remettre en non lu » ferait réapparaître une réservation périmée
-    // ici alors qu'elle est devenue définitive en base.
-    if (next) delete r.expiresAt;
-    session.value.reservations = [...session.value.reservations];
-    analyticsService.capture("section_marked_read", {
-      session_id: session.value.id,
-      marked: next,
-      is_guest: currentUser.value == null,
-      source: "reading_page",
-    });
-  } catch (e) {
-    analyticsService.capture("section_mark_read_failed", {
-      session_id: session.value.id,
-      marked: next,
-      is_guest: currentUser.value == null,
-      error_message: e instanceof Error ? e.message : String(e),
-      source: "reading_page",
-    });
-    // Le tirage avait expiré et quelqu'un a repris l'emplacement : ce n'est
-    // pas une panne, c'est une place perdue, et ça se dit autrement.
-    if (e instanceof ReservationGoneError) {
-      forgetLostReservation(r.id);
-    } else {
-      toast.errorFromException(e, t("textReading.updateError"));
-    }
-  } finally {
-    isReserving.value = false;
-  }
-}
-
-// --- Tirage aléatoire ---
-// Arrivée via le bouton « Tirer un Téhilim » (?tirage=1) : la page porte tout
-// le flux. Le texte est déjà à l'écran, sa réservation se pose ici ; s'il ne
-// convient pas, on en repioche un autre, et si le lecteur repart sans avoir
-// marqué sa lecture, la réservation est libérée pour ne pas bloquer un texte
-// que personne ne lira.
-
-const isRandomDraw = computed(() => isSessionMode.value && route.query.tirage !== undefined);
-const isDrawingAnother = ref(false);
-
-/**
- * La réservation posée à l'arrivée, tant qu'elle est en vol. La page de la
- * chaîne navigue sans attendre la transaction Firestore : le texte s'affiche
- * pendant que la réservation part. Tout ce qui décide du sort de cette
- * réservation (repartir, repiocher) doit donc l'attendre d'abord, sinon il
- * statuerait sur une réservation qui n'existe pas encore.
- */
-let pendingClaim: Promise<void> | null = null;
-
-/**
- * Les réservations posées par un tirage depuis cette page. Seules elles se
- * libèrent quand on repart sans lire : sur la chaîne perpétuelle, une place
- * réservée à la main porte aussi une échéance (24 heures, posée par la Cloud
- * Function), et la seule échéance ne distingue plus un tirage d'un choix.
- */
-const drawnReservationIds = new Set<string>();
-
-/**
- * Un tirage de ce lecteur, à rendre s'il repart sans lire. Hors chaîne
- * perpétuelle, seule une réservation tirée porte une échéance : c'est ce qui
- * laisse libérer aussi un tirage d'une visite précédente, rouvert ici.
- *
- * L'échéance est exigée dans tous les cas : marquée lue, la réservation
- * devient définitive et la perd (voir toggleRead). Remise en non lu, elle
- * reste au lecteur, même tirée d'ici ; il ne la rend pas en repartant.
- */
-function isOwnUnreadDraw(s: Session, r: TextStudyReservation): boolean {
-  if (r.isCompleted || sessionService.isReservationExpired(r)) return false;
-  if (r.expiresAt === undefined) return false;
-  if (!sessionService.canUserDeleteReservation(r, currentUser.value, reservationForm.value.email)) {
-    return false;
-  }
-  return drawnReservationIds.has(r.id) || !isPerpetual(s);
-}
-
-/**
- * Le lecteur est-il toujours devant le texte d'où l'action est partie ? Une
- * réservation part sans retenir la navigation : quand elle revient, la page a
- * pu être quittée, et remplacer la route ramènerait le lecteur de force.
- */
-function stillReading(startedOnTextId: string): boolean {
-  return here.value && isRandomDraw.value && textId.value === startedOnTextId;
-}
-
-/**
- * Pose la réservation du texte tiré, à l'arrivée sur la page. Le texte a déjà
- * été annoncé au lecteur : il passe en tête, et on ne le déplace que si
- * quelqu'un l'a pris entre-temps.
- */
-async function claimDrawnText() {
-  const s = session.value;
-  if (!s || reservationUnit.value === undefined) return;
-  // Déjà à moi (retour sur une lecture en cours, lien rouvert) : rien à poser.
-  if (isMine.value) return;
-
-  const from = textId.value;
-
-  const textStudies = sessionService.getSessionTextStudies(s);
-  // Le texte annoncé passe en tête, sauf s'il a été pris pendant le trajet :
-  // inutile de dépenser une transaction pour se le faire refuser, on en
-  // retient un autre et on y bascule.
-  const announced = reservedStatus.value.isReserved
-    ? null
-    : (textStudies.find((text) => text.id === textId.value) ?? null);
-
-  isClaimingDraw.value = true;
-  try {
-    const result = await sessionService.reserveRandomAvailableText(
-      s,
-      textStudies,
-      currentUser.value,
-      reservationForm.value,
-      t("detailSession.randomDraw.anonymous"),
-      announced,
-    );
-    if (!result) {
-      toast.info(t("detailSession.randomDraw.noneAvailable"));
-      return;
-    }
-
-    drawnReservationIds.add(result.reservation.id);
-    s.reservations = [...s.reservations, result.reservation];
-    analyticsService.capture("reservation_completed", {
-      session_id: s.id,
-      text_type: s.type,
-      sections_count: 1,
-      is_guest: currentUser.value == null,
-      guest_has_email: currentUser.value == null && reservationForm.value.email.trim() !== "",
-      source: "random_button",
-    });
-
-    // Le texte annoncé a été pris pendant le trajet : on bascule sur celui qui
-    // a effectivement été retenu, sauf si le lecteur est déjà reparti.
-    if (result.text.id !== from && stillReading(from)) {
-      void router.replace({
-        name: "text-reading",
-        params: { textId: result.text.id },
-        query: readingQuery(),
-      });
-      scrollTopProgrammatic();
-    }
-  } catch (e) {
-    analyticsService.capture("reservation_failed", {
-      session_id: s.id,
-      reason: "error",
-      error_message: e instanceof Error ? e.message : String(e),
-      source: "random_button",
-    });
-    toast.errorFromException(e, t("textReading.reserveError"));
-  } finally {
-    isClaimingDraw.value = false;
-  }
-}
-
-/** Vérification du délai restant, assez espacée pour ne rien coûter. */
-const RENEW_CHECK_MS = 5 * 60 * 1000;
-/** En dessous de ce reste, on repousse l'échéance. */
-const RENEW_WHEN_REMAINING_MS = 20 * 60 * 1000;
-/**
- * Au-delà de ce silence (aucun scroll, aucune touche, onglet jamais revenu au
- * premier plan), la page est réputée abandonnée : plus de renouvellement, et
- * le texte redevient prenable à l'échéance. C'est ce qui distingue « je lis
- * depuis deux heures » de « j'ai laissé l'onglet ouvert avant de partir ».
- */
-const PRESENCE_WINDOW_MS = 30 * 60 * 1000;
-
-let lastActivityAt = Date.now();
-let renewTimer: ReturnType<typeof setInterval> | null = null;
-
-function noteReadingActivity() {
-  lastActivityAt = Date.now();
-}
-
-function onVisibilityChange() {
-  if (document.visibilityState === "visible") noteReadingActivity();
-}
-
-/**
- * L'emplacement a été repris par quelqu'un d'autre : on retire la réservation
- * de l'état local (la barre repasse à « Réserver ») et on le dit au lecteur
- * plutôt que d'afficher une erreur technique.
- */
-function forgetLostReservation(reservationId: string) {
-  const s = session.value;
-  if (!s) return;
-  s.reservations = s.reservations.filter((x) => x.id !== reservationId);
-  toast.info(t("textReading.drawLost"));
-}
-
-/**
- * Repousse l'échéance du tirage tant que le lecteur est là. Sans ce filet, une
- * lecture qui dure plus d'une heure verrait son texte repris sous ses yeux ;
- * avec lui, seule une page vraiment abandonnée laisse l'échéance tomber.
- */
-async function renewDrawIfNeeded() {
-  const s = session.value;
-  const r = currentReservation.value;
-  if (!s || !r || r.expiresAt === undefined || r.isCompleted || !isMine.value) return;
-  if (Date.now() - lastActivityAt > PRESENCE_WINDOW_MS) return;
-  if (new Date(r.expiresAt).getTime() - Date.now() > RENEW_WHEN_REMAINING_MS) return;
-
-  try {
-    const expiresAt = await sessionService.renewRandomReservation(s.id, r.id);
-    r.expiresAt = expiresAt;
-    s.reservations = [...s.reservations];
-  } catch (e) {
-    if (e instanceof ReservationGoneError) {
-      forgetLostReservation(r.id);
-      return;
-    }
-    // Réseau coupé, écriture refusée : sans bruit. Au pire l'échéance tombe et
-    // le texte est rendu, ce qui est exactement ce qu'elle sert à faire.
-    console.error("Renouvellement du tirage impossible :", e);
-  }
-}
-
-/** Coupe l'attente du tour suivant quand le lecteur quitte la page. */
-const nextRoundWait = new AbortController();
-
+// The reader's hand on the page: what puts itself in place gives way to it.
 onMounted(() => {
-  window.addEventListener("pointerdown", noteReadingActivity, { passive: true });
-  window.addEventListener("keydown", noteReadingActivity, { passive: true });
   for (const gesture of READER_GESTURES) {
     window.addEventListener(gesture, onReaderGesture, { passive: true });
   }
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  renewTimer = setInterval(() => void renewDrawIfNeeded(), RENEW_CHECK_MS);
 });
-
 onBeforeUnmount(() => {
-  nextRoundWait.abort();
-  window.removeEventListener("pointerdown", noteReadingActivity);
-  window.removeEventListener("keydown", noteReadingActivity);
   for (const gesture of READER_GESTURES) window.removeEventListener(gesture, onReaderGesture);
-  document.removeEventListener("visibilitychange", onVisibilityChange);
-  if (renewTimer !== null) {
-    clearInterval(renewTimer);
-    renewTimer = null;
-  }
-});
-
-/**
- * Chaîne perpétuelle : la copie locale de la chaîne date du montage. Quand
- * elle n'a plus de place libre, la chaîne a pu repartir entre-temps, et c'est
- * le cas quand le lecteur vient de lire le dernier Téhilim du tour. On la
- * relit donc ; si le tour y est entièrement lu, la Cloud Function ne l'a pas
- * encore remise à zéro (démarrage à froid) : on le dit, et on attend le tour
- * suivant par quelques essais bornés (waitForNextRound). Renvoie la chaîne
- * relue, ou null si le tour suivant n'est pas venu.
- */
-async function refreshPerpetualChain(s: Session): Promise<Session | null> {
-  const load = () => sessionService.getSessionById(s.id);
-  let latest = await load();
-  if (latest && isRoundFinished(latest)) {
-    toast.info(t("perpetual.roundDone"));
-    latest = await waitForNextRound(latest, load, { signal: nextRoundWait.signal });
-  }
-  if (!latest || nextRoundWait.signal.aborted) return null;
-  if (!Array.isArray(latest.reservations)) latest.reservations = [];
-  return latest;
-}
-
-async function drawAnother() {
-  let s = session.value;
-  if (!s || isDrawingAnother.value) return;
-  const from = textId.value;
-  // La réservation d'arrivée peut être encore en vol : sans cette attente, on
-  // libérerait un texte qui n'est pas encore réservé, et il resterait pris.
-  await pendingClaim;
-  analyticsService.capture("random_tehilim_clicked", {
-    session_id: s.id,
-    is_guest: currentUser.value == null,
-    source: "reading_page",
-  });
-  if (isOffline()) {
-    toast.error(t("detailSession.randomDraw.offline"));
-    return;
-  }
-  isDrawingAnother.value = true;
-  try {
-    const reserve = (chain: Session) =>
-      sessionService.reserveRandomAvailableText(
-        chain,
-        sessionService.getSessionTextStudies(chain),
-        currentUser.value,
-        reservationForm.value,
-        t("detailSession.randomDraw.anonymous"),
-      );
-    let result = await reserve(s);
-    if (!result && isPerpetual(s)) {
-      const latest = await refreshPerpetualChain(s);
-      // Page quittée pendant l'attente : rien à dire, ni à tirer.
-      if (nextRoundWait.signal.aborted) return;
-      if (latest) {
-        session.value = latest;
-        s = session.value;
-        result = await reserve(s);
-      }
-    }
-    if (!result) {
-      toast.info(t("detailSession.randomDraw.noneAvailable"));
-      return;
-    }
-
-    // Le nouveau tirage d'abord, la libération ensuite : si plus rien n'était
-    // disponible, le lecteur garde au moins son texte actuel. Il entre dans
-    // l'état local avant la libération : si celle-ci échoue (réseau coupé),
-    // il n'en reste pas moins à lui, et suivi. Seul un tirage se libère ; une
-    // place choisie à la main ne se rend pas pour en tirer une autre.
-    drawnReservationIds.add(result.reservation.id);
-    const previous = currentReservation.value;
-    s.reservations = [...s.reservations, result.reservation];
-    if (previous && isMine.value && isOwnUnreadDraw(s, previous)) {
-      try {
-        await sessionService.deleteReservation(s.id, previous.id);
-        s.reservations = s.reservations.filter((x) => x.id !== previous.id);
-        drawnReservationIds.delete(previous.id);
-        analyticsService.capture("reservation_cancelled", {
-          session_id: s.id,
-          is_guest: currentUser.value == null,
-          source: "random_redraw",
-        });
-      } catch (e) {
-        // Le précédent expirera de lui-même dans l'heure.
-        console.error("Libération du tirage précédent impossible :", e);
-      }
-    }
-
-    analyticsService.capture("reservation_completed", {
-      session_id: s.id,
-      text_type: s.type,
-      sections_count: 1,
-      is_guest: currentUser.value == null,
-      guest_has_email: currentUser.value == null && reservationForm.value.email.trim() !== "",
-      source: "random_button",
-    });
-
-    noteReadingActivity();
-    if (stillReading(from)) {
-      void router.replace({
-        name: "text-reading",
-        params: { textId: result.text.id },
-        query: readingQuery(),
-      });
-      scrollTopProgrammatic();
-    }
-  } catch (e) {
-    analyticsService.capture("reservation_failed", {
-      session_id: s.id,
-      reason: "error",
-      error_message: e instanceof Error ? e.message : String(e),
-      source: "random_button",
-    });
-    toast.errorFromException(e, t("textReading.reserveError"));
-  } finally {
-    isDrawingAnother.value = false;
-  }
-}
-
-/**
- * Libère le tirage resté sans lecture sur `forTextId`. Seules les réservations
- * issues du tirage (elles seules portent expiresAt) sont concernées : une
- * réservation choisie à la main n'est jamais touchée.
- */
-async function releaseUnreadRandomDraw(forTextId: string = textId.value) {
-  // Ces deux lectures doivent rester AVANT le moindre `await` : la fonction est
-  // appelée depuis un garde de navigation, et elle reprendrait après le
-  // changement de route, quand `?tirage=1` a déjà disparu de l'URL. Attendre
-  // d'abord, c'est ne plus jamais rien libérer en quittant la page.
-  const isDraw = isRandomDraw.value;
-  const s = session.value;
-  if (!isDraw || !s) return;
-
-  // La réservation d'arrivée peut être encore en vol : on ne peut pas rendre
-  // ce qui n'est pas encore posé.
-  await pendingClaim;
-
-  // Le tirage de ce texte, et lui seul : ni une place choisie à la main, ni
-  // un ancien tirage expiré du même texte, que le serveur a déjà retiré
-  // (libérer celui-là laisserait le nouveau pris une heure).
-  const r = s.reservations.find((x) => x.textStudyId === forTextId && isOwnUnreadDraw(s, x));
-  if (!r) return;
-  s.reservations = s.reservations.filter((x) => x.id !== r.id);
-  drawnReservationIds.delete(r.id);
-  try {
-    await sessionService.deleteReservation(s.id, r.id);
-    analyticsService.capture("reservation_cancelled", {
-      session_id: s.id,
-      is_guest: currentUser.value == null,
-      source: "random_leave",
-    });
-  } catch (e) {
-    // On ne bloque jamais le départ du lecteur pour ça : au pire,
-    // l'expiration libérera le texte d'elle-même au bout d'une heure.
-    console.error("Erreur lors de la libération du tirage :", e);
-  }
-}
-
-/** Ce que le retour à la chaîne attend, au plus, la libération du tirage. */
-const RELEASE_BEFORE_CHAIN_MS = 1500;
-
-// Quitter la page (retour à la chaîne, navigation ailleurs) sans avoir lu : le
-// texte tiré est libéré pour que quelqu'un d'autre puisse le prendre.
-//
-// Vers la page de la chaîne, la navigation attend la libération, une seconde
-// et demie au plus : la page relit la chaîne en arrivant, et la lisait entre
-// la pose du tirage et son retrait. Elle montrait alors le texte comme réservé
-// par le lecteur, avec son interrupteur « Lu », qui répondait « Réservation
-// introuvable » (section_mark_read_failed, septembre 2026). Ailleurs, la
-// libération ne retarde rien.
-//
-// The times opened as a window over this page (router/pageSheet.ts) do not
-// leave it: the draw is kept, and released when the page really goes (the
-// route guard does not run a second time then).
-let underPageSheet = false;
-onBeforeRouteLeave((to, from) => {
-  underPageSheet = staysUnderPageSheet(to, from);
-  if (underPageSheet) return;
-  const releasing = releaseUnreadRandomDraw();
-  if (to.name !== "detail-session") return;
-  return Promise.race([
-    releasing,
-    new Promise((resolve) => setTimeout(resolve, RELEASE_BEFORE_CHAIN_MS)),
-  ]).then(() => undefined);
 });
 
 // --- SEO ---
@@ -2913,37 +2273,7 @@ onMounted(async () => {
   if (isNativeApp) void ensureManifestLoaded();
 
   await loadContent();
-  // Left while the text was loading: nothing is reserved for who has gone.
-  if (sessionSlug.value && here.value) {
-    // La chaîne peut manquer (supprimée, hors ligne) sans que le texte, lui,
-    // manque : le lecteur reste utilisable, seule la barre de réservation
-    // n'apparaît pas. Sans ce garde-fou, le montage rejetait en silence.
-    try {
-      ({ sessionService } = await import("../../services/sessionService"));
-      currentUser.value = await sessionService.getCurrentUser();
-      session.value = await sessionService.resolveSession(sessionSlug.value);
-    } catch (e) {
-      console.error("Chaîne de lecture indisponible:", e);
-    }
-    // Chaîne perpétuelle : pour qui l'on lit. Le service ne se charge que là ;
-    // sans les noms, la lecture se fait quand même.
-    const chain = session.value;
-    if (chain?.perpetual) {
-      void import("../../services/prayerNameService")
-        .then(({ prayerNameService }) =>
-          prayerNameService.board(chain.id, currentUser.value?.id ?? null),
-        )
-        .then((board) => {
-          prayerNames.value = board.listed;
-        })
-        .catch((e) => console.error("Noms de la chaîne indisponibles:", e));
-    }
-    // Arrivée par le tirage : la réservation se pose ici, maintenant que le
-    // texte est à l'écran. Uniquement au montage : la navigation latérale
-    // (texte suivant, précédent) ne réserve rien, et « Un autre Téhilim » pose
-    // la sienne lui-même.
-    if (isRandomDraw.value && here.value) pendingClaim = claimDrawnText();
-  }
+  await chain.load();
 });
 
 onBeforeUnmount(() => {
@@ -2982,27 +2312,7 @@ const topNavProps = computed(() =>
 const backLabel = computed(() =>
   t(sessionSlug.value ? "textReading.backToSession" : "textReading.back"),
 );
-const reservationCardProps = computed(() => ({
-  sessionSlug: sessionSlug.value ?? "",
-  sessionName: session.value?.name ?? "",
-  isMine: isMine.value,
-  isCompleted: currentReservation.value?.isCompleted ?? false,
-  isReserved: reservedStatus.value.isReserved,
-  reservedBy: reservedByName.value,
-  isReserving: isReserving.value,
-  isGuest: !currentUser.value,
-  guestIntroText: guestIntroText.value,
-  guestEmailRequired: guestEmailRequired.value,
-  canDrawAnother: isRandomDraw.value,
-  isDrawing: isDrawingAnother.value,
-  onToggleRead: toggleRead,
-  onCancel: cancelReservation,
-  onReserve: reserve,
-  onDrawAnother: drawAnother,
-  onGuestFirstInput: trackGuestFormFilled,
-}));
-
-watch(textId, (_, previousTextId) => {
+watch(textId, () => {
   // Une capture armée par un scroll dans l'ANCIEN texte ne doit pas
   // s'exécuter sur le nouveau (elle écraserait sa position par la ligne 0).
   clearScrollSaveTimer();
@@ -3010,10 +2320,6 @@ watch(textId, (_, previousTextId) => {
   userNavigated = false;
   refreshProgressState();
   void loadContent();
-  // Navigation latérale (texte suivant/précédent) : même règle qu'en quittant
-  // la page, le tirage laissé sans lecture est libéré. Après « Un autre
-  // Téhilim », l'ancien tirage a déjà été retiré : sans objet.
-  if (previousTextId) void releaseUnreadRandomDraw(previousTextId);
 });
 </script>
 
