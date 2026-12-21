@@ -45,6 +45,14 @@ export class GuestEmailRequiredError extends AppError {
   }
 }
 
+/** An email typed by a guest that cannot be one. */
+export class GuestEmailInvalidError extends AppError {
+  constructor() {
+    super("guestEmailInvalid", "The guest's email address is not valid");
+    this.name = "GuestEmailInvalidError";
+  }
+}
+
 /** Le document de la session n'existe pas (ou plus). */
 export class SessionMissingError extends AppError {
   constructor() {

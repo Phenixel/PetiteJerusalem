@@ -9,6 +9,8 @@ import {
   ReservationGoneError,
   type ReservationForm,
 } from "../services/reservationService";
+import { guestContactService, type GuestContact } from "../services/guestContactService";
+import { looksLikeEmail, newGuestId, normalizeEmail } from "../services/guestService";
 import { SearchService } from "../services/searchService";
 import { searchItems } from "../services/fuzzySearch";
 import { TextTypeService } from "../services/textTypeService";
@@ -84,6 +86,36 @@ const guestNameInput = ref<HTMLInputElement | null>(null);
 const showGuestSuggestions = ref(false);
 const activeSuggestion = ref(-1);
 
+/**
+ * The emails the guests left, which only the chain's owner can read. A
+ * session holds none of them any more (see guestContactService).
+ */
+const contacts = ref<GuestContact[]>([]);
+const emailsByGuest = computed(() => guestContactService.emailsByGuest(contacts.value));
+
+/** A guest's email, or undefined: they left none, or have an account. */
+const guestEmailOf = (reservation: TextStudyReservation): string | undefined => {
+  const guestId = reservation.chosenByGuestId;
+  if (reservation.chosenById || !guestId) return undefined;
+  // Booked with an older version of the app, which still writes the email as
+  // the identifier.
+  return emailsByGuest.value.get(guestId) ?? (looksLikeEmail(guestId) ? guestId : undefined);
+};
+
+/** Reads the contacts, and drops those whose guest no longer reads anything. */
+const loadContacts = async () => {
+  const current = session.value;
+  if (!current) return;
+  try {
+    contacts.value = await guestContactService.list(current.id);
+    const guestIds = new Set((current.reservations ?? []).map((r) => r.chosenByGuestId ?? ""));
+    await guestContactService.prune(current.id, contacts.value, guestIds);
+  } catch (error) {
+    // The page works without them: the names are in the session.
+    console.warn("Guest contacts not loaded:", error);
+  }
+};
+
 const loadData = async () => {
   try {
     isLoading.value = true;
@@ -106,6 +138,8 @@ const loadData = async () => {
       void router.push("/share-reading");
       return;
     }
+
+    void loadContacts();
 
     // Nichmat 40: a chain that waited for its readers records its start
     // before anything here frees a place (see recordNichmatStart).
@@ -207,6 +241,7 @@ const reservationsCountByText = computed(() => {
 interface SectionRow {
   section: number;
   reservation: TextStudyReservation | undefined;
+  guestEmail: string | undefined;
   /** Case cochée : la réservation à supprimer, ou la section libre à réserver. */
   checked: boolean;
 }
@@ -235,6 +270,7 @@ const cardOf = (text: TextStudy): TextCard => {
       return {
         section,
         reservation,
+        guestEmail: reservation && guestEmailOf(reservation),
         checked: reservation
           ? selectedReservations.value.has(reservation.id)
           : selectedItems.value.has(slotKey(text.id, section)),
@@ -255,7 +291,10 @@ const groupedCards = computed(() => {
 // cette liste, réattribuer un chapitre à quelqu'un qui a déjà réservé créait un
 // invité de plus : même nom, identifiant différent, réservations dispersées.
 const sessionGuests = computed(() => {
-  const byGuestId = new Map<string, { guestId: string; name: string; count: number }>();
+  const byGuestId = new Map<
+    string,
+    { guestId: string; name: string; email: string; count: number }
+  >();
 
   for (const reservation of activeReservations.value) {
     if (reservation.chosenById || !reservation.chosenByGuestId) continue;
@@ -266,6 +305,7 @@ const sessionGuests = computed(() => {
       byGuestId.set(reservation.chosenByGuestId, {
         guestId: reservation.chosenByGuestId,
         name: reservation.chosenByName || "",
+        email: guestEmailOf(reservation) ?? "",
         count: 1,
       });
     }
@@ -277,7 +317,10 @@ const sessionGuests = computed(() => {
 // Un invité se retrouve comme on l'écrit (« Yonathan », « Jonathan »), le
 // plus proche d'abord.
 const guestSuggestions = computed(() =>
-  searchItems(sessionGuests.value, guestForm.value.name, (guest) => [guest.name]).slice(0, 6),
+  searchItems(sessionGuests.value, guestForm.value.name, (guest) => [
+    guest.name,
+    guest.email,
+  ]).slice(0, 6),
 );
 
 const selectGuest = (guest: { guestId: string; name: string }) => {
@@ -332,13 +375,15 @@ const createGuestReservation = async () => {
     return;
   }
 
-  // Invité repris dans la liste : on réutilise son identifiant pour que toutes
-  // ses réservations restent celles d'une seule et même personne. Sinon l'email
-  // sert d'identifiant quand il est fourni (il pourra récupérer ses
-  // réservations en créant un compte), et à défaut un UUID jetable : seule la
-  // page de gestion pourra alors les annuler.
-  const guestId =
-    selectedGuestId.value || guestForm.value.email.trim() || `guest-${crypto.randomUUID()}`;
+  // A guest picked in the list, or known by the email typed, keeps their
+  // identifier: all their bookings stay one person's. A new one gets a random
+  // identifier, and their email goes to the contacts: it lets them find these
+  // bookings again from an account.
+  const typedEmail = selectedGuestId.value ? "" : normalizeEmail(guestForm.value.email);
+  const knownGuest = typedEmail
+    ? sessionGuests.value.find((guest) => normalizeEmail(guest.email) === typedEmail)
+    : undefined;
+  const guestId = selectedGuestId.value || knownGuest?.guestId || newGuestId();
 
   try {
     // Pas de isLoading ici : il remplace toute la page par un spinner, ce qui
@@ -359,15 +404,17 @@ const createGuestReservation = async () => {
         session.value.id,
         unreservedItems,
         undefined, // userId
-        guestId, // email si fourni, sinon UUID jetable
+        guestId,
         undefined, // userName
         guestForm.value.name, // guestName
+        ...(typedEmail && !knownGuest ? [{ guestEmail: typedEmail }] : []),
       );
     }
 
     selectedItems.value.clear();
 
     await reloadSession();
+    void loadContacts();
     showGuestForm.value = false;
     if (unreservedItems.length > 0) {
       // Le créateur inscrit lui-même quelqu'un qui a réservé hors ligne (au
@@ -379,7 +426,7 @@ const createGuestReservation = async () => {
         text_type: session.value.type,
         sections_count: unreservedItems.length,
         // Invité déjà connu de la chaîne, ou nouveau nom saisi de zéro.
-        is_existing_guest: selectedGuestId.value != null,
+        is_existing_guest: selectedGuestId.value != null || knownGuest !== undefined,
         guest_has_email: guestForm.value.email.trim() !== "",
         source: "session_management",
       });
@@ -457,6 +504,7 @@ const deleteSelectedReservations = async () => {
     );
     selectedReservations.value.clear();
     await reloadSession();
+    void loadContacts();
     // Distinct de `reservation_cancelled` : ici c'est le créateur qui libère
     // les sections de quelqu'un d'autre (participant injoignable, doublon),
     // pas le participant qui rend les siennes.
@@ -908,6 +956,14 @@ onMounted(() => {
                       >
                         {{ row.reservation.chosenByName || t("detailSession.textList.someone") }}
                       </span>
+                      <!-- The email a guest left, for the owner alone.
+                           data-ph-mask: hidden in the session replays. -->
+                      <span
+                        v-if="row.guestEmail"
+                        class="text-xs text-text-secondary truncate"
+                        data-ph-mask
+                        ><bdi>{{ row.guestEmail }}</bdi></span
+                      >
                     </div>
 
                     <div v-if="row.reservation" class="flex items-center gap-1.5">
@@ -1037,7 +1093,15 @@ onMounted(() => {
                 "
                 @mousedown.prevent="selectGuest(guest)"
               >
-                <span class="font-medium text-text-primary truncate">{{ guest.name }}</span>
+                <span class="min-w-0">
+                  <span class="block font-medium text-text-primary truncate">{{ guest.name }}</span>
+                  <span
+                    v-if="guest.email"
+                    class="block text-xs text-text-secondary truncate"
+                    data-ph-mask
+                    ><bdi>{{ guest.email }}</bdi></span
+                  >
+                </span>
                 <span class="text-xs text-text-secondary shrink-0">
                   {{ t("sessionManagement.reservationsCount", { count: guest.count }) }}
                 </span>

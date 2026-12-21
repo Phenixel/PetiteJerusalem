@@ -61,6 +61,7 @@ const he: LocaleMessages = {
     slotTaken: "הקטע הזה הוזמן זה עתה על ידי מישהו אחר.",
     guestNameRequired: "אנא הזינו את שמכם.",
     guestEmailRequired: "אנא הזינו את שמכם ואת האימייל שלכם.",
+    guestEmailInvalid: "כתובת האימייל אינה נראית תקינה.",
     sessionMissing: "הסשן הזה כבר אינו קיים.",
     reservationGone: "ההזמנה הזו כבר אינה קיימת: המקום נתפס.",
     reservationOwnerRequired: "הזמנה חייבת להיות משויכת לחשבון או לאורח.",

@@ -10,6 +10,9 @@ import {
   unverifiedAdmin,
   create,
   update,
+  creation,
+  change,
+  together,
   remove,
   get,
   list,
@@ -312,6 +315,89 @@ test.describe("rules: sessions", () => {
         "its slug": () => update(caller, path, { slug: "taken" }, ["slug"]),
       });
     }
+  });
+
+  // The emails guests leave (docs/chaines-reservations.md): in the session,
+  // everyone could read them.
+  test("a guest leaves an email with a booking, and only the owner reads it", async () => {
+    const owner = account("owner");
+    const path = await seedSession(owner);
+    const contactPath = () => `${path}/guestContacts/${uniqueId()}`;
+    const contact = { guestId: "guest-1", email: "sarah@example.com" };
+    const stamped = { serverTime: ["createdAt"] };
+    const booking = (count: number) =>
+      change(path, { reservations: bookings(count) }, ["reservations"]);
+
+    const written = contactPath();
+    expect(
+      await together(GUEST, [booking(1), creation(written, contact, stamped)]),
+      "with a booking",
+    ).toBe(ALLOWED);
+
+    await expectAll(DENIED, {
+      "on its own": () => together(GUEST, [creation(contactPath(), contact, stamped)]),
+      "with a booking that changes nothing": () =>
+        together(GUEST, [booking(1), creation(contactPath(), contact, stamped)]),
+      "under a session that does not exist": () =>
+        create(GUEST, `sessions/none-${uniqueId()}/guestContacts/c`, contact, stamped),
+      "with a field of its own": () =>
+        together(GUEST, [booking(2), creation(contactPath(), { ...contact, note: "x" }, stamped)]),
+      "with an email that is not one": () =>
+        together(GUEST, [
+          booking(2),
+          creation(contactPath(), { ...contact, email: "sarah" }, stamped),
+        ]),
+      "with an endless email": () =>
+        together(GUEST, [
+          booking(2),
+          creation(contactPath(), { ...contact, email: `a@${"b".repeat(300)}` }, stamped),
+        ]),
+      "backdated, to pass for the first one": () =>
+        together(GUEST, [
+          booking(2),
+          creation(contactPath(), { ...contact, createdAt: new Date(0) }),
+        ]),
+    });
+
+    const stranger = { uid: account("other"), email: "other@example.com", emailVerified: true };
+    for (const caller of [GUEST, account("other"), stranger]) {
+      await expectAll(DENIED, {
+        "reading it": () => get(caller, written),
+        "listing them": () => list(caller, `${path}/guestContacts`),
+        "listing those of every chain": () =>
+          query(caller, "guestContacts", { allDescendants: true }),
+        "looking an email up": () =>
+          query(caller, "guestContacts", {
+            allDescendants: true,
+            where: { field: "email", value: contact.email },
+          }),
+        "deleting it": () => remove(caller, written),
+        "changing it": () => update(caller, written, { email: "x@example.com" }, ["email"]),
+      });
+    }
+    expect(await update(owner, written, { email: "x@example.com" }, ["email"])).toBe(DENIED);
+    expect(await get(owner, written)).toBe(ALLOWED);
+    expect(await list(owner, `${path}/guestContacts`)).toBe(ALLOWED);
+    expect(await list(admin(), `${path}/guestContacts`)).toBe(ALLOWED);
+    expect(await remove(owner, written)).toBe(ALLOWED);
+  });
+
+  test("an account finds the contacts of its email, once the email is verified", async () => {
+    const email = `sarah-${uniqueId()}@example.com`;
+    const path = await seedSession(account("owner"));
+    const id = uniqueId();
+    await seedDoc(`${path}/guestContacts`, id, { guestId: "g", email, createdAt: new Date() });
+    const search = (emailVerified: boolean, as = email) =>
+      query({ uid: account(), email: as, emailVerified }, "guestContacts", {
+        allDescendants: true,
+        where: { field: "email", value: email },
+      });
+    expect(await search(false), "unverified").toBe(DENIED);
+    expect(await search(true, "david@example.com"), "another email").toBe(DENIED);
+    expect(await search(true)).toBe(ALLOWED);
+    expect(await search(true, email.toUpperCase()), "in capitals").toBe(ALLOWED);
+    const sarah = { uid: account(), email, emailVerified: true };
+    expect(await remove(sarah, `${path}/guestContacts/${id}`)).toBe(ALLOWED);
   });
 
   test("a guest books, marks read and cancels, on the reservations alone", async () => {

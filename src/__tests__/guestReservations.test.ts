@@ -52,10 +52,14 @@ describe("guestService - identité locale", () => {
 });
 
 describe("reservationService - invités sans email", () => {
-  it("resolveGuestId privilégie l'email quand il est fourni", () => {
-    expect(reservationService.resolveGuestId({ name: "Sarah", email: " sarah@mail.fr " })).toBe(
-      "sarah@mail.fr",
+  it("resolveGuestId never gives the email: a random identifier, the same for the same email", () => {
+    const guestId = reservationService.resolveGuestId({ name: "Sarah", email: " Sarah@mail.fr " });
+    expect(guestId).toMatch(/^guest-[0-9a-f-]{36}$/);
+    expect(reservationService.resolveGuestId({ name: "S", email: "sarah@mail.fr" })).toBe(guestId);
+    expect(reservationService.resolveGuestId({ name: "D", email: "david@mail.fr" })).not.toBe(
+      guestId,
     );
+    expect(guestId).not.toBe(guestService.getOrCreateLocalGuestId());
   });
 
   it("resolveGuestId retombe sur l'identifiant local sans email", () => {
@@ -64,8 +68,9 @@ describe("reservationService - invités sans email", () => {
   });
 
   it("canUserDeleteReservation reconnaît l'invité via son email", () => {
-    // Les emails retenus par les tests précédents feraient de l'appareil
-    // celui de Sarah : seul l'email saisi compte ici.
+    // A booking made by an older version of the app, which writes the email
+    // as the identifier. The emails kept by the previous tests would make
+    // this device Sarah's: only the typed one counts here.
     localStorage.removeItem("pj_guest_emails");
     const reservation = makeReservation({ chosenByGuestId: "sarah@mail.fr" });
     expect(reservationService.canUserDeleteReservation(reservation, null, "sarah@mail.fr")).toBe(

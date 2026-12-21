@@ -64,6 +64,7 @@ const en: LocaleMessages = {
     slotTaken: "This section was just reserved by someone else.",
     guestNameRequired: "Please enter your name.",
     guestEmailRequired: "Please enter your name and email.",
+    guestEmailInvalid: "This email address does not look right.",
     sessionMissing: "This session no longer exists.",
     reservationGone: "This reservation no longer exists: the slot has been taken over.",
     reservationOwnerRequired: "A reservation must belong to an account or a guest.",

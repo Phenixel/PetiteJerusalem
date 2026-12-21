@@ -66,6 +66,7 @@ const fr = {
     slotTaken: "Cette section vient d'être réservée par quelqu'un d'autre.",
     guestNameRequired: "Veuillez renseigner votre nom.",
     guestEmailRequired: "Veuillez renseigner votre nom et votre email.",
+    guestEmailInvalid: "Cette adresse email semble incorrecte.",
     sessionMissing: "Cette session n'existe plus.",
     reservationGone: "Cette réservation n'existe plus : la place a été reprise.",
     reservationOwnerRequired: "Une réservation doit être rattachée à un compte ou à un invité.",

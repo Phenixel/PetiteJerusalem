@@ -182,6 +182,15 @@ service cloud.firestore {
       // Suppression : propriétaire ou admin uniquement
       allow delete: if isSessionOwner() || isAdmin();
 
+      // The guests' emails: the chain's owner and the admin read them, the
+      // public never does.
+      match /guestContacts/{contactId} {
+        allow create: if validGuestContact() && bookingInSameCommit(sessionId);
+        allow read, delete: if isAdmin() || (isAuthenticated()
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.personId
+               == request.auth.uid);
+      }
+
       // Noms de la chaîne perpétuelle (voir docs/chaine-perpetuelle.md) :
       // lecture publique, chacun n'écrit que les siens, et seulement sur une
       // session perpétuelle. L'admin retire un nom signalé.
@@ -200,6 +209,32 @@ service cloud.firestore {
         allow delete: if (isAuthenticated() && resource.data.ownerId == request.auth.uid)
           || isAdmin();
       }
+    }
+
+    // The email a guest left when booking (docs/chaines-reservations.md): the
+    // session is public, so its bookings only carry a random identifier.
+    function validGuestContact() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['guestId', 'email', 'createdAt'])
+        && d.guestId is string && d.guestId.size() > 0 && d.guestId.size() <= 100
+        && d.email is string && d.email.size() <= 254 && d.email.matches('[^@ ]+@[^@ ]+')
+        && d.createdAt == request.time;
+    }
+
+    // Written with a booking, in one commit, and never alone: nobody can fill
+    // a chain with contacts.
+    function bookingInSameCommit(sessionId) {
+      let path = /databases/$(database)/documents/sessions/$(sessionId);
+      return getAfter(path).data.get('reservations', [])
+        != get(path).data.get('reservations', []);
+    }
+
+    // An account finds the bookings made with its email, once the email is
+    // verified: that is what an account created later, or another device, has.
+    match /{path=**}/guestContacts/{contactId} {
+      allow read, delete: if isAuthenticated()
+        && request.auth.token.get('email_verified', false) == true
+        && resource.data.email == request.auth.token.get('email', '').lower();
     }
 
     // Un nom de la chaîne perpétuelle : « prénom ben/bat prénom de la mère ».
