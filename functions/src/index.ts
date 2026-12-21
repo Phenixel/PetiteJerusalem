@@ -19,10 +19,11 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import type { OgCardOptions } from "./ogCard";
 import { slugOwnerIndex } from "./sessionSlug";
+import { buildDescriptions, buildIndex } from "./chiourimIndex";
+import { chiourOf, getSnapshot, serieOf, type Snapshot } from "./chiourimIndexStore";
+import { sendCompressed } from "./httpCompress";
+import { injectMeta, type Meta } from "./shellMeta";
 import {
-  type Catalog,
-  type CatalogChiour,
-  type CatalogSerie,
   type ChiourimPage,
   type TexteIndex,
   auteurPage,
@@ -52,7 +53,10 @@ export {
   studioDeleteChiour,
   studioCreateSerie,
   studioReorderSerie,
+  studioListDrafts,
 } from "./studio";
+// Lessons put online or taken offline from the administration pages.
+export { adminPublishChiourim } from "./lessonPublishing";
 // Modération : compteur de signalements + masquage auto au 3e signalement.
 export { onSessionReported } from "./moderation";
 // Nous écrire : les fils de messages des utilisateurs et les réponses de
@@ -72,9 +76,15 @@ export { onPerpetualSessionUpdated } from "./perpetualChain";
 // with the owner's consent. Served on the site's domain, see docs/mcp.md.
 export { mcp } from "./mcp";
 // Authors' Telegram bot: drop off a lesson through a chat (docs/telegram.md).
-export { telegramWebhook, onTelegramSubmission } from "./telegram";
-// A class just published: tell IndexNow (Bing, ChatGPT search) its page.
-export { onChiourPublished } from "./chiourIndexNow";
+export { telegramWebhook, onTelegramSubmission, retryTelegramSubmissions } from "./telegram";
+// A class, a series or an author changed: rebuild the catalog the site and the
+// app read, and tell IndexNow (Bing, ChatGPT search) of a class just published.
+export {
+  onChiourPublished,
+  onSerieWritten,
+  onAuteurWritten,
+  refreshChiourimIndex,
+} from "./chiourIndexNow";
 
 // Le site de l'environnement : la production par défaut, celui de staging
 // sur le projet petite-jerusalem-staging (functions/.env.petite-jerusalem-staging,
@@ -88,104 +98,6 @@ const SESSION_FALLBACK_IMAGE = `${SITE_URL}/og/partage-lectures-fr.png`;
 const DEFAULT_TITLE = "Petite Jérusalem | Partage de lectures et d'études de Torah";
 const DEFAULT_DESCRIPTION =
   "Créez et rejoignez des sessions de partage de lectures et d'études de Torah. Réservez des textes, étudiez à plusieurs et suivez votre progression.";
-
-type Meta = {
-  title: string;
-  description: string;
-  url: string;
-  type?: string;
-  /** Overrides the default OG/Twitter image (e.g. a per-session card). */
-  image?: string;
-  /**
-   * Données structurées (schema.org) de la page, posées dans le <head>. Les
-   * pages statiques en ont depuis le prérendu ; les pages dynamiques n'en
-   * avaient aucune, un chiour n'était donc jamais reconnu comme un audio.
-   */
-  jsonLd?: Record<string, unknown>[];
-  /** A full crawlable body (the chiourim pages); the default one otherwise. */
-  body?: string;
-};
-
-/** Escape a value so it is safe inside a double-quoted HTML attribute. */
-function escapeAttr(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function setTitle(html: string, title: string): string {
-  // Fonction de remplacement, pas une chaîne : `$'`, `$&` ou `$1` dans un nom
-  // de session seraient interprétés par String.replace (un titre « $' »
-  // recopiait tout le HTML qui suit dans la balise).
-  return html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeAttr(title)}</title>`);
-}
-
-function setMeta(html: string, attr: "name" | "property", value: string, content: string): string {
-  const re = new RegExp(
-    `(<meta\\b[^>]*\\b${attr}="${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*\\bcontent=")[\\s\\S]*?(")`,
-  );
-  return html.replace(re, (_m, p1, p2) => `${p1}${escapeAttr(content)}${p2}`);
-}
-
-function setCanonical(html: string, href: string): string {
-  return html.replace(
-    /(<link\b[^>]*rel="canonical"[^>]*href=")[^"]*(")/,
-    (_m, p1, p2) => `${p1}${escapeAttr(href)}${p2}`,
-  );
-}
-
-/** Build a small crawlable body so non-JS bots see real content, not an empty SPA shell. */
-function bodyFor(meta: Meta): string {
-  if (meta.body) return meta.body;
-  return (
-    `<main class="seo-article">` +
-    `<h1>${escapeAttr(meta.title.split(" | ")[0])}</h1>` +
-    `<p>${escapeAttr(meta.description)}</p>` +
-    `<p><a href="${escapeAttr(meta.url)}">Voir sur Petite Jérusalem</a></p>` +
-    `</main>`
-  );
-}
-
-/** Inject page-specific metadata + crawlable body into the (empty) SPA shell. */
-function injectMeta(shell: string, meta: Meta): string {
-  let html = shell;
-  const image = meta.image ?? OG_IMAGE;
-  html = setTitle(html, meta.title);
-  html = setMeta(html, "name", "description", meta.description);
-  html = setMeta(html, "property", "og:title", meta.title);
-  html = setMeta(html, "property", "og:description", meta.description);
-  html = setMeta(html, "property", "og:url", meta.url);
-  html = setMeta(html, "property", "og:type", meta.type ?? "website");
-  html = setMeta(html, "property", "og:image", image);
-  html = setMeta(html, "name", "twitter:title", meta.title);
-  html = setMeta(html, "name", "twitter:description", meta.description);
-  html = setMeta(html, "name", "twitter:image", image);
-  // Per-session cards are 1200×630; keep the dimensions in sync with the image.
-  if (meta.image) {
-    html = setMeta(html, "property", "og:image:width", "1200");
-    html = setMeta(html, "property", "og:image:height", "630");
-  }
-  html = setCanonical(html, meta.url);
-  if (meta.jsonLd?.length) {
-    const blocks = meta.jsonLd
-      // `<` échappé : un « </script> » dans un nom fermerait la balise.
-      .map(
-        (obj) =>
-          `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`,
-      )
-      .join("\n    ");
-    html = html.replace("</head>", `    ${blocks}\n  </head>`);
-  }
-  // The shell ships an empty `<div id="app"></div>`; fill it. Vue clears and
-  // re-renders #app on mount, so human visitors are unaffected.
-  html = html.replace(
-    /(<div id="app">)(<\/div>)/,
-    (_m, open, close) => `${open}${bodyFor(meta)}${close}`,
-  );
-  return html;
-}
 
 /** Le fil d'Ariane schema.org d'une page dynamique. */
 function breadcrumb(items: { name: string; path: string }[]): Record<string, unknown> {
@@ -245,75 +157,48 @@ async function getShell(): Promise<string | null> {
   }
 }
 
-// ---- Chiourim (Firestore, cached) ----
+// ---- Chiourim (chiourimIndexStore.ts) ----
 
-let catalogCache: { data: Catalog; ts: number } | null = null;
-const CATALOG_TTL = 10 * 60 * 1000;
-
-const toDate = (value: unknown): Date | null =>
-  value && typeof (value as { toDate?: unknown }).toDate === "function"
-    ? (value as { toDate: () => Date }).toDate()
-    : null;
-
-const toNumber = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) ? value : null;
-
-/** A Firestore class document, as the SEO pages read it; null for a draft. */
-function chiourOf(id: string, x: FirebaseFirestore.DocumentData): CatalogChiour | null {
-  // Drafts are left out: no page, no preview, no feed for an unpublished class.
-  if (x.published === false || !x.name) return null;
-  return {
-    slug: (x.slug as string) || id,
-    name: x.name as string,
-    description: (x.description as string) ?? "",
-    auteur: (x.auteur as string | null) ?? null,
-    serieId: (x.serieId as string | null) ?? null,
-    episode: toNumber(x.episode),
-    categories: Array.isArray(x.categories) ? (x.categories as string[]) : [],
-    mediaUrl: (x.mediaUrl as string | null) || null,
-    duration: toNumber(x.duration),
-    fileSize: toNumber(x.fileSize),
-    texteId: toNumber(x.texteId),
-    texteChapitre: toNumber(x.texteChapitre),
-    createdAt: toDate(x.createdAt),
-    updatedAt: toDate(x.updatedAt),
+/** A file built once per snapshot and per instance. */
+function perSnapshot(build: (snapshot: Snapshot) => string): () => Promise<string> {
+  let made: { from: Snapshot; text: string } | null = null;
+  return async () => {
+    const snapshot = await getSnapshot();
+    if (made?.from !== snapshot) made = { from: snapshot, text: build(snapshot) };
+    return made.text;
   };
 }
 
-/** The published catalog: classes, series and authors, read together. */
-async function getCatalog(): Promise<Catalog> {
-  if (catalogCache && Date.now() - catalogCache.ts < CATALOG_TTL) {
-    return catalogCache.data;
-  }
-  const [chiourimSnap, seriesSnap, auteursSnap] = await Promise.all([
-    db.collection("chiourim").get(),
-    db.collection("series").get(),
-    db.collection("auteurs").get(),
-  ]);
-  const chiourim = chiourimSnap.docs
-    .map((d) => chiourOf(d.id, d.data()))
-    .filter((c): c is CatalogChiour => !!c);
-  const series = new Map<string, CatalogSerie>();
-  for (const d of seriesSnap.docs) {
-    const x = d.data();
-    if (!x.name) continue;
-    series.set(d.id, {
-      id: d.id,
-      name: x.name as string,
-      description: (x.description as string) ?? "",
-      updatedAt: toDate(x.updatedAt),
-    });
-  }
-  const auteurs = new Map<string, { name: string; bio: string }>();
-  for (const d of auteursSnap.docs) {
-    const x = d.data();
-    if (x.name)
-      auteurs.set(x.name as string, { name: x.name as string, bio: (x.bio as string) ?? "" });
-  }
-  const data: Catalog = { chiourim, series, auteurs };
-  catalogCache = { data, ts: Date.now() };
-  return data;
-}
+type ServedFile = { text: () => Promise<string>; type: string; cache: string; cors?: boolean };
+
+/** Read by the app (src/repositories/chiourimIndexRepository.ts), on the web and in the stores. */
+const APP_FILE_CACHE = "public, max-age=300, s-maxage=300, stale-while-revalidate=3600";
+
+/** What this function serves besides pages, all from the same catalog. */
+const FILES: Record<string, ServedFile> = {
+  "/chiourim/index.json": {
+    text: perSnapshot((s) => JSON.stringify(buildIndex(s.catalog, s.builtAt))),
+    type: "application/json; charset=utf-8",
+    cache: APP_FILE_CACHE,
+    cors: true,
+  },
+  "/chiourim/descriptions.json": {
+    text: perSnapshot((s) => JSON.stringify(buildDescriptions(s.catalog, s.builtAt))),
+    type: "application/json; charset=utf-8",
+    cache: APP_FILE_CACHE,
+    cors: true,
+  },
+  "/sitemap-chiourim.xml": {
+    text: perSnapshot((s) => chiourimSitemap(s.catalog, SITE_URL, new Date())),
+    type: "application/xml; charset=utf-8",
+    cache: "public, max-age=600, s-maxage=3600",
+  },
+  "/chiourim/podcast.xml": {
+    text: perSnapshot((s) => podcastFeed(s.catalog, SITE_URL, new Date())),
+    type: "application/rss+xml; charset=utf-8",
+    cache: "public, max-age=600, s-maxage=3600",
+  },
+};
 
 // The library texts a class can study, written by the build next to the site
 // (dist/chiour-textes.json): the functions cannot import the catalog.
@@ -419,10 +304,10 @@ async function resolveSessionCard(slug: string): Promise<OgCardOptions | null> {
 }
 
 async function resolveChiourMeta(slug: string): Promise<Meta | null> {
-  const catalog = await getCatalog();
+  const { catalog } = await getSnapshot();
   let found = catalog.chiourim.find((c) => c.slug === slug) ?? null;
   if (!found) {
-    // Published since the catalog was cached: the document id is the slug
+    // Published since the snapshot was built: the document id is the slug
     // (as on the client), one read is enough.
     const direct = await db.collection("chiourim").doc(slug).get();
     found = direct.exists ? chiourOf(direct.id, direct.data()!) : null;
@@ -431,31 +316,23 @@ async function resolveChiourMeta(slug: string): Promise<Meta | null> {
   return asMeta(chiourPage(found, catalog, await getTexteIndex(), SITE_URL));
 }
 
-async function resolveSerieMeta(serieId: string): Promise<Meta | null> {
-  const catalog = await getCatalog();
+async function resolveSerieMeta(serieId: string, page: number): Promise<Meta | null> {
+  const { catalog } = await getSnapshot();
   let serie = catalog.series.get(serieId) ?? null;
   if (!serie) {
     const snap = await db.collection("series").doc(serieId).get();
-    const x = snap.exists ? snap.data() : undefined;
-    serie = x?.name
-      ? {
-          id: serieId,
-          name: x.name as string,
-          description: (x.description as string) ?? "",
-          updatedAt: null,
-        }
-      : null;
+    serie = snap.exists ? serieOf(snap.id, snap.data()!) : null;
   }
-  return serie ? asMeta(seriePage(serie, catalog, SITE_URL)) : null;
+  return serie ? asMeta(seriePage(serie, catalog, SITE_URL, page)) : null;
 }
 
-async function resolveAuteurMeta(slug: string): Promise<Meta | null> {
-  const catalog = await getCatalog();
+async function resolveAuteurMeta(slug: string, page: number): Promise<Meta | null> {
+  const { catalog } = await getSnapshot();
   const name = findAuteurName(catalog, slug);
-  return name ? asMeta(auteurPage(name, catalog, SITE_URL)) : null;
+  return name ? asMeta(auteurPage(name, catalog, SITE_URL, page)) : null;
 }
 
-async function resolveMeta(pathname: string): Promise<Meta | null> {
+async function resolveMeta(pathname: string, page: number): Promise<Meta | null> {
   const segments = pathname.split("/").filter(Boolean).map(decodeURIComponent);
 
   // /share-reading/session/:slug
@@ -463,20 +340,20 @@ async function resolveMeta(pathname: string): Promise<Meta | null> {
     return resolveSessionMeta(segments[2]);
   }
 
-  // /chiourim: the hub, with the whole catalog as links (served here, not
-  // prerendered, since the classes live in Firestore).
+  // /chiourim: the hub, with the authors, the series and the latest classes as
+  // links (served here, not prerendered, since the classes live in Firestore).
   if (segments[0] === "chiourim" && segments.length === 1) {
-    return asMeta(hubPage(await getCatalog(), SITE_URL));
+    return asMeta(hubPage((await getSnapshot()).catalog, SITE_URL));
   }
 
   // /chiourim/auteur/:slug
   if (segments[0] === "chiourim" && segments[1] === "auteur" && segments[2]) {
-    return resolveAuteurMeta(segments[2]);
+    return resolveAuteurMeta(segments[2], page);
   }
 
   // /chiourim/serie/:id (avant /chiourim/:slug, qui aurait cherché un chiour « serie »)
   if (segments[0] === "chiourim" && segments[1] === "serie" && segments[2]) {
-    return resolveSerieMeta(segments[2]);
+    return resolveSerieMeta(segments[2], page);
   }
 
   // /chiourim/:slug
@@ -492,20 +369,16 @@ async function resolveMeta(pathname: string): Promise<Meta | null> {
 // qu'un lien qui circule (diffusion WhatsApp) ne mette pas les visiteurs en
 // file d'attente derrière les callables studio et le rappel quotidien.
 export const socialPreview = onRequest({ maxInstances: 10 }, async (req, res) => {
-  // The classes' sitemap and podcast feed: XML, built from the same catalog.
-  if (req.path === "/sitemap-chiourim.xml" || req.path === "/chiourim/podcast.xml") {
+  const file = Object.hasOwn(FILES, req.path) ? FILES[req.path] : null;
+  if (file) {
+    // Set before anything can fail: the store apps read these from their own
+    // origin, and a refusal without it hides the reason.
+    if (file.cors) res.set("Access-Control-Allow-Origin", "*");
     try {
-      const catalog = await getCatalog();
-      const sitemap = req.path === "/sitemap-chiourim.xml";
-      const xml = sitemap
-        ? chiourimSitemap(catalog, SITE_URL, new Date())
-        : podcastFeed(catalog, SITE_URL, new Date());
-      res.set("Cache-Control", "public, max-age=600, s-maxage=3600");
-      res.set(
-        "Content-Type",
-        sitemap ? "application/xml; charset=utf-8" : "application/rss+xml; charset=utf-8",
-      );
-      res.status(200).send(xml);
+      const text = await file.text();
+      res.set("Cache-Control", file.cache);
+      res.set("Content-Type", file.type);
+      await sendCompressed(req, res, text);
     } catch (err) {
       console.error(`[socialPreview] ${req.path} failed:`, err);
       res.set("Cache-Control", "no-store");
@@ -525,7 +398,7 @@ export const socialPreview = onRequest({ maxInstances: 10 }, async (req, res) =>
 
   let meta: Meta | null = null;
   try {
-    meta = await resolveMeta(req.path);
+    meta = await resolveMeta(req.path, Number(req.query.page ?? 1));
   } catch (err) {
     // On any data error, fall back to the default shell rather than 500.
     console.error("[socialPreview] resolveMeta failed:", err);
@@ -538,15 +411,19 @@ export const socialPreview = onRequest({ maxInstances: 10 }, async (req, res) =>
       description: DEFAULT_DESCRIPTION,
       url: `${SITE_URL}${req.path}`,
     },
+    OG_IMAGE,
   );
 
   // Le CDN absorbe le trafic (la réponse ne dépend que de l'URL) mais le
   // navigateur revalide à chaque visite : ce HTML référence des chunks hashés,
   // le laisser vieillir en cache navigateur recréerait des pages cassées
   // après chaque déploiement (même politique que le no-cache du hosting).
-  res.set("Cache-Control", "public, max-age=0, s-maxage=600, stale-while-revalidate=86400");
+  // A session can be hidden by the moderation: its name leaves the shared
+  // links within the hour (firebase.json says the same to the CDN).
+  const stale = req.path.startsWith("/share-reading/") ? 3000 : 86400;
+  res.set("Cache-Control", `public, max-age=0, s-maxage=600, stale-while-revalidate=${stale}`);
   res.set("Content-Type", "text/html; charset=utf-8");
-  res.status(200).send(html);
+  await sendCompressed(req, res, html);
 });
 
 /**
@@ -571,8 +448,10 @@ export const ogImage = onRequest({ maxInstances: 5 }, async (req, res) => {
     // modération et du rappel planifié, qui partagent ce codebase.
     const { renderOgPng } = await import("./ogCard");
     const png = renderOgPng(card);
-    // Depends only on the session content; cache hard on the CDN.
-    res.set("Cache-Control", "public, max-age=600, s-maxage=86400");
+    // Depends only on the session, but a hidden one must leave the shared
+    // links within the hour: 10 minutes in a browser, 30 in the CDN, and 20
+    // more at most while the CDN fetches it again.
+    res.set("Cache-Control", "public, max-age=600, s-maxage=1800, stale-while-revalidate=1200");
     res.set("Content-Type", "image/png");
     res.status(200).send(png);
   } catch (err) {

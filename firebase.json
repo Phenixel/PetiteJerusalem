@@ -113,7 +113,13 @@
       {
         "source": "/share-reading/session/**",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=600, stale-while-revalidate=86400" }
+          { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=600, stale-while-revalidate=3000" }
+        ]
+      },
+      {
+        "source": "/og/session/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=600, s-maxage=1800, stale-while-revalidate=1200" }
         ]
       },
       {
@@ -132,6 +138,13 @@
         "source": "/chiourim/**",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=600, stale-while-revalidate=86400" }
+        ]
+      },
+      {
+        "source": "/chiourim/*.json",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, stale-while-revalidate=3600" },
+          { "key": "Access-Control-Allow-Origin", "value": "*" }
         ]
       },
       {

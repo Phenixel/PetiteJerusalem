@@ -6,9 +6,13 @@
  * serves from the published catalog. It is pure (no Firebase import), so the
  * app's test suite covers it (src/__tests__/chiourimSeo.test.ts).
  *
- * - `/chiourim`: the hub, with every published class, series and author as a
- *   real link. The static page had three paragraphs and no link at all: no
- *   search engine could reach a single class (SEO.md, "Chiourim").
+ * - `/chiourim`: the hub, with every author, every series and the latest
+ *   classes as real links. It listed every class until December 2026: past
+ *   2,000, that was 290 kB of HTML before the first pixel, and more links
+ *   than a crawler follows from one page.
+ * - The author and series pages list all their classes, `CLASSES_PER_PAGE`
+ *   at a time (`?page=2`), each page linking to all the others: every class
+ *   is three links away from the hub, and in the sitemap (SEO.md, "Chiourim").
  * - `/chiourim/:slug`, `/chiourim/auteur/:slug`, `/chiourim/serie/:id`: a
  *   body with what the class page shows (author, series, duration, date, the
  *   text it studies, the other classes of its series and of its rav), each as
@@ -24,9 +28,11 @@ export type CatalogChiour = {
   name: string;
   description: string;
   auteur: string | null;
+  auteurId?: string | null;
   serieId: string | null;
   episode: number | null;
   categories: string[];
+  niveau?: string | null;
   mediaUrl: string | null;
   /** Seconds. */
   duration: number | null;
@@ -42,6 +48,7 @@ export type CatalogSerie = {
   id: string;
   name: string;
   description: string;
+  auteurId?: string;
   updatedAt: Date | null;
 };
 
@@ -88,6 +95,12 @@ export const HUB_DESCRIPTION =
   "Écoutez des chiourim : cours et leçons de Torah partagés par la communauté. Trouvez un cours par thème ou par rav et apprenez à votre rythme, gratuitement.";
 
 const SIBLINGS = 12;
+
+/** The latest classes linked from the hub. */
+const HUB_LATEST = 50;
+
+/** Classes listed on one author or series page. */
+export const CLASSES_PER_PAGE = 100;
 
 // ---- Small helpers ------------------------------------------------------
 
@@ -210,15 +223,21 @@ function breadcrumb(siteUrl: string, items: { name: string; path: string }[]) {
   };
 }
 
-function itemList(siteUrl: string, name: string, items: { name: string; path: string }[]) {
+function itemList(
+  siteUrl: string,
+  name: string,
+  items: { name: string; path: string }[],
+  total = items.length,
+  offset = 0,
+) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name,
-    numberOfItems: items.length,
+    numberOfItems: total,
     itemListElement: items.map((it, i) => ({
       "@type": "ListItem",
-      position: i + 1,
+      position: offset + i + 1,
       name: it.name,
       url: `${siteUrl}${it.path}`,
     })),
@@ -272,6 +291,34 @@ function list(items: string[]): string {
   return items.length ? `<ul>${items.join("")}</ul>` : "";
 }
 
+/** One page of a long list, and the links to the others. */
+type Slice<T> = {
+  items: T[];
+  page: number;
+  offset: number;
+  path: string;
+  nav: string;
+  suffix: string;
+};
+
+function pageOf<T>(all: T[], asked: number, path: string): Slice<T> {
+  const pages = Math.max(1, Math.ceil(all.length / CLASSES_PER_PAGE));
+  const page = Number.isInteger(asked) ? Math.min(Math.max(asked, 1), pages) : 1;
+  const offset = (page - 1) * CLASSES_PER_PAGE;
+  const address = (n: number) => (n === 1 ? path : `${path}?page=${n}`);
+  const links = Array.from({ length: pages }, (_, i) => i + 1).map((n) =>
+    n === page ? `<strong>${n}</strong>` : `<a href="${escapeHtml(address(n))}">${n}</a>`,
+  );
+  return {
+    items: all.slice(offset, offset + CLASSES_PER_PAGE),
+    page,
+    offset,
+    path: address(page),
+    nav: pages > 1 ? `<p>Pages : ${links.join(" ")}</p>` : "",
+    suffix: page > 1 ? `, page ${page}` : "",
+  };
+}
+
 function paragraphs(text: string): string {
   return text
     .split(/\n\s*\n/)
@@ -288,36 +335,59 @@ const FOOTER =
 
 // ---- Pages --------------------------------------------------------------
 
-/** `/chiourim`: every author, series and class as a link. */
+/** Every author's classes, read once: an author has up to a thousand of them. */
+function byAuthor(catalog: Catalog): Map<string, CatalogChiour[]> {
+  const groups = new Map<string, CatalogChiour[]>();
+  for (const c of catalog.chiourim) {
+    if (!c.auteur) continue;
+    const own = groups.get(c.auteur);
+    if (own) own.push(c);
+    else groups.set(c.auteur, [c]);
+  }
+  return groups;
+}
+
+/** The series some classes belong to, in French order. */
+function seriesOf(chiourim: CatalogChiour[], catalog: Catalog): CatalogSerie[] {
+  const ids = new Set(chiourim.map((c) => c.serieId).filter((id): id is string => !!id));
+  return [...ids]
+    .map((id) => catalog.series.get(id))
+    .filter((s): s is CatalogSerie => !!s)
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+/** `/chiourim`: every author, every series and the latest classes as links. */
 export function hubPage(catalog: Catalog, siteUrl: string): ChiourimPage {
-  const sections: string[] = [];
   const names = authorNames(catalog);
-  for (const name of names) {
-    const own = catalog.chiourim.filter((c) => c.auteur === name);
-    const serieIds = [...new Set(own.map((c) => c.serieId).filter((id): id is string => !!id))];
-    const series = serieIds
-      .map((id) => catalog.series.get(id))
-      .filter((s): s is CatalogSerie => !!s)
-      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
-    sections.push(
-      `<section class="seo-section"><h2><a href="${escapeHtml(auteurPath(name))}">${escapeHtml(name)}</a></h2>` +
-        (series.length
-          ? `<p>Séries : ${series
-              .map((s) => `<a href="${escapeHtml(seriePath(s.id))}">${escapeHtml(s.name)}</a>`)
-              .join(", ")}.</p>`
-          : "") +
-        list([...own].sort(byNewest).map((c) => chiourLi(c, catalog, false))) +
-        `</section>`,
+  const groups = byAuthor(catalog);
+  const authors = names.map((name) => {
+    const own = groups.get(name) ?? [];
+    const series = seriesOf(own, catalog);
+    return (
+      `<li><a href="${escapeHtml(auteurPath(name))}">${escapeHtml(name)}</a> (${own.length} cours)` +
+      (series.length
+        ? `<br>Séries : ${series
+            .map((s) => `<a href="${escapeHtml(seriePath(s.id))}">${escapeHtml(s.name)}</a>`)
+            .join(", ")}`
+        : "") +
+      `</li>`
     );
-  }
-  const anonymous = catalog.chiourim.filter((c) => !c.auteur);
-  if (anonymous.length) {
-    sections.push(
-      `<section class="seo-section"><h2>Autres cours</h2>` +
-        list([...anonymous].sort(byNewest).map((c) => chiourLi(c, catalog))) +
-        `</section>`,
-    );
-  }
+  });
+  const newest = [...catalog.chiourim].sort(byNewest).slice(0, HUB_LATEST);
+  // No author page lists a class without an author: the hub is their only way in.
+  const listed = new Set(newest);
+  const anonymous = catalog.chiourim.filter((c) => !c.auteur && !listed.has(c)).sort(byNewest);
+  const sections = [
+    authors.length
+      ? `<section class="seo-section"><h2>Les rabbanim et leurs séries</h2>${list(authors)}</section>`
+      : "",
+    newest.length
+      ? `<section class="seo-section"><h2>Les derniers cours</h2>${list(newest.map((c) => chiourLi(c, catalog)))}</section>`
+      : "",
+    anonymous.length
+      ? `<section class="seo-section"><h2>Autres cours</h2>${list(anonymous.map((c) => chiourLi(c, catalog)))}</section>`
+      : "",
+  ];
 
   const count = catalog.chiourim.length;
   const body =
@@ -332,7 +402,6 @@ export function hubPage(catalog: Catalog, siteUrl: string): ChiourimPage {
     `avec votre communauté.</p></section>` +
     `</main>`;
 
-  const newest = [...catalog.chiourim].sort(byNewest).slice(0, 50);
   return {
     title: HUB_TITLE,
     description: HUB_DESCRIPTION,
@@ -464,15 +533,17 @@ export function chiourPage(
 }
 
 /** `/chiourim/auteur/:slug`: the rav, their series and their classes. */
-export function auteurPage(name: string, catalog: Catalog, siteUrl: string): ChiourimPage {
+export function auteurPage(
+  name: string,
+  catalog: Catalog,
+  siteUrl: string,
+  asked = 1,
+): ChiourimPage {
   const own = catalog.chiourim.filter((c) => c.auteur === name).sort(byNewest);
   const bio = catalog.auteurs.get(name)?.bio?.trim() ?? "";
-  const serieIds = [...new Set(own.map((c) => c.serieId).filter((id): id is string => !!id))];
-  const series = serieIds
-    .map((id) => catalog.series.get(id))
-    .filter((s): s is CatalogSerie => !!s)
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const series = seriesOf(own, catalog);
   const path = auteurPath(name);
+  const slice = pageOf(own, asked, path);
 
   const body =
     `<main class="seo-article">` +
@@ -486,17 +557,17 @@ export function auteurPage(name: string, catalog: Catalog, siteUrl: string): Chi
           ),
         )}</section>`
       : "") +
-    `<section class="seo-section"><h2>Tous ses cours</h2>${list(own.map((c) => chiourLi(c, catalog, false)))}</section>` +
+    `<section class="seo-section"><h2>Tous ses cours${slice.suffix}</h2>${list(slice.items.map((c) => chiourLi(c, catalog, false)))}${slice.nav}</section>` +
     `<p><a href="/chiourim">Tous les chiourim</a></p>` +
     FOOTER +
     `</main>`;
 
   return {
-    title: `${name} | Chiourim | Petite Jérusalem`,
+    title: `${name}${slice.suffix} | Chiourim | Petite Jérusalem`,
     description: bio
       ? clamp(bio)
       : `Tous les chiourim de ${name} sur Petite Jérusalem : ${own.length} cours et leçons de Torah à écouter.`,
-    url: `${siteUrl}${path}`,
+    url: `${siteUrl}${slice.path}`,
     type: "profile",
     jsonLd: [
       breadcrumb(siteUrl, [
@@ -517,7 +588,9 @@ export function auteurPage(name: string, catalog: Catalog, siteUrl: string): Chi
       itemList(
         siteUrl,
         `Chiourim de ${name}`,
-        own.map((c) => ({ name: displayTitle(c, catalog), path: chiourPath(c.slug) })),
+        slice.items.map((c) => ({ name: displayTitle(c, catalog), path: chiourPath(c.slug) })),
+        own.length,
+        slice.offset,
       ),
     ],
     body,
@@ -525,10 +598,16 @@ export function auteurPage(name: string, catalog: Catalog, siteUrl: string): Chi
 }
 
 /** `/chiourim/serie/:id`: the series and its episodes in order. */
-export function seriePage(serie: CatalogSerie, catalog: Catalog, siteUrl: string): ChiourimPage {
+export function seriePage(
+  serie: CatalogSerie,
+  catalog: Catalog,
+  siteUrl: string,
+  asked = 1,
+): ChiourimPage {
   const episodes = catalog.chiourim.filter((c) => c.serieId === serie.id).sort(byEpisode);
   const author = episodes.find((c) => c.auteur)?.auteur ?? null;
   const path = seriePath(serie.id);
+  const slice = pageOf(episodes, asked, path);
   const description = serie.description
     ? clamp(serie.description)
     : `Tous les épisodes de la série « ${serie.name} » : cours et leçons de Torah à écouter sur Petite Jérusalem.`;
@@ -540,20 +619,20 @@ export function seriePage(serie: CatalogSerie, catalog: Catalog, siteUrl: string
     (author ? ` de <a href="${escapeHtml(auteurPath(author))}">${escapeHtml(author)}</a>` : "") +
     `.</p>` +
     (serie.description ? paragraphs(serie.description) : "") +
-    `<section class="seo-section"><h2>Épisodes</h2><ol>${episodes
+    `<section class="seo-section"><h2>Épisodes${slice.suffix}</h2><ol start="${slice.offset + 1}">${slice.items
       .map((c) => {
         const extras = c.duration ? ` (${humanDuration(c.duration)})` : "";
         return `<li><a href="${escapeHtml(chiourPath(c.slug))}">${escapeHtml(c.name)}</a>${escapeHtml(extras)}</li>`;
       })
-      .join("")}</ol></section>` +
+      .join("")}</ol>${slice.nav}</section>` +
     `<p><a href="/chiourim">Tous les chiourim</a></p>` +
     FOOTER +
     `</main>`;
 
   return {
-    title: `${serie.name} | Série de chiourim | Petite Jérusalem`,
+    title: `${serie.name}${slice.suffix} | Série de chiourim | Petite Jérusalem`,
     description,
-    url: `${siteUrl}${path}`,
+    url: `${siteUrl}${slice.path}`,
     type: "website",
     jsonLd: [
       breadcrumb(siteUrl, [
@@ -570,7 +649,7 @@ export function seriePage(serie: CatalogSerie, catalog: Catalog, siteUrl: string
         url: `${siteUrl}${path}`,
         inLanguage: "fr",
         ...(author ? { author: { "@type": "Person", name: author } } : {}),
-        hasPart: episodes.map((c) => ({
+        hasPart: slice.items.map((c) => ({
           "@type": "AudioObject",
           name: c.name,
           url: `${siteUrl}${chiourPath(c.slug)}`,
@@ -599,8 +678,9 @@ export function chiourimSitemap(catalog: Catalog, siteUrl: string, today: Date):
       priority: "0.6",
     });
   }
+  const groups = byAuthor(catalog);
   for (const name of authorNames(catalog)) {
-    const own = catalog.chiourim.filter((c) => c.auteur === name);
+    const own = groups.get(name) ?? [];
     entries.push({
       path: auteurPath(name),
       lastmod: latest(own.map((c) => c.updatedAt ?? c.createdAt)),
@@ -726,6 +806,14 @@ export function isPublishTransition(
 ): boolean {
   const visible = (d: ChiourFields | undefined) => !!d && d.published !== false && !!d.name;
   return visible(after) && !visible(before);
+}
+
+/**
+ * Did a document change what the catalog says? `null` stands for a document
+ * the public does not see. A count of listens changes nothing here.
+ */
+export function changesCatalog(before: object | null, after: object | null): boolean {
+  return JSON.stringify(before) !== JSON.stringify(after);
 }
 
 /** The pages a newly published class changes: its own, its author's, its series', the hub. */

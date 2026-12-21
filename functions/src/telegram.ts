@@ -2,7 +2,7 @@
  * Authors' Telegram bot: drop off a lesson without going through the
  * studio. Manual and setup in docs/telegram.md.
  *
- * Two functions:
+ * Three functions:
  *
  * - `telegramWebhook` receives every message from Telegram (webhook
  *   registered by `node scripts/admin.mjs telegram:installer`). An author
@@ -14,9 +14,11 @@
  *   document is created.
  * - `onTelegramSubmission` does the heavy work on that document: download
  *   the audio from Telegram, convert it to mp3 when needed (Opus voice
- *   messages), store it under `chiourim/{slug}/audio.{ext}` and create the
- *   chiour as a draft, exactly like the studio (studio.ts). The lesson thus
- *   lands in the back office's « À traiter »; only the admin publishes.
+ *   messages), and store the lesson as a draft, exactly like the studio
+ *   (studio.ts). It thus lands in the back office's « À traiter »; only the
+ *   admin publishes.
+ * - `retryTelegramSubmissions` takes up again the ones that stopped half way
+ *   (telegramQueue.ts), and tells the author when it gives up.
  *
  * The bot token is a Cloud Functions secret (TELEGRAM_BOT_TOKEN). Each
  * conversation's state lives in `telegramChats/{chatId}`, closed to clients
@@ -24,6 +26,7 @@
  */
 import { onRequest } from "firebase-functions/v2/https";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions/v2";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -54,13 +57,12 @@ import {
   type Reply,
   type TelegramMessageLike,
 } from "./telegramFlow";
-import {
-  availableChiourSlug,
-  bucket,
-  createSerieForAuthor,
-  grantDownloadUrl,
-} from "./studio";
+import { bucket } from "./bucket";
+import { getSnapshot } from "./chiourimIndexStore";
+import { DRAFTS } from "./lessonStore";
+import { chiourSlugOf, createSerieForAuthor, lessons } from "./studio";
 import { authorOfLink, type StudioAuthor } from "./studioLink";
+import { claim, isStuck, type SubmissionState } from "./telegramQueue";
 
 const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
 
@@ -161,14 +163,20 @@ async function authorOfToken(token: string): Promise<StudioAuthor | null> {
 /** Their series (with the next episode number) and their categories. */
 async function authorContext(auteurId: string): Promise<AuthorContext> {
   const db = getFirestore();
-  const [series, chiourim] = await Promise.all([
+  // The published lessons come from the snapshot: an author has up to a
+  // thousand of them, and every message of the conversation asks for this.
+  const [series, drafts, { catalog }] = await Promise.all([
     db.collection("series").where("auteurId", "==", auteurId).get(),
-    db.collection("chiourim").where("auteurId", "==", auteurId).get(),
+    db.collection(DRAFTS).where("auteurId", "==", auteurId).get(),
+    getSnapshot(),
   ]);
+  const chiourim = [
+    ...catalog.chiourim.filter((c) => c.auteurId === auteurId),
+    ...drafts.docs.map((d) => d.data()),
+  ];
   const lastEpisode = new Map<string, number>();
   const categories = new Set<string>();
-  for (const doc of chiourim.docs) {
-    const c = doc.data();
+  for (const c of chiourim) {
     if (typeof c.serieId === "string" && typeof c.episode === "number") {
       lastEpisode.set(c.serieId, Math.max(lastEpisode.get(c.serieId) ?? 0, c.episode));
     }
@@ -523,50 +531,42 @@ async function serieFor(draft: Draft, author: StudioAuthor): Promise<string | nu
   return snap.exists && snap.data()?.auteurId === author.auteurId ? draft.serieId : null;
 }
 
-export const onTelegramSubmission = onDocumentCreated(
-  {
-    document: "telegramSubmissions/{submissionId}",
-    secrets: [TELEGRAM_BOT_TOKEN],
-    memory: "2GiB",
-    timeoutSeconds: 540,
-  },
-  async (event) => {
-    const snap = event.data;
-    if (!snap) return;
-    const data = snap.data() as {
-      chatId: number;
-      token: string;
-      draft: Draft;
-      status: string;
-    };
-    if (data.status !== "pending") return;
-    await snap.ref.update({ status: "processing" });
+type Submission = {
+  chatId: number;
+  token: string;
+  draft: Draft;
+  /** The draft reserved for it: a second try fills the same one. */
+  slug?: string;
+};
 
-    const draft = data.draft;
-    const name = draft.name ?? "";
-    const dir = await mkdtemp(join(tmpdir(), "telegram-"));
-    try {
-      const author = await authorOfToken(data.token);
-      if (!author) throw new Error("Studio link revoked in the meantime.");
+/** The author's link was cut meanwhile: trying again changes nothing. */
+class RefusedSubmission extends Error {}
 
-      const audio = await prepareAudio(draft, dir);
-      const serieId = await serieFor(draft, author);
-      const slug = await availableChiourSlug(name);
-      const audioPath = `chiourim/${slug}/audio.${audio.ext}`;
-      await bucket().upload(audio.path, {
-        destination: audioPath,
-        resumable: false,
-        metadata: { contentType: CONTENT_TYPES[audio.ext] ?? "application/octet-stream" },
-      });
-      const { mediaUrl, fileSize } = await grantDownloadUrl(audioPath);
-
-      // The same document as studioSubmitChiour (studio.ts), plus where it came from.
-      await getFirestore()
-        .collection("chiourim")
-        .doc(slug)
-        .set({
-          slug,
-          name,
+/** Downloads, converts and stores one submission; returns the draft's slug. */
+async function storeSubmission(
+  ref: FirebaseFirestore.DocumentReference,
+  data: Submission,
+): Promise<string> {
+  const author = await authorOfToken(data.token);
+  if (!author) throw new RefusedSubmission("Studio link revoked in the meantime.");
+  if (data.slug && (await lessons().find(data.slug))?.data.mediaUrl) {
+    // Stored by a try that was cut just before saying so.
+    return data.slug;
+  }
+  const { draft } = data;
+  const dir = await mkdtemp(join(tmpdir(), "telegram-"));
+  try {
+    const audio = await prepareAudio(draft, dir);
+    const serieId = await serieFor(draft, author);
+    const store = lessons();
+    // The slug is noted on the submission in the same transaction: a second
+    // try never leaves two drafts.
+    const slug =
+      data.slug ??
+      (await store.reserve(
+        chiourSlugOf(draft.name ?? ""),
+        () => ({
+          name: draft.name ?? "",
           description: draft.description,
           auteur: author.auteurName,
           auteurId: author.auteurId,
@@ -574,25 +574,101 @@ export const onTelegramSubmission = onDocumentCreated(
           niveau: null,
           serieId,
           episode: serieId ? draft.episode : null,
-          audioPath,
-          mediaUrl,
+          audioPath: null,
+          mediaUrl: null,
           duration: audio.duration,
-          fileSize,
-          published: false, // brouillon : publication réservée à l'admin
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
+          fileSize: null,
           updatedVia: "telegram",
-        });
+        }),
+        (tx, reserved) => tx.update(ref, { slug: reserved }),
+      ));
+    const audioPath = `${DRAFTS}/${slug}/audio.${audio.ext}`;
+    await bucket().upload(audio.path, {
+      destination: audioPath,
+      resumable: false,
+      metadata: { contentType: CONTENT_TYPES[audio.ext] ?? "application/octet-stream" },
+    });
+    await getFirestore()
+      .collection(DRAFTS)
+      .doc(slug)
+      .update({ ...(await store.audioFields(audioPath)), duration: audio.duration });
+    logger.info(`telegram: chiour ${slug} dropped off by ${author.auteurId}.`);
+    return slug;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
-      await snap.ref.update({ status: "done", slug, doneAt: FieldValue.serverTimestamp() });
-      logger.info(`telegram: chiour ${slug} dropped off by ${author.auteurId}.`);
-      await sendReplies(data.chatId, [{ text: TEXTS.submitted(name) }]).catch(() => undefined);
-    } catch (error) {
-      logger.error(`telegram: submission ${snap.id} failed`, { error: String(error) });
-      await snap.ref.update({ status: "failed", error: String(error).slice(0, 1000) });
-      await sendReplies(data.chatId, [{ text: TEXTS.submitFailed(name) }]).catch(() => undefined);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+/** Takes one submission to its end, or leaves it for the next try. */
+async function processSubmission(ref: FirebaseFirestore.DocumentReference): Promise<void> {
+  // Taken in a transaction: an event delivered twice, or the retry crossing a
+  // slow first try, would otherwise store the lesson twice.
+  const claimed = await getFirestore().runTransaction(async (tx) => {
+    const data = (await tx.get(ref)).data() as (Submission & SubmissionState) | undefined;
+    const next = data && claim(data, Date.now());
+    if (!data || !next) return null;
+    tx.update(ref, next.update);
+    return { data, lastTry: next.lastTry, giveUp: next.giveUp };
+  });
+  if (!claimed) return;
+  const { data, lastTry, giveUp } = claimed;
+  const name = data.draft.name ?? "";
+  try {
+    if (giveUp) throw new RefusedSubmission("Interrupted at every try.");
+    const slug = await storeSubmission(ref, data);
+    await ref.update({ status: "done", slug, doneAt: FieldValue.serverTimestamp() });
+    await sendReplies(data.chatId, [{ text: TEXTS.submitted(name) }]).catch(() => undefined);
+  } catch (error) {
+    const final = lastTry || giveUp || error instanceof RefusedSubmission;
+    logger.error(`telegram: submission ${ref.id} ${final ? "failed" : "interrupted"}`, {
+      error: String(error),
+    });
+    await ref.update({
+      status: final ? "failed" : "pending",
+      error: String(error).slice(0, 1000),
+    });
+    if (!final) return;
+    // The slug it had reserved is freed, unless a lesson is there to hear.
+    const slug = data.slug ?? ((await ref.get()).data()?.slug as string | undefined);
+    const reserved = slug ? await lessons().find(slug) : null;
+    if (slug && reserved && !reserved.data.mediaUrl) await lessons().remove(slug);
+    await sendReplies(data.chatId, [{ text: TEXTS.submitFailed(name) }]).catch(() => undefined);
+  }
+}
+
+/** A large lesson fills the disk, which is memory here, and one CPU. */
+const HEAVY = {
+  secrets: [TELEGRAM_BOT_TOKEN],
+  memory: "2GiB" as const,
+  timeoutSeconds: 540,
+  // One lesson at a time per instance: two of 200 MB would not fit together.
+  concurrency: 1,
+};
+
+export const onTelegramSubmission = onDocumentCreated(
+  { ...HEAVY, document: "telegramSubmissions/{submissionId}" },
+  async (event) => {
+    if (event.data) await processSubmission(event.data.ref);
+  },
+);
+
+/**
+ * A submission whose function was cut (a timeout, a full memory, a deployment)
+ * stayed "processing" for ever, and nobody knew. One is taken up at each run,
+ * the oldest first.
+ */
+export const retryTelegramSubmissions = onSchedule(
+  { ...HEAVY, schedule: "every 10 minutes", maxInstances: 1 },
+  async () => {
+    const waiting = await submissions().where("status", "in", ["pending", "processing"]).get();
+    const now = Date.now();
+    const stuck = waiting.docs
+      .filter(
+        (d) => claim(d.data() as SubmissionState, now) && isStuck(d.data() as SubmissionState, now),
+      )
+      .sort((a, b) => a.createTime.toMillis() - b.createTime.toMillis());
+    if (stuck.length === 0) return;
+    logger.warn("telegram: submissions taken up again", { ids: stuck.map((d) => d.id) });
+    await processSubmission(stuck[0].ref);
   },
 );

@@ -78,4 +78,38 @@ describe("the hosting configuration", () => {
       .map((route) => route.source);
     expect(missing).toEqual([]);
   });
+
+  /** The Cache-Control of an address, the last matching block winning. */
+  const cacheOf = (path: string) => {
+    const matches = (source: string) =>
+      new RegExp(
+        `^${source.replace(/\./g, "\\.").replace(/\*\*/g, "§").replace(/\*/g, "[^/]*").replace(/§/g, ".*")}$`,
+      ).test(path);
+    const block = [...hosting.headers]
+      .reverse()
+      .find(
+        (h) => h.source && matches(h.source) && h.headers.some((x) => x.key === "Cache-Control"),
+      );
+    return block?.headers.find((h) => h.key === "Cache-Control")?.value ?? "";
+  };
+  const seconds = (cache: string, key: string) =>
+    Number(new RegExp(`(?:^|[ ,])${key}=(\\d+)`).exec(cache)?.[1] ?? 0);
+
+  it.each(["/share-reading/session/un-nom", "/og/session/un-nom.png"])(
+    "lets a hidden session leave %s within the hour",
+    (path) => {
+      const cache = cacheOf(path);
+      const total = ["max-age", "s-maxage", "stale-while-revalidate"]
+        .map((key) => seconds(cache, key))
+        .reduce((a, b) => a + b, 0);
+      expect(total).toBeGreaterThan(0);
+      expect(total).toBeLessThanOrEqual(3600);
+    },
+  );
+
+  it("serves the light catalog fresh, and to the store apps too", () => {
+    expect(seconds(cacheOf("/chiourim/index.json"), "s-maxage")).toBe(300);
+    const block = hosting.headers.find((h) => h.source === "/chiourim/*.json");
+    expect(block?.headers).toContainEqual({ key: "Access-Control-Allow-Origin", value: "*" });
+  });
 });
