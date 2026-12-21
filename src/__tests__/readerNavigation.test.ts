@@ -170,7 +170,7 @@ describe("the page one has left", () => {
     vi.spyOn(sessionService, "resolveSession").mockResolvedValue(
       makeSession({ reservations: [makeReservation({ chosenById: "other" })] }),
     );
-    let land = (_id: string) => {};
+    let land: (id: string) => void = () => {};
     const create = vi
       .spyOn(reservationService, "createReservation")
       .mockImplementation(() => new Promise((resolve) => (land = resolve)));
