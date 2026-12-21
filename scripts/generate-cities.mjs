@@ -43,7 +43,7 @@ const COUNTRY_TZ = {
   TN: "Africa/Tunis",
   DZ: "Africa/Algiers",
   RU: "Europe/Moscow",
-  UA: "Europe/Kyiv",
+  UA: "Europe/Kiev",
   PL: "Europe/Warsaw",
   HU: "Europe/Budapest",
   CZ: "Europe/Prague",

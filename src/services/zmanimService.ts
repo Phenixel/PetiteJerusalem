@@ -14,6 +14,7 @@ import {
 // sans ce catalogue (4 Ko), qui s'enregistre auprès de hebcal à l'import.
 import "@hebcal/locales/fr";
 import { dateTimeFormat, displayNames } from "./intlCache";
+import { civilDateIn, civilDateKey, civilDateTimeIn } from "./civilDate";
 import { devicePreference } from "./devicePreference";
 import { haversineKm } from "./geo";
 import { saidTachanun } from "./tachanun";
@@ -497,41 +498,15 @@ export function opinionContext(place: ZmanimPlace, localDay: Date): OpinionConte
  * changement de jour.
  */
 export function dayInPlace(place: ZmanimPlace, date: Date): Date {
-  const [year, month, day] = dateTimeFormat("en-CA", {
-    timeZone: place.tzid,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .format(date)
-    .split("-")
-    .map(Number);
+  const { year, month, day } = civilDateIn(place.tzid, date);
   return new Date(year, month - 1, day, 12);
 }
 
 /** L'instant de midi, au lieu, d'un jour civil du lieu (mois de 0 à 11). */
 function noonInPlace(place: ZmanimPlace, year: number, month: number, day: number): Date {
   const guess = Date.UTC(year, month, day, 12);
-  const parts = Object.fromEntries(
-    dateTimeFormat("en-US", {
-      timeZone: place.tzid,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-    })
-      .formatToParts(new Date(guess))
-      .map((part) => [part.type, part.value]),
-  );
-  const seenThere = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour),
-    Number(parts.minute),
-  );
+  const there = civilDateTimeIn(place.tzid, guess);
+  const seenThere = Date.UTC(there.year, there.month - 1, there.day, there.hour, there.minute);
   return new Date(guess - (seenThere - guess));
 }
 
@@ -556,9 +531,7 @@ export function placeDayAfter(place: ZmanimPlace, from: Date, offset: number): D
 
 /** Le jour du lieu d'un instant, en clé de champ `date` (YYYY-MM-DD). */
 export function placeDayKey(place: ZmanimPlace, instant: Date): string {
-  const day = dayInPlace(place, instant);
-  const month = String(day.getMonth() + 1).padStart(2, "0");
-  return `${day.getFullYear()}-${month}-${String(day.getDate()).padStart(2, "0")}`;
+  return civilDateKey(civilDateIn(place.tzid, instant));
 }
 
 /**
