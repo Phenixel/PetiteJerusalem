@@ -21,13 +21,14 @@ import { createRequire } from "node:module";
 import crypto from "node:crypto";
 
 const require = createRequire(import.meta.url);
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
+const { getStorage } = require("firebase-admin/storage");
 
 // --- Configuration --------------------------------------------------------
 const PROJECT_ID = "petite-jerusalem-dev";
 const STORAGE_BUCKET = "petite-jerusalem-dev.firebasestorage.app";
-const CHIOURIM_URL =
-  "https://n8n.phenixel.fr/webhook/1e7e1be1-1f2c-4916-a6f6-34ff8f437ef6";
+const CHIOURIM_URL = "https://n8n.phenixel.fr/webhook/1e7e1be1-1f2c-4916-a6f6-34ff8f437ef6";
 
 const COMMIT = process.argv.includes("--commit");
 // Mode rapport : classe les chiourim (avec/sans audio) SANS rien télécharger ni écrire.
@@ -67,9 +68,9 @@ async function main() {
     `\n=== Migration chiourim, mode ${COMMIT ? "COMMIT (écriture réelle)" : "DRY-RUN (aucune écriture)"} ===\n`,
   );
 
-  admin.initializeApp({ projectId: PROJECT_ID, storageBucket: STORAGE_BUCKET });
-  const db = admin.firestore();
-  const bucket = admin.storage().bucket();
+  initializeApp({ projectId: PROJECT_ID, storageBucket: STORAGE_BUCKET });
+  const db = getFirestore();
+  const bucket = getStorage().bucket();
 
   const res = await fetch(CHIOURIM_URL);
   if (!res.ok) throw new Error(`Webhook chiourim: HTTP ${res.status}`);
@@ -110,19 +111,22 @@ async function main() {
     if (!mediaUrl) {
       needAudio.push({ name, reason: hasYouTube ? "YouTube uniquement" : "aucun média" });
       if (COMMIT) {
-        await db.collection("chiourim").doc(slug).set(
-          {
-            ...base,
-            audioPath: "",
-            mediaUrl: "",
-            duration: null,
-            fileSize: null,
-            published: false, // invisible tant qu'il n'y a pas d'audio
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true },
-        );
+        await db
+          .collection("chiourim")
+          .doc(slug)
+          .set(
+            {
+              ...base,
+              audioPath: "",
+              mediaUrl: "",
+              duration: null,
+              fileSize: null,
+              published: false, // invisible tant qu'il n'y a pas d'audio
+              createdAt: FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+          );
       }
       continue;
     }
@@ -155,19 +159,22 @@ async function main() {
           metadata: { firebaseStorageDownloadTokens: token },
         },
       });
-      await db.collection("chiourim").doc(slug).set(
-        {
-          ...base,
-          audioPath,
-          mediaUrl: finalUrl,
-          duration: null,
-          fileSize: buffer.length,
-          published: true,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        },
-        { merge: true },
-      );
+      await db
+        .collection("chiourim")
+        .doc(slug)
+        .set(
+          {
+            ...base,
+            audioPath,
+            mediaUrl: finalUrl,
+            duration: null,
+            fileSize: buffer.length,
+            published: true,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
     }
 
     done += 1;
