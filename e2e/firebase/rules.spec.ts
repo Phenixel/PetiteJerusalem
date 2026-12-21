@@ -151,6 +151,10 @@ test.describe("rules: sessions", () => {
       "a name of 300 characters": attempt({ name: "n".repeat(300) }),
       "a description of 5000 characters": attempt({ description: "d".repeat(5000) }),
       "a start day": attempt({ startDay: "2026-11-20", startsWhenFull: false }),
+      "books and a deadline day": attempt({
+        selectedBooks: ["Sefer Rishon"],
+        dateLimitDay: "2026-12-30",
+      }),
     });
     await expectAll(DENIED, {
       "a name of 301 characters": attempt({ name: "n".repeat(301) }),
@@ -168,6 +172,81 @@ test.describe("rules: sessions", () => {
       "a start day with a time": attempt({ startDay: "2026-11-20T10:00:00Z" }),
       "a start day that is a date": attempt({ startDay: new Date() }),
       "a start flag that is not a boolean": attempt({ startsWhenFull: "yes" }),
+      "a deadline that is a string": attempt({ dateLimit: "2026-12-30" }),
+      "no deadline": () => create(uid, newSessionPath(), without(sessionFields(uid), "dateLimit")),
+      "a deadline day that is a list": attempt({ dateLimitDay: ["2026-12-30"] }),
+      "a type the app does not know": attempt({ type: "constructor" }),
+      "a type that is a map": attempt({ type: { a: 1 } }),
+      "books that are not a list": attempt({ selectedBooks: "Sefer Rishon" }),
+      "more than 200 books": attempt({ selectedBooks: Array(201).fill("b") }),
+      "an email setting that is not a boolean": attempt({ guestEmailRequired: "yes" }),
+      "an end that is not a boolean": attempt({ isEnded: "no" }),
+      "an end date that is a string": attempt({ endedAt: "2026-12-30" }),
+      "a field the app never wrote": attempt({ anything: "else" }),
+    });
+  });
+
+  // One entry per shape a published version has sent, read in the source of
+  // its tag: a rule that types the fields must refuse none of them.
+  test("every published version still creates, edits and ends its sessions", async () => {
+    const uid = account();
+    const id = uniqueId();
+    const day = new Date(Date.now() + 7 * DAY);
+    const v21 = {
+      name: `Chain ${id}`,
+      description: "For a refoua chelema",
+      type: "ParashaDevarim",
+      dateLimit: day,
+      personId: uid,
+      creatorName: "Sarah",
+      slug: `chain-${id}`,
+      reservations: [],
+      createdAt: new Date(),
+      isCompleted: false,
+    };
+    const v27 = { ...v21, type: "Mishna", selectedBooks: ["Zeraim"] };
+    const v36 = { ...v27, guestEmailRequired: true };
+    const v31011 = { ...without(v36, "isCompleted"), dateLimitDay: "2026-12-30" };
+    const v4 = { ...v31011, type: "Nichmat", selectedBooks: [] };
+    await expectAll(ALLOWED, {
+      "v2.1": () => create(uid, newSessionPath(), v21),
+      "v2.7": () => create(uid, newSessionPath(), v27),
+      "v3.6": () => create(uid, newSessionPath(), v36),
+      "v3.10.11": () => create(uid, newSessionPath(), v31011),
+      "v4.0, a start day": () => create(uid, newSessionPath(), { ...v4, startDay: "2026-12-30" }),
+      "v4.0, once full": () => create(uid, newSessionPath(), { ...v4, startsWhenFull: true }),
+    });
+
+    const path = await seedSession(uid);
+    const slug = (await readDoc("sessions", docId(path)))?.slug;
+    const edit = { name: "Renamed", description: "", dateLimit: day, updatedAt: new Date() };
+    const edited = (fields: Fields) => () => update(uid, path, fields, Object.keys(fields));
+    await expectAll(ALLOWED, {
+      "v2.1 edits": edited(edit),
+      "v3.0 edits": edited({ ...edit, slug }),
+      "v3.6 edits": edited({ ...edit, slug, guestEmailRequired: true }),
+      "v3.10.11 edits": edited({ ...edit, slug, dateLimitDay: "2026-12-31" }),
+      "v4.0 records the start": edited({
+        startDay: "2026-12-30",
+        dateLimit: day,
+        dateLimitDay: "2027-02-08",
+        updatedAt: new Date(),
+      }),
+      "any version ends it": edited({ isEnded: true, endedAt: new Date(), updatedAt: new Date() }),
+    });
+  });
+
+  test("an update answers for the fields it writes, not for older ones", async () => {
+    const uid = account();
+    const path = await seedSession(uid, { dateLimitDay: ["odd"], legacyField: 1, type: "Old" });
+    expect(await update(uid, path, { name: "Renamed" }, ["name"])).toBe(ALLOWED);
+    await expectAll(DENIED, {
+      "a deadline day that is a list": () =>
+        update(uid, path, { dateLimitDay: ["other"] }, ["dateLimitDay"]),
+      "an end date that is a map": () => update(uid, path, { endedAt: { a: 1 } }, ["endedAt"]),
+      "books that are a string": () => update(uid, path, { selectedBooks: "x" }, ["selectedBooks"]),
+      "a new field": () => update(uid, path, { payload: "x" }, ["payload"]),
+      "dropping its deadline": () => update(uid, path, {}, ["dateLimit"]),
     });
   });
 

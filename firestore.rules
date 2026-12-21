@@ -92,33 +92,65 @@ service cloud.firestore {
       return resource.data.get('hidden', false) != true;
     }
 
-    // Champs d'une session écrits par son propriétaire : types et tailles
-    // bornés (un document Firestore accepte jusqu'à 1 Mio, rien ne bornait le
-    // titre ni la description). Les champs optionnels ne sont vérifiés que
-    // s'ils sont présents : les anciennes sessions n'ont pas toutes un slug.
-    function validSessionFields() {
-      return request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 300
-        && request.resource.data.description is string
-        && request.resource.data.description.size() <= 5000
-        && (!request.resource.data.keys().hasAny(['slug'])
-              || (request.resource.data.slug is string
-                  && request.resource.data.slug.size() > 0
-                  && request.resource.data.slug.size() <= 200))
-        && (!request.resource.data.keys().hasAny(['creatorName'])
-              || (request.resource.data.creatorName is string
-                  && request.resource.data.creatorName.size() <= 100))
-        && (!request.resource.data.keys().hasAny(['reservations'])
-              || (request.resource.data.reservations is list
-                  && request.resource.data.reservations.size() <= 5000))
-        // Nichmat 40 (docs/nichmat-40-jours.md): the first of the forty days
-        // (YYYY-MM-DD), or a start once the forty places are taken.
-        && (!request.resource.data.keys().hasAny(['startDay'])
-              || (request.resource.data.startDay is string
-                  && request.resource.data.startDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
-        && (!request.resource.data.keys().hasAny(['startsWhenFull'])
-              || request.resource.data.startsWhenFull is bool);
+    // Every field the app has ever written in a session it owns, creation and
+    // edits together (checked on the source of each release, v2.1 to v4.2.0).
+    // A new one is added here first, and typed below. `isCompleted` is no
+    // longer read; versions up to 3.8 still write it.
+    function sessionFields() {
+      return ['name', 'description', 'type', 'dateLimit', 'dateLimitDay', 'createdAt',
+              'updatedAt', 'personId', 'creatorName', 'slug', 'selectedBooks',
+              'guestEmailRequired', 'reservations', 'isCompleted', 'isEnded', 'endedAt',
+              'startDay', 'startsWhenFull'];
+    }
+
+    // The fields a write carries (`written`: all of them at the creation, the
+    // ones that move in an update) are known, typed and bounded: a deadline
+    // that was a list, or a name that was a number, broke the page of everyone
+    // who read it. An update only answers for what it writes: an old session
+    // with an odd field elsewhere can still be edited by its owner. Dropping a
+    // field is refused, since the check then reads a field that is not there.
+    function validSessionFields(written) {
+      let d = request.resource.data;
+      return written.hasOnly(sessionFields())
+        && (!('name' in written)
+              || (d.name is string && d.name.size() > 0 && d.name.size() <= 300))
+        && (!('description' in written)
+              || (d.description is string && d.description.size() <= 5000))
+        && (!('type' in written)
+              || d.type in ['TalmudBavli', 'Mishna', 'Tehilim', 'Tanakh', 'Nichmat', 'ParashaDevarim'])
+        && (!('slug' in written)
+              || (d.slug is string && d.slug.size() > 0 && d.slug.size() <= 200))
+        && (!('creatorName' in written)
+              || (d.creatorName is string && d.creatorName.size() <= 100))
+        && (!('selectedBooks' in written)
+              || (d.selectedBooks is list && d.selectedBooks.size() <= 200))
+        && (!('reservations' in written)
+              || (d.reservations is list && d.reservations.size() <= 5000))
+        && validSessionDates(written)
+        && validSessionFlags(written);
+    }
+
+    function validSessionDates(written) {
+      let d = request.resource.data;
+      return (!('dateLimit' in written) || d.dateLimit is timestamp)
+        && (!('dateLimitDay' in written) || isDayKey(d.dateLimitDay))
+        && (!('updatedAt' in written) || d.updatedAt is timestamp)
+        && (!('endedAt' in written) || d.endedAt is timestamp)
+        // Nichmat 40 (docs/nichmat-40-jours.md): the first of the forty days,
+        // or a start once the forty places are taken (`startsWhenFull`).
+        && (!('startDay' in written) || isDayKey(d.startDay));
+    }
+
+    function validSessionFlags(written) {
+      let d = request.resource.data;
+      return (!('guestEmailRequired' in written) || d.guestEmailRequired is bool)
+        && (!('isCompleted' in written) || d.isCompleted is bool)
+        && (!('isEnded' in written) || d.isEnded is bool)
+        && (!('startsWhenFull' in written) || d.startsWhenFull is bool);
+    }
+
+    function isDayKey(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
     // A slug carried by several sessions goes to the oldest one (getSessionBySlug
@@ -154,11 +186,12 @@ service cloud.firestore {
     // Sessions : lecture publique (le partage de lecture est ouvert à tous)
     match /sessions/{sessionId} {
       allow read: if true;
-      // Création : utilisateur connecté, qui ne peut créer que SES sessions,
-      // sans champs de modération pré-remplis, ni ceux de la chaîne perpétuelle.
+      // Creation: a signed-in account, for itself only, without the fields of
+      // moderation nor those of the perpetual chain.
       allow create: if isAuthenticated()
         && request.resource.data.personId == request.auth.uid
-        && validSessionFields()
+        && request.resource.data.keys().hasAll(['name', 'description', 'type', 'dateLimit'])
+        && validSessionFields(request.resource.data.keys().toSet())
         && createdAtNotBackdated()
         && !request.resource.data.keys().hasAny(['hidden', 'hiddenAt', 'hiddenReason', 'reportsCount'])
         && !request.resource.data.keys().hasAny(perpetualFields());
@@ -172,7 +205,7 @@ service cloud.firestore {
       allow update: if (isSessionOwner()
             && moderationFieldsUntouched()
             && perpetualFieldsUntouched()
-            && validSessionFields()
+            && validSessionFields(request.resource.data.diff(resource.data).affectedKeys())
             && createdAtUntouched()
             && slugUntouched()
             && request.resource.data.personId == resource.data.personId)
