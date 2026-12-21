@@ -135,6 +135,29 @@ soon as a Google login is offered, guideline 4.8), shown on iOS only. Account
 deletion (guideline 5.1.1(v)) handles recent re-authentication for all three
 account types: password, Google and Apple.
 
+What the account leaves is erased twice. The app does it just before the
+deletion (`authService.deleteAccount`), as best it can; then the function
+`onAccountDeleted` (`functions/src/accountCleanup.ts`) does it all again on
+the server, whether the account was deleted from an old version, offline
+halfway, or from the Firebase console:
+
+| What | What becomes of it |
+| --- | --- |
+| Preferences, Mon parcours, messages to the team, prayer names, reminder schedule, connected assistants | Erased |
+| Emails left when booking as a guest, messages sent signed out with that address as the contact | Erased, only if the account had verified that address |
+| Chains they created | **Kept**: others read in them. The creator becomes « Anonyme », and the chain has no owner any more: only the admin can edit or delete it |
+| What they read in a chain, theirs or not | Kept as read, without name or account |
+| What they had booked and not read | Freed, for someone else to take |
+| Reports they sent | Kept, without the account |
+
+The title and description of a chain they created are kept as written, and
+may hold a name: removing one is up to the admin, on request. A phone still
+signed in when the account is deleted elsewhere can write its preferences
+again for up to an hour, the life of its token. Deleting several accounts at
+once with the Admin SDK (`deleteUsers`) sends no event: delete them one by
+one. Held by `src/__tests__/accountRemains.test.ts` and
+`functions/test/firestore.emulator.test.ts`.
+
 Console prerequisites: enable the **Apple** provider in Firebase
 Authentication, and the **Sign in with Apple** capability on the App ID in the
 Apple Developer Portal.
