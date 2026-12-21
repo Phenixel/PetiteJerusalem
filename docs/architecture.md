@@ -41,9 +41,10 @@ they were broken in places and are easy to break again:
   comes in through `src/firebase/` and is used by services (and the
   repository) only.
 - **A service does not import a composable.** A service that needs to know
-  the platform reads `config/platform.ts`. The services that still read
-  state held by a composable (widgets, reminders, analytics) are the known
-  exceptions.
+  the platform reads `config/platform.ts`. ESLint enforces it
+  (`app/services-below-composables` in `eslint.config.ts`). The services that
+  still read state held by a composable (widgets, reminders, analytics,
+  offline library) are listed there one by one: the list only gets shorter.
 
 ## State
 
