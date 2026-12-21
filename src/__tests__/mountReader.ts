@@ -149,7 +149,9 @@ export interface MountedReader {
   unmount: () => void;
 }
 
-const squeeze = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
+/** Blanks, the non-breaking ones of French included, written as one space. */
+export const squeeze = (text: string | null | undefined) =>
+  (text ?? "").replace(/\s+/g, " ").trim();
 
 let mounted: MountedReader | null = null;
 
