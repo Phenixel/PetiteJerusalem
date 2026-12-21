@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { SIDOUR_PATH, isSidourPath } from "../../config/navSections";
 import {
   ref,
   shallowRef,
@@ -12,7 +11,6 @@ import {
 } from "vue";
 import { HDate } from "@hebcal/core";
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
-import type { LocationQuery, RouteLocationRaw } from "vue-router";
 import { useHeldRoute } from "../../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
 import textStudiesJson from "../../datas/textStudies.json";
@@ -50,7 +48,6 @@ import {
 } from "../../services/sidourService";
 import { locationOutcome, useZmanimLocation } from "../../composables/useZmanimLocation";
 import { takeReadingEntry } from "../../services/readingEntry";
-import { resolveBackNavigation, stripQuery } from "../../composables/readingBack";
 import { useNow } from "../../composables/useNow";
 import { useScrollFrame } from "../../composables/useScrollFrame";
 import { useBookDownload } from "../../composables/useBookDownload";
@@ -133,6 +130,8 @@ const OfficeDoneCard = defineAsyncComponent(
 );
 import { useToast } from "../../composables/useToast";
 import { useChainReading } from "./useChainReading";
+import { useReaderNavigation } from "./useReaderNavigation";
+import { useReaderScroll } from "./useReaderScroll";
 import { useReadingMode, type ReadingMode } from "./useReadingMode";
 import { useTextTranslation } from "./useTextTranslation";
 import type { OpenText } from "./openText";
@@ -145,7 +144,6 @@ import {
   incipit,
   lineAnchor,
   lineLandmarks,
-  readingHeaderOffset,
   scrollToBlockAnchor,
   setReadingHeader,
   useSectionPosition,
@@ -264,10 +262,6 @@ const {
 // (/bibliotheque/:corpus/:slug[/:section], keyword URLs). `isEtudeRoute` switches
 // navigation + metadata between the two.
 const isEtudeRoute = computed(() => route.params.corpus !== undefined);
-/** Corpus ayant leur page de bibliothèque (route `study-corpus`) : le retour
- * y ramène, plutôt qu'à l'accueil de la bibliothèque. Les textes de liturgie
- * (Sidour, Moadim, Brahot) remontent, eux, à la page du Sidour. */
-const LIBRARY_CORPORA = new Set(["tehilim", "michna", "talmud", "tanakh", "moussar", "halakha"]);
 const etudeEntry = computed<TextStudyJsonEntry | null>(() =>
   isEtudeRoute.value
     ? entryByCorpusSlug(String(route.params.corpus), String(route.params.slug))
@@ -726,21 +720,6 @@ const phoneticLines = computed(() => {
   return (currentSection.value?.he ?? []).map(transliterate);
 });
 
-const sectionIndexInList = computed(() => {
-  if (!content.value || !currentSection.value) return -1;
-  return content.value.sections.indexOf(currentSection.value);
-});
-const hasPrev = computed(() => sectionIndexInList.value > 0);
-const hasNext = computed(
-  () => content.value !== null && sectionIndexInList.value < content.value.sections.length - 1,
-);
-
-// Un texte en chapitres (les huit du Cantique des cantiques) ne répète pas
-// ses encadrements à chaque page : le « avant » ouvre le premier chapitre, le
-// « après » ferme le dernier, comme la prière encadre la lecture entière.
-const showEncadrementBefore = computed(() => encadrement.value !== null && !hasPrev.value);
-const showEncadrementAfter = computed(() => encadrement.value !== null && !hasNext.value);
-
 // Numéro du dernier chargement demandé : deux textes enchaînés vite (« texte
 // suivant » deux fois, un traité du Talmud pèse jusqu'à 1,8 Mo) font partir
 // deux requêtes, et la première revenue écrirait le contenu de l'ancien texte
@@ -819,192 +798,55 @@ async function loadContent() {
   }
 }
 
-/** What the query carries for the whole reading, whatever the chapter. */
-const READING_QUERY = ["session", "tirage", "objectif", "avance"];
+const readerScroll = useReaderScroll(readingRoot);
+const {
+  markProgrammaticScroll,
+  isProgrammatic,
+  awaitGesture,
+  isAwaitingGesture,
+  scrollTopProgrammatic,
+  readingTop,
+  firstVisibleVerse,
+} = readerScroll;
 
-/**
- * The query of the address, for another chapter or another text: the reading
- * chain, and the objective of Mon parcours, whose card waits at the end of
- * the portion, sometimes a chapter further. What names a place in the text
- * being left (the verse of a bookmark, the daf or the day it opened on, the
- * chapter of a lesson) stays behind: "Suivant" used to open the next chapter
- * on the verse one had arrived on in the first.
- */
-function readingQuery(): LocationQuery {
-  return Object.fromEntries(
-    READING_QUERY.filter((key) => route.query[key] !== undefined).map((key) => [
-      key,
-      route.query[key],
-    ]),
-  );
-}
-
-// Entering a chapter from the list pushes a new entry; paging between chapters
-// (next/previous) replaces it, since moving along is lateral navigation within
-// the same text rather than a new page to step back through.
-function goToSection(index: number, replace = false) {
-  rememberOnTable();
-  userNavigated = true;
-  const to =
-    isEtudeRoute.value && textEntry.value
-      ? { path: sectionPath(textEntry.value, index), query: readingQuery() }
-      : {
-          name: "text-reading-section",
-          params: { textId: textId.value, section: index },
-          query: readingQuery(),
-        };
-  if (replace) void router.replace(to);
-  else void router.push(to);
-  scrollTopProgrammatic();
-}
-
-/** Chemin (sans query) de l'entrée d'historique précédente, null si on est entré directement. */
-function previousHistoryPath(): string | null {
-  const back = router.options.history.state.back;
-  return typeof back === "string" ? stripQuery(back) : null;
-}
-
-/** Une page du texte en cours de lecture : sa liste de chapitres ou l'un d'eux. */
-function isCurrentTextPath(path: string): boolean {
-  const base =
-    isEtudeRoute.value && textEntry.value ? hubPath(textEntry.value) : `/lire/${textId.value}`;
-  return path === base || path.startsWith(`${base}/`);
-}
-
-/**
- * La bibliothèque du corpus lu (Tehilim, Talmud…), à défaut son accueil ; le
- * Sidour pour un texte de liturgie.
- */
-function libraryLocation(): string {
-  const corpus = isEtudeRoute.value ? String(route.params.corpus) : "";
-  if (isSidourPath(`/bibliotheque/${corpus}`)) return SIDOUR_PATH;
-  return LIBRARY_CORPORA.has(corpus) ? `/bibliotheque/${corpus}` : "/bibliotheque";
-}
-
-/**
- * « Retour » remonte d'un cran (chapitre → liste des chapitres → bibliothèque).
- * Il ne POUSSE jamais la page parente : soit elle est déjà l'entrée précédente
- * et on y revient, soit on remplace l'entrée courante. Empiler la faisait
- * revenir en arrière sur le chapitre qu'on venait de quitter, chapitre →
- * texte → chapitre, sans fin.
- */
-function goUp(target: RouteLocationRaw, preferHistory: boolean) {
-  flushScrollSave();
-  rememberOnTable();
-  const action = resolveBackNavigation({
-    previousPath: previousHistoryPath(),
-    parentPath: router.resolve(target).path,
-    isCurrentTextPath,
-    preferHistory,
-  });
-  if (action === "back") {
-    // Le routeur restaure la position enregistrée : pas de remise en haut, mais
-    // ce défilement n'est pas un geste du lecteur pour autant.
-    markProgrammaticScroll();
-    router.back();
-    return;
-  }
-  void router.replace(target);
-  scrollTopProgrammatic();
-}
-
-function sectionListLocation(): RouteLocationRaw {
-  return isEtudeRoute.value && textEntry.value
-    ? { path: hubPath(textEntry.value), query: readingQuery() }
-    : { name: "text-reading", params: { textId: textId.value }, query: readingQuery() };
-}
-
-function backToSectionList() {
-  goUp(sectionListLocation(), false);
-}
-
-function exitReading() {
-  if (sessionSlug.value) {
-    void router.push(`/share-reading/session/${sessionSlug.value}`);
-    return;
-  }
-  // While reading a chapter, "back" returns to this text's chapter list rather
-  // than the previously read chapter, readers paging through next/previous
-  // expect to land back on the list to pick another passage.
-  if (!isSingleSection.value && sectionParam.value !== undefined) {
-    backToSectionList();
-    return;
-  }
-  // Sur la liste des chapitres, « Retour » quitte le texte : on rend la main à
-  // l'écran d'où vient le lecteur, sauf s'il s'agit d'un chapitre de ce même
-  // texte (lien direct vers un chapitre), on remonte alors à la bibliothèque.
-  goUp(libraryLocation(), true);
-}
-
-/**
- * On the desk, the chapters are in the volet: the page that lists them has
- * nothing left to show, and the book opens on a chapter, the one where the
- * reader had stopped, the first otherwise. It takes the place of the list in
- * the history: going back does not land on it.
- */
-watch(
-  [onDesk, showSectionList, content],
-  ([desk, list, loaded]) => {
-    const entry = textEntry.value;
-    if (!here.value || !desk || !list || !loaded || !entry) return;
-    if (!openText.isLoaded()) return;
-    const saved = readingProgressService.getPosition(textId.value)?.section;
-    const open = loaded.sections.find((s) => s.index === saved) ?? loaded.sections[0];
-    if (open) void router.replace({ path: sectionPath(entry, open.index), query: route.query });
+const {
+  sectionLocation,
+  goToSection,
+  backToSectionList,
+  exitReading,
+  leaveDesk,
+  shelfName,
+  hasPrev,
+  hasNext,
+  prevSection,
+  nextSection,
+  siblings,
+  prevText,
+  nextText,
+  goToText,
+  openDrawnText,
+} = useReaderNavigation(openText, {
+  route,
+  here,
+  isEtudeRoute,
+  sessionSlug,
+  onDesk,
+  scroll: readerScroll,
+  beforeSection: () => {
+    rememberOnTable();
+    userNavigated = true;
   },
-  { flush: "post" },
-);
-
-/** The only "back" of the desk: the shelf of the book, which it names. */
-function leaveDesk() {
-  goUp(libraryLocation(), false);
-}
-const shelfName = computed(() => {
-  const corpus = String(route.params.corpus);
-  return LIBRARY_CORPORA.has(corpus)
-    ? t(`study.types.${corpus === "michna" ? "mishna" : corpus}`)
-    : t("textReading.links.library");
+  beforeLeaving: () => {
+    flushScrollSave();
+    rememberOnTable();
+  },
 });
 
-function prevSection() {
-  if (content.value && hasPrev.value)
-    goToSection(content.value.sections[sectionIndexInList.value - 1].index, true);
-}
-function nextSection() {
-  if (content.value && hasNext.value)
-    goToSection(content.value.sections[sectionIndexInList.value + 1].index, true);
-}
-
-// Sibling texts of the same type (all Tehilim, all tractates…), in catalog order.
-// Pas pour la liturgie : les brahot ne se suivent pas, on n'y feuillette pas.
-const siblings = computed(() =>
-  textEntry.value && !isLiturgy(textEntry.value)
-    ? allTexts.filter((s) => s.type === textEntry.value!.type)
-    : [],
-);
-const siblingIndex = computed(() => siblings.value.findIndex((s) => String(s.id) === textId.value));
-const prevText = computed<TextStudyJsonEntry | null>(() =>
-  siblingIndex.value > 0 ? siblings.value[siblingIndex.value - 1] : null,
-);
-const nextText = computed<TextStudyJsonEntry | null>(() =>
-  siblingIndex.value >= 0 && siblingIndex.value < siblings.value.length - 1
-    ? siblings.value[siblingIndex.value + 1]
-    : null,
-);
-
-// Paging to the previous/next sibling text (e.g. Tehilim 5 → Tehilim 6) is
-// lateral navigation, so it replaces the history entry rather than pushing.
-// That way "Retour" (and the browser back button) returns to the list the
-// reader came from instead of stepping back through every text already read.
-function goToText(target: TextStudyJsonEntry) {
-  flushScrollSave();
-  rememberOnTable();
-  const to = isEtudeRoute.value
-    ? { path: hubPath(target), query: readingQuery() }
-    : { name: "text-reading", params: { textId: String(target.id) }, query: readingQuery() };
-  void router.replace(to);
-  scrollTopProgrammatic();
-}
+// Un texte en chapitres (les huit du Cantique des cantiques) ne répète pas
+// ses encadrements à chaque page : le « avant » ouvre le premier chapitre, le
+// « après » ferme le dernier, comme la prière encadre la lecture entière.
+const showEncadrementBefore = computed(() => encadrement.value !== null && !hasPrev.value);
+const showEncadrementAfter = computed(() => encadrement.value !== null && !hasNext.value);
 
 // --- Reprise de lecture & marque-pages ---
 const savedPosition = ref<ReadingPosition | null>(null);
@@ -1079,18 +921,7 @@ const resumePlace = computed(() =>
 /** Navigue vers une position (autre chapitre → route, sinon scroll direct). */
 function goToPlace(section: number | null, line: number) {
   if (!isSingleSection.value && section !== null && section !== sectionParam.value) {
-    const to =
-      isEtudeRoute.value && textEntry.value
-        ? {
-            path: sectionPath(textEntry.value, section),
-            query: { ...readingQuery(), verset: String(line) },
-          }
-        : {
-            name: "text-reading-section",
-            params: { textId: textId.value, section },
-            query: { ...readingQuery(), verset: String(line) },
-          };
-    void router.push(to);
+    void router.push(sectionLocation(section, line));
   } else {
     scrollToLine(line);
   }
@@ -1110,8 +941,8 @@ function dismissResume() {
 
 function scrollToLine(line: number) {
   // Un placement, pas une lecture : rien ne s'enregistre avant que le lecteur
-  // ne touche à la page (voir awaitingReaderGesture).
-  awaitingReaderGesture = true;
+  // ne touche à la page (voir awaitGesture).
+  awaitGesture();
   scrollTo(positionSection.value, line, () => {
     const verse = readingRoot.value?.querySelector(`[data-line="${line}"]`);
     // Pas de tel verset dans ce chapitre (un traité de Guemara n'a pas de
@@ -1149,7 +980,7 @@ function scrollToDafPage(line: number): boolean {
   const root = readingRoot.value;
   if (!root || typeof ResizeObserver === "undefined") return true;
   const observer = new ResizeObserver(() => {
-    if (awaitingReaderGesture) place();
+    if (isAwaitingGesture()) place();
     else releaseDafPage?.();
   });
   const timer = window.setTimeout(() => releaseDafPage?.(), DAF_HOLD_MS);
@@ -1207,33 +1038,6 @@ watch([content, () => route.hash], async ([loaded, hash]) => {
 // reprendre avant même d'avoir affiché la bannière.
 let scrollSaveTimer: number | null = null;
 let sessionSaved = false;
-// Les remises en haut de page (navigation) déclenchent l'événement scroll
-// comme un geste du lecteur : on les marque pour ne pas les compter.
-let programmaticScrollAt = 0;
-
-function markProgrammaticScroll() {
-  programmaticScrollAt = Date.now();
-}
-
-/**
- * Placé sur un verset (reprise, marque-page, lien partagé), le lecteur n'a
- * encore rien lu. Le défilement doux qui l'y amène dure plus que la garde
- * ci-dessus : il était pris pour un geste, et l'on enregistrait la ligne du
- * haut de l'écran, une demi-page avant le verset centré. Rouvrir sans lire
- * faisait reculer la reprise à chaque fois, et un lien partagé écrasait la
- * position du lecteur. Rien ne s'enregistre plus avant un vrai geste.
- */
-let awaitingReaderGesture = false;
-const READER_GESTURES = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
-function onReaderGesture() {
-  awaitingReaderGesture = false;
-}
-
-function scrollTopProgrammatic() {
-  markProgrammaticScroll();
-  window.scrollTo({ top: 0 });
-}
-
 function clearScrollSaveTimer() {
   if (scrollSaveTimer !== null) {
     clearTimeout(scrollSaveTimer);
@@ -1266,18 +1070,6 @@ function savePositionNow(line: number, sectionIndex = positionSection.value) {
   });
 }
 
-/**
- * Le premier verset encore visible sous l'en-tête : c'est là qu'on reprendra,
- * que ce soit par la reprise de lecture ou par la table d'étude.
- */
-function firstVisibleVerse(): HTMLElement | null {
-  const top = readingHeaderOffset() + 12;
-  for (const el of readingRoot.value?.querySelectorAll<HTMLElement>("[data-line]") ?? []) {
-    if (el.getBoundingClientRect().bottom >= top) return el;
-  }
-  return null;
-}
-
 function capturePosition() {
   if (!currentSection.value || showSectionList.value) return;
   if (!readingRoot.value?.querySelector("[data-line]")) {
@@ -1306,7 +1098,7 @@ function onScroll() {
   if (!here.value) return;
   if (scrollFrame.value.scrollY > 0) leftTop = true;
   else if (!leftTop) return;
-  if (Date.now() - programmaticScrollAt < 300 || awaitingReaderGesture) return;
+  if (isProgrammatic() || isAwaitingGesture()) return;
   if (scrollSaveTimer !== null || !currentSection.value || showSectionList.value) return;
   scrollSaveTimer = window.setTimeout(() => {
     scrollSaveTimer = null;
@@ -1345,11 +1137,6 @@ const { texts: tableTexts } = useReadingTable();
 const canSetAside = computed(
   () => !!textEntry.value && !!content.value && sessionSlug.value === null && !isLiturgyText.value,
 );
-
-/** Le haut du texte dans le document : la table y compte son défilement. */
-function readingTop(): number {
-  return (readingRoot.value?.getBoundingClientRect().top ?? 0) + window.scrollY;
-}
 
 /**
  * Ce que la table retient du texte à l'écran. `refresh` : la mise à jour
@@ -1505,7 +1292,7 @@ onBeforeUnmount(() => {
 // d'abord, et la garde de route, qui ne verrait plus que le haut de page,
 // s'abstient alors.
 function rememberOnTable() {
-  if (Date.now() - programmaticScrollAt < 300) return;
+  if (isProgrammatic()) return;
   if (isOnTable(textId.value)) refreshOnTable(tableSnapshot(true));
 }
 onBeforeRouteLeave(() => {
@@ -1525,7 +1312,7 @@ watch(
     const text = takeTableRestore(route.path);
     if (!text) return;
     resumeDismissed.value = true;
-    awaitingReaderGesture = true;
+    awaitGesture();
     await nextTick();
     await waitUntilPositionReachable(readingTop() + text.scrollY);
     // L'attente peut durer : le lecteur a pu défiler, changer de texte ou
@@ -1533,7 +1320,7 @@ watch(
     const stillHere = () =>
       !readerGone &&
       here.value &&
-      awaitingReaderGesture &&
+      isAwaitingGesture() &&
       route.path === text.path &&
       openText.isLoaded();
     if (!stillHere()) return;
@@ -2046,29 +1833,12 @@ const chain = useChainReading({
   textId,
   // The current chapter, or 1 for a text of one section.
   unit: computed(() => (isSingleSection.value ? 1 : sectionParam.value)),
-  openText: (id) => {
-    void router.replace({
-      name: "text-reading",
-      params: { textId: id },
-      query: readingQuery(),
-    });
-    scrollTopProgrammatic();
-  },
+  openText: openDrawnText,
   exit: exitReading,
 });
 const { isSessionMode, showReservationBar, findReservation, prayerNames } = chain;
 const reservationForm = chain.form;
 const reservationCardProps = chain.cardProps;
-
-// The reader's hand on the page: what puts itself in place gives way to it.
-onMounted(() => {
-  for (const gesture of READER_GESTURES) {
-    window.addEventListener(gesture, onReaderGesture, { passive: true });
-  }
-});
-onBeforeUnmount(() => {
-  for (const gesture of READER_GESTURES) window.removeEventListener(gesture, onReaderGesture);
-});
 
 // --- SEO ---
 // On /bibliotheque (the public, indexable pages) use the keyword title/description and
