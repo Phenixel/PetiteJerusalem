@@ -5,7 +5,6 @@ import {
   computed,
   defineAsyncComponent,
   watch,
-  nextTick,
   onMounted,
   onBeforeUnmount,
 } from "vue";
@@ -28,11 +27,6 @@ import {
   verseNumber,
 } from "../../services/textService";
 import type { TextBlock, TextContent, TextDay, TextSection } from "../../services/textService";
-import {
-  pickTranslationLang,
-  translationLangChoice,
-  translationShown,
-} from "../../composables/useTranslation";
 import TranslationText from "../../components/TranslationText.vue";
 import TranslationAbout from "../../components/TranslationAbout.vue";
 import {
@@ -51,25 +45,16 @@ import { takeReadingEntry } from "../../services/readingEntry";
 import { useNow } from "../../composables/useNow";
 import { useBookDownload } from "../../composables/useBookDownload";
 import { useTextLabels } from "../../composables/useTextLabels";
-import { localeMessagesReady } from "../../i18n";
 import { transliterate } from "../../services/hebrewTransliteration";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
-import { pageTitle as siteTitle, seoService } from "../../services/seoService";
 import {
   hubPath,
-  sectionPath,
   entryByCorpusSlug,
-  sectionTitle,
-  hubTitle,
-  sectionDescription,
-  hubDescription,
   isLiturgy,
   latinName,
   READING_LEAD,
   readingLead as readingLeadOf,
-  SITE_URL,
 } from "../../content/etudeTexts";
-import { APP_SITE_URL } from "../../config/environment";
 import { encadrementOf } from "../../services/encadrementService";
 import LiturgyText from "./LiturgyText.vue";
 import TefilaDays from "./TefilaDays.vue";
@@ -92,13 +77,7 @@ import TorahScroll from "../../components/TorahScroll.vue";
 import { PAGE_FORM_LABELS } from "../../composables/usePageForm";
 import SegmentedControl from "../../components/SegmentedControl.vue";
 import { scrollPointed, setScrollPointed } from "../../composables/useScrollPointing";
-import {
-  usePassageCommentaries,
-  type CommentaryLangPicker,
-} from "../../composables/usePassageCommentaries";
-import { sideBySide } from "../../composables/useSideBySide";
 import { lineStart, lowLandscape } from "../../composables/useSideRail";
-import type { CommentarySummary } from "../../composables/useReadingSelection";
 import CommentaryPanel from "../../components/CommentaryPanel.vue";
 import MarkedText from "../../components/MarkedText.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
@@ -131,18 +110,14 @@ import { useReadingOnTable } from "./useReadingOnTable";
 import { useReadingResume } from "./useReadingResume";
 import { useReadingMode, type ReadingMode } from "./useReadingMode";
 import { useTextTranslation } from "./useTextTranslation";
+import { usePassageStudy } from "./usePassageStudy";
+import { useStudyVolet } from "./useStudyVolet";
+import { useReadingMeta } from "./useReadingMeta";
 import type { OpenText } from "./openText";
 import { usePageFormSize, useReadingSize } from "../../composables/useReadingSize";
 import { isNativeApp } from "../../composables/useNativeApp";
 import { ensureManifestLoaded } from "../../services/offlineTextStore";
-import {
-  incipit,
-  lineAnchor,
-  lineLandmarks,
-  scrollToBlockAnchor,
-  setReadingHeader,
-  useSectionPosition,
-} from "../../composables/useReadingNav";
+import { lineAnchor, lineLandmarks } from "../../composables/useReadingNav";
 import type { ReadingNavSection } from "../../composables/useReadingNav";
 import { useReadingPinch } from "../../composables/useReadingPinch";
 import { useAutoScroll } from "../../composables/useAutoScroll";
@@ -153,22 +128,7 @@ import { useKeepAwake } from "../../composables/useKeepAwake";
 import { enterPrayer, leavePrayer, PRAYER_QUIET_DELAY_MS } from "../../composables/usePrayerQuiet";
 import { analyticsService } from "../../services/analyticsService";
 import { useLocalePath } from "../../composables/useLocalePath";
-import {
-  readBeside,
-  setDeskReading,
-  setVoletOpen,
-  showDeskTab,
-  useStudyDesk,
-  type DeskTab,
-} from "../../composables/useStudyDesk";
-import { useDeskWidth } from "../../composables/useStudyWidth";
-import type { DeskChapter } from "../../components/studyDesk/StudyChapters.vue";
-import {
-  clearPassage,
-  selectedPassageKey,
-  selectPassage,
-  usePassageLongPress,
-} from "../../composables/useReadingSelection";
+import { setDeskReading, showDeskTab, useStudyDesk } from "../../composables/useStudyDesk";
 
 /** Les pages traduites suivent l'espace de langue de l'URL ouverte. */
 const { localePath } = useLocalePath();
@@ -493,7 +453,7 @@ const showSectionList = computed(() => !isSingleSection.value && sectionParam.va
 // its chapters, its commentaries and the books set aside in a volet on the
 // other. Not a text of the Sidour, which is prayed from end to end, nor the
 // share of a reading chain: they keep the page as it is.
-const { onDesk, voletOpen, deskSide, tab: deskTab, besideKey } = useStudyDesk();
+const { onDesk, voletOpen, deskSide } = useStudyDesk();
 watch(
   () => !!textEntry.value && !isLiturgy(textEntry.value) && sessionSlug.value === null,
   (study) => setDeskReading(study),
@@ -552,31 +512,6 @@ const {
   menuTranslationLangs,
   toggleTranslation,
 } = useTextTranslation(openText, showPageForm);
-
-// Rachi et Tossafot (guemara), Rachi (paracha) du chapitre ouvert : chargés au
-// premier passage touché ou à l'ouverture de la page du daf, jamais avant ;
-// la lecture seule ne les attend pas (usePassageCommentaries).
-// The translation on: the commentaries that have one (Rashi on the Torah)
-// come translated too, in the language the text would take.
-const commentaryLangPicker = computed<CommentaryLangPicker | null>(() => {
-  if (!translationShown.value || isLiturgyText.value) return null;
-  const lang = locale.value;
-  const choice = translationLangChoice.value;
-  return (available) => pickTranslationLang(available, lang, choice);
-});
-const commentaries = usePassageCommentaries(textEntry, currentSection, commentaryLangPicker);
-watch(
-  () => (showDafPage.value ? currentSection.value : null),
-  (section) => {
-    if (section) void commentaries.ensure();
-  },
-  { immediate: true },
-);
-const dafMeforshimState = computed<"loading" | "ready" | "error">(() =>
-  commentaries.state.value === "ready" || commentaries.state.value === "error"
-    ? commentaries.state.value
-    : "loading",
-);
 
 /** Les montées d'une paracha, pour les repères du Sefer Torah. */
 const scrollAliyot = computed(() =>
@@ -780,7 +715,6 @@ async function loadContent() {
 }
 
 const readerScroll = useReaderScroll(readingRoot);
-const { markProgrammaticScroll, firstVisibleVerse } = readerScroll;
 
 const {
   sectionLocation,
@@ -861,361 +795,70 @@ const table = useReadingOnTable(openText, {
   scroll: readerScroll,
   readingPath,
   placeLabel,
-  showInVolet: () => {
-    readBeside(null);
-    pickDeskTab("table");
-    unfoldVolet(true);
-  },
+  showInVolet: () => volet.showTable(),
   beforeRestore: dismissResume,
   onRestored: (line) => {
-    if (studying.value && line !== null) studyLine.value = line;
+    if (volet.studying.value && line !== null) studyLine.value = line;
   },
 });
 const { canSetAside, onTable, setTextAside, tableTexts } = table;
 
-// --- Le passage choisi (voir useReadingSelection) ---
-//
-// Un appui sur un verset ou sur un paragraphe d'office le choisit, et la bulle
-// de commandes vient se poser dessus : partager ce passage, en lire la
-// phonétique, signaler une erreur, et le marque-page là où le texte en prend.
-// C'est la page qui sait nommer un passage et lui donner une adresse ; le
-// rendu, lui, ne connaît que sa ligne.
-
-// L'appui long sur un passage vaut l'appui bref : couper la sélection du
-// système a coupé le geste qui l'ouvrait, il est rendu à la bulle.
-usePassageLongPress();
-
-/** Le passage choisi dans le texte ouvert, par sa ligne : le fil le surligne. */
-const pickedLine = ref<number | null>(null);
-
-// --- Le panneau d'étude (commentaires d'un passage) ---
-// Ouvert depuis la bulle d'un passage, il suit ensuite la lecture : tant
-// qu'il est ouvert, toucher un autre passage y montre ses commentaires, sans
-// rouvrir de bulle (voir CommentaryPanel.vue et docs/design.md).
-/** La ligne dont le panneau montre les commentaires ; null : fermé. */
-const studyLine = ref<number | null>(null);
-let studyViewed = 0;
-/** Le passage surligné : celui qu'on étudie, sinon celui de la bulle. */
-const selectedLine = computed(() => studyLine.value ?? pickedLine.value);
-const studyGroups = computed(() =>
-  studyLine.value === null ? [] : commentaries.groupsAt(studyLine.value),
-);
-/**
- * The leads of the passage studied, to underline their words in the text:
- * one group per commentator, in the order of his comments (leadRanges).
- */
-const studyLeads = computed(() =>
-  studyLine.value === null
-    ? null
-    : {
-        line: studyLine.value,
-        leads: studyGroups.value.map((g) => g.comments.map((c) => c.lead).filter(Boolean)),
-      },
-);
-
-/**
- * The bookmark of the passage studied, for the head of the commentaries:
- * while they are open, a touch on a verse no longer brings the bubble that
- * carries it. Null where the text takes none (a tefila is read from the top).
- */
-const studyBookmarked = computed(() => {
-  if (studyLine.value === null || isLiturgyText.value) return null;
-  return isLineBookmarked(studyLine.value);
-});
-function toggleStudyBookmark(): void {
-  if (studyLine.value !== null) toggleBookmarkAt(studyLine.value);
-}
-
-function commentarySummary(line: number): CommentarySummary {
-  const state = commentaries.state.value;
-  if (state === "error") return { state: "none" };
-  if (state !== "ready") return { state: "loading" };
-  const counts = commentaries
-    .groupsAt(line)
-    .map((g) => ({ source: g.source, count: g.comments.length }));
-  return counts.length ? { state: "ready", counts } : { state: "none" };
-}
-
-/**
- * Le passage étudié reste sous les yeux à l'ouverture du panneau. Sur un
- * téléphone, le volet monte à mi-hauteur : un passage de la moitié basse
- * passerait dessous. Sur un écran large, la colonne de texte se rétrécit pour
- * faire place aux commentaires, et le passage, qui s'allonge, peut glisser
- * sous le bas de l'écran. Dans les deux cas, on le remonte sous le bandeau.
- */
-function keepPassageInView(line: number): void {
-  const el = readingRoot.value?.querySelector<HTMLElement>(`[data-line="${line}"]`);
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  // Le haut du volet, là où il est vraiment (dans l'app, il se pose sur la
-  // barre d'onglets) ; à défaut, la mi-hauteur.
-  const sheetTop =
-    document.querySelector(".commentary-panel")?.getBoundingClientRect().top ??
-    window.innerHeight * 0.45;
-  const visibleBottom = sideBySide.value ? window.innerHeight * 0.9 : sheetTop - 16;
-  if (rect.top >= 0 && rect.bottom <= visibleBottom) return;
-  markProgrammaticScroll();
-  window.scrollBy({ top: rect.top - window.innerHeight * 0.15, behavior: "smooth" });
-}
-
-function openStudy(line: number): void {
-  studyLine.value = line;
-  studyViewed = 1;
-  clearPassage();
-  // On the desk, the commentaries come in the volet: the text does not move,
-  // unless the volet was folded away and takes its half back.
-  if (onDesk.value) {
+// --- The passage chosen, and the study of it (usePassageStudy) ---
+const study = usePassageStudy(openText, {
+  showDafPage,
+  shownDay,
+  scroll: readerScroll,
+  readingPath,
+  placeLabel,
+  isLineBookmarked,
+  toggleBookmarkAt,
+  showInVolet: () => {
+    if (!onDesk.value) return false;
     showDeskTab("comments");
-    unfoldVolet(true);
-  } else {
-    // Après la mise en page : la colonne de texte vient peut-être de se rétrécir.
-    void nextTick(() => requestAnimationFrame(() => keepPassageInView(line)));
-  }
-  // Les commentaires : trouvés, et sur quel corpus.
-  analyticsService.capture("commentaries_opened", {
-    corpus: commentaries.corpus.value,
-    text_id: textEntry.value?.id ?? null,
-    count: commentaries.groupsAt(line).reduce((n, g) => n + g.comments.length, 0),
-  });
-}
-
-function closeStudy(): void {
-  if (studyLine.value === null) return;
-  // Le panneau qui suit la lecture : sert-il à un passage, ou à un daf entier ?
-  analyticsService.capture("commentaries_closed", { passages_viewed: studyViewed });
-  studyLine.value = null;
-}
-watch([textId, sectionParam], closeStudy);
-onBeforeUnmount(closeStudy);
-
-// --- The volet of the study desk: its three tabs ---
-
-/** The text has commentaries, and not already around it (the page of Vilna). */
-const hasCommentaries = computed(() => commentaries.corpus.value !== null && !showDafPage.value);
-/** The tab shown: a text without commentaries falls back on its chapters. */
-const voletTab = computed<DeskTab>(() =>
-  deskTab.value === "comments" && currentSection.value && !hasCommentaries.value
-    ? "chapters"
-    : deskTab.value,
-);
-
-/**
- * What the first tab lists: the chapters of a book read chapter by chapter;
- * the psalms; otherwise the divisions of a text that holds on one page (the
- * aliyot of a parasha, the chapters of a prophet), or, when it has none, the
- * texts next to it.
- */
-type ChapterKind = "sections" | "landmarks" | "texts";
-const chapterKind = computed<ChapterKind>(() =>
-  !isSingleSection.value
-    ? "sections"
-    : String(textEntry.value?.type) !== "Tehilim" && navSections.value.length > 1
-      ? "landmarks"
-      : "texts",
-);
-const neighbors = computed(() =>
-  String(textEntry.value?.type) === "Tehilim"
-    ? siblings.value
-    : siblings.value.filter((one) => one.livre === textEntry.value?.livre),
-);
-/** The first words of a chapter, without the point or the comma they stop on. */
-const opening = (line: string | undefined): string =>
-  incipit(line ?? "", 4).replace(/[\s.,:;…]+$/u, "");
-const chapterItems = computed<DeskChapter[]>(() => {
-  if (!content.value) return [];
-  if (chapterKind.value === "sections") {
-    return content.value.sections.map((section) => ({
-      id: String(section.index),
-      label: sectionLabel(section),
-      excerpt: opening(section.he[0]),
-    }));
-  }
-  if (chapterKind.value === "landmarks") {
-    const lines = currentSection.value?.he ?? [];
-    return navSections.value.map((one) => ({
-      id: one.anchor,
-      label: one.label,
-      excerpt: opening(lines[one.offset]),
-    }));
-  }
-  return neighbors.value.map((one) => ({ id: String(one.id), label: latinName(one) }));
-});
-const { current: currentLandmark } = useSectionPosition(() =>
-  voletOpen.value && chapterKind.value === "landmarks" ? navSections.value : [],
-);
-const currentChapter = computed(() =>
-  chapterKind.value === "sections"
-    ? (sectionParam.value?.toString() ?? null)
-    : chapterKind.value === "landmarks"
-      ? (currentLandmark.value?.anchor ?? navSections.value[0]?.anchor ?? null)
-      : textId.value,
-);
-const chaptersLabel = computed(() => {
-  if (String(textEntry.value?.type) === "Tehilim") return t("studyDesk.psalms");
-  const kinds =
-    chapterKind.value === "sections" ? content.value?.sections : currentSection.value?.blocks;
-  const heading = kinds?.[0]?.heading?.kind;
-  // The book still on its way: the name it will have, rather than one that changes.
-  if (!content.value && (textEntry.value?.totalSections ?? 1) > 1) return t("studyDesk.chapters");
-  if (heading === "chapter" || heading === "chapterDaf") return t("studyDesk.chapters");
-  return t("studyDesk.contents");
-});
-
-/** A chapter touched in the volet: the text changes, the volet stays. */
-function pickChapter(id: string) {
-  if (id === currentChapter.value && chapterKind.value !== "landmarks") return;
-  if (chapterKind.value === "sections") {
-    goToSection(Number(id), true);
-  } else if (chapterKind.value === "landmarks") {
-    scrollToBlockAnchor(id);
-  } else {
-    const target = neighbors.value.find((one) => String(one.id) === id);
-    if (target) goToText(target);
-  }
-}
-
-const voletTabs = computed(() => [
-  { id: "chapters", label: chaptersLabel.value },
-  ...(hasCommentaries.value
-    ? [{ id: "comments", label: t("textReading.commentaries.title") }]
-    : []),
-  { id: "table", label: t("studyDesk.table") },
-]);
-
-function pickDeskTab(next: DeskTab) {
-  if (next !== deskTab.value) analyticsService.capture("study_desk_tab_opened", { tab: next });
-  showDeskTab(next);
-}
-
-/**
- * Folds the volet away, or brings it back. The text takes the whole width,
- * or leaves half of it: the verse at the top of the screen stays there.
- */
-function unfoldVolet(open: boolean): void {
-  if (open === voletOpen.value) return;
-  const keep = holdVerse();
-  setVoletOpen(open);
-  void nextTick(keep);
-}
-/** Takes the verse at the top of the screen; called, puts it back there. */
-function holdVerse(): () => void {
-  const verse = window.scrollY > 0 ? firstVisibleVerse() : null;
-  const top = verse?.getBoundingClientRect().top ?? 0;
-  return () => {
-    if (!verse?.isConnected) return;
-    const shift = verse.getBoundingClientRect().top - top;
-    if (Math.abs(shift) < 1) return;
-    markProgrammaticScroll();
-    window.scrollBy({ top: shift });
-  };
-}
-
-// The edge of the volet pulled: the lines of the text wrap anew under the
-// finger, around the same verse from one end of the gesture to the other.
-const deskWidth = useDeskWidth();
-let keepVerse: (() => void) | null = null;
-function resizeVolet(width: number) {
-  keepVerse ??= holdVerse();
-  deskWidth.preview(width);
-  keepVerse();
-}
-function voletResized() {
-  keepVerse = null;
-  deskWidth.commit();
-  captureVoletWidth();
-}
-function resetVoletWidth() {
-  const keep = holdVerse();
-  deskWidth.reset();
-  keep();
-  captureVoletWidth();
-}
-function captureVoletWidth() {
-  analyticsService.capture("study_volet_resized", {
-    width: deskWidth.chosen.value,
-    viewport_width: window.innerWidth,
-  });
-}
-function toggleVolet(open: boolean) {
-  analyticsService.capture("study_volet_toggled", { open });
-  unfoldVolet(open);
-}
-
-/** The commentaries are the tab in view: the text is studied passage by passage. */
-const studying = computed(() => voletOpen.value && voletTab.value === "comments");
-/** The last passage studied, to come back to it from another tab. */
-let lastStudied: { place: string; line: number } | null = null;
-const studyPlace = () => `${textId.value}#${positionSection.value ?? 0}`;
-watch(studyLine, (line) => {
-  if (line !== null) lastStudied = { place: studyPlace(), line };
-});
-
-// The tab opened by hand, or a chapter that arrives while it is in view: the
-// commentaries are those of the passage left there, of the one the address
-// names, of the first verse on the screen otherwise. The tab left, or the
-// volet folded away, a touch on a verse opens its commands again.
-watch(
-  [studying, currentSection],
-  ([on, section]) => {
-    if (!on) {
-      if (onDesk.value) closeStudy();
-      return;
-    }
-    if (!section || studyLine.value !== null || !openText.isLoaded()) return;
-    void commentaries.ensure();
-    const named = Number(route.query.verset ?? Number.NaN);
-    openStudy(
-      lastStudied?.place === studyPlace()
-        ? lastStudied.line
-        : Number.isInteger(named) && named >= 0 && named < section.he.length
-          ? named
-          : Number(firstVisibleVerse()?.dataset.line ?? 0),
-    );
+    volet.unfoldVolet(true);
+    return true;
   },
-  { flush: "post", immediate: true },
-);
-// The device turned to landscape with the commentaries in their sheet: they
-// go on in the volet.
-watch(onDesk, (desk) => {
-  if (desk && studyLine.value !== null) {
-    showDeskTab("comments");
-    setVoletOpen(true);
-  }
 });
-// The book read in the volet opened on the text's side: one copy is enough.
-watch(textId, (id) => {
-  if (besideKey.value === id) readBeside(null);
-});
+const {
+  commentaries,
+  dafMeforshimState,
+  studyLine,
+  studyGroups,
+  studyLeads,
+  studyBookmarked,
+  toggleStudyBookmark,
+  closeStudy,
+  pickedLine,
+  selectedLine,
+  pickPassage,
+  pickVerse,
+} = study;
 
-// The title of the book stays at the top of the text, over what scrolls: what
-// has to come to rest under it must know its height.
-const head = ref<HTMLElement | null>(null);
-let headSizes: ResizeObserver | null = null;
-watch(
-  [head, onDesk],
-  ([el, desk]) => {
-    headSizes?.disconnect();
-    headSizes = null;
-    // Elsewhere than on the desk, it goes by with the text.
-    if (!el || !desk) {
-      setReadingHeader(null);
-      return;
-    }
-    // Its height, and the system area it rests under when it is stuck.
-    const measure = () =>
-      setReadingHeader(el.offsetHeight + (parseFloat(getComputedStyle(el).top) || 0) + 8);
-    measure();
-    if (typeof ResizeObserver !== "undefined") {
-      headSizes = new ResizeObserver(measure);
-      headSizes.observe(el);
-    }
-  },
-  { flush: "post" },
-);
-onBeforeUnmount(() => {
-  headSizes?.disconnect();
-  setReadingHeader(null);
+// --- The volet of the study desk (useStudyVolet) ---
+const volet = useStudyVolet(openText, {
+  route,
+  scroll: readerScroll,
+  study,
+  showDafPage,
+  navSections,
+  siblings,
+  goToSection,
+  goToText,
 });
+const {
+  head,
+  voletTab,
+  voletTabs,
+  pickDeskTab,
+  chaptersLabel,
+  chapterItems,
+  currentChapter,
+  pickChapter,
+  toggleVolet,
+  resizeVolet,
+  voletResized,
+  resetVoletWidth,
+} = volet;
 
 /**
  * The names of the catalog are written twice, "ברכות (Berakhot)": on one
@@ -1233,70 +876,6 @@ const linePlace = computed(() => {
   const book = bothNames(String(textEntry.value?.livre ?? "")).main;
   return book === lineTitle.value.main ? "" : book;
 });
-// Relâché d'ailleurs (un appui hors du texte, Échap, le bouton retour) : le
-// surlignage suit.
-watch(selectedPassageKey, (key) => {
-  if (key === null) pickedLine.value = null;
-});
-// On ne garde pas un passage d'un texte en ouvrant le suivant.
-onMounted(clearPassage);
-watch([textId, sectionParam], clearPassage);
-onBeforeUnmount(clearPassage);
-
-/** L'adresse publique qui ramène à ce passage, et à lui seul. */
-function passageUrl(line: number): string {
-  // Dans un texte à jours, le passage n'existe que sous son jour : l'adresse
-  // le nomme, pour que celui qui la reçoit ne tombe pas sur un autre.
-  const jour = shownDay.value ? `&jour=${encodeURIComponent(shownDay.value.when)}` : "";
-  return `${APP_SITE_URL}${readingPath.value}?verset=${line}${jour}`;
-}
-
-/**
- * Où se trouve un passage, en clair. Un livre se repère par son verset
- * (« Michna Berakhot · Chapitre 2 · verset 14 ») ; un office par le nom de son
- * passage, un numéro de verset ne voulant rien dire devant une brakha.
- */
-function passagePlace(line: number, label?: string): string {
-  const name = textEntry.value ? appendHebrewNumeral(textEntry.value.name) : "";
-  const where = isLiturgyText.value ? (label ?? "") : placeLabel(positionSection.value, line);
-  return [name, where].filter(Boolean).join(" · ");
-}
-
-function pickPassage(passage: { el: HTMLElement; line: number; hebrew: string; label?: string }) {
-  // Le panneau d'étude ouvert suit la lecture : le passage touché y passe.
-  if (studyLine.value !== null) {
-    if (studyLine.value !== passage.line) studyViewed++;
-    studyLine.value = passage.line;
-    return;
-  }
-  const key = `${textId.value}#${positionSection.value ?? 0}#${passage.line}`;
-  const withCommentary = commentaries.corpus.value !== null;
-  if (withCommentary) void commentaries.ensure();
-  selectPassage({
-    key,
-    el: passage.el,
-    hebrew: passage.hebrew,
-    place: passagePlace(passage.line, passage.label),
-    url: passageUrl(passage.line),
-    // Une tefila ne prend pas de marque-page : elle se lit du début.
-    bookmarked: isLiturgyText.value ? null : isLineBookmarked(passage.line),
-    toggleBookmark: () => toggleBookmarkAt(passage.line),
-    commentary: withCommentary
-      ? { summary: () => commentarySummary(passage.line), open: () => openStudy(passage.line) }
-      : undefined,
-  });
-  // Un second appui sur le même passage le relâche (voir selectPassage).
-  pickedLine.value = selectedPassageKey.value === key ? passage.line : null;
-}
-
-/** Un verset : son texte hébreu est la ligne elle-même. */
-function pickVerse(event: MouseEvent, line: number, hebrew: string) {
-  // Clic droit : le menu du navigateur propose de copier, c'est la bulle qui
-  // répond à sa place.
-  if (event.type === "contextmenu") event.preventDefault();
-  pickPassage({ el: event.currentTarget as HTMLElement, line, hebrew });
-}
-
 // --- The text read for a reading chain (useChainReading) ---
 const chain = useChainReading({
   sessionSlug,
@@ -1312,69 +891,8 @@ const { isSessionMode, showReservationBar, findReservation, prayerNames } = chai
 const reservationForm = chain.form;
 const reservationCardProps = chain.cardProps;
 
-// --- SEO ---
-// On /bibliotheque (the public, indexable pages) use the keyword title/description and
-// index the page. On /lire (the in-session reader) keep the reader title and
-// noindex, pointing the canonical at the /bibliotheque equivalent.
-const pageTitle = computed(() => {
-  const e = textEntry.value;
-  if (!e) return siteTitle(t("textReading.pageTitle"));
-  if (isEtudeRoute.value) {
-    return currentSection.value ? sectionTitle(e, currentSection.value) : hubTitle(e);
-  }
-  const sec =
-    currentSection.value && !isSingleSection.value
-      ? ` · ${sectionLabel(currentSection.value)}`
-      : "";
-  return siteTitle(`${appendHebrewNumeral(e.name)}${sec}`);
-});
-const pageDescription = computed(() => {
-  const e = textEntry.value;
-  if (!e || !isEtudeRoute.value) return undefined;
-  return currentSection.value ? sectionDescription(e, currentSection.value) : hubDescription(e);
-});
-/**
- * Le nom sous lequel le texte se partage : celui du texte, et sa section quand
- * il en a plusieurs. Le titre de la page ne convient pas, il porte le nom du
- * site, que le message d'invitation dit déjà.
- */
-const shareTitle = computed(() => {
-  const e = textEntry.value;
-  if (!e) return "";
-  const sec =
-    currentSection.value && !isSingleSection.value
-      ? ` · ${sectionLabel(currentSection.value)}`
-      : "";
-  return `${e.name}${sec}`;
-});
-const canonicalPath = computed(() => {
-  const e = textEntry.value;
-  if (!e) return undefined;
-  if (currentSection.value) return sectionPath(e, currentSection.value.index);
-  return hubPath(e);
-});
-/** L'adresse canonique, celle de la production (référencement). */
-const canonicalUrl = computed(() =>
-  canonicalPath.value === undefined ? undefined : `${SITE_URL}${canonicalPath.value}`,
-);
-/** L'adresse qu'on partage : celle du site de l'environnement (config/environment). */
-const shareReadingUrl = computed(() =>
-  canonicalPath.value === undefined ? undefined : `${APP_SITE_URL}${canonicalPath.value}`,
-);
-// Rejoué au changement de langue : les messages en et he arrivent par import
-// dynamique, parfois après le montage.
-watch(
-  [pageTitle, pageDescription, canonicalUrl, locale, localeMessagesReady],
-  ([title, description, canonical]) =>
-    seoService.setMeta({
-      title,
-      description,
-      canonical,
-      og: canonical ? { url: canonical, type: "article" } : undefined,
-      robots: isEtudeRoute.value ? "index, follow" : "noindex, follow",
-    }),
-  { immediate: true },
-);
+// --- The name and the address of what is read (useReadingMeta) ---
+const { shareTitle, shareReadingUrl } = useReadingMeta(openText, isEtudeRoute);
 
 // --- Lifecycle ---
 onMounted(async () => {
