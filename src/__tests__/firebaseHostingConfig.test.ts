@@ -88,9 +88,9 @@ describe("the hosting configuration", () => {
     const block = [...hosting.headers]
       .reverse()
       .find(
-        (h) => h.source && matches(h.source) && h.headers.some((x) => x.key === "Cache-Control"),
+        (h) => h.source && matches(h.source) && h.headers?.some((x) => x.key === "Cache-Control"),
       );
-    return block?.headers.find((h) => h.key === "Cache-Control")?.value ?? "";
+    return block?.headers?.find((h) => h.key === "Cache-Control")?.value ?? "";
   };
   const seconds = (cache: string, key: string) =>
     Number(new RegExp(`(?:^|[ ,])${key}=(\\d+)`).exec(cache)?.[1] ?? 0);

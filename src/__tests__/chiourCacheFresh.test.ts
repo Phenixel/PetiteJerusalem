@@ -9,7 +9,8 @@ import type { Chiour } from "../models/models";
  * en arrière-plan.
  */
 
-const { fetchAll, fetchBySlug, getDocs } = vi.hoisted(() => ({
+const { fetchAll, fetchBySlug, getDoc, getDocs } = vi.hoisted(() => ({
+  getDoc: vi.fn(),
   fetchAll: vi.fn(),
   fetchBySlug: vi.fn(),
   getDocs: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("../firebase/firestore", () => ({ db: {} }));
 vi.mock("firebase/firestore", () => ({
   collection: vi.fn(),
   doc: vi.fn(),
+  getDoc,
   getDocs,
   updateDoc: vi.fn(),
   increment: vi.fn(),
@@ -66,8 +68,9 @@ describe("un chiour publié après le chargement du catalogue", () => {
     await chiourService.getAllChiourim();
 
     expect((await chiourService.getChiourBySlug("nouveau"))?.slug).toBe("nouveau");
-    // Le catalogue, périmé, se recharge à la demande suivante.
-    expect(chiourService.getCachedChiourim()).toBeNull();
+    // It joins the catalog, which is not read again for one lesson.
+    expect(chiourService.getCachedChiourim()?.map((c) => c.slug)).toEqual(["ancien", "nouveau"]);
+    expect(fetchAll).toHaveBeenCalledTimes(1);
   });
 
   it("un chiour connu du catalogue ne coûte aucune lecture", async () => {
@@ -92,8 +95,13 @@ describe("une série créée après le chargement de la liste", () => {
   it("se trouve quand même", async () => {
     getDocs.mockResolvedValueOnce(seriesSnapshot(["ancienne"]));
     await serieService.getAllSeries();
-    getDocs.mockResolvedValueOnce(seriesSnapshot(["ancienne", "nouvelle"]));
+    getDoc.mockResolvedValueOnce({
+      id: "nouvelle",
+      exists: () => true,
+      data: () => ({ name: "Nouvelle" }),
+    });
 
     expect((await serieService.getSerie("nouvelle"))?.id).toBe("nouvelle");
+    expect(getDocs).toHaveBeenCalledTimes(1);
   });
 });

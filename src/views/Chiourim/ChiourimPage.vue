@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, shallowRef, onMounted, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { chiourService } from "../../services/chiourService";
-import { serieService, type Serie } from "../../services/serieService";
+import { byEpisode, serieService, type Serie } from "../../services/serieService";
 import type { Chiour } from "../../models/models";
 import { useSearchTracking } from "../../composables/useSearchTracking";
 import PageTabs from "../../components/PageTabs.vue";
@@ -19,6 +19,7 @@ import { inProgressSlugs } from "../../services/listeningProgress";
 import { seoService } from "../../services/seoService";
 import { isNativeApp } from "../../composables/useNativeApp";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
+import { useDebouncedValue } from "../../composables/useDebouncedValue";
 import { useSearchMode } from "../../composables/useSearchMode";
 import { analyticsService } from "../../services/analyticsService";
 import { SITE_URL } from "../../config/site";
@@ -32,12 +33,16 @@ import { SITE_URL } from "../../config/site";
 
 const { t } = useI18n();
 
-const chiourim = ref<Chiour[]>([]);
-const series = ref<Serie[]>([]);
-const dynamicCategories = ref<string[]>([]);
+// Shallow: thousands of lessons that never change in place have no need of a
+// reactive proxy each.
+const chiourim = shallowRef<Chiour[]>([]);
+const series = shallowRef<Serie[]>([]);
+const dynamicCategories = shallowRef<string[]>([]);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
 const searchTerm = ref("");
+/** What the lists follow: the field stays immediate, the search waits for a pause. */
+const searched = useDebouncedValue(searchTerm, 120);
 const { searching } = useSearchMode(searchTerm);
 const selectedCategory = ref<string>("all");
 /** Le rav choisi dans les filtres, null pour tous. */
@@ -86,7 +91,7 @@ const loadChiourim = async () => {
   } catch (err) {
     if (!cached) {
       console.error("Erreur lors du chargement des chiourim:", err);
-      error.value = err instanceof Error ? err.message : t("chiourim.loadError");
+      error.value = t("chiourim.loadError");
     }
   } finally {
     isLoading.value = false;
@@ -95,14 +100,21 @@ const loadChiourim = async () => {
 
 /** On parcourt le catalogue (rangées) tant qu'on ne cherche ni ne filtre. */
 const browsing = computed(
-  () => !searchTerm.value.trim() && selectedCategory.value === "all" && !selectedRav.value,
+  () => !searched.value.trim() && selectedCategory.value === "all" && !selectedRav.value,
 );
 
+/** Moves when the descriptions join the lessons: a search then reads them too. */
+const descriptionsRead = ref(0);
+watch([searching, chiourim], async ([open, list]) => {
+  if (open && (await chiourService.completeDescriptions(list))) descriptionsRead.value += 1;
+});
+
 const filteredChiourim = computed(() => {
+  void descriptionsRead.value;
   let result = chiourim.value;
   result = chiourService.filterByCategory(result, selectedCategory.value);
   if (selectedRav.value) result = chiourService.filterByAuteur(result, selectedRav.value);
-  result = chiourService.filterBySearch(result, searchTerm.value);
+  result = chiourService.filterBySearch(result, searched.value, series.value);
   return result;
 });
 
@@ -153,9 +165,22 @@ const chiourimCount = computed(() => filteredChiourim.value.length);
 
 const bySlug = computed(() => new Map(chiourim.value.map((c) => [c.slug, c])));
 
-/** Les épisodes d'une série, dans l'ordre : la file d'un cours repris. */
+/** The episodes of each series, in order: read once for all the rows. */
+const bySerie = computed(() => {
+  const groups = new Map<string, Chiour[]>();
+  for (const c of chiourim.value) {
+    if (!c.serieId) continue;
+    const episodes = groups.get(c.serieId);
+    if (episodes) episodes.push(c);
+    else groups.set(c.serieId, [c]);
+  }
+  for (const episodes of groups.values()) episodes.sort(byEpisode);
+  return groups;
+});
+
+/** The queue of a lesson taken up again: its series. */
 function serieQueue(chiour: Chiour): Chiour[] {
-  return chiour.serieId ? serieService.episodesOf(chiour.serieId, chiourim.value) : [chiour];
+  return bySerie.value.get(chiour.serieId ?? "") ?? [chiour];
 }
 
 const resumeItems = computed(() =>
@@ -169,7 +194,7 @@ const resumeItems = computed(() =>
 const serieTiles = computed(() =>
   series.value
     .map((serie) => {
-      const episodes = chiourim.value.filter((c) => c.serieId === serie.id);
+      const episodes = bySerie.value.get(serie.id) ?? [];
       const auteur = episodes.find((c) => c.auteur)?.auteur ?? null;
       const latest = Math.max(0, ...episodes.map((c) => c.addedAt ?? 0));
       return { serie, count: episodes.length, auteur, latest };
@@ -203,7 +228,7 @@ const latest = computed(() =>
 
 const allVisible = computed(() => filteredChiourim.value.slice(0, shown.value));
 
-watch([searchTerm, selectedCategory, selectedRav], () => {
+watch([searched, selectedCategory, selectedRav], () => {
   shown.value = PAGE;
 });
 

@@ -1,4 +1,13 @@
-import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  documentId,
+  getDoc,
+  getDocs,
+  query,
+  where,
+  type QueryConstraint,
+} from "firebase/firestore";
 import { db } from "../firebase/firestore";
 import type { Chiour, ChiourDoc } from "../models/models";
 
@@ -34,49 +43,50 @@ function toChiour(docData: ChiourDoc): Chiour {
 }
 
 /**
- * Lecture des chiourim depuis Firestore (collection `chiourim`).
+ * The published lessons, from Firestore (collection `chiourim`).
  *
- * Remplace l'ancien webhook n8n / Notion. Les URLs audio (`mediaUrl`) pointent
- * désormais vers Cloud Storage et sont permanentes : plus besoin de cache court.
- *
- * Le catalogue étant de taille modeste, le filtrage `published` et le tri se font
- * côté client (pas d'index composite à maintenir). Si le volume grossit, basculer
- * vers une requête `where('published','==',true)` + index.
+ * The lists read the light catalog first (services/chiourimCatalog.ts). What
+ * is here serves one lesson, or a few, and takes over when that file cannot
+ * be had: each page then reads what it shows rather than everything.
  */
 class ChiourFirestoreRepository {
-  async fetchAll(): Promise<Chiour[]> {
-    const snap = await getDocs(collection(db, "chiourim"));
-
-    const chiourim = snap.docs
-      .map((d) => d.data() as ChiourDoc)
-      .filter((doc) => doc.published !== false) // visible sauf brouillon explicite
-      .map(toChiour);
-
-    // Tri alphabétique du catalogue ; l'ordre fin se joue dans les séries
-    // (numéro d'épisode).
-    chiourim.sort((a, b) => a.name.localeCompare(b.name, "fr"));
-
-    return chiourim;
-  }
-
-  /**
-   * Un seul chiour par slug (l'id du document EST le slug) : la page détail
-   * d'un lien partagé n'a pas besoin de télécharger tout le catalogue pour
-   * afficher son contenu, le catalogue ne sert qu'aux recommandations.
-   */
-  /**
-   * Les cours publiés d'un texte de la bibliothèque (voir ChiourDoc.texteId) :
-   * la page d'un livre n'a pas à charger tout le catalogue pour montrer ses
-   * cours. Un index d'un seul champ, que Firestore pose de lui-même.
-   */
-  async fetchByTexte(texteId: number): Promise<Chiour[]> {
-    const snap = await getDocs(query(collection(db, "chiourim"), where("texteId", "==", texteId)));
+  private async read(...constraints: QueryConstraint[]): Promise<Chiour[]> {
+    const snap = await getDocs(query(collection(db, "chiourim"), ...constraints));
+    // Offline, Firestore answers with what it kept, which may be nothing: that
+    // is not an empty catalog.
+    if (snap.docs.length === 0 && snap.metadata?.fromCache) throw new Error("offline");
     return snap.docs
       .map((d) => d.data() as ChiourDoc)
-      .filter((doc) => doc.published !== false)
+      .filter((doc) => doc.published !== false) // visible unless marked as a draft
       .map(toChiour);
   }
 
+  /** The whole catalog, in alphabetical order: thousands of documents. */
+  async fetchAll(): Promise<Chiour[]> {
+    const french = new Intl.Collator("fr");
+    return (await this.read()).sort((a, b) => french.compare(a.name, b.name));
+  }
+
+  /** The published lessons on one text of the library (ChiourDoc.texteId). */
+  fetchByTexte(texteId: number): Promise<Chiour[]> {
+    return this.read(where("texteId", "==", texteId));
+  }
+
+  fetchBySerie(serieId: string): Promise<Chiour[]> {
+    return this.read(where("serieId", "==", serieId));
+  }
+
+  fetchByAuteur(auteurId: string): Promise<Chiour[]> {
+    return this.read(where("auteurId", "==", auteurId));
+  }
+
+  /** A few lessons at once: 30 at most, the limit of an `in`. */
+  async fetchBySlugs(slugs: string[]): Promise<Chiour[]> {
+    if (!slugs.length) return [];
+    return this.read(where(documentId(), "in", slugs.slice(0, 30)));
+  }
+
+  /** One lesson: the document's id is its slug. */
   async fetchBySlug(slug: string): Promise<Chiour | null> {
     const snap = await getDoc(doc(db, "chiourim", slug));
     if (!snap.exists()) return null;

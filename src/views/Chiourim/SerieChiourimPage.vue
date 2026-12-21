@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from "vue";
+import { ref, shallowRef, onMounted, watch, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { chiourService } from "../../services/chiourService";
@@ -32,10 +32,12 @@ const { player, playFrom } = useChiourPlayback();
 const { chapitreLabel, chiourTexteLabel } = useTexteLabels();
 
 const serie = ref<Serie | null>(null);
-const episodes = ref<Chiour[]>([]);
+const episodes = shallowRef<Chiour[]>([]);
 const auteurName = ref<string | null>(null);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
+/** The network failed: trying again makes sense, unlike for a missing series. */
+const canRetry = ref(false);
 
 const totalLabel = computed(() => formatMinutes(totalDuration(episodes.value), locale.value));
 const texte = computed(() => serieTexte(episodes.value));
@@ -90,19 +92,24 @@ function episodeLine(chiour: Chiour): string {
 
 const loadSerie = async () => {
   const serieId = String(route.params.serieId ?? "");
+  // The page is being left (its address no longer names a series).
+  if (!serieId) return;
   error.value = null;
+  canRetry.value = false;
   isLoading.value = true;
   try {
-    const [found, all] = await Promise.all([
+    const [found, list] = await Promise.all([
       serieService.getSerie(serieId),
-      chiourService.getAllChiourim(),
+      chiourService.getChiourimOfSerie(serieId),
     ]);
+    // Another series was opened meanwhile: its own load fills the page.
+    if (route.params.serieId !== serieId) return;
     if (!found) {
       error.value = t("serie.notFound");
       return;
     }
     serie.value = found;
-    episodes.value = serieService.episodesOf(serieId, all);
+    episodes.value = list;
     auteurName.value = episodes.value.find((c) => c.auteur)?.auteur ?? null;
     // Les deux portes d'entrée du catalogue (une série, un auteur) n'étaient
     // pas mesurées : on ne savait pas si les visiteurs suivent un cours de
@@ -119,10 +126,12 @@ const loadSerie = async () => {
       canonical: SITE_URL + `/chiourim/serie/${serieId}`,
     });
   } catch (err) {
-    console.error("Erreur lors du chargement de la série:", err);
-    error.value = err instanceof Error ? err.message : t("chiourim.loadError");
+    if (route.params.serieId !== serieId) return;
+    console.error("Series not loaded:", err);
+    error.value = t("chiourim.loadError");
+    canRetry.value = true;
   } finally {
-    isLoading.value = false;
+    if (route.params.serieId === serieId) isLoading.value = false;
   }
 };
 
@@ -164,8 +173,8 @@ watch(() => route.params.serieId, loadSerie);
     <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
       <p class="text-text-primary font-medium mb-6">{{ error }}</p>
-      <button @click="router.push('/chiourim')" class="btn btn-soft">
-        {{ t("detailChiour.backToList") }}
+      <button v-if="canRetry" class="btn btn-soft" @click="loadSerie">
+        {{ t("common.retry") }}
       </button>
     </div>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, shallowRef, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { chiourService } from "../../services/chiourService";
@@ -45,11 +45,13 @@ function auteurPath(auteur: string) {
 
 const { isViewed, markViewed, isLoaded: viewedLoaded } = useViewedChiourim();
 
-const chiour = ref<Chiour | null>(null);
-const allChiourim = ref<Chiour[]>([]);
+const chiour = shallowRef<Chiour | null>(null);
+const allChiourim = shallowRef<Chiour[]>([]);
 const serie = ref<Serie | null>(null);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
+/** The network failed: trying again makes sense, unlike for a missing lesson. */
+const canRetry = ref(false);
 // Vrai si l'utilisateur connecté avait DÉJÀ vu ce chiour avant cette visite.
 // Capturé à l'arrivée sur la page, une fois la liste des vus chargée (elle
 // arrive après le premier rendu au chargement complet de la page).
@@ -242,33 +244,50 @@ function setChiourMeta(found: Chiour, serieName: string | null | undefined): voi
   });
 }
 
+/** The light catalog leaves the description out: its document has it. */
+async function readDescription(slug: string): Promise<void> {
+  if (chiour.value?.description !== null) return;
+  try {
+    const full = await chiourService.getChiourBySlug(slug);
+    if (!full || chiour.value?.slug !== slug) return;
+    chiour.value = { ...full };
+    setChiourMeta(full, serie.value?.name);
+  } catch {
+    // Offline: everything else on the page still stands.
+    if (chiour.value?.slug === slug) chiour.value = { ...chiour.value, description: "" };
+  }
+}
+
+/** The rest of the catalog, for the series and what to listen to next. */
+function readCatalog(slug: string): void {
+  chiourService
+    .getAllChiourim()
+    .then((all) => {
+      // Another lesson may have been opened meanwhile (next episode).
+      if (route.params.slug !== slug) return;
+      allChiourim.value = all;
+    })
+    .catch(() => {});
+}
+
 const loadChiour = async () => {
-  const slug = route.params.slug as string;
+  const slug = String(route.params.slug ?? "");
   if (!slug) return;
   error.value = null;
+  canRetry.value = false;
 
-  // Affichage immédiat depuis le cache
+  // At once from the catalog already read, even an old one.
   const cached = chiourService.getCachedChiourim();
   if (cached && applyChiour(cached, slug)) {
     chiourService.registerView(slug);
     isLoading.value = false;
-    if (chiourService.isCacheStale()) {
-      chiourService
-        .getAllChiourim()
-        .then((fresh) => {
-          // On a pu changer de chiour entre-temps (épisode suivant) : le
-          // rafraîchissement ne doit pas reposer l'ancien.
-          if (route.params.slug === slug) applyChiour(fresh, slug);
-        })
-        .catch(() => {});
-    }
+    void readDescription(slug);
+    if (chiourService.isCacheStale()) readCatalog(slug);
     return;
   }
 
-  // Pas de cache (arrivée à froid sur un lien partagé) : on n'attend que le
-  // document du chiour lui-même, un seul doc au lieu du catalogue entier.
-  // Le catalogue se charge ensuite en arrière-plan pour la série et les
-  // recommandations (leurs computed restent vides d'ici là).
+  // Straight from a shared link: only the lesson's own document is waited
+  // for, the catalog follows for its series and the recommendations.
   try {
     isLoading.value = true;
     const single = await chiourService.getChiourBySlug(slug);
@@ -277,20 +296,23 @@ const loadChiour = async () => {
     if (route.params.slug !== slug) return;
     if (!single) {
       error.value = t("detailChiour.notFound");
-    } else {
-      applyFound(single);
-      chiourService.registerView(slug);
-      chiourService
-        .getAllChiourim()
-        .then((all) => {
-          if (route.params.slug === slug) applyChiour(all, slug);
-        })
-        .catch(() => {});
+      return;
     }
+    applyFound(single);
+    chiourService.registerView(slug);
+    readCatalog(slug);
   } catch (err) {
     if (route.params.slug !== slug) return;
-    console.error("Erreur lors du chargement du chiour:", err);
-    error.value = err instanceof Error ? err.message : t("chiourim.loadError");
+    // Offline, the copy of the catalog kept on the device may know it.
+    const all = await chiourService.getAllChiourim().catch(() => null);
+    if (route.params.slug !== slug) return;
+    if (all && applyChiour(all, slug)) {
+      void readDescription(slug);
+      return;
+    }
+    console.error("Lesson not loaded:", err);
+    error.value = t("chiourim.loadError");
+    canRetry.value = true;
   } finally {
     if (route.params.slug === slug) isLoading.value = false;
   }
@@ -324,8 +346,8 @@ watch(() => route.params.slug, loadChiour);
     <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
       <p class="text-text-primary font-medium mb-6">{{ error }}</p>
-      <button @click="router.push('/chiourim')" class="btn btn-soft">
-        {{ t("detailChiour.backToList") }}
+      <button v-if="canRetry" class="btn btn-soft" @click="loadChiour">
+        {{ t("common.retry") }}
       </button>
     </div>
 
@@ -436,7 +458,13 @@ watch(() => route.params.slug, loadChiour);
       </router-link>
 
       <!-- La description -->
-      <section v-if="chiour.description" class="mt-8">
+      <!-- On its way: nearly every lesson has one, of about 250 characters. The
+           room it takes is kept, so the lists below do not move. -->
+      <section v-if="chiour.description === null" class="skeleton mt-8" aria-hidden="true">
+        <div class="mb-2 h-7 w-32 rounded-lg bg-black/10 dark:bg-white/10"></div>
+        <div class="h-[13rem] rounded-lg bg-black/10 md:h-[6.5rem] dark:bg-white/10"></div>
+      </section>
+      <section v-else-if="chiour.description" class="mt-8">
         <h2 class="mb-2 text-lg font-bold text-text-primary">
           {{ t("common.description") }}
         </h2>

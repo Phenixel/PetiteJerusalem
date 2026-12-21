@@ -1,8 +1,9 @@
 import { shallowRef } from "vue";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db } from "../firebase/firestore";
 import type { Chiour, SerieDoc } from "../models/models";
 import { cached } from "./cached";
+import { chiourimCatalog } from "./chiourimCatalog";
 
 export type Serie = SerieDoc & { id: string };
 
@@ -50,12 +51,17 @@ const knownSeries = shallowRef<Serie[] | null>(null);
 
 class SerieService {
   private readonly series = cached(CACHE_TTL, async () => {
-    const snap = await getDocs(collection(db, "series"));
-    const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
-    series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    const light = await chiourimCatalog.light();
+    const series = light?.series ?? (await this.fetchSeries());
     knownSeries.value = series;
     return series;
   });
+
+  private async fetchSeries(): Promise<Serie[]> {
+    const snap = await getDocs(collection(db, "series"));
+    const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
+    return series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  }
 
   getAllSeries(): Promise<Serie[]> {
     return this.series.get();
@@ -70,10 +76,13 @@ class SerieService {
     const series = await this.getAllSeries();
     const known = series.find((s) => s.id === serieId);
     if (known) return known;
-    // Créée depuis le chargement de la liste (le cache tient une heure) : on
-    // relit une fois avant de la dire introuvable.
-    this.series.invalidate();
-    return (await this.getAllSeries()).find((s) => s.id === serieId) ?? null;
+    // Created since the list was read: its own document says whether it exists.
+    if (!serieId) return null;
+    const snap = await getDoc(doc(db, "series", serieId));
+    if (!snap.exists()) return null;
+    const created = { ...(snap.data() as SerieDoc), id: snap.id };
+    knownSeries.value = [...series, created];
+    return created;
   }
 
   invalidateCache(): void {

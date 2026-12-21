@@ -195,7 +195,8 @@ export interface TextStudiesJson {
 export interface Chiour {
   slug: string;
   name: string;
-  description: string;
+  /** Null when it was not read: the light catalog leaves it out (chiourimIndex.ts). */
+  description: string | null;
   auteur: string | null;
   categories: string[];
   mediaUrl: string;

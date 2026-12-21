@@ -172,7 +172,7 @@ function perSnapshot(build: (snapshot: Snapshot) => string): () => Promise<strin
 type ServedFile = { text: () => Promise<string>; type: string; cache: string; cors?: boolean };
 
 /** Read by the app (src/repositories/chiourimIndexRepository.ts), on the web and in the stores. */
-const APP_FILE_CACHE = "public, max-age=300, s-maxage=300, stale-while-revalidate=3600";
+const APP_FILE_CACHE = "public, max-age=300, s-maxage=300, stale-while-revalidate=600";
 
 /** What this function serves besides pages, all from the same catalog. */
 const FILES: Record<string, ServedFile> = {
