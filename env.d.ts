@@ -26,3 +26,6 @@ declare const __PJ_ENV__: {
   /** Bundle id (iOS) and applicationId (Android) of the app of this build. */
   appId: string;
 };
+
+/** Site key of Firebase App Check, empty while it is off (docs/app-check.md). */
+declare const __PJ_APP_CHECK_KEY__: string;

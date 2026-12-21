@@ -19,12 +19,17 @@ import {
   connectAuthEmulator,
 } from "firebase/auth";
 import { isNativeApp } from "../config/platform";
+import { startAppCheck } from "./appCheck";
 import { onDemandPopup, withoutPolling } from "./authPieces";
 
 // Configuration publique du projet de l'environnement visé (production ou
 // staging, voir scripts/lib/environments.mjs). Les clés Web Firebase ne sont
 // pas des secrets : la sécurité repose sur les règles Firestore/Storage.
 export const app = initializeApp(__PJ_ENV__.firebase);
+
+// Before Auth and Firestore: their first request must already carry the proof.
+// Never against the emulators, which do not check it.
+if (__PJ_APP_CHECK_KEY__ && !import.meta.env.DEV) startAppCheck(app, __PJ_APP_CHECK_KEY__);
 
 // A class in the browser. The Node build of firebase/auth (the one of the
 // tests) exports something else, which initializeAuth refuses.
