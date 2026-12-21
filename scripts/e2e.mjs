@@ -44,7 +44,7 @@ if (await emulatorsReachable()) {
 } else if (firebaseCliAvailable()) {
   console.log("e2e : démarrage d'émulateurs Firebase vides le temps de la suite.");
   const script = [npx, "playwright", "test", ...args].map(quote).join(" ");
-  run("firebase", ["emulators:exec", "--only", "auth,firestore", script]);
+  run("firebase", ["emulators:exec", "--only", "auth,firestore,storage", script]);
 } else if (process.env.CI) {
   // En local, sauter les tests Firebase est un service rendu. En CI, ce serait
   // un job vert qui n'a pas joué un tiers de la suite, sans que personne le

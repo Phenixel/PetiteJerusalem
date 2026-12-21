@@ -11,9 +11,9 @@ import {
 } from "../support/rules";
 
 /**
- * storage.rules, asked over REST as a client without the app would. The
- * Storage emulator is optional: `npm run test:e2e` starts it when it can,
- * and these tests are skipped without it.
+ * storage.rules, asked over REST as a client without the app would.
+ * `npm run test:e2e` starts the Storage emulator; with emulators started by
+ * hand without it, these tests are skipped.
  */
 
 const HOST = "http://localhost:8472";

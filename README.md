@@ -290,6 +290,7 @@ initial bundle...).
 | [docs/compatibilite-textes.md](docs/compatibilite-textes.md) | Served texts are read by older apps: how to write a condition without making a passage disappear. |
 | [docs/traductions.md](docs/traductions.md) | The free translations shipped with the texts. |
 | [docs/parcours.md](docs/parcours.md) | "My journey": goals, habits and the daily reading. |
+| [docs/chaines-reservations.md](docs/chaines-reservations.md) | The bookings of a sharing session: what is public, a guest's email, how the lists are read. |
 | [docs/chaine-perpetuelle.md](docs/chaine-perpetuelle.md) | The perpetual Tehilim chain. |
 | [docs/nichmat-40-jours.md](docs/nichmat-40-jours.md) | Nichmat 40: forty readers, forty days. |
 | [docs/informations.md](docs/informations.md) | Team announcements: what's new, incidents, questions and polls. |

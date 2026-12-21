@@ -88,6 +88,10 @@ documentation included; the French non-breaking-space rule
 | `zmanimDeviceTimezone.test.ts` | A location's times are the same instants whatever the MACHINE's time zone (`process.env.TZ` changed under the computation's feet): it is the test that enforces the fix applied to `@hebcal/core`, described below. |
 | `zmanimMatrice.test.ts` | The audit matrix replayed: 59 locations, 30 dates, two opinions, under three device time zones. More than one hundred fifty thousand lines, which must all return the SAME instant whatever the machine's time zone. |
 | `zmanimInvariants.test.ts` | The ratios that define each zman over two years and across the catalog's 243 cities, and the fixed points of the solar engine: sunrise and sunset within ten seconds of PyEphem's values, for five cities at the four turning points of the year. |
+| `hostileSessions.test.ts` | A session document with a field of the wrong type (a deadline that is a list, a name that is an object, a malformed booking) never blanks the sharing pages: they open on each, and the other sessions stay listed. |
+| `sessionFeed.test.ts` | The sharing home reads the ongoing sessions by pages, loses none from view (a search or an account reads them all), and its query has its index in `firestore.indexes.json`. |
+| `preferencesRules.test.ts` | The rules leave room for the fields of `UserPreferences` to come (past the cap, every write is refused without a word), and type each of them. |
+| `perpetualRoundGuard.test.ts` | A round of the perpetual chain that nobody can have read is not counted, a mass rewrite is undone without losing what others did, and a real round passes (`docs/chaine-perpetuelle.md`). |
 
 When a PR is red without any functional test seeming concerned, it is almost
 always one of these; the failure message names the file and the rule.
@@ -267,8 +271,10 @@ rewrites a booking that is not theirs, the reservations being an array on
 the session), and a `test.fixme` marks a hole that was found and reported
 but not fixed; it becomes a plain `test` with the rule that closes it.
 
-`storage.rules` has no test: the suite starts the Auth and Firestore
-emulators only.
+`storage.rules` has its own spec too, `e2e/firebase/storageRules.spec.ts`:
+the audio of unpublished lessons, the published ones, and the studio links.
+It needs the Storage emulator, which `npm run test:e2e` starts; it is skipped
+when the emulators already running do not have it.
 
 When a rule changes, its test changes in the same PR; a new `match` block
 comes with its `test.describe`.
