@@ -201,7 +201,12 @@ const canLeave = computed(() => myPlace.value !== null && myPlace.value.read.siz
 const leavePlace = async () => {
   const mine = myPlace.value;
   if (!mine) return;
-  const accepted = await confirm({ title: t("nichmat.leaveConfirm"), danger: true });
+  const accepted = await confirm({
+    title: t("nichmat.leaveConfirm"),
+    confirmLabel: t("nichmat.leave"),
+    cancelLabel: t("nichmat.leaveNo"),
+    danger: true,
+  });
   if (!accepted) return;
   try {
     await reservationService.deleteReservation(props.session.id, mine.reservation.id);
@@ -436,7 +441,10 @@ const readerName = (reservation: TextStudyReservation): string =>
           <span class="w-6 shrink-0 text-xs font-semibold text-text-secondary tabular-nums">
             {{ entry.place }}
           </span>
-          <span class="flex-1 min-w-0 truncate text-sm font-medium text-text-primary">
+          <span
+            class="ph-sensitive flex-1 min-w-0 truncate text-sm font-medium text-text-primary"
+            data-ph-mask
+          >
             {{ readerName(entry.reservation) }}
           </span>
           <span

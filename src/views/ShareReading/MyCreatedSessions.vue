@@ -77,7 +77,8 @@ const goToNewSession = () => {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-1.5">
               <button
-                class="font-semibold text-text-primary truncate hover:text-primary transition-colors text-left"
+                class="ph-sensitive font-semibold text-text-primary truncate hover:text-primary transition-colors text-start"
+                data-ph-mask
                 :title="t('shareReading.openSession')"
                 @click="openSession(session)"
               >
@@ -168,7 +169,8 @@ const goToNewSession = () => {
                 class="flex items-center gap-2 py-2.5"
               >
                 <button
-                  class="flex-1 min-w-0 text-left text-sm font-medium text-text-secondary truncate hover:text-primary transition-colors"
+                  class="ph-sensitive flex-1 min-w-0 text-start text-sm font-medium text-text-secondary truncate hover:text-primary transition-colors"
+                  data-ph-mask
                   :title="t('shareReading.openSession')"
                   @click="openSession(session)"
                 >

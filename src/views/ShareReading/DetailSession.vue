@@ -341,11 +341,15 @@ const handleItemClick = (textStudyId: string, section: number) => {
   if (isSlotReserved(textStudyId, section)) {
     selectedItems.value.delete(key);
 
-    void confirm({ title: t("detailSession.cancelReservationConfirm"), danger: true }).then(
-      (accepted) => {
-        if (accepted) void cancelReservation(textStudyId, section);
-      },
-    );
+    // « Annuler » alone would answer both ways: keep the booking, or cancel it.
+    void confirm({
+      title: t("detailSession.cancelReservationConfirm"),
+      confirmLabel: t("detailSession.cancelReservationYes"),
+      cancelLabel: t("detailSession.cancelReservationNo"),
+      danger: true,
+    }).then((accepted) => {
+      if (accepted) void cancelReservation(textStudyId, section);
+    });
     return;
   }
 

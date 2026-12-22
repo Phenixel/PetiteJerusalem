@@ -732,16 +732,19 @@ onMounted(() => {
       <!-- En-tête -->
       <header class="mb-10">
         <button @click="goBackToSessions" class="back-link mb-6">
-          <AppIcon name="chevron-left" :size="14" />
+          <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
           {{ t("sessionManagement.backToSessions") }}
         </button>
 
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
-            <h1 class="text-3xl md:text-4xl font-bold text-text-primary mb-2 tracking-tight">
+            <h1
+              class="ph-sensitive text-3xl md:text-4xl font-bold text-text-primary mb-2 tracking-tight"
+              data-ph-mask
+            >
               {{ session.name }}
             </h1>
-            <p class="text-text-secondary text-lg max-w-2xl">
+            <p class="ph-sensitive text-text-secondary text-lg max-w-2xl" data-ph-mask>
               {{ session.description }}
             </p>
           </div>
@@ -965,7 +968,8 @@ onMounted(() => {
                       </span>
                       <span
                         v-if="row.reservation"
-                        class="text-xs text-text-secondary truncate mt-0.5"
+                        class="ph-sensitive text-xs text-text-secondary truncate mt-0.5"
+                        data-ph-mask
                       >
                         {{ row.reservation.chosenByName || t("detailSession.textList.someone") }}
                       </span>
@@ -973,7 +977,7 @@ onMounted(() => {
                            data-ph-mask: hidden in the session replays. -->
                       <span
                         v-if="row.guestEmail"
-                        class="text-xs text-text-secondary truncate"
+                        class="ph-sensitive text-xs text-text-secondary truncate"
                         data-ph-mask
                         ><bdi>{{ row.guestEmail }}</bdi></span
                       >
@@ -1098,7 +1102,7 @@ onMounted(() => {
                 :key="guest.guestId"
                 role="option"
                 :aria-selected="index === activeSuggestion"
-                class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm"
+                class="ph-sensitive flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm"
                 :class="
                   index === activeSuggestion
                     ? 'bg-primary/10 text-text-primary'
@@ -1107,7 +1111,9 @@ onMounted(() => {
                 @mousedown.prevent="selectGuest(guest)"
               >
                 <span class="min-w-0">
-                  <span class="block font-medium text-text-primary truncate">{{ guest.name }}</span>
+                  <span class="block font-medium text-text-primary truncate" data-ph-mask>{{
+                    guest.name
+                  }}</span>
                   <span
                     v-if="guest.email"
                     class="block text-xs text-text-secondary truncate"
@@ -1126,7 +1132,9 @@ onMounted(() => {
             v-if="selectedGuestId"
             class="flex items-center gap-2 text-xs text-text-secondary mt-2"
           >
-            {{ t("sessionManagement.guestLinkedTo", { name: guestForm.name }) }}
+            <span class="ph-sensitive" data-ph-mask>{{
+              t("sessionManagement.guestLinkedTo", { name: guestForm.name })
+            }}</span>
             <button
               type="button"
               class="font-semibold text-primary hover:underline"
