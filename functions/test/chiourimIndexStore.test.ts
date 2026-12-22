@@ -61,6 +61,32 @@ describe("the catalog's snapshot", () => {
     expect(db.reads).toBeLessThan(51 * 6);
   });
 
+  it("still answers without Storage, and reads the collection once", async () => {
+    const { getSnapshot } = await store();
+    const file = bucket.file.bind(bucket);
+    const down = async () => {
+      throw Object.assign(new Error("storage down"), { code: 503 });
+    };
+    bucket.file = (path) => ({ ...file(path), getMetadata: down, save: down });
+    expect(slugs(await getSnapshot())).toEqual(["un"]);
+    db.reads = 0;
+    expect(slugs(await getSnapshot())).toEqual(["un"]);
+    expect(db.reads).toBe(0);
+  });
+
+  it("is rebuilt although one call was refused", async () => {
+    const { refreshSnapshot } = await store();
+    const run = db.runTransaction.bind(db);
+    let refused = false;
+    db.runTransaction = (work) => {
+      if (refused) return run(work);
+      refused = true;
+      return Promise.reject(new Error("unavailable"));
+    };
+    await refreshSnapshot(0);
+    expect(bucket.files.has("chiourimIndex/catalog.json.gz")).toBe(true);
+  });
+
   it("keeps the mark of a failed build for the next pass", async () => {
     const { refreshSnapshot, catchUpSnapshot, getSnapshot } = await store();
     const file = bucket.file.bind(bucket);

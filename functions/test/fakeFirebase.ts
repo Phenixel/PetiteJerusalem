@@ -100,6 +100,13 @@ export class FakeBucket {
     this.files.set(path, { size, token, generation: ++this.generation });
   }
 
+  /** Paths whose deletion Storage refuses. */
+  stuck = new Set<string>();
+
+  async getFiles({ prefix }: { prefix: string }) {
+    return [[...this.files.keys()].filter((p) => p.startsWith(prefix)).map((p) => this.file(p))];
+  }
+
   file(path: string) {
     const file = () => {
       const found = this.files.get(path);
@@ -112,7 +119,10 @@ export class FakeBucket {
       copy: async (target: { path: string }) => {
         this.files.set(target.path, { ...file(), generation: ++this.generation });
       },
-      delete: async () => void this.files.delete(path),
+      delete: async () => {
+        if (this.stuck.has(path)) throw Object.assign(new Error("unavailable"), { code: 503 });
+        this.files.delete(path);
+      },
       setMetadata: async (m: { metadata: { firebaseStorageDownloadTokens: string } }) => {
         file().token = m.metadata.firebaseStorageDownloadTokens;
       },

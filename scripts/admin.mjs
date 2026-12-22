@@ -876,30 +876,60 @@ commands["chiour:voir"] = async ([slug]) => {
   );
 };
 
-/** The document changes collection, and its audio folder: a draft is private. */
-async function movePublished(slug, published) {
-  try {
-    if (published) await lessons().publish(slug, { updatedVia: VIA });
-    else await lessons().unpublish(slug, { updatedVia: VIA });
-  } catch (error) {
-    if (error.code === "audio-missing") fail(`${slug} n'a pas son fichier audio : non publié.`);
-    throw error;
+const MOVE_ERRORS = {
+  "audio-missing": "pas de fichier audio, non publié",
+  "audio-left": "dépublié, mais son audio est encore public : relancer la même commande",
+  "already-exists": "ce slug est déjà pris de l'autre côté",
+  busy: "en cours de modification, relancer dans deux minutes",
+};
+
+/**
+ * The document changes collection, and its audio folder: a draft is private.
+ * One lesson that cannot move does not hold back the others; both lists are
+ * given back, and the command ends in error.
+ */
+async function movePublished(slugs, published) {
+  const moved = [];
+  const failed = [];
+  for (const slug of slugs) {
+    try {
+      if (published) await lessons().publish(slug, { updatedVia: VIA });
+      else await lessons().unpublish(slug, { updatedVia: VIA });
+      moved.push(slug);
+    } catch (error) {
+      failed.push({ slug, reason: MOVE_ERRORS[error.code] ?? String(error.message ?? error) });
+    }
   }
+  if (failed.length) process.exitCode = 1;
+  return { moved, failed };
+}
+
+/** What moved, then what did not and why. */
+function moveReport(label, { moved, failed }) {
+  return [
+    ...(moved.length ? [`${label} : ${moved.join(", ")}`] : []),
+    ...failed.map((f) => `ÉCHEC ${f.slug} : ${f.reason}`),
+  ];
 }
 
 async function setPublished(slugs, published) {
   if (slugs.length === 0) fail(`usage : chiour:${published ? "publier" : "depublier"} <slug>…`);
   const docs = await Promise.all(slugs.map(getChiour));
   const names = docs.map((c) => `« ${c.name} »`).join(", ");
+  let result;
   if (
     await write(
       `${published ? "Publier" : "Dépublier"} ${slugs.length} chiour(im) : ${names}.`,
       async () => {
-        for (const slug of slugs) await movePublished(slug, published);
+        result = await movePublished(slugs, published);
       },
     )
   ) {
-    out([`${published ? "Publié(s)" : "Dépublié(s)"} : ${slugs.join(", ")}`], { slugs, published });
+    out(moveReport(published ? "Publié(s)" : "Dépublié(s)", result), {
+      slugs: result.moved,
+      failed: result.failed,
+      published,
+    });
   }
 }
 
@@ -935,6 +965,7 @@ commands["chiour:modifier"] = async ([slug]) => {
     fail("rien à modifier (voir `aide`).");
   const { FieldValue } = firebase();
   const changes = { ...fields, ...(published === undefined ? {} : { published }) };
+  let failed = [];
   if (
     await write(`Modifier ${slug} : ${JSON.stringify(changes)}.`, async () => {
       const lesson = await lessons().find(slug);
@@ -944,10 +975,14 @@ commands["chiour:modifier"] = async ([slug]) => {
         updatedVia: VIA,
       });
       // Last: it goes online with its corrections, not before them.
-      if (published !== undefined) await movePublished(slug, published);
+      if (published !== undefined) failed = (await movePublished([slug], published)).failed;
     })
   ) {
-    out([`Chiour modifié : ${slug}`], { slug, ...changes });
+    out([`Chiour modifié : ${slug}`, ...moveReport("", { moved: [], failed })], {
+      slug,
+      ...changes,
+      failed,
+    });
   }
 };
 
@@ -989,6 +1024,7 @@ commands["chiour:ajouter"] = async ([file]) => {
   const duration = opts.duree ? Math.round(Number(opts.duree)) : probeDuration(file);
   const fileSize = statSync(file).size;
   const published = opts.publier === true;
+  let failed = [];
   const summary = `Ajouter le chiour ${base}${taken ? " (titre déjà pris : numéroté à la suite)" : ""} (« ${name} », ${auteur.name}, ${duration ? `${Math.round(duration / 60)} min` : "durée inconnue"}, ${(fileSize / 1048576).toFixed(1)} Mo, ${published ? "publié" : "brouillon"}) : envoi de ${basename(file)}.`;
   const done = await write(summary, async () => {
     const fields = {
@@ -1019,16 +1055,20 @@ commands["chiour:ajouter"] = async ([file]) => {
       });
     } catch (error) {
       // Nothing half done stays under this title.
-      await lessons().remove(slug);
+      await lessons().discard(slug);
       throw error;
     }
-    if (published) await movePublished(slug, true);
+    if (published) failed = (await movePublished([slug], true)).failed;
   });
   if (done) {
-    out([`Chiour ajouté : ${slug}`, `Fiche : https://petite-jerusalem.fr/admin/chiourim/${slug}`], {
-      slug,
-      published,
-    });
+    out(
+      [
+        `Chiour ajouté${failed.length ? " en brouillon" : ""} : ${slug}`,
+        ...moveReport("", { moved: [], failed }),
+        `Fiche : https://petite-jerusalem.fr/admin/chiourim/${slug}`,
+      ],
+      { slug, published: published && !failed.length },
+    );
   }
 };
 
@@ -1045,16 +1085,17 @@ commands["chiour:ranger-brouillons"] = async () => {
     return;
   }
   const names = old.docs.map((d) => `« ${d.data().name} » (${d.id})`).join(", ");
+  let result;
   const done = await write(
     `Déplacer ${old.size} brouillon(s) et leur audio hors de la collection publique : ${names}.`,
     async () => {
-      for (const d of old.docs) await lessons().unpublish(d.id, { updatedVia: VIA });
+      result = await movePublished(
+        old.docs.map((d) => d.id),
+        false,
+      );
     },
   );
-  if (done) {
-    const moved = old.docs.map((d) => d.id);
-    out([`Déplacé(s) : ${moved.join(", ")}`], { moved });
-  }
+  if (done) out(moveReport("Déplacé(s)", result), result);
 };
 
 // ---- Livres de la bibliothèque ----------------------------------------------------

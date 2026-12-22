@@ -418,9 +418,10 @@ export const socialPreview = onRequest({ maxInstances: 10 }, async (req, res) =>
   // navigateur revalide à chaque visite : ce HTML référence des chunks hashés,
   // le laisser vieillir en cache navigateur recréerait des pages cassées
   // après chaque déploiement (même politique que le no-cache du hosting).
-  // A session can be hidden by the moderation: its name leaves the shared
-  // links within the hour (firebase.json says the same to the CDN).
-  const stale = req.path.startsWith("/share-reading/") ? 3000 : 86400;
+  // A session can be hidden by the moderation, a lesson taken offline: they
+  // leave the shared links within the hour (firebase.json says the same to
+  // the CDN).
+  const stale = /^\/(share-reading|chiourim)\//.test(req.path) ? 3000 : 86400;
   res.set("Cache-Control", `public, max-age=0, s-maxage=600, stale-while-revalidate=${stale}`);
   res.set("Content-Type", "text/html; charset=utf-8");
   await sendCompressed(req, res, html);

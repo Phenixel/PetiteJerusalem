@@ -17,7 +17,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getSnapshot } from "./chiourimIndexStore";
 import { bucket } from "./bucket";
-import { DRAFTS, lessonStore, PUBLISHED } from "./lessonStore";
+import { DRAFTS, LessonError, lessonStore, PUBLISHED } from "./lessonStore";
 import { authorOfLink, type StudioAuthor } from "./studioLink";
 
 // Même logique de slug que src/services/chiourService.ts (et que la migration).
@@ -319,7 +319,7 @@ export const studioSubmitChiour = onCall({ timeoutSeconds: 120 }, async (request
     await getFirestore().collection(DRAFTS).doc(slug).update(audio);
   } catch (error) {
     // No audio, no draft: the author sends it again.
-    await store.remove(slug).catch(() => undefined);
+    await store.discard(slug).catch(() => undefined);
     throw error;
   }
   return { slug };
@@ -506,6 +506,15 @@ export const studioDeleteChiour = onCall(async (request) => {
       "Ce chiour est publié : contactez l'administrateur pour le retirer.",
     );
   }
-  await lessons().remove(lesson.ref.id);
+  try {
+    await lessons().remove(lesson.ref.id, { draftOnly: true });
+  } catch (error) {
+    if (!(error instanceof LessonError && error.code === "published")) throw error;
+    // Published while the author was deleting it.
+    throw new HttpsError(
+      "failed-precondition",
+      "Ce chiour vient d'être publié : contactez l'administrateur pour le retirer.",
+    );
+  }
   return { slug: lesson.ref.id };
 });

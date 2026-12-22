@@ -630,8 +630,7 @@ async function processSubmission(ref: FirebaseFirestore.DocumentReference): Prom
     if (!final) return;
     // The slug it had reserved is freed, unless a lesson is there to hear.
     const slug = data.slug ?? ((await ref.get()).data()?.slug as string | undefined);
-    const reserved = slug ? await lessons().find(slug) : null;
-    if (slug && reserved && !reserved.data.mediaUrl) await lessons().remove(slug);
+    if (slug) await lessons().discard(slug);
     await sendReplies(data.chatId, [{ text: TEXTS.submitFailed(name) }]).catch(() => undefined);
   }
 }

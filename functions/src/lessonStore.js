@@ -24,8 +24,10 @@ const { randomUUID } = require("node:crypto");
 
 const PUBLISHED = "chiourim";
 const DRAFTS = "chiourimDrafts";
+/** Longer than a copy inside the bucket, even of a large audio. */
+const MOVE_MS = 2 * 60_000;
 
-/** @typedef {"not-found" | "already-exists" | "audio-missing" | "busy"} LessonErrorCode */
+/** @typedef {"not-found" | "already-exists" | "audio-missing" | "audio-left" | "busy" | "published"} LessonErrorCode */
 
 class LessonError extends Error {
   /**
@@ -125,14 +127,47 @@ function lessonStore({ db, bucket, serverTimestamp }) {
     };
   }
 
-  /** @param {string | null | undefined} path */
+  /**
+   * Cloud Storage does not try a deletion again by itself.
+   *
+   * @param {any} file
+   */
+  async function deleteSurely(file) {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await file.delete({ ignoreNotFound: true });
+        return;
+      } catch (error) {
+        if (attempt === 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+      }
+    }
+  }
+
+  /**
+   * A file nobody can reach any more: left behind at worst.
+   *
+   * @param {string | null | undefined} path
+   */
   async function deleteFile(path) {
-    // Already gone: nothing to do.
-    if (path)
-      await bucket
-        .file(path)
-        .delete({ ignoreNotFound: true })
-        .catch(() => undefined);
+    if (path) await deleteSurely(bucket.file(path)).catch(() => undefined);
+  }
+
+  /**
+   * Removes the audio left in the public folder of a lesson that is not
+   * public. An error here is told: whoever has the address still hears it.
+   * Calling `unpublish` or `remove` again takes up where it stopped.
+   *
+   * @param {string} slug
+   */
+  async function clearPublicAudio(slug) {
+    if ((await publicRef(slug).get()).exists) return;
+    try {
+      const [files] = await bucket.getFiles({ prefix: `${PUBLISHED}/${slug}/audio.` });
+      for (const file of files) await deleteSurely(file);
+    } catch (error) {
+      throw new LessonError("audio-left", `Audio still public: ${slug} (${error})`);
+    }
   }
 
   /**
@@ -158,6 +193,37 @@ function lessonStore({ db, bucket, serverTimestamp }) {
   }
 
   /**
+   * Keeps a lesson for one move at a time: two at once would each give the
+   * copy its own token, and the address kept could be the dead one. A move cut
+   * half way holds the lesson for two minutes.
+   *
+   * @template T
+   * @param {any} ref
+   * @param {() => Promise<T>} work
+   * @returns {Promise<T>}
+   */
+  async function holding(ref, work) {
+    await db.runTransaction(async (/** @type {any} */ tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new LessonError("not-found", `Lesson not found: ${ref.id}`);
+      if ((snap.data().movingUntil ?? 0) > Date.now()) {
+        throw new LessonError("busy", `Lesson being changed: ${ref.id}`);
+      }
+      tx.update(ref, { movingUntil: Date.now() + MOVE_MS });
+    });
+    try {
+      return await work();
+    } finally {
+      // Moved, the document is no longer there.
+      await db
+        .runTransaction(async (/** @type {any} */ tx) => {
+          if ((await tx.get(ref)).exists) tx.update(ref, { movingUntil: 0 });
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  /**
    * @param {string} slug
    * @param {boolean} publish
    * @param {Fields} extra
@@ -171,6 +237,7 @@ function lessonStore({ db, bucket, serverTimestamp }) {
       // Before the copy: it would replace the audio of the lesson already there.
       if (taken.exists) throw new LessonError("already-exists", `Slug already taken: ${slug}`);
       const data = snap.data();
+      if (publish) requireAudio(slug, data);
       const ext = /\.([a-z0-9]+)$/i.exec(data.audioPath ?? "")?.[1] ?? "mp3";
       const target = `${publish ? PUBLISHED : DRAFTS}/${slug}/audio.${ext}`;
       // Hiding a lesson always succeeds; one without its audio does not go online.
@@ -179,10 +246,12 @@ function lessonStore({ db, bucket, serverTimestamp }) {
         const [now, other] = await tx.getAll(from, to);
         if (!now.exists) throw new LessonError("not-found", `Lesson not found: ${slug}`);
         if (other.exists) throw new LessonError("already-exists", `Slug already taken: ${slug}`);
+        const current = now.data();
+        delete current.movingUntil;
         // Its audio was replaced during the copy: copy the new one.
-        if (now.data().mediaUrl !== data.mediaUrl) return false;
+        if (current.mediaUrl !== data.mediaUrl) return false;
         tx.create(to, {
-          ...now.data(),
+          ...current,
           ...audio,
           ...extra,
           published: publish,
@@ -199,6 +268,15 @@ function lessonStore({ db, bucket, serverTimestamp }) {
   }
 
   /**
+   * @param {string} slug
+   * @param {Fields} data
+   */
+  function requireAudio(slug, data) {
+    // A draft holds its slug before its audio arrives.
+    if (!data.mediaUrl) throw new LessonError("audio-missing", `No audio yet: ${slug}`);
+  }
+
+  /**
    * Puts a draft online; a lesson already online stays as it is.
    *
    * @param {string} slug
@@ -210,14 +288,24 @@ function lessonStore({ db, bucket, serverTimestamp }) {
     if (!lesson.draft) return;
     // A legacy draft is already where a published lesson lives, audio included.
     if (lesson.legacy) {
+      requireAudio(slug, lesson.data);
       await lesson.ref.update({ ...extra, published: true, updatedAt: serverTimestamp() });
       return;
     }
-    await move(slug, true, extra);
+    await holding(lesson.ref, async () => {
+      try {
+        await move(slug, true, extra);
+      } catch (error) {
+        // The copy went first: the draft's audio does not stay in the open.
+        await clearPublicAudio(slug).catch(() => undefined);
+        throw error;
+      }
+    });
   }
 
   /**
    * Takes a lesson offline, and a legacy draft out of the public collection.
+   * Done again on a draft, it removes what a cut move left in the open.
    *
    * @param {string} slug
    * @param {Fields} [extra]
@@ -225,19 +313,51 @@ function lessonStore({ db, bucket, serverTimestamp }) {
   async function unpublish(slug, extra = {}) {
     const lesson = await find(slug);
     if (!lesson) throw new LessonError("not-found", `Lesson not found: ${slug}`);
-    if (lesson.draft && !lesson.legacy) return;
-    await move(slug, false, extra);
+    await holding(lesson.ref, async () => {
+      if (!lesson.draft || lesson.legacy) await move(slug, false, extra);
+      else if ((await publicRef(slug).get()).exists) {
+        throw new LessonError("already-exists", `Slug in both places: ${slug}`);
+      }
+      await clearPublicAudio(slug);
+    });
   }
 
-  /** @param {string} slug */
-  async function remove(slug) {
-    const lesson = await find(slug);
-    if (!lesson) return;
-    await lesson.ref.delete();
-    await deleteFile(lesson.data.audioPath);
+  /**
+   * Deletes a lesson and its audio. `draftOnly` is for an author: a lesson
+   * published while they were deleting it stays.
+   *
+   * @param {string} slug
+   * @param {{ draftOnly?: boolean }} [options]
+   */
+  async function remove(slug, { draftOnly = false } = {}) {
+    const audioPath = await db.runTransaction(async (/** @type {any} */ tx) => {
+      const [draft, open] = await tx.getAll(draftRef(slug), publicRef(slug));
+      const snap = draft.exists ? draft : open;
+      if (!snap.exists) return null;
+      if (draftOnly && !draft.exists && snap.data().published !== false) {
+        throw new LessonError("published", `Lesson already online: ${slug}`);
+      }
+      tx.delete(snap.ref);
+      return snap.data().audioPath;
+    });
+    if (audioPath && !audioPath.startsWith(`${PUBLISHED}/${slug}/`)) await deleteFile(audioPath);
+    await clearPublicAudio(slug);
   }
 
-  return { find, reserve, audioFields, deleteFile, publish, unpublish, remove };
+  /**
+   * Gives back a slug reserved for a lesson whose audio never arrived. A
+   * lesson one can hear is never touched.
+   *
+   * @param {string} slug
+   */
+  async function discard(slug) {
+    await db.runTransaction(async (/** @type {any} */ tx) => {
+      const snap = await tx.get(draftRef(slug));
+      if (snap.exists && !snap.data().mediaUrl) tx.delete(draftRef(slug));
+    });
+  }
+
+  return { find, reserve, audioFields, deleteFile, publish, unpublish, remove, discard };
 }
 
 module.exports = { DRAFTS, PUBLISHED, LessonError, downloadAddress, lessonStore };

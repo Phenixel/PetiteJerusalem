@@ -209,6 +209,11 @@ them back (`functions/src/lessonStore.js`, shared with the functions).
 before that out of the public collection. Without `--confirmer`, it lists
 them.
 
+A lesson that cannot be moved does not hold back the others: the command
+prints what moved, then one `ÉCHEC <slug> : <reason>` line each, and ends in
+error. When it says that the audio is still public, run
+`chiour:depublier <slug>` again: it removes what was left.
+
 ### The book of a chiour
 
 A class can state the library book it studies, and its chapter: it is then

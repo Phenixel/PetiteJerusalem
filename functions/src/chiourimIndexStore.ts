@@ -102,18 +102,38 @@ const unzip = promisify(gunzip);
 
 export type Snapshot = { catalog: Catalog; builtAt: number };
 
-async function buildSnapshot(): Promise<Snapshot> {
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Three tries: one refused call must not leave a lesson online for an hour. */
+async function surely<T>(work: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await work();
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await sleep(300 * attempt);
+    }
+  }
+}
+
+async function readSnapshot(): Promise<Snapshot> {
   const builtAt = Date.now();
-  const catalog = await readCollections();
-  await bucket()
-    .file(OBJECT)
-    .save(await zip(storeCatalog(catalog, builtAt)), {
-      resumable: false,
-      // Not `contentEncoding`: Storage would then unzip it by itself or not
-      // depending on the client, and this code would have to guess.
-      metadata: { contentType: "application/gzip", cacheControl: "no-store" },
-    });
-  return { catalog, builtAt };
+  return { catalog: await readCollections(), builtAt };
+}
+
+async function saveSnapshot({ catalog, builtAt }: Snapshot): Promise<void> {
+  const zipped = await zip(storeCatalog(catalog, builtAt));
+  // Storage does not try an unconditional write again by itself.
+  await surely(() =>
+    bucket()
+      .file(OBJECT)
+      .save(zipped, {
+        resumable: false,
+        // Not `contentEncoding`: Storage would then unzip it by itself or not
+        // depending on the client, and this code would have to guess.
+        metadata: { contentType: "application/gzip", cacheControl: "no-store" },
+      }),
+  );
 }
 
 const state = () => getFirestore().collection("chiourimIndex").doc("state");
@@ -154,17 +174,16 @@ async function releaseLease(outOfTime: boolean): Promise<boolean> {
   });
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** Rebuilds the snapshot, once for all the changes that come together. */
 export async function refreshSnapshot(settleMs = SETTLE_MS): Promise<void> {
   const started = Date.now();
-  if (!(await takeLease(started))) return;
+  if (!(await surely(() => takeLease(started)))) return;
   try {
     for (;;) {
       await sleep(settleMs);
-      const { catalog } = await buildSnapshot();
-      logger.info("[chiourimIndex] rebuilt", { chiourim: catalog.chiourim.length });
+      const snapshot = await surely(readSnapshot);
+      await saveSnapshot(snapshot);
+      logger.info("[chiourimIndex] rebuilt", { chiourim: snapshot.catalog.chiourim.length });
       if (await releaseLease(Date.now() - started > BUDGET_MS)) return;
     }
   } catch (err) {
@@ -221,8 +240,13 @@ async function loadSnapshot(): Promise<Snapshot> {
     }
   }
   // No snapshot yet (first deployment, new environment, new shape).
-  const snapshot = await buildSnapshot();
+  const snapshot = await readSnapshot();
+  // Kept even when it cannot be stored: the pages stand without Storage, and
+  // the collection is not read again at every request.
   cache = { snapshot, generation: "", checkedAt: Date.now() };
+  await saveSnapshot(snapshot).catch((err) => {
+    logger.error("[chiourimIndex] snapshot not stored", { error: String(err) });
+  });
   return snapshot;
 }
 

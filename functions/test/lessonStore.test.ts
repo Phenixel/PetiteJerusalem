@@ -128,6 +128,72 @@ describe("a move that cannot be done", () => {
     expect(db.docs.has("chiourim/lost")).toBe(false);
   });
 
+  it("says when the audio is still public, and finishes when asked again", async () => {
+    const slug = await draft();
+    await store.publish(slug);
+    bucket.stuck.add("chiourim/Cours/audio.mp3");
+    await expect(store.unpublish(slug)).rejects.toMatchObject({ code: "audio-left" });
+    // Hidden already: only the recording is left.
+    expect(db.docs.has("chiourim/Cours")).toBe(false);
+    bucket.stuck.clear();
+    await store.unpublish(slug);
+    expect(publicPaths()).toEqual([]);
+    expect(bucket.files.has("chiourimDrafts/Cours/audio.mp3")).toBe(true);
+  });
+
+  it("leaves no copy in the open when the publication stops half way", async () => {
+    const slug = await draft();
+    const file = bucket.file.bind(bucket);
+    bucket.file = (path: string) => ({
+      ...file(path),
+      copy: async (target: { path: string }) => {
+        await file(path).copy(target);
+        // Its author deletes it at that very moment.
+        db.docs.delete("chiourimDrafts/Cours");
+      },
+    });
+    await expect(store.publish(slug)).rejects.toMatchObject({ code: "not-found" });
+    expect(publicPaths()).toEqual([]);
+  });
+
+  it("does not say hidden what is still in the public place", async () => {
+    const slug = await draft();
+    db.docs.set("chiourim/Cours", { name: "legacy", published: false });
+    await expect(store.unpublish(slug)).rejects.toMatchObject({ code: "already-exists" });
+  });
+
+  it("does not publish a slug whose audio has not arrived, and gives it back", async () => {
+    const slug = await store.reserve("Vide", () => ({ name: "Vide", mediaUrl: null }));
+    await expect(store.publish(slug)).rejects.toMatchObject({ code: "audio-missing" });
+    expect(publicPaths()).toEqual([]);
+    await store.discard(slug);
+    expect(db.docs.size).toBe(0);
+    // A lesson one can hear is not a leftover.
+    const heard = await draft();
+    await store.discard(heard);
+    expect(db.docs.has("chiourimDrafts/Cours")).toBe(true);
+  });
+
+  it("is refused while another one is under way", async () => {
+    const slug = await draft();
+    await store.publish(slug);
+    const results = await Promise.allSettled([store.unpublish(slug), store.unpublish(slug)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const kept = db.docs.get("chiourimDrafts/Cours")!;
+    expect(kept.mediaUrl).toContain(bucket.files.get("chiourimDrafts/Cours/audio.mp3")!.token!);
+  });
+
+  it("does not delete a lesson published while its author was deleting the draft", async () => {
+    const slug = await draft();
+    await store.publish(slug);
+    await expect(store.remove(slug, { draftOnly: true })).rejects.toMatchObject({
+      code: "published",
+    });
+    expect(db.docs.has("chiourim/Cours")).toBe(true);
+    await store.remove(slug);
+    expect(publicPaths()).toEqual([]);
+  });
+
   it("copies again when the audio was replaced meanwhile", async () => {
     const slug = await draft();
     const file = bucket.file.bind(bucket);
