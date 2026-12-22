@@ -268,7 +268,10 @@ def main():
             f"  font-weight: {css};\n  size-adjust: {percent(adjust)};\n"
             f"  ascent-override: {percent(hhea.ascent / em / adjust)};\n"
             f"  descent-override: {percent(-hhea.descent / em / adjust)};\n"
-            f"  line-gap-override: {percent(hhea.lineGap / em / adjust)};\n}}"
+            f"  line-gap-override: {percent(hhea.lineGap / em / adjust)};\n"
+            # Arial and Georgia also draw other alphabets: without a range they
+            # take the Hebrew of the interface away from the system's own font.
+            f"  unicode-range: {RANGES['latin']}, {RANGES['latin-ext']};\n}}"
         )
     with open(CSS, "w", encoding="utf-8") as out:
         out.write(

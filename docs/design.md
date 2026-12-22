@@ -4910,7 +4910,9 @@ brought to their widths and line heights with `size-adjust` and the
 overrides. On a slow network the text is read at once in the fallback, and
 does not move when the real font takes its place. They come right after the
 font in `--font-sans` and `--font-display`: a stack written elsewhere uses
-these variables, not the names of the fonts.
+these variables, not the names of the fonts. They are declared for the Latin
+letters only: Arial and Georgia have Hebrew letters too, smaller than those of
+the system font that draws the Hebrew of the interface.
 
 ### Hebrew reading fonts
 

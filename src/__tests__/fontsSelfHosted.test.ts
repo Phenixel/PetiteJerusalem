@@ -60,4 +60,16 @@ describe("the fonts", () => {
       expect(css).toMatch(new RegExp(`"${family} Fallback";\\s*src: local[^}]*size-adjust`));
     }
   });
+
+  it("those fallbacks draw no Hebrew: the system's own font does", () => {
+    const faces = [...css.matchAll(/@font-face \{[^}]*src: local[^}]*\}/g)].map((m) => m[0]);
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) {
+      const range = face.match(/unicode-range:([^;]+);/)?.[1] ?? "U+0-10FFFF";
+      const drawsAlef = [...range.matchAll(/U\+([0-9A-F]+)(?:-([0-9A-F]+))?/g)].some(
+        ([, from, to]) => parseInt(from, 16) <= 0x5d0 && parseInt(to ?? from, 16) >= 0x5d0,
+      );
+      expect(drawsAlef).toBe(false);
+    }
+  });
 });
