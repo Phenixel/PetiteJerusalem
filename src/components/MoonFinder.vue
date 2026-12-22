@@ -4,12 +4,14 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import AppModal from "./AppModal.vue";
 import ArtMoon from "./art/ArtMoon.vue";
+import CompassEight from "./CompassEight.vue";
 import { closeMoonFinder, moonFinderOpen, moonSeeThrough } from "../composables/useMoonFinder";
 import { useDeviceAttitude } from "../composables/useDeviceAttitude";
 import { useCameraStream } from "../composables/useCameraStream";
 import { screenAngle } from "../composables/useCompassHeading";
 import { useZmanimLocation } from "../composables/useZmanimLocation";
 import { useZmanimPlaceLabel } from "../composables/useZmanimPlaceLabel";
+import { accuracyFromDegrees } from "../services/compassReading";
 import { compassPoint } from "../services/kotelDirection";
 import { moonSky, nextMoonrise, SYNODIC_MONTH } from "../services/moonSky";
 import {
@@ -43,6 +45,10 @@ import { analyticsService } from "../services/analyticsService";
  *   building or a cloud, the drawing still shows where the moon is, and the
  *   reader knows to step aside. A button under the picture makes the
  *   drawing see-through, to look at the real moon inside the ring.
+ * - **The compass unsure, an arc** through the moon, at its height, as wide
+ *   as the compass may be off. Metal bends a compass by tens of degrees; the
+ *   height comes from gravity and stays right. Very unsure, the words say
+ *   how to set it right: a few steps away from the metal, then back.
  *
  * Under the picture, one line says what to do, the next where the moon is
  * (side, height), then the place of the computation, which can be changed:
@@ -115,7 +121,16 @@ const {
   video,
   start: startCamera,
   stop: stopCamera,
-} = useCameraStream({ ideal: "environment" }, () => moonFinderOpen.value);
+} = useCameraStream(
+  // Without a size, browsers give 640 × 480, stretched three times on a phone.
+  {
+    facingMode: { ideal: "environment" },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+  },
+  () => moonFinderOpen.value,
+  { far: true },
+);
 const videoSize = shallowRef<{ width: number; height: number } | null>(null);
 
 function onVideoSize(): void {
@@ -131,9 +146,12 @@ const {
   attitude,
   north,
   status: attitudeStatus,
+  spread,
+  proven,
+  recalibrate,
   start: startAttitude,
   stop: stopAttitude,
-} = useDeviceAttitude();
+} = useDeviceAttitude(() => place.value);
 
 /** The screen, in CSS pixels: the finder covers it. */
 const view = reactive({ width: 0, height: 0 });
@@ -194,6 +212,23 @@ const arrow = computed(() => {
   return edgeArrow(basis.value, moonVec.value, view, ARROW_MARGIN);
 });
 
+/**
+ * Where the moon may be when the compass is unsure: the same height, on
+ * either side. Under `SURE` degrees, the ring says it all; a poor compass must
+ * be set right first.
+ */
+const SURE = 8;
+const compassLevel = computed(() =>
+  spread.value === null ? "unknown" : accuracyFromDegrees(spread.value),
+);
+const unsure = computed(() => guided.value && compassLevel.value === "low");
+const reach = computed(() => {
+  if (!guided.value || !basis.value || spread.value === null || spread.value <= SURE) return "";
+  const side = Math.min(60, spread.value);
+  const { azimuth, altitude } = sky.value;
+  return skyLine(azimuth - side, azimuth + side, altitude);
+});
+
 /** The drawing turned so that its lit side faces the sun. */
 const rotation = computed(() =>
   basis.value ? litRotation(basis.value, moonVec.value, sunVec.value, waxing.value) : 0,
@@ -204,13 +239,12 @@ const centered = computed(
   () => guided.value && basis.value !== null && offAxis(basis.value, moonVec.value) < 8,
 );
 
-/** The horizon and its four cardinal points, drawn over the picture to give bearings. */
-const horizon = computed(() => {
-  if (!guided.value || !basis.value) return { path: "", labels: [] };
+/** A line of equal height across the picture, as an SVG path. */
+function skyLine(from: number, to: number, altitude: number): string {
   let path = "";
   let pen = false;
-  for (let azimuth = 0; azimuth <= 360; azimuth += 3) {
-    const at = project(basis.value, skyVector({ azimuth, altitude: 0 }), focal.value, view);
+  for (let azimuth = from; azimuth <= to; azimuth += 3) {
+    const at = project(basis.value!, skyVector({ azimuth, altitude }), focal.value, view);
     if (!at || Math.abs(at.x) > view.width * 4 || Math.abs(at.y) > view.height * 4) {
       pen = false;
       continue;
@@ -218,6 +252,12 @@ const horizon = computed(() => {
     path += `${pen ? "L" : "M"}${at.x.toFixed(1)} ${at.y.toFixed(1)}`;
     pen = true;
   }
+  return path;
+}
+
+/** The horizon and its four cardinal points, drawn over the picture to give bearings. */
+const horizon = computed(() => {
+  if (!guided.value || !basis.value) return { path: "", labels: [] };
   const labels = (["n", "e", "s", "o"] as const).flatMap((key, i) => {
     const at = project(
       basis.value!,
@@ -227,7 +267,7 @@ const horizon = computed(() => {
     );
     return onScreen(at, view, 12) ? [{ key, x: at.x, y: at.y }] : [];
   });
-  return { path, labels };
+  return { path: skyLine(0, 360, 0), labels };
 });
 
 // --- What the line under the picture says --------------------------------------
@@ -237,6 +277,7 @@ const status = computed(() => {
   if (attitudeStatus.value === "asking" && !attitude.value)
     return t("textReading.moon.status.searching");
   if (!guided.value) return t("textReading.moon.status.unguided");
+  if (unsure.value) return t("textReading.moon.status.unsure");
   if (marker.value) {
     return belowHorizon.value
       ? t("textReading.moon.status.belowFound")
@@ -254,10 +295,62 @@ const notice = computed(() => {
   ) {
     return t("textReading.moon.notice.noCompass");
   }
+  if (unsure.value) return t("textReading.moon.notice.metal");
   if (camera.value === "denied") return t("textReading.moon.notice.cameraDenied");
   if (camera.value === "unavailable") return t("textReading.moon.notice.cameraUnavailable");
   return null;
 });
+
+// --- The compass: how sure it is, and setting it right --------------------------
+
+const LEVEL_KEYS = {
+  high: "textReading.kotel.accuracy.high",
+  medium: "textReading.kotel.accuracy.medium",
+  low: "textReading.kotel.accuracy.low",
+} as const;
+
+/** What the compass is worth, always written beside « Calibrer ». */
+const compassLine = computed(() => {
+  if (compassLevel.value === "unknown") return t("textReading.kotel.accuracy.unknown");
+  return t("textReading.moon.compass.line", {
+    level: t(LEVEL_KEYS[compassLevel.value]),
+    deg: spread.value,
+  });
+});
+
+const calibrating = ref(false);
+let calibrationOpenedAt = 0;
+
+/**
+ * Calibrated: by the app's own reckoning where it can be done, else on the
+ * device's word.
+ */
+const calibrated = computed(() => compassLevel.value === "high" && proven.value !== false);
+
+function openCalibration(): void {
+  recalibrate();
+  calibrating.value = true;
+  calibrationOpenedAt = Date.now();
+  analyticsService.capture("moon_finder_calibration_opened", { spread: spread.value });
+}
+
+/** It took: a beat in the hand, and the moon comes back by itself. */
+const CALIBRATED_RETURN_MS = 1100;
+let returnTimer: ReturnType<typeof setTimeout> | null = null;
+watch(calibrated, (now) => {
+  if (!now || !calibrating.value) return;
+  haptic("done");
+  analyticsService.capture("moon_finder_calibrated", {
+    seconds: Math.round((Date.now() - calibrationOpenedAt) / 1000),
+  });
+  returnTimer = setTimeout(closeCalibration, CALIBRATED_RETURN_MS);
+});
+
+function closeCalibration(): void {
+  if (returnTimer) clearTimeout(returnTimer);
+  returnTimer = null;
+  calibrating.value = false;
+}
 
 // --- Opening and closing -------------------------------------------------------
 
@@ -291,6 +384,7 @@ function start(): void {
 }
 
 function stop(): void {
+  closeCalibration();
   stopCamera();
   videoSize.value = null;
   stopAttitude();
@@ -354,6 +448,7 @@ function enableOrientation(): void {
         :viewBox="`0 0 ${view.width} ${view.height}`"
         aria-hidden="true"
       >
+        <path v-if="reach" :d="reach" class="moon-reach" data-testid="moon-reach" />
         <path v-if="horizon.path" :d="horizon.path" class="moon-horizon-line" />
         <text
           v-for="label in horizon.labels"
@@ -405,10 +500,25 @@ function enableOrientation(): void {
       </div>
     </div>
 
-    <div class="moon-panel" aria-live="polite">
+    <div v-if="calibrating" class="moon-panel" data-testid="moon-calibration">
+      <CompassEight :done="calibrated" />
+      <p class="moon-status" aria-live="polite">
+        {{
+          calibrated ? t("textReading.kotel.calibration.done") : t("textReading.moon.compass.eight")
+        }}
+      </p>
+      <p class="moon-facts">{{ t("textReading.kotel.calibration.away") }}</p>
+      <p class="moon-hint">{{ compassLine }}</p>
+      <button type="button" class="moon-see-through" @click="closeCalibration">
+        {{ t("textReading.moon.compass.back") }}
+      </button>
+    </div>
+    <div v-else class="moon-panel" aria-live="polite">
       <p class="moon-status">{{ status }}</p>
       <p class="moon-facts">{{ facts }}</p>
-      <p v-if="marker && !belowHorizon" class="moon-hint">{{ t("textReading.moon.hint") }}</p>
+      <p v-if="marker && !belowHorizon && !unsure" class="moon-hint">
+        {{ t("textReading.moon.hint") }}
+      </p>
       <!-- The drawing made see-through, to see the real moon behind it. -->
       <button
         v-if="marker"
@@ -431,6 +541,19 @@ function enableOrientation(): void {
         <AppIcon name="compass" :size="15" />
         {{ t("textReading.moon.enable") }}
       </button>
+      <!-- The figures move all the time: a screen reader is not to follow them. -->
+      <div v-if="guided" class="moon-place" aria-live="off">
+        <span>{{ compassLine }}</span>
+        <button
+          type="button"
+          class="moon-locate"
+          data-testid="moon-calibrate"
+          @click="openCalibration"
+        >
+          <AppIcon name="compass" :size="14" />
+          {{ t("textReading.kotel.calibrate") }}
+        </button>
+      </div>
       <div class="moon-place">
         <span class="truncate">{{ placeLabel }}</span>
         <button
@@ -520,6 +643,15 @@ function enableOrientation(): void {
   stroke-width: 1.5;
   stroke-dasharray: 6 6;
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.6));
+}
+
+/* As wide as the compass may be off, at the moon's height. */
+.moon-reach {
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 10;
+  stroke-linecap: round;
+  opacity: 0.45;
 }
 
 .moon-horizon-label {
@@ -619,9 +751,10 @@ function enableOrientation(): void {
   gap: 0.35rem;
   padding: 1rem 1.25rem calc(env(safe-area-inset-bottom) + 1rem);
   text-align: center;
-  background: rgb(5 7 13 / 0.72);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* The line of the figure 8 (CompassEight), always on the dark strip here. */
+  --color-line: rgb(255 255 255 / 0.4);
+  /* No blur: over a moving picture it is drawn again at every frame. */
+  background: rgb(5 7 13 / 0.82);
 }
 
 .moon-status {

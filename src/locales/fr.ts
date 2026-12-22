@@ -2072,6 +2072,7 @@ const fr = {
         unguided: "Cherchez-la à l'œil nu",
         follow: "Suivez la flèche",
         found: "La lune est là",
+        unsure: "La direction n'est pas sûre",
         belowFound: "La lune est là, sous l'horizon",
       },
       facts: {
@@ -2088,9 +2089,16 @@ const fr = {
       notice: {
         orientationDenied: "Orientation refusée : la ligne ci-dessus dit où regarder.",
         noCompass: "Cet appareil ne dit pas où il pointe : la ligne ci-dessus dit où regarder.",
+        metal:
+          "Boussole déviée par du métal ou un aimant. Éloignez-vous de quelques pas, touchez « Calibrer », puis revenez sans fermer cet écran.",
         cameraDenied:
           "Caméra refusée : la lune est placée sur un ciel dessiné. Vous pouvez l'autoriser dans les réglages de l'appareil.",
         cameraUnavailable: "Pas de caméra arrière : la lune est placée sur un ciel dessiné.",
+      },
+      compass: {
+        line: "Boussole : {level}, ±{deg}°",
+        eight: "Dessinez des 8 dans l'air en tournant le téléphone dans tous les sens",
+        back: "Revenir à la lune",
       },
       enable: "Activer l'orientation",
       seeThrough: "Voir à travers le dessin",

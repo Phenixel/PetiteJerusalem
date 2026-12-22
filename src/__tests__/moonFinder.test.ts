@@ -6,6 +6,7 @@ import {
   edgeArrow,
   focalLength,
   litRotation,
+  northGap,
   offAxis,
   project,
   screenBasis,
@@ -80,12 +81,12 @@ describe("where the moon falls on the screen", () => {
     expect(project(basis, skyVector({ azimuth: 180, altitude: 10 }), focal, view)).toBeNull();
   });
 
-  it("the field of view: a phone's main camera spans about 64° along its long side", () => {
-    expect(focalLength(view, null)).toBeCloseTo(400 / Math.tan((32 * Math.PI) / 180), 6);
+  it("the field of view: a phone's main camera spans about 70° along its long side", () => {
+    expect(focalLength(view, null)).toBeCloseTo(400 / Math.tan((35 * Math.PI) / 180), 6);
     // A 4:3 picture filling a tall screen is cropped at its sides: the
     // focal length follows the picture, not the screen.
     const cropped = focalLength(view, { width: 600, height: 800 });
-    expect(cropped).toBeCloseTo(400 / Math.tan((32 * Math.PI) / 180), 6);
+    expect(cropped).toBeCloseTo(400 / Math.tan((35 * Math.PI) / 180), 6);
   });
 });
 
@@ -148,6 +149,30 @@ describe("the north on iOS, learned while the phone is held as one reads", () =>
   });
 });
 
+describe("the north on Android, the turn between two attitudes", () => {
+  it("is what separates their alphas, raised or not", () => {
+    const steady = { alpha: 20, beta: 100, gamma: 5 };
+    expect(northGap(steady, { ...steady, alpha: 299 })).toBeCloseTo(279, 6);
+  });
+
+  it("holds upright in landscape, where alpha alone means nothing", () => {
+    const steady = { alpha: 10, beta: 0, gamma: -89.9 };
+    expect(northGap(steady, { ...steady, alpha: 70 })).toBeCloseTo(60, 6);
+  });
+
+  it("reads the quaternion of the fused orientation", () => {
+    // Upright (a quarter turn about x), then 40° about the vertical.
+    const [a, b] = [(20 * Math.PI) / 180, Math.PI / 4];
+    const q = [
+      Math.cos(a) * Math.sin(b),
+      Math.sin(a) * Math.sin(b),
+      Math.sin(a) * Math.cos(b),
+      Math.cos(a) * Math.cos(b),
+    ] as const;
+    expect(northGap({ alpha: 0, beta: 90, gamma: 0 }, q)).toBeCloseTo(40, 6);
+  });
+});
+
 // --- The window ----------------------------------------------------------------
 
 vi.mock("../services/analyticsService", () => ({ analyticsService: { capture: vi.fn() } }));
@@ -189,7 +214,9 @@ describe("the finder window", () => {
     localStorage.clear();
     closeMoonFinder();
     track = { stop: vi.fn() };
-    getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [track] });
+    getUserMedia = vi
+      .fn()
+      .mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] });
     vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
     vi.stubGlobal("DeviceOrientationEvent", class {});
     vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) =>
@@ -211,7 +238,11 @@ describe("the finder window", () => {
     openMoonFinder("title");
     expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(getUserMedia.mock.calls[0][0]).toEqual({
-      video: { facingMode: { ideal: "environment" } },
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
       audio: false,
     });
     await settle();
@@ -273,6 +304,66 @@ describe("the finder window", () => {
     button().click();
     await settle();
     expect(marker().classList.contains("moon-marker-see-through")).toBe(false);
+  });
+
+  it("the compass unsure: an arc at the moon's height, and how to set it right", async () => {
+    mount();
+    openMoonFinder("sidour");
+    await settle();
+    const moon = moonSky(new Date(), DEFAULT_PLACE.latitude, DEFAULT_PLACE.longitude);
+    // Safari's way: the heading, and how far off it may be.
+    const safari = (accuracy: number) => {
+      const event = new Event("deviceorientation");
+      Object.assign(event, { alpha: 0, beta: 70, gamma: 0, webkitCompassAccuracy: accuracy });
+      Object.assign(event, { webkitCompassHeading: moon.azimuth });
+      window.dispatchEvent(event);
+    };
+    safari(40);
+    await settle();
+    expect(document.body.textContent).toContain("La direction n'est pas sûre");
+    expect(document.body.textContent).toContain("Boussole déviée");
+    expect(document.body.textContent).toContain("faible, ±40°");
+    document.querySelector<HTMLButtonElement>('[data-testid="moon-calibrate"]')!.click();
+    await settle();
+    expect(document.body.textContent).toContain("Dessinez des 8");
+
+    for (let i = 0; i < 200; i++) safari(5);
+    await settle();
+    expect(document.body.textContent).toContain("Boussole calibrée");
+    await new Promise((resolve) => setTimeout(resolve, 1150));
+    expect(document.querySelector('[data-testid="moon-calibration"]')).toBeNull();
+    expect(document.body.textContent).toContain("bonne, ±5°");
+    expect(document.body.textContent).not.toContain("La direction n'est pas sûre");
+  });
+
+  it("the ultra-wide lens opened by Android is changed for the main one", async () => {
+    const wide = { stop: vi.fn(), label: "camera2 2, facing back" };
+    const applyConstraints = vi.fn().mockResolvedValue(undefined);
+    const main = {
+      stop: vi.fn(),
+      label: "camera2 0, facing back",
+      getCapabilities: () => ({ focusMode: ["manual"], focusDistance: { min: 0.1, max: 5 } }),
+      applyConstraints,
+    };
+    const streamOf = (t: object) => ({ getTracks: () => [t], getVideoTracks: () => [t] });
+    getUserMedia.mockResolvedValueOnce(streamOf(wide)).mockResolvedValueOnce(streamOf(main));
+    const enumerateDevices = vi.fn().mockResolvedValue([
+      { label: "camera2 2, facing back", deviceId: "wide" },
+      { label: "camera2 1, facing front", deviceId: "front" },
+      { label: "camera2 0, facing back", deviceId: "main" },
+    ]);
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia, enumerateDevices } });
+    mount();
+    openMoonFinder("title");
+    await settle();
+    expect(wide.stop).toHaveBeenCalled();
+    expect(getUserMedia.mock.calls[1][0].video).toMatchObject({
+      deviceId: { exact: "main" },
+      width: { ideal: 1920 },
+    });
+    expect(applyConstraints).toHaveBeenCalledWith({
+      advanced: [{ focusMode: "manual", focusDistance: 5 }],
+    });
   });
 
   it("without the phone's orientation, says where to look in words", async () => {

@@ -22,6 +22,12 @@ const DEG = 180 / Math.PI;
 
 export type Vec3 = readonly [number, number, number];
 
+/** A width and a height, in the same unit. */
+export interface Size {
+  width: number;
+  height: number;
+}
+
 /** How the phone is held, as the orientation event gives it, alpha from the north. */
 export interface Attitude {
   alpha: number;
@@ -89,15 +95,12 @@ export function offAxis(basis: ScreenBasis, target: Vec3): number {
  * The focal length in screen pixels: how many pixels one radian spans at
  * the center. The camera's field of view is not given by any web API; that
  * of a phone's main camera, along the long side of its picture, is about
- * 64° (a 26 mm equivalent lens). The picture is shown cropped to fill the
+ * 70° (a 24 mm equivalent lens). The picture is shown cropped to fill the
  * screen (`object-fit: cover`), so its long side may run past the screen's.
  */
-const CAMERA_FIELD_OF_VIEW = 64;
+const CAMERA_FIELD_OF_VIEW = 70;
 
-export function focalLength(
-  view: { width: number; height: number },
-  video: { width: number; height: number } | null,
-): number {
+export function focalLength(view: Size, video: Size | null): number {
   const half = Math.tan((CAMERA_FIELD_OF_VIEW / 2) * RAD);
   if (!video || video.width <= 0 || video.height <= 0) {
     // No picture (the camera refused): the drawn sky takes the same field
@@ -124,7 +127,7 @@ export function project(
   basis: ScreenBasis,
   target: Vec3,
   focal: number,
-  view: { width: number; height: number },
+  view: Size,
 ): ScreenPoint | null {
   const depth = dot(basis.forward, target);
   if (depth <= 1e-3) return null;
@@ -150,12 +153,7 @@ export interface EdgeArrow extends ScreenPoint {
  * It stands on the edge of the screen, `margin` pixels in, where the line
  * from the center toward the target leaves it.
  */
-export function edgeArrow(
-  basis: ScreenBasis,
-  target: Vec3,
-  view: { width: number; height: number },
-  margin: number,
-): EdgeArrow {
+export function edgeArrow(basis: ScreenBasis, target: Vec3, view: Size, margin: number): EdgeArrow {
   let dx = dot(basis.right, target);
   let dy = -dot(basis.up, target);
   if (Math.hypot(dx, dy) < 1e-6) {
@@ -176,11 +174,7 @@ export function edgeArrow(
 }
 
 /** Whether a point lies on the screen, `margin` pixels in from its edges. */
-export function onScreen(
-  point: ScreenPoint | null,
-  view: { width: number; height: number },
-  margin = 0,
-): point is ScreenPoint {
+export function onScreen(point: ScreenPoint | null, view: Size, margin = 0): point is ScreenPoint {
   return (
     point !== null &&
     point.x >= margin &&
@@ -236,6 +230,49 @@ export function alphaOffset(attitude: Attitude, compassHeading: number): number 
   // The heading grows as alpha shrinks: the gap that brings this heading to
   // the compass's.
   return norm360(heading - compassHeading);
+}
+
+/** A rotation as Android gives it: x, y, z, w, from the phone's frame to the sky's. */
+export type Quaternion = readonly [number, number, number, number];
+
+/** A vector turned by a quaternion: v + 2w(u × v) + 2u × (u × v). */
+export function turned([x, y, z, w]: Quaternion, v: Vec3): Vec3 {
+  const cross = (a: Vec3, b: Vec3): Vec3 => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const u: Vec3 = [x, y, z];
+  const t = cross(u, v);
+  const tt = cross(u, t);
+  return [
+    v[0] + 2 * (w * t[0] + tt[0]),
+    v[1] + 2 * (w * t[1] + tt[1]),
+    v[2] + 2 * (w * t[2] + tt[2]),
+  ];
+}
+
+/**
+ * The turn about the vertical that brings one attitude onto another, to add
+ * to its alpha. The phone's attitude comes twice: from the gyroscope and
+ * gravity (steady, but counted from anywhere), and with the compass (from
+ * the north, but pulled about by any metal). Both agree on the vertical, so
+ * this turn is all that separates them. Taken on the three axes and not on
+ * the alphas: held upright in landscape, alpha means nothing.
+ */
+export function northGap(followed: Attitude, toNorth: Attitude | Quaternion): number {
+  let [along, across] = [0, 0];
+  for (const axis of [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ] as const) {
+    const a = toSky(followed, axis);
+    const b = "alpha" in toNorth ? toSky(toNorth, axis) : turned(toNorth, axis);
+    along += a[0] * b[0] + a[1] * b[1];
+    across += a[0] * b[1] - a[1] * b[0];
+  }
+  return norm360(Math.atan2(across, along) * DEG);
 }
 
 /** An angle brought a step toward another, the short way round. */

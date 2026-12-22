@@ -27,7 +27,10 @@ const { t } = useI18n();
 // `facingMode: user` and not `exact`: a device without a front camera (a
 // computer with an external webcam) gives the one it has, rather than an
 // error.
-const { status, video, start, stop } = useCameraStream("user", () => tefilinMirrorOpen.value);
+const { status, video, start, stop } = useCameraStream(
+  { facingMode: "user" },
+  () => tefilinMirrorOpen.value,
+);
 
 /**
  * `flush: "sync"` : la demande de caméra doit partir dans le geste qui ouvre

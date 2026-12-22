@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./icons/AppIcon.vue";
 import AppModal from "./AppModal.vue";
+import CompassEight from "./CompassEight.vue";
 import { analyticsService } from "../services/analyticsService";
 import { haptic } from "../services/haptics";
 import { numberFormat } from "../services/intlCache";
@@ -10,7 +11,7 @@ import { useZmanimLocation } from "../composables/useZmanimLocation";
 import { useZmanimPlaceLabel } from "../composables/useZmanimPlaceLabel";
 import { useCompassHeading } from "../composables/useCompassHeading";
 import { closeKotelCompass, kotelCompassOpen } from "../composables/useKotelCompass";
-import { prefersLessMotion, prefersReducedMotion } from "../composables/useMotion";
+import { prefersReducedMotion } from "../composables/useMotion";
 import {
   accuracySpread,
   arrowOffset,
@@ -215,13 +216,6 @@ function openCalibration(): void {
   analyticsService.capture("kotel_compass_calibration_opened", { accuracy: accuracy.value });
 }
 
-/**
- * Le téléphone qui décrit son 8 : une démonstration qu'on vient de demander
- * en touchant « Calibrer », coupée quand le système demande moins
- * d'animations (le dessin du 8 reste, le téléphone posé à sa croisée).
- */
-const animateCalibration = computed(() => !prefersLessMotion());
-
 /** Le calibrage a pris : la précision est redevenue bonne. */
 const calibrated = computed(() => accuracy.value === "high");
 
@@ -238,10 +232,6 @@ const CALIBRATION_STEPS = [
   "textReading.kotel.calibration.eight",
   "textReading.kotel.calibration.flat",
 ] as const;
-
-/** Le chemin du 8, couché : deux boucles qui se croisent au centre. */
-const EIGHT =
-  "M100 60 C125 25 175 25 175 60 C175 95 125 95 100 60 C75 25 25 25 25 60 C25 95 75 95 100 60 Z";
 
 /**
  * Calibration that takes brings you back to the dial by itself: whoever is
@@ -496,20 +486,7 @@ watch(
       <!-- Le calibrage prend la place du cadran : c'est lui qu'on regarde,
            et l'on y revient d'un geste, ou de lui-même quand il a pris. -->
       <div v-if="calibrating" class="pt-4">
-        <svg viewBox="0 0 200 120" class="w-56 max-w-full mx-auto block" aria-hidden="true">
-          <path :d="EIGHT" class="kotel-eight" :class="{ 'kotel-eight-done': calibrated }" />
-          <g :transform="animateCalibration ? undefined : 'translate(100 60)'">
-            <rect x="-9" y="-15" width="18" height="30" rx="4" class="kotel-phone" />
-            <line x1="-3" y1="-11" x2="3" y2="-11" class="kotel-phone-ear" />
-            <animateMotion
-              v-if="animateCalibration"
-              dur="4s"
-              repeatCount="indefinite"
-              rotate="auto"
-              :path="EIGHT"
-            />
-          </g>
-        </svg>
+        <CompassEight :done="calibrated" />
         <ol class="mt-5 space-y-2 text-sm text-text-secondary">
           <li
             v-for="(key, index) in CALIBRATION_STEPS"
@@ -866,27 +843,6 @@ watch(
   fill: currentColor;
 }
 /* Le 8 du calibrage et le téléphone qui le parcourt. */
-.kotel-eight {
-  fill: none;
-  stroke: var(--color-line);
-  stroke-width: 3;
-  stroke-dasharray: 6 6;
-  stroke-linecap: round;
-  transition: stroke 0.3s ease;
-}
-.kotel-eight-done {
-  stroke: var(--color-primary);
-}
-.kotel-phone {
-  fill: var(--color-surface);
-  stroke: var(--color-primary);
-  stroke-width: 2.5;
-}
-.kotel-phone-ear {
-  stroke: var(--color-primary);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
 /* The number of a calibration step, in a small round of the theme color. */
 .kotel-step {
   display: inline-flex;

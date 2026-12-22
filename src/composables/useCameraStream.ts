@@ -18,9 +18,54 @@ import { ref, type Ref } from "vue";
  */
 export type CameraStatus = "idle" | "starting" | "live" | "denied" | "unavailable";
 
+/** What Chrome adds to a camera track, absent from the DOM types. */
+interface FocusCapabilities extends MediaTrackCapabilities {
+  focusMode?: string[];
+  focusDistance?: { min: number; max: number };
+}
+
+/**
+ * Sets the focus on the far distance, once and for all: at night the
+ * autofocus finds nothing to hold on to, and hunts. Chrome and the Android
+ * app only; elsewhere, or if the lens refuses, the autofocus stays.
+ *
+ * The focus goes alone in its request: Chrome refuses it mixed with a size,
+ * and keeps the size already given.
+ */
+async function focusFar(track: MediaStreamTrack | undefined): Promise<void> {
+  const can = track?.getCapabilities?.() as FocusCapabilities | undefined;
+  const far = can?.focusDistance?.max;
+  if (!track || !far || !can?.focusMode?.includes("manual")) return;
+  const focus = { focusMode: "manual", focusDistance: far } as MediaTrackConstraintSet;
+  await track.applyConstraints({ advanced: [focus] }).catch(() => {});
+}
+
+/**
+ * The phone's main back camera, when the browser has opened another one.
+ * Chrome on Android lists each lens apart ("camera2 2, facing back") and may
+ * pick the ultra-wide one, softer and darker at night, with a field of view
+ * the finder does not expect. Android numbers the main one 0. The names are
+ * only given once the camera is allowed: hence after the first opening.
+ */
+const ANDROID_BACK = /^camera2? (\d+), facing back$/;
+
+async function mainBackCamera(opened: MediaStreamTrack | undefined): Promise<string | null> {
+  const number = ANDROID_BACK.exec(opened?.label ?? "")?.[1];
+  if (!number || number === "0") return null;
+  const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  return devices.find((d) => ANDROID_BACK.exec(d.label)?.[1] === "0")?.deviceId || null;
+}
+
+/** What the window asks of the back camera aimed at the sky. */
+interface CameraOptions {
+  /** The main lens, focused far away. */
+  far?: boolean;
+}
+
 export function useCameraStream(
-  facingMode: ConstrainDOMString,
+  camera: MediaTrackConstraints,
   wanted: () => boolean,
+  options: CameraOptions = {},
 ): {
   status: Ref<CameraStatus>;
   video: Ref<HTMLVideoElement | null>;
@@ -38,6 +83,9 @@ export function useCameraStream(
     status.value = "idle";
   }
 
+  const open = (video: MediaTrackConstraints): Promise<MediaStream> =>
+    navigator.mediaDevices.getUserMedia({ video, audio: false });
+
   async function start(): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia) {
       status.value = "unavailable";
@@ -45,7 +93,15 @@ export function useCameraStream(
     }
     status.value = "starting";
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+      stream = await open(camera);
+      const main = options.far ? await mainBackCamera(stream.getVideoTracks()[0]) : null;
+      if (main && wanted()) {
+        // Android opens one back camera at a time: the first is given back.
+        stream.getTracks().forEach((track) => track.stop());
+        stream = await open({ ...camera, facingMode: undefined, deviceId: { exact: main } }).catch(
+          () => open(camera),
+        );
+      }
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
       status.value =
@@ -58,6 +114,7 @@ export function useCameraStream(
       return;
     }
     status.value = "live";
+    if (options.far) void focusFar(stream.getVideoTracks()[0]);
     // The <video> only exists once the status is "live".
     await new Promise((resolve) => requestAnimationFrame(resolve));
     if (!video.value || !stream) return;

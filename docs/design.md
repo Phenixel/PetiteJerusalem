@@ -1160,13 +1160,38 @@ Birkat halevana can be said while the moon is still owed, and goes back to
 the end once it is marked said. Held by `src/__tests__/sidourMoment.test.ts`
 (« Trouver la lune », second on the nights of Birkat halevana).
 
+**How sure the direction is, is always said.** The height comes from gravity
+and is good to a degree; the side comes from the compass, which a foldable's
+hinge, a case or a balcony can pull off by tens of degrees while it looks
+steady. Under the picture, a line gives the compass's worth (« Boussole :
+moyenne, ±20° ») beside « Calibrer », which shows the figure 8 of the Kotel
+compass (`CompassEight.vue`) and comes back by itself once done. Past 8°, an
+arc in the brand color runs through the moon at its height, as wide as the
+compass may be off: the moon is somewhere on it. Past 30°, the words stop
+saying « La lune est là » and ask for a calibration.
+
+**The moon is never sought on the picture.** The finder is there for the
+moon one cannot see; it must be right without seeing it (owner's decision,
+22 December 2026).
+
+**The Android app calibrates the compass itself** (`services/compassFit.ts`)
+and does not take the system's word: on the owner's foldable, Android said
+"calibrated" and the moon was drawn 33° to the left. Turning while following
+the arrow is enough. The north found is then kept on the gyroscope
+(`services/northMemory.ts`): taken a few steps away from the metal, it holds
+back at the window.
+
 The sky is computed on the device (`services/moonSky.ts`, Meeus) and the
-picture placed with the camera's field of view taken as 64° along its long
-side (no web API gives it). On iOS, the north is learned while the phone is
-held as one reads and kept while it is raised to the sky
-(`services/moonFinder.ts`, `alphaOffset`). Held by
-`src/__tests__/moonSky.test.ts` (positions against PyEphem) and
-`src/__tests__/moonFinder.test.ts` (the geometry, the arrow, the window).
+picture placed with the camera's field of view taken as 70° along its long
+side (no web API gives it; 73° measured on a Galaxy foldable's main lens).
+The camera is asked for 1080p, on the main lens, focused far away: without a
+size, browsers give 640 × 480. The panel under the picture is not blurred: a
+blur over a moving picture is drawn again at every frame. On iOS, the north
+is learned while the phone is held as one reads and kept while it is raised
+to the sky (`services/moonFinder.ts`, `alphaOffset`). Held by
+`src/__tests__/moonSky.test.ts` (positions against PyEphem),
+`src/__tests__/moonFinder.test.ts` (the geometry, the arrow, the window),
+`src/__tests__/compassFit.test.ts` and `src/__tests__/northMemory.test.ts`.
 
 ### A Hebrew title is not letter-spaced
 
