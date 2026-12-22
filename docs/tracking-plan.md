@@ -100,6 +100,10 @@ Android, `capacitor://localhost` on iOS): the rewrite takes any scheme, the
 sent before this fix keep their `capacitor://localhost` origin: a per-page
 analysis reaching further back has to count both.
 
+An `$exception` caught by the code says where with `flow`: `session_create`,
+and in the apps `zman_reminders`, `parcours_reminders` (reminders that could
+not be scheduled) and `apple_token_revocation` (account deletion).
+
 ## Calendar and holiday pages
 
 ### `calendar_viewed` (existing)
@@ -1072,6 +1076,7 @@ Firebase doesn't say, and an address without an account counts as `sent`.
 | -------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `reason` | `requires_recent_login`, `reauth_cancelled`, `error`                                   | existing                                                    |
 | `reason` | `wrong_password`: the password entered in the confirmation (password account) is wrong | **new value**, along with the confirmation's password field |
+| `reason` | `wrong_account`: another Google or Apple account was chosen to confirm                 | **new value**                                               |
 
 After `account_deleted`, tracking is reset as on sign-out (`signed_out`): the
 following events are anonymous again.
