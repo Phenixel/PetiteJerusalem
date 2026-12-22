@@ -1,5 +1,5 @@
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogEntry, catalogTexts } from "../services/catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import { corpusOf, hubPath } from "./etudeTexts";
 import { hebrewName, latinTexteName, texteTitle } from "../services/chiourTexte";
 import { filterBySearch } from "../services/catalogSearch";
@@ -24,9 +24,6 @@ export interface PinnedBook {
 
 type Translate = (key: string) => string;
 
-const texts = (textStudiesJson as TextStudiesJson).textStudies;
-const byId = new Map(texts.map((entry) => [String(entry.id), entry]));
-
 function ofText(entry: TextStudyJsonEntry, locale: string): PinnedBook {
   return {
     ref: `text:${entry.id}`,
@@ -41,7 +38,7 @@ function ofText(entry: TextStudyJsonEntry, locale: string): PinnedBook {
 export function resolvePin(ref: PinRef, t: Translate, locale: string): PinnedBook | null {
   const [kind, id] = ref.split(":");
   if (kind === "text") {
-    const entry = byId.get(id ?? "");
+    const entry = catalogEntry(id ?? "");
     return entry ? ofText(entry, locale) : null;
   }
   const section = PINNABLE_SECTIONS.find((one) => one.corpus === id);
@@ -65,6 +62,6 @@ export function searchPinnable(
   const sections = PINNABLE_SECTIONS.filter((section) =>
     normalizeText(t(section.labelKey)).includes(folded),
   ).map((section) => resolvePin(`book:${section.corpus}`, t, locale)!);
-  const found = filterBySearch(texts, term).map((entry) => ofText(entry, locale));
+  const found = filterBySearch(catalogTexts, term).map((entry) => ofText(entry, locale));
   return [...sections, ...found].slice(0, limit);
 }

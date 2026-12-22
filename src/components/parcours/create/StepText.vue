@@ -17,8 +17,8 @@
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import textStudiesJson from "../../../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../../../models/models";
+import { catalogTexts } from "../../../services/catalog";
+import type { TextStudyJsonEntry } from "../../../models/models";
 import type { TehilimCycleId } from "../../../services/parcours/model";
 import { corpusOf } from "../../../content/etudeTexts";
 import { texteTitle } from "../../../services/chiourTexte";
@@ -47,9 +47,7 @@ const ctaBottom = useBottomChromeHeight("12px");
 
 /** What is studied: the liturgy has its own page, the Sidour. */
 const READABLE = new Set(["tehilim", "michna", "talmud", "tanakh", "moussar", "halakha"]);
-const texts = (textStudiesJson as TextStudiesJson).textStudies.filter((e) =>
-  READABLE.has(corpusOf(e)),
-);
+const texts = catalogTexts.filter((e) => READABLE.has(corpusOf(e)));
 
 const term = ref("");
 // The catalog is searched once typing pauses; an emptied field empties the

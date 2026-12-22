@@ -34,6 +34,21 @@ go into each area.
 | `router/` | Routes, all lazy except the home page, redirects and scroll restoration. | views (by `import()`), services |
 | `models/`, `repositories/` | Shared types (`models.ts`) and the one repository left (`chiourFirestoreRepository.ts`); most domain types live next to their service. | `firebase/` |
 
+Some areas are cut into parts, behind the file everything already imports:
+
+- `services/textService.ts` (reading the texts) keeps its exports, and its
+  parts are in `services/text/`: what a text is once read (`model.ts`), one
+  file per family of books, the translations, the commentaries.
+- `services/zmanimService.ts` does the same with `services/zmanim/`: the
+  place, the times of a day, Shabbat and feasts, fasts, the moon.
+- `services/catalog.ts` gives the catalog of texts its type. Import
+  `catalogTexts` or `catalogEntry` rather than the JSON.
+- The reader (`views/TextReading/TextReadingPage.vue`) loads the text and
+  draws it; what it does around it is in the `use*.ts` files next to it, which
+  share one description of the open text (`openText.ts`). The reservations of
+  a reading chain are in `composables/useSessionReservation.ts` and
+  `composables/useRandomDraw.ts`, which know nothing of the page.
+
 Dependencies go downwards in that table. Two rules are worth stating because
 they were broken in places and are easy to break again:
 

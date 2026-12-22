@@ -2,8 +2,8 @@
 import { ref, computed, defineAsyncComponent, onMounted, watch } from "vue";
 import { useHeldRoute } from "../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "../services/catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import { localeMessagesReady } from "../i18n";
 import { bookName } from "../services/catalogSearch";
 import { pageTitle, seoService } from "../services/seoService";
@@ -96,7 +96,7 @@ const { bookStateOf, toggleDownload, downloadAll } = useBookDownload();
 const bookStates = computed(() => {
   const states = new Map<string, BookState>();
   if (!isNativeApp) return states;
-  for (const text of allTexts) states.set(String(text.id), bookStateOf(text));
+  for (const text of catalogTexts) states.set(String(text.id), bookStateOf(text));
   return states;
 });
 const bookState = (text: TextStudyJsonEntry): BookState =>
@@ -177,8 +177,6 @@ const LITURGY_TYPE_KEYS = new Set(LITURGY_TYPES.map((type) => type.key));
 /** Le nom hébreu d'un texte du catalogue : « ברכת המזון (Birkat Hamazon) » → « ברכת המזון ». */
 const hebrewOf = (text: TextStudyJsonEntry) => text.name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
-
 // Corpus courant, piloté par la route (/bibliotheque = accueil, sans corpus).
 const currentCorpus = computed(
   () => CORPUS_META.find((c) => c.corpus === String(route.params.corpus ?? "")) ?? null,
@@ -212,7 +210,7 @@ const halakhaWork = computed<HalakhaWork | null>(() =>
 
 const halakhaWorks = computed(() =>
   HALAKHA_WORKS.map((work) => {
-    const texts = allTexts.filter(
+    const texts = catalogTexts.filter(
       (text) => text.type === "Halakha" && halakhaWorkOfLivre(text.livre) === work,
     );
     const simanim = texts.reduce((sum, text) => sum + (text.totalSections ?? 1), 0);
@@ -292,7 +290,7 @@ const {
   hasResults,
   reset: resetSearch,
 } = useCatalogSearch(
-  allTexts,
+  catalogTexts,
   [...CORPUS_META.map((c) => ({ key: c.typeKey, labelKey: c.labelKey })), ...LITURGY_TYPES],
   () => currentCorpus.value?.typeKey ?? null,
 );

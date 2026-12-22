@@ -1,6 +1,5 @@
 import type { LocationQuery, RouteLocationRaw } from "vue-router";
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson } from "../models/models";
+import { catalogEntry } from "../services/catalog";
 import { hubPath, sectionPath } from "../content/etudeTexts";
 
 /**
@@ -15,7 +14,6 @@ import { hubPath, sectionPath } from "../content/etudeTexts";
  * `null` : rien à rediriger (lecture dans une chaîne, texte inconnu), la vue
  * se rend telle quelle.
  */
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
 
 export function lireRedirect(
   textId: string,
@@ -24,7 +22,7 @@ export function lireRedirect(
 ): RouteLocationRaw | null {
   // `?session=` vide compte pour rien : c'est le slug qui fait la chaîne.
   if (query.session) return null;
-  const entry = allTexts.find((text) => String(text.id) === textId);
+  const entry = catalogEntry(textId);
   if (!entry) return null;
   const index = section !== undefined ? Number(section) : undefined;
   const path =

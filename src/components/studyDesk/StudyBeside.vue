@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import textStudiesJson from "../../datas/textStudies.json";
-import type { TextStudiesJson } from "../../models/models";
+import { catalogEntry } from "../../services/catalog";
 import { sectionPath } from "../../content/etudeTexts";
 import {
   linesByDaf,
@@ -49,9 +48,7 @@ const { sectionLabel, blockLabel } = useTextLabels();
 const placeLabel = usePlaceLabel();
 const readingSize = useReadingSize();
 
-const entry =
-  (textStudiesJson as TextStudiesJson).textStudies.find((e) => String(e.id) === props.text.key) ??
-  null;
+const entry = catalogEntry(props.text.key);
 
 const content = shallowRef<TextContent | null>(null);
 const failed = ref(false);

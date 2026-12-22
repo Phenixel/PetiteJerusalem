@@ -12,8 +12,8 @@ import { HDate } from "@hebcal/core";
 import { useRouter } from "vue-router";
 import { useHeldRoute } from "../../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
-import textStudiesJson from "../../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../../models/models";
+import { catalogEntry } from "../../services/catalog";
+import type { TextStudyJsonEntry } from "../../models/models";
 import {
   calendarDay,
   loadText,
@@ -230,8 +230,7 @@ const isTehilimEtude = computed(
   () => isEtudeRoute.value && String(route.params.corpus) === "tehilim",
 );
 
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
-const textEntry = computed(() => allTexts.find((t) => String(t.id) === textId.value) ?? null);
+const textEntry = computed(() => catalogEntry(textId.value));
 
 const loading = ref(false);
 const missingFile = ref(false);

@@ -6,8 +6,8 @@ import {
   type RouteLocationNormalizedLoaded,
   type RouteLocationRaw,
 } from "vue-router";
-import textStudiesJson from "../../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../../models/models";
+import { catalogTexts } from "../../services/catalog";
+import type { TextStudyJsonEntry } from "../../models/models";
 import { SIDOUR_PATH, isSidourPath } from "../../config/navSections";
 import { resolveBackNavigation, stripQuery } from "../../composables/readingBack";
 import { hubPath, isLiturgy, sectionPath } from "../../content/etudeTexts";
@@ -24,8 +24,6 @@ const LIBRARY_CORPORA = new Set(["tehilim", "michna", "talmud", "tanakh", "mouss
 
 /** What the query carries for the whole reading, whatever the chapter. */
 const READING_QUERY = ["session", "tirage", "objectif", "avance"];
-
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
 
 export interface ReaderNavigationOptions {
   route: RouteLocationNormalizedLoaded;
@@ -213,7 +211,7 @@ export function useReaderNavigation(text: OpenText, options: ReaderNavigationOpt
   // not leaf through them.
   const siblings = computed(() => {
     const open = entry.value;
-    return open && !isLiturgy(open) ? allTexts.filter((s) => s.type === open.type) : [];
+    return open && !isLiturgy(open) ? catalogTexts.filter((s) => s.type === open.type) : [];
   });
   const siblingIndex = computed(() =>
     siblings.value.findIndex((s) => String(s.id) === textId.value),

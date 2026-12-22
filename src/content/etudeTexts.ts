@@ -25,8 +25,8 @@
  * and a human get identical content. The big text files are passed in, never
  * imported here, so they never land in the SPA bundle.
  */
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "../services/catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import type { TextContent, TextSection } from "../services/textService";
 import { tractateSlug, tractateFromLink } from "../services/textService";
 import { transliterate, hasNiqqud } from "../services/hebrewTransliteration";
@@ -92,8 +92,6 @@ const SOLO_CORPORA: ReadonlySet<Corpus> = new Set([...LITURGY_CORPORA, "moussar"
 
 export const isShareable = (entry: TextStudyJsonEntry): boolean =>
   !SOLO_CORPORA.has(corpusOf(entry));
-
-const allEntries = (textStudiesJson as TextStudiesJson).textStudies;
 
 export const corpusOf = (entry: TextStudyJsonEntry): Corpus => TYPE_TO_CORPUS[String(entry.type)];
 
@@ -234,7 +232,7 @@ const isBookCorpus = (corpus: Corpus): boolean => corpus === "moussar" || corpus
 const slugByEntryId = new Map<number | string, string>();
 {
   const usedByCorpus: Record<string, Set<string>> = {};
-  for (const entry of allEntries) {
+  for (const entry of catalogTexts) {
     const corpus = corpusOf(entry);
     if (!corpus) continue;
     const used = (usedByCorpus[corpus] ??= new Set());
@@ -272,7 +270,7 @@ export const sectionPath = (entry: TextStudyJsonEntry, sectionIndex: number): st
 // ---- Resolution (corpus + slug → entry), for the runtime view + build --------
 
 const byCorpusSlug = new Map<string, TextStudyJsonEntry>();
-for (const entry of allEntries) {
+for (const entry of catalogTexts) {
   const corpus = corpusOf(entry);
   if (corpus) byCorpusSlug.set(`${corpus}/${slugOf(entry)}`, entry);
 }
@@ -282,7 +280,7 @@ export const entryByCorpusSlug = (corpus: string, slug: string): TextStudyJsonEn
 
 /** Entries of a corpus in reading order (Tehilim numerically, others as listed). */
 function corpusEntries(corpus: Corpus): TextStudyJsonEntry[] {
-  const list = allEntries.filter((e) => corpusOf(e) === corpus);
+  const list = catalogTexts.filter((e) => corpusOf(e) === corpus);
   if (corpus === "tehilim") list.sort((a, b) => Number(slugOf(a)) - Number(slugOf(b)));
   return list;
 }
@@ -843,4 +841,4 @@ export function corpusJsonLd(corpus: ListedCorpus): Record<string, unknown>[] {
 }
 
 /** All study entries (used by the prerender to iterate every corpus). */
-export const studyEntries = allEntries.filter((e) => Boolean(corpusOf(e)));
+export const studyEntries = catalogTexts.filter((e) => Boolean(corpusOf(e)));

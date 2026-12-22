@@ -14,8 +14,8 @@
  */
 
 import { HDate, Locale, months } from "@hebcal/core";
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "../services/catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import { TORAH_LIVRES, hubPath } from "./etudeTexts";
 import { PARASHA_PATH, parashaLabel, parashaWeeks, readingDatesByEntry } from "./parashaCalendar";
 import { PARASHA_STRINGS } from "./parashaStrings";
@@ -73,7 +73,7 @@ export function parashaNotes(now: Date = new Date()): Map<string, string> {
 
 /** Les parachiot du catalogue : les entrées Tanakh des cinq livres de la Torah. */
 function torahEntries(): TextStudyJsonEntry[] {
-  return (textStudiesJson as TextStudiesJson).textStudies.filter(
+  return catalogTexts.filter(
     (entry) => String(entry.type) === "Tanakh" && TORAH_LIVRES.has(entry.livre),
   );
 }
