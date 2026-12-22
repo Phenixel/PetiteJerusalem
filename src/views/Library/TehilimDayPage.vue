@@ -114,7 +114,7 @@ onMounted(() => {
   <!-- On the website, the footer waits below the screen while the text comes. -->
   <main class="mx-auto px-6 py-12" :class="{ 'min-h-screen': !isNativeApp }">
     <div class="max-w-3xl mx-auto">
-      <RouterLink to="/bibliotheque/tehilim" class="back-link mb-4">
+      <RouterLink to="/bibliotheque/tehilim" class="back-link tap-area mb-4">
         <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
         {{ t("study.types.tehilim") }}
       </RouterLink>

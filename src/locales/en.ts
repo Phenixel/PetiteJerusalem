@@ -1759,6 +1759,7 @@ const en: LocaleMessages = {
     missingTitle: "Source unavailable",
     missingDescription: "This source's text is not available offline yet.",
     loadError: "The text could not be loaded.",
+    offline: "You are offline, and this text is not on this device.",
     retry: "Retry",
     sectionsCount: "{count} passages",
     allSections: "All passages",

@@ -43,6 +43,7 @@ import {
 import { locationOutcome, useZmanimLocation } from "../../composables/useZmanimLocation";
 import { takeReadingEntry } from "../../services/readingEntry";
 import { useNow } from "../../composables/useNow";
+import { useOnline } from "../../composables/useOnline";
 import { useBookDownload } from "../../composables/useBookDownload";
 import { useTextLabels } from "../../composables/useTextLabels";
 import { transliterate } from "../../services/hebrewTransliteration";
@@ -226,6 +227,9 @@ const parcoursObjective = computed(() =>
 const readingLead = computed(() =>
   etudeEntry.value ? readingLeadOf(etudeEntry.value) : READING_LEAD,
 );
+/** The lead is written in French only: the Hebrew and English interfaces go
+ * without it rather than show a paragraph in another language. */
+const showsLead = computed(() => isEtudeRoute.value && !isNativeApp && locale.value === "fr");
 const isTehilimEtude = computed(
   () => isEtudeRoute.value && String(route.params.corpus) === "tehilim",
 );
@@ -235,6 +239,12 @@ const textEntry = computed(() => catalogEntry(textId.value));
 const loading = ref(false);
 const missingFile = ref(false);
 const error = ref(false);
+// Without a network, the page says so rather than « could not be loaded »,
+// and tries again on its own when the network comes back.
+const online = useOnline();
+watch(online, (back) => {
+  if (back && error.value) void loadContent();
+});
 // shallowRef: a whole parsed text (up to thousands of lines), always
 // replaced as a whole, never changed in place. A deep ref put a proxy and a
 // tracked dependency on every line read by every render.
@@ -964,19 +974,19 @@ watch(textId, () => void loadContent());
           : 'mb-8 flex items-center justify-between gap-3'
       "
     >
-      <button v-if="!oneLineHead" @click="exitReading" class="back-link">
-        <AppIcon name="chevron-left" :size="14" />
+      <button v-if="!oneLineHead" @click="exitReading" class="back-link tap-area">
+        <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
         {{ backLabel }}
       </button>
       <template v-else>
         <button
           v-if="lowLandscape"
           type="button"
-          class="icon-btn -ms-2 flex-shrink-0"
+          class="icon-btn tap-area -ms-2 flex-shrink-0"
           :aria-label="backLabel"
           @click="exitReading"
         >
-          <AppIcon name="chevron-left" :size="18" />
+          <AppIcon name="chevron-left" :size="18" class="rtl:rotate-180" />
         </button>
         <button
           v-else-if="!voletOpen"
@@ -1009,7 +1019,7 @@ watch(textId, () => void loadContent());
       <button
         v-if="canSetAside"
         type="button"
-        class="btn btn-soft flex-shrink-0 !px-3 !py-1.5 text-sm"
+        class="btn btn-soft tap-area flex-shrink-0 !px-3 !py-1.5 text-sm"
         :class="{ 'text-text-secondary': onTable }"
         @click="setTextAside('header')"
       >
@@ -1023,7 +1033,10 @@ watch(textId, () => void loadContent());
     <!-- Text not in catalog -->
     <div v-if="!textEntry" class="flex flex-col items-center justify-center py-16 text-center">
       <AppIcon name="help" :size="32" class="text-text-secondary/40 mb-4" />
-      <p class="text-text-secondary">{{ t("textReading.notFound") }}</p>
+      <p class="mb-6 text-text-secondary">{{ t("textReading.notFound") }}</p>
+      <RouterLink to="/bibliotheque" class="btn btn-soft">
+        {{ t("textReading.links.library") }}
+      </RouterLink>
     </div>
 
     <div v-else-if="loading" class="skeleton">
@@ -1051,7 +1064,9 @@ watch(textId, () => void loadContent());
 
     <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
-      <p class="text-text-primary font-medium mb-6">{{ t("textReading.loadError") }}</p>
+      <p class="text-text-primary font-medium mb-6">
+        {{ online ? t("textReading.loadError") : t("textReading.offline") }}
+      </p>
       <button @click="loadContent" class="btn btn-soft">
         {{ t("textReading.retry") }}
       </button>
@@ -1072,7 +1087,7 @@ watch(textId, () => void loadContent());
 
       <!-- SEO intro (public /bibliotheque reading pages only ; masquée dans
            l'app native où elle n'apporte rien au lecteur) -->
-      <p v-if="isEtudeRoute && !isNativeApp" class="-mt-4 mb-8 text-text-secondary leading-relaxed">
+      <p v-if="showsLead" class="-mt-4 mb-8 text-text-secondary leading-relaxed">
         {{ readingLead }}
       </p>
 
@@ -1182,7 +1197,7 @@ watch(textId, () => void loadContent());
           <button
             v-if="bookmarks.length && !isLiturgyText"
             @click="showBookmarksPanel = !showBookmarksPanel"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-black/5 dark:bg-white/10 text-sm font-medium transition-colors"
+            class="tap-area inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-black/5 dark:bg-white/10 text-sm font-medium transition-colors"
             :class="
               showBookmarksPanel ? 'text-primary' : 'text-text-secondary hover:text-text-primary'
             "
@@ -1200,7 +1215,7 @@ watch(textId, () => void loadContent());
           <button
             v-if="showPageForm && pageFormKind === 'scroll'"
             type="button"
-            class="inline-flex items-center px-3 py-1.5 rounded-btn bg-black/5 dark:bg-white/10 text-sm font-medium transition-colors"
+            class="tap-area inline-flex items-center px-3 py-1.5 rounded-btn bg-black/5 dark:bg-white/10 text-sm font-medium transition-colors"
             :class="scrollPointed ? 'text-primary' : 'text-text-secondary hover:text-text-primary'"
             :aria-pressed="scrollPointed"
             :title="t('textReading.settings.scrollPointedHint')"
@@ -1216,7 +1231,7 @@ watch(textId, () => void loadContent());
           <button
             v-if="canTranslate"
             @click="toggleTranslation"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-black/5 dark:bg-white/10 text-sm font-medium transition-colors"
+            class="tap-area inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-black/5 dark:bg-white/10 text-sm font-medium transition-colors"
             :class="
               showTranslation ? 'text-primary' : 'text-text-secondary hover:text-text-primary'
             "
@@ -1541,20 +1556,20 @@ watch(textId, () => void loadContent());
         v-if="isEtudeRoute && !isLiturgyText && !isNativeApp"
         class="mt-14 text-sm text-text-secondary"
       >
-        <nav class="flex flex-wrap gap-x-5 gap-y-2">
-          <RouterLink to="/bibliotheque" class="hover:text-primary transition-colors">
+        <nav class="flex flex-wrap gap-x-5 gap-y-6">
+          <RouterLink to="/bibliotheque" class="tap-area hover:text-primary transition-colors">
             {{ t("textReading.links.library") }}
           </RouterLink>
           <RouterLink
             v-if="isTehilimEtude"
             to="/tehilim"
-            class="hover:text-primary transition-colors"
+            class="tap-area hover:text-primary transition-colors"
           >
             {{ t("textReading.links.tehilimIntentions") }}
           </RouterLink>
           <RouterLink
             :to="localePath('partageTehilim')"
-            class="hover:text-primary transition-colors"
+            class="tap-area hover:text-primary transition-colors"
           >
             {{ t("textReading.links.shareTehilim") }}
           </RouterLink>

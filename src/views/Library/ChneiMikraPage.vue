@@ -321,7 +321,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
   <!-- On the website, the footer waits below the screen while the text comes. -->
   <main class="mx-auto px-6 py-12" :class="{ 'min-h-screen': !isNativeApp }">
     <div class="max-w-3xl mx-auto">
-      <RouterLink to="/bibliotheque/tanakh" class="back-link mb-4">
+      <RouterLink to="/bibliotheque/tanakh" class="back-link tap-area mb-4">
         <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
         {{ t("study.types.tanakh") }}
       </RouterLink>
@@ -339,7 +339,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
             type="button"
             @click="goTo(previous, 'previous')"
             :disabled="!previous"
-            class="icon-btn disabled:opacity-30"
+            class="icon-btn tap-area disabled:opacity-30"
             :aria-label="t('chneiMikra.previous')"
             :title="t('chneiMikra.previous')"
           >
@@ -374,7 +374,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
             type="button"
             @click="goTo(next, 'next')"
             :disabled="!next"
-            class="icon-btn disabled:opacity-30"
+            class="icon-btn tap-area disabled:opacity-30"
             :aria-label="t('chneiMikra.next')"
             :title="t('chneiMikra.next')"
           >

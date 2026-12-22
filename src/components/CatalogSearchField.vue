@@ -69,8 +69,8 @@ function clear(): void {
         :data-autofocus="autofocus ? '' : undefined"
         :placeholder="placeholder"
         :aria-label="label ?? placeholder"
-        class="field !ps-11 !pe-10"
-        :class="{ 'shadow-card': raised }"
+        class="field !ps-11 text-ellipsis"
+        :class="[term ? '!pe-10' : '!pe-3', { 'shadow-card': raised }]"
       />
       <button
         v-if="term"

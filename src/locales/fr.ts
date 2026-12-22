@@ -1811,6 +1811,7 @@ const fr = {
     missingTitle: "Source non disponible",
     missingDescription: "Le texte de cette source n'est pas encore disponible hors-ligne.",
     loadError: "Le texte n'a pas pu être chargé.",
+    offline: "Vous êtes hors connexion, et ce texte n'est pas sur cet appareil.",
     retry: "Réessayer",
     sectionsCount: "{count} passages",
     allSections: "Tous les passages",

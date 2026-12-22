@@ -666,7 +666,7 @@ onMounted(() => {
       <button
         ref="placeButton"
         type="button"
-        class="btn btn-soft btn-sm min-w-0"
+        class="btn btn-soft btn-sm tap-area min-w-0"
         :aria-label="t('zmanim.place.changeCity', { city: placeLabel })"
         @click="pickerOpen = true"
       >
@@ -679,7 +679,7 @@ onMounted(() => {
       <button
         v-if="!isNativeApp"
         type="button"
-        class="btn btn-soft btn-sm"
+        class="btn btn-soft btn-sm tap-area"
         :aria-label="t('zmanim.opinions.change')"
         @click="opinionOpen = true"
       >
@@ -692,7 +692,7 @@ onMounted(() => {
            pour les lecteurs d'écran. -->
       <button
         type="button"
-        class="btn btn-soft btn-sm shrink-0"
+        class="btn btn-soft btn-sm tap-area shrink-0"
         :disabled="status === 'loading'"
         :aria-label="
           status === 'loading'
@@ -721,7 +721,7 @@ onMounted(() => {
       <span v-if="coordinates" class="tabular-nums">{{ coordinates }}</span>
       <button
         type="button"
-        class="icon-btn !h-7 !w-7"
+        class="icon-btn tap-area !h-7 !w-7"
         :aria-label="t('zmanim.about.open')"
         @click="aboutOpen = true"
       >
@@ -743,7 +743,7 @@ onMounted(() => {
     <div class="mx-auto mt-8 flex max-w-md items-center justify-between gap-2">
       <button
         type="button"
-        class="icon-btn shrink-0"
+        class="icon-btn tap-area shrink-0"
         :aria-label="t('zmanim.previousDay')"
         @click="stepDay(-1)"
       >
@@ -765,7 +765,7 @@ onMounted(() => {
 
       <button
         type="button"
-        class="icon-btn shrink-0"
+        class="icon-btn tap-area shrink-0"
         :aria-label="t('zmanim.nextDay')"
         @click="stepDay(1)"
       >

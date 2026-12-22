@@ -699,11 +699,11 @@ onMounted(() => {
           :class="isNativeApp ? 'mb-4' : 'mb-8'"
         >
           <!-- Un livre de halakha ouvert remonte à la page des livres. -->
-          <RouterLink v-if="halakhaWork" to="/bibliotheque/halakha" class="back-link mb-4">
+          <RouterLink v-if="halakhaWork" to="/bibliotheque/halakha" class="back-link tap-area mb-4">
             <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
             {{ t(currentCorpus.labelKey) }}
           </RouterLink>
-          <RouterLink v-else to="/bibliotheque" class="back-link mb-4">
+          <RouterLink v-else to="/bibliotheque" class="back-link tap-area mb-4">
             <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
             {{ t("study.title") }}
           </RouterLink>

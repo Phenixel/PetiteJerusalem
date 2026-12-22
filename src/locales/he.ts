@@ -1721,6 +1721,7 @@ const he: LocaleMessages = {
     missingTitle: "המקור אינו זמין",
     missingDescription: "הטקסט של מקור זה אינו זמין עדיין במצב לא מקוון.",
     loadError: "לא ניתן היה לטעון את הטקסט.",
+    offline: "אין חיבור לאינטרנט, והטקסט הזה אינו שמור במכשיר.",
     retry: "נסה שוב",
     sectionsCount: "{count} קטעים",
     allSections: "כל הקטעים",
@@ -2216,7 +2217,7 @@ const he: LocaleMessages = {
     subtitle: "תפילות, ברכות וטקסטים של המועדים, בעברית ובתעתיק. מה שאומרים עכשיו מופיע ראשון.",
     seoDescription:
       "הסידור באתר, בעברית ובתעתיק: שחרית, מנחה, ערבית, ברכת המזון והברכות, סליחות וטקסטים של המועדים. התפילה של השעה בראש.",
-    placeLink: "זמנים ל{place}",
+    placeLink: "זמני {place}",
     now: "עכשיו",
     tonight: "הערב",
     until: "עד {time}",
