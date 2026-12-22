@@ -5,5 +5,5 @@
     "rootDir": "..",
     "types": ["node"]
   },
-  "include": ["**/*.ts", "../src/**/*.ts", "../src/**/*.js"]
+  "include": ["**/*.ts", "**/*.mts", "../src/**/*.ts", "../src/**/*.js"]
 }

@@ -347,15 +347,16 @@ export const studioListDrafts = onCall(async (request) => {
   const data = (request.data ?? {}) as Record<string, unknown>;
   const author = await requireAuthor(data.token);
   const db = getFirestore();
-  const [drafts, views, { catalog }] = await Promise.all([
+  const [drafts, views] = await Promise.all([
     db.collection(DRAFTS).where("auteurId", "==", author.auteurId).get(),
-    // One document per lesson opened at least once.
-    db.collection("chiourViews").get(),
-    getSnapshot(),
+    // Asked for one by one: the collection has a document for every lesson
+    // ever opened, and this runs after each save of an author with three.
+    getSnapshot().then(({ catalog }) => {
+      const own = catalog.chiourim.filter((c) => c.auteurId === author.auteurId);
+      const refs = own.map((c) => db.collection("chiourViews").doc(c.slug));
+      return refs.length ? db.getAll(...refs) : [];
+    }),
   ]);
-  const own = new Set(
-    catalog.chiourim.filter((c) => c.auteurId === author.auteurId).map((c) => c.slug),
-  );
   return {
     drafts: drafts.docs.map((d) => {
       const { createdAt, updatedAt, ...draft } = d.data();
@@ -366,7 +367,7 @@ export const studioListDrafts = onCall(async (request) => {
       };
     }),
     views: Object.fromEntries(
-      views.docs.filter((d) => own.has(d.id)).map((d) => [d.id, Number(d.data().views) || 0]),
+      views.filter((d) => d.exists).map((d) => [d.id, Number(d.data()?.views) || 0]),
     ),
   };
 });

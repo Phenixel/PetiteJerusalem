@@ -9,6 +9,7 @@ import {
   getCountFromServer,
   query,
   where,
+  documentId,
   writeBatch,
   serverTimestamp,
   arrayUnion,
@@ -88,6 +89,9 @@ const DRAFTS = "chiourimDrafts";
 
 /** Lessons moved by one call: the function takes 200 at most, and 5 minutes. */
 const PUBLISH_AT_ONCE = 50;
+
+/** What Firestore takes in one `in`. */
+const IDS_PER_QUERY = 30;
 
 /**
  * Null when the rules in place do not know a collection yet: the site is
@@ -285,8 +289,8 @@ class AdminService {
   }
 
   private async withViews(docs: DocumentSnapshot[]): Promise<ChiourDoc[]> {
-    const views = await orNothingYet(serverDocs(collection(db, "chiourViews")));
-    const counted = new Map(views?.docs.map((d) => [d.id, Number(d.data().views) || 0]));
+    const views = await orNothingYet(this.viewsOf(docs.map((d) => d.id)));
+    const counted = new Map(views?.map((d) => [d.id, Number(d.data().views) || 0]));
     const french = new Intl.Collator("fr");
     return docs
       .map((d) => {
@@ -294,6 +298,24 @@ class AdminService {
         return { ...chiour, views: (chiour.views ?? 0) + (counted.get(d.id) ?? 0) };
       })
       .sort((a, b) => french.compare(a.name, b.name));
+  }
+
+  /**
+   * The counts of these lessons only: the collection has one document for
+   * every lesson ever opened. Past some number it is read whole, in one go: a
+   * single rav has nearly all the lessons.
+   */
+  private async viewsOf(slugs: string[]) {
+    const all = collection(db, "chiourViews");
+    if (slugs.length > IDS_PER_QUERY * 10) return (await serverDocs(all)).docs;
+    const batches: string[][] = [];
+    for (let i = 0; i < slugs.length; i += IDS_PER_QUERY) {
+      batches.push(slugs.slice(i, i + IDS_PER_QUERY));
+    }
+    const found = await Promise.all(
+      batches.map((ids) => serverDocs(query(all, where(documentId(), "in", ids)))),
+    );
+    return found.flatMap((snap) => snap.docs);
   }
 
   /**
