@@ -86,6 +86,13 @@ const props = defineProps<{
    * (aliyaAnchor), where the reading menu scrolls to.
    */
   aliyaBase?: number;
+  /**
+   * A text longer than the screen, whatever happens: it takes a screen from the
+   * start, and what follows it is not pushed down when it comes.
+   */
+  fillsScreen?: boolean;
+  /** The file is in memory already: drawn at once, not as it nears the screen. */
+  inMemory?: boolean;
 }>();
 const emit = defineEmits<{
   "toggle-section": [index: number];
@@ -449,7 +456,7 @@ let observer: IntersectionObserver | null = null;
 
 onMounted(() => {
   refreshBookmarks();
-  if (typeof IntersectionObserver === "undefined" || !root.value) {
+  if (props.inMemory || typeof IntersectionObserver === "undefined" || !root.value) {
     void load();
     return;
   }
@@ -476,7 +483,7 @@ onUnmounted(() => {
 
 <template>
   <div ref="root" class="reading-scaled" :style="{ '--reading-scale': readingSize.scale.value }">
-    <div v-if="loading" class="skeleton space-y-3 py-2">
+    <div v-if="loading" class="skeleton space-y-3 py-2" :class="{ 'min-h-screen': fillsScreen }">
       <div class="h-5 bg-black/10 rounded w-full dark:bg-white/10"></div>
       <div class="h-5 bg-black/10 rounded w-5/6 dark:bg-white/10"></div>
       <div class="h-5 bg-black/10 rounded w-2/3 dark:bg-white/10"></div>

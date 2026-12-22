@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { localeMessagesReady } from "../../i18n";
 import { appendHebrewNumeral } from "../../services/hebrewNumerals";
 import { pageTitle, seoService } from "../../services/seoService";
+import { isNativeApp } from "../../composables/useNativeApp";
+import { loadText } from "../../services/textService";
 import { psalmsLabel, useTehilimDay } from "../../composables/useTehilimDay";
 import { analyticsService } from "../../services/analyticsService";
 import { useReadingPinch } from "../../composables/useReadingPinch";
@@ -58,6 +60,19 @@ useAutoScroll(() => cycle.value.entries.length > 0);
 // L'écran ne s'éteint pas tant que les Tehilim du jour sont à l'écran.
 useKeepAwake(() => cycle.value.entries.length > 0);
 
+/**
+ * All the psalms are in one file: they are drawn together, once it is there.
+ * Each drawn as it came, the first ones pushed the next ones down the screen.
+ * A file that does not come is said by the psalms themselves.
+ */
+const bookReady = ref(false);
+const [firstPsalm] = cycle.value.entries;
+if (firstPsalm) {
+  void loadText(firstPsalm)
+    .catch(() => null)
+    .finally(() => (bookReady.value = true));
+}
+
 const rangeLabel = computed(() => psalmsLabel(cycle.value.psalms, t));
 
 /**
@@ -96,7 +111,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="mx-auto px-6 py-12">
+  <!-- On the website, the footer waits below the screen while the text comes. -->
+  <main class="mx-auto px-6 py-12" :class="{ 'min-h-screen': !isNativeApp }">
     <div class="max-w-3xl mx-auto">
       <RouterLink to="/bibliotheque/tehilim" class="back-link mb-4">
         <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
@@ -129,12 +145,19 @@ onMounted(() => {
         <!-- Le jour a basculé pendant que la page était de côté : on remonte
              des composants neufs plutôt que de recycler ceux de la veille,
              marque-pages compris. -->
-        <div :key="cycle.day" class="mt-8 space-y-10">
+        <div v-if="!bookReady" class="skeleton mt-8 min-h-screen space-y-4" aria-hidden="true">
+          <div
+            v-for="n in 6"
+            :key="n"
+            class="h-5 w-full rounded bg-black/10 dark:bg-white/10"
+          ></div>
+        </div>
+        <div v-else :key="cycle.day" class="mt-8 space-y-10">
           <section v-for="entry in cycle.entries" :key="entry.id">
             <h2 class="mb-4 text-lg font-bold text-text-primary">
               {{ appendHebrewNumeral(entry.name) }}
             </h2>
-            <DailyReadingItem :entry="entry" source="library_tehilim_day" />
+            <DailyReadingItem :entry="entry" in-memory source="library_tehilim_day" />
           </section>
         </div>
 

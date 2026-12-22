@@ -947,6 +947,8 @@ watch(textId, () => void loadContent());
     :class="[
       onDesk ? 'pb-12' : lowLandscape ? 'pt-3 pb-12' : 'py-12',
       { 'study-open': studyLine !== null && !onDesk },
+      // On the website, the footer waits below the screen while the text comes.
+      { 'min-h-screen': !isNativeApp },
     ]"
   >
     <!-- In landscape in the app, one line over the text: the book, where one is

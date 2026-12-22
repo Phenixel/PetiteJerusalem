@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useHeldRoute } from "../../composables/useHeldRoute";
+import { isNativeApp } from "../../composables/useNativeApp";
 import { useI18n } from "vue-i18n";
 import {
   adjacentParasha,
@@ -317,7 +318,8 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
 </script>
 
 <template>
-  <main class="mx-auto px-6 py-12">
+  <!-- On the website, the footer waits below the screen while the text comes. -->
+  <main class="mx-auto px-6 py-12" :class="{ 'min-h-screen': !isNativeApp }">
     <div class="max-w-3xl mx-auto">
       <RouterLink to="/bibliotheque/tanakh" class="back-link mb-4">
         <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
@@ -418,6 +420,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
             :entry="shown.entry"
             :blocks="shown.blocks"
             :with-targoum="true"
+            fills-screen
             :double-verses="doubleVerses"
             :with-rashi="withRashi"
             :aliya-week="parasha.weekKey"
