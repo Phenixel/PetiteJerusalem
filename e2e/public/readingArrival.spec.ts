@@ -64,7 +64,7 @@ test.describe("arriving on a text", () => {
     // A passage low on the screen, under the end of a long translation: on the
     // Hebrew alone, another one stands under the header.
     const [number, top] = await page.evaluate(() => {
-      const passages = [...document.querySelectorAll<HTMLElement>("[data-line]")];
+      const passages = Array.from(document.querySelectorAll<HTMLElement>("[data-line]"));
       const low = passages.findIndex((passage, index) => {
         const above = passages[index - 1]?.getBoundingClientRect().bottom ?? Infinity;
         const gap = passage.getBoundingClientRect().top - above;
