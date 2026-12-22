@@ -49,3 +49,37 @@ export function tallyReporters(reports: ReportIdentity[]): ReportTally {
   }
   return { reporters: reporters.size, accounts: accounts.size };
 }
+
+/** The distinct accounts behind a list of reports. */
+export function reportingAccounts(reports: ReportIdentity[]): string[] {
+  const ids = reports
+    .map((report) => report.reporterId)
+    .filter((uid): uid is string => typeof uid === "string" && uid !== "");
+  return [...new Set(ids)];
+}
+
+/** Number of distinct trusted accounts that hides a session. */
+export const AUTO_HIDE_THRESHOLD = 3;
+
+/** An account this old weighs in the hiding, even with an unverified email. */
+export const TRUSTED_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What the trust reads of an account (firebase-admin's UserRecord). */
+export interface ReporterAccount {
+  emailVerified: boolean;
+  disabled: boolean;
+  metadata: { creationTime?: string };
+}
+
+/**
+ * Does this account weigh in the automatic hiding? Creating one takes a few
+ * seconds and any address: three made on the spot hid any session. A verified
+ * email, or an account a week old, costs whoever does it more than that. The
+ * other reports are kept, and shown to the admin.
+ */
+export function isTrustedReporter(account: ReporterAccount, now: number): boolean {
+  if (account.disabled) return false;
+  if (account.emailVerified) return true;
+  const createdAt = Date.parse(account.metadata.creationTime ?? "");
+  return Number.isFinite(createdAt) && now - createdAt >= TRUSTED_AGE_MS;
+}

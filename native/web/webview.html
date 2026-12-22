@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- Shown by the Android app instead of a blank or unstyled screen, when the
+     WebView of the phone is older than android.minWebViewVersion, or when the
+     app's own page could not load (server.errorPath, capacitor.config.ts).
+
+     It has to open where the app cannot: old JavaScript, old CSS, nothing
+     fetched. Copied into the native bundle by scripts/prune-native-bundle.mjs,
+     never on the website. -->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Petite Jérusalem</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 72px 28px 40px;
+        background: #fff9f3;
+        color: #1f2937;
+        font-family: sans-serif;
+        font-size: 17px;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 480px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-family: serif;
+        font-size: 28px;
+        line-height: 1.25;
+      }
+      p {
+        margin: 0 0 24px;
+      }
+      a {
+        display: block;
+        margin: 0 0 12px;
+        padding: 14px 20px;
+        border: 1px solid #1f2937;
+        border-radius: 28px;
+        color: #1f2937;
+        text-align: center;
+        text-decoration: none;
+      }
+      a.main {
+        background: #1f2937;
+        color: #fff9f3;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #111827;
+          color: #f3f4f6;
+        }
+        a {
+          border-color: #f3f4f6;
+          color: #f3f4f6;
+        }
+        a.main {
+          background: #f3f4f6;
+          color: #111827;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- No « try again » here: it would open the app this WebView cannot draw.
+         Android closes the apps using the WebView when it updates it, so the
+         next opening is with the new one. -->
+    <main id="old" style="display: none">
+      <h1 id="old-title"></h1>
+      <p id="old-text"></p>
+      <a class="main" id="webview" href="market://details?id=com.google.android.webview"></a>
+      <a id="chrome" href="market://details?id=com.android.chrome"></a>
+    </main>
+    <main id="failed" style="display: none">
+      <h1 id="failed-title"></h1>
+      <p id="failed-text"></p>
+      <a class="main" id="retry" href="/"></a>
+    </main>
+    <script>
+      (function () {
+        var texts = {
+          fr: {
+            "old-title": "Une mise à jour d'Android est nécessaire",
+            "old-text":
+              "Petite Jérusalem s'affiche avec un composant d'Android, la WebView, et celle de ce téléphone est trop ancienne. Mettez-la à jour depuis le Play Store, puis rouvrez l'application. Sur certains téléphones, c'est Chrome qu'il faut mettre à jour.",
+            webview: "Mettre à jour la WebView",
+            chrome: "Mettre à jour Chrome",
+            "failed-title": "L'application ne s'est pas ouverte",
+            "failed-text": "Réessayez. Si cela recommence, fermez l'application et rouvrez-la.",
+            retry: "Réessayer",
+          },
+          en: {
+            "old-title": "An Android update is needed",
+            "old-text":
+              "Petite Jérusalem is displayed by a part of Android called the WebView, and the one on this phone is too old. Update it from the Play Store, then open the app again. On some phones, Chrome is the one to update.",
+            webview: "Update the WebView",
+            chrome: "Update Chrome",
+            "failed-title": "The app did not open",
+            "failed-text": "Try again. If it happens again, close the app and reopen it.",
+            retry: "Try again",
+          },
+          he: {
+            "old-title": "נדרש עדכון של אנדרואיד",
+            "old-text":
+              "האפליקציה מוצגת באמצעות רכיב של אנדרואיד בשם WebView, והגרסה שבטלפון הזה ישנה מדי. עדכנו אותו מחנות Play ופתחו שוב את האפליקציה. בחלק מהטלפונים יש לעדכן את Chrome.",
+            webview: "עדכון WebView",
+            chrome: "עדכון Chrome",
+            "failed-title": "האפליקציה לא נפתחה",
+            "failed-text": "נסו שוב. אם זה חוזר, סגרו את האפליקציה ופתחו אותה מחדש.",
+            retry: "ניסיון נוסף",
+          },
+        };
+
+        var stored = null;
+        try {
+          stored = localStorage.getItem("petite-jerusalem-locale");
+        } catch (e) {
+          // Storage blocked: the language of the phone will do.
+        }
+        var language = String(stored || navigator.language || "fr").slice(0, 2);
+        if (language === "iw") language = "he";
+        if (!texts[language]) language = "fr";
+        document.documentElement.lang = language;
+        if (language === "he") document.documentElement.dir = "rtl";
+        for (var id in texts[language]) {
+          document.getElementById(id).textContent = texts[language][id];
+        }
+
+        // Written by scripts/prune-native-bundle.mjs, from capacitor.config.ts.
+        var minimum = __MIN_WEBVIEW__;
+        var found = /Chrome\/(\d+)/.exec(navigator.userAgent);
+        var tooOld = !found || Number(found[1]) < minimum;
+
+        // Recent enough, and yet here: the page of the app failed to load, or
+        // Capacitor could not read the version (some Android 7 phones). It is
+        // tried again at once, but once only, or it would go round and round.
+        if (!tooOld) {
+          var tried = "1";
+          try {
+            tried = sessionStorage.getItem("pj-webview-retry");
+            sessionStorage.setItem("pj-webview-retry", "1");
+          } catch (e) {
+            // No storage: no way to count, the button remains.
+          }
+          if (!tried) {
+            location.replace("/");
+            return;
+          }
+        }
+        document.getElementById(tooOld ? "old" : "failed").style.display = "block";
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+name: Install the Firebase CLI
+description: >-
+  Installs the Firebase CLI of .github/firebase-cli, its whole dependency tree
+  taken from the lockfile, and puts `firebase` on the PATH.
+
+# `npm install -g firebase-tools@X` pins the CLI alone: its several hundred
+# dependencies are resolved on the day of the run, and they execute with the
+# deploy credentials. Here the lockfile decides, and no install script runs.
+# Called BEFORE the authentication step of a deploy job.
+#
+# Installed outside the workspace, so that a build, a checkout of another tag
+# or a cleanup of the repository leaves it alone.
+#
+# To move to another version: docs/firebase-ci-cd.md, "The Firebase CLI".
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SOURCE: ${{ github.action_path }}/../../firebase-cli
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/firebase-cli"
+        # Fails when it exists: a file left there, such as an .npmrc, would
+        # decide of the installation.
+        mkdir "$dir"
+        cp "$SOURCE/package.json" "$SOURCE/package-lock.json" "$dir/"
+        npm ci --prefix "$dir" --ignore-scripts --no-audit --no-fund
+        echo "$dir/node_modules/.bin" >> "$GITHUB_PATH"
+        "$dir/node_modules/.bin/firebase" --version

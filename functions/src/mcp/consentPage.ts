@@ -27,6 +27,8 @@ export interface ConsentPageInput {
   clientName: string;
   /** Where the browser goes back once done, shown so the owner can check it. */
   redirectHost: string;
+  /** The access goes to a program on this computer, not to Claude's site. */
+  local: boolean;
   /** What the owner may grant, in words (scopes.ts), and what starts ticked. */
   scopes: { scope: string; label: string; checked: boolean }[];
 }
@@ -61,6 +63,7 @@ const STYLE = `
   ul.scopes label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   ul.scopes input { margin-top: 5px; }
   p.muted, #status { color: var(--muted); font-size: 0.9rem; }
+  p.warning { border: 1px solid var(--ink); padding: 12px; font-weight: 600; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
   button { font: inherit; border-radius: 999px; padding: 10px 18px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
   button.primary { background: var(--action); border-color: var(--action); color: #ffffff; }
@@ -91,7 +94,12 @@ export function renderConsentPage(input: ConsentPageInput): string {
   <h1>Connecter un assistant</h1>
   <p><strong>${escapeHtml(input.clientName || "Un assistant")}</strong> demande à accéder à Petite Jérusalem. Cochez ce que vous lui accordez :</p>
   <ul class="scopes">${scopes}</ul>
-  <p class="muted">Il sera renvoyé vers ${escapeHtml(input.redirectHost)}. Seul le compte propriétaire peut autoriser cet accès.</p>
+  <p class="muted">L'accès sera remis à ${escapeHtml(input.redirectHost)}. Seul le compte propriétaire peut l'autoriser.</p>${
+    input.local
+      ? `
+  <p class="warning">L'accès ira à un programme de cet ordinateur. N'autorisez que si vous venez de lancer cette connexion vous-même\u202f; sinon, refusez.</p>`
+      : ""
+  }
   <p id="status">Vérification de la connexion…</p>
   <div class="actions">
     <button id="allow" class="primary" disabled>Autoriser</button>

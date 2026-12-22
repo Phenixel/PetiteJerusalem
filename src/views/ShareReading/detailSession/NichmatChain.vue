@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Session, TextStudiesJson, TextStudyReservation } from "../../../models/models";
+import type { Session, TextStudyReservation } from "../../../models/models";
 import type { User } from "../../../services/authService";
 import { reservationService, ReservationGoneError } from "../../../services/reservationService";
 import { SlotTakenError } from "../../../services/appError";
@@ -23,7 +23,7 @@ import { isOffline } from "../../../services/userPreferencesService";
 import { useToast } from "../../../composables/useToast";
 import { useConfirm } from "../../../composables/useConfirm";
 import { hubPath } from "../../../content/etudeTexts";
-import textStudiesJson from "../../../datas/textStudies.json";
+import { catalogEntry } from "../../../services/catalog";
 import GuestIdentityModal from "../../../components/GuestIdentityModal.vue";
 import ProgressBar from "../../../components/ProgressBar.vue";
 import AppIcon from "../../../components/icons/AppIcon.vue";
@@ -56,9 +56,7 @@ const phase = computed(() => phaseOf(props.session, today));
 const progress = computed(() => progressOf(props.session, today));
 const tickableUntil = computed(() => lastTickableDay(phase.value));
 
-const nichmatEntry = (textStudiesJson as TextStudiesJson).textStudies.find(
-  (entry) => String(entry.id) === NICHMAT_TEXT_ID,
-);
+const nichmatEntry = catalogEntry(NICHMAT_TEXT_ID);
 const readPath = nichmatEntry ? hubPath(nichmatEntry) : "/sidour";
 
 const formatDay = (day: string): string => DateService.formatDate(localDayFrom(day) ?? new Date());
@@ -201,7 +199,12 @@ const canLeave = computed(() => myPlace.value !== null && myPlace.value.read.siz
 const leavePlace = async () => {
   const mine = myPlace.value;
   if (!mine) return;
-  const accepted = await confirm({ title: t("nichmat.leaveConfirm"), danger: true });
+  const accepted = await confirm({
+    title: t("nichmat.leaveConfirm"),
+    confirmLabel: t("nichmat.leave"),
+    cancelLabel: t("nichmat.leaveNo"),
+    danger: true,
+  });
   if (!accepted) return;
   try {
     await reservationService.deleteReservation(props.session.id, mine.reservation.id);
@@ -436,7 +439,10 @@ const readerName = (reservation: TextStudyReservation): string =>
           <span class="w-6 shrink-0 text-xs font-semibold text-text-secondary tabular-nums">
             {{ entry.place }}
           </span>
-          <span class="flex-1 min-w-0 truncate text-sm font-medium text-text-primary">
+          <span
+            class="ph-sensitive flex-1 min-w-0 truncate text-sm font-medium text-text-primary"
+            data-ph-mask
+          >
             {{ readerName(entry.reservation) }}
           </span>
           <span

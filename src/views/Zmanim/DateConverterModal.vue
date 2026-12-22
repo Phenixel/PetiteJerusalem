@@ -262,7 +262,7 @@ watch(
         <div class="mt-1.5 flex items-center gap-2">
           <button
             type="button"
-            class="icon-btn shrink-0"
+            class="icon-btn tap-area shrink-0"
             :aria-label="t('calendar.previousYear')"
             @click="shiftYear(-1)"
           >
@@ -279,7 +279,7 @@ watch(
           />
           <button
             type="button"
-            class="icon-btn shrink-0"
+            class="icon-btn tap-area shrink-0"
             :aria-label="t('calendar.nextYear')"
             @click="shiftYear(1)"
           >

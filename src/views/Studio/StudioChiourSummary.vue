@@ -34,14 +34,17 @@ const { t } = useI18n();
       class="inline-flex items-center gap-1 text-sm text-text-secondary"
     >
       <AppIcon name="eye" :size="14" />
-      {{ t("common.viewsCount", { count: chiour.views ?? 0 }) }}
+      {{ t("common.viewsCount", { count: chiour.views ?? 0 }, chiour.views ?? 0) }}
     </span>
-    <button class="btn btn-soft" @click="$emit('edit')">
+  </div>
+  <!-- A line of their own: next to the state, the last button fell alone below. -->
+  <div class="flex flex-wrap items-center gap-2 mt-2.5">
+    <button class="btn btn-soft btn-sm" @click="$emit('edit')">
       {{ t("common.edit") }}
     </button>
     <button
       v-if="!chiour.published"
-      class="btn btn-soft text-red-600 dark:text-red-400"
+      class="btn btn-soft btn-sm text-red-600 dark:text-red-400"
       :disabled="deleting"
       @click="$emit('remove')"
     >

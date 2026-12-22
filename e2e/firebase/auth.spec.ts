@@ -1,4 +1,14 @@
-import { test, expect, createAccount, signIn, uniqueId } from "../support/firebase";
+import type { Page } from "playwright/test";
+import {
+  test,
+  expect,
+  createAccount,
+  readDoc,
+  seedDoc,
+  signIn,
+  uniqueId,
+  type TestAccount,
+} from "../support/firebase";
 import { gotoApp } from "../support/fixtures";
 import { AUTH_PORT, PROJECT_ID } from "../../scripts/lib/firebase-emulator.mjs";
 
@@ -134,5 +144,77 @@ test.describe("compte", () => {
     await expect
       .poll(() => page.evaluate((k) => localStorage.getItem(k!) !== null, key))
       .toBe(true);
+  });
+
+  test.describe("deleting the account", () => {
+    const accountGone = async (account: TestAccount) => {
+      const res = await fetch(
+        `http://localhost:${AUTH_PORT}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: account.email, password: account.password }),
+        },
+      );
+      return !res.ok;
+    };
+
+    async function readyToDelete(page: Page): Promise<TestAccount> {
+      const account = await createAccount("depart");
+      // The Functions emulator does not run in this suite.
+      await page.route(/:8477\/.*forgetSupportThreads/, (route) =>
+        route.fulfill({ json: { result: { deleted: 0 } } }),
+      );
+      await seedDoc("userPreferences", account.uid, { theme: "ocean" });
+      await seedDoc("parcours", account.uid, { v: 1 });
+      await signIn(page, account);
+      await gotoApp(page, "/profile");
+      await page.getByRole("button", { name: "Sécurité" }).click();
+      await page.getByRole("button", { name: "Supprimer mon compte" }).click();
+      await page.locator("#delete-account-password").fill(account.password);
+      return account;
+    }
+    const confirm = (page: Page) =>
+      page.getByRole("button", { name: "Confirmer la suppression" }).click();
+
+    test("takes the account, then its data", async ({ page }) => {
+      const account = await readyToDelete(page);
+      await confirm(page);
+      await expect(page).toHaveURL(/\/$/);
+      expect(await accountGone(account)).toBe(true);
+      expect(await readDoc("userPreferences", account.uid)).toBeNull();
+      expect(await readDoc("parcours", account.uid)).toBeNull();
+    });
+
+    test("a network lost on the way leaves everything in place", async ({ page, pageErrors }) => {
+      const account = await readyToDelete(page);
+      // From the deletion on, nothing leaves the page any more.
+      await page.route(/accounts:(delete|lookup)|:8470|:8477/, (route) => route.abort());
+      await confirm(page);
+      await expect(page.getByRole("alert")).toContainText("la suppression n'est pas confirmée");
+      // The failure asked for above, and nothing else.
+      for (const error of pageErrors.splice(0)) expect(error).toMatch(/suppression du compte/);
+
+      await page.unrouteAll();
+      expect(await accountGone(account)).toBe(false);
+      expect(await readDoc("userPreferences", account.uid)).not.toBeNull();
+      expect(await readDoc("parcours", account.uid)).not.toBeNull();
+
+      await confirm(page);
+      await expect(page).toHaveURL(/\/$/);
+      expect(await accountGone(account)).toBe(true);
+    });
+
+    test("an answer lost for a deletion that went through is not a failure", async ({ page }) => {
+      const account = await readyToDelete(page);
+      await page.route(/accounts:delete/, async (route) => {
+        await route.fetch();
+        await route.abort();
+      });
+      await confirm(page);
+      await expect(page).toHaveURL(/\/$/);
+      expect(await accountGone(account)).toBe(true);
+      expect(await readDoc("userPreferences", account.uid)).toBeNull();
+    });
   });
 });

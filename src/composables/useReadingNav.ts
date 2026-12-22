@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef } from "vue";
+import { layTextNow } from "./gradualLayout";
 import { useScrollFrame } from "./useScrollFrame";
 
 /**
@@ -108,6 +109,7 @@ export function readingHeaderOffset(): number {
 export function scrollToBlockAnchor(anchor: string, behavior: ScrollBehavior = "auto"): boolean {
   const el = document.querySelector(`[data-block-anchor="${CSS.escape(anchor)}"]`);
   if (!(el instanceof HTMLElement)) return false;
+  layTextNow();
   window.scrollTo({
     top: window.scrollY + el.getBoundingClientRect().top - headerOffset.value,
     behavior,

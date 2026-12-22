@@ -118,7 +118,8 @@ const updateField = (field: "name" | "email", value: string) => {
         :to="{ path: '/login', query: { redirect: route.fullPath, mode: 'signup' } }"
         class="font-semibold text-primary hover:underline"
       >
-        {{ t("signupPrompt.guestHintLink") }} <AppIcon name="chevron-right" :size="10" />
+        {{ t("signupPrompt.guestHintLink") }}
+        <AppIcon name="chevron-right" :size="10" class="rtl:rotate-180" />
       </router-link>
     </p>
   </div>

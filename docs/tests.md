@@ -23,9 +23,19 @@ The Cloud Functions have a small suite of their own, for what needs their
 dependencies: `functions/test/mcp.test.ts` drives the MCP server over HTTP
 (client registration, consent and its scopes, PKCE, tokens, reading and
 replying; `docs/mcp.md`), with
-memory stand-ins for Firestore and Firebase Auth. It runs with
-`npm test --prefix functions`, after `npm ci --prefix functions`; the CI
+memory stand-ins for Firestore and Firebase Auth, and
+`functions/test/rateLimit.test.ts` checks who a call is counted for. It runs
+with `npm test --prefix functions`, after `npm ci --prefix functions`; the CI
 runs it after building the functions.
+
+`functions/test/firestore.emulator.test.ts` needs a real Firestore (the
+transactions of the rate limits and of the reminders, the cleanup of a
+deleted account) and is skipped without the emulator. The CI's `e2e` job runs
+it; locally, with JDK 21 or later:
+
+```bash
+firebase emulators:exec --only firestore --project demo-pj "npm test --prefix functions"
+```
 
 ### The guard tests
 
@@ -50,6 +60,8 @@ documentation included; the French non-breaking-space rule
 | `cityAliases.test.ts` | Each city among the alternative names (`src/datas/cityAliases.ts`) appears in `cities.json`, and "london", "ירושלים", "st etienne" find their city first. |
 | `scopedStyles.test.ts` | In a component's `<style>`, nothing follows a `:global(…)`: Vue's compiler drops what comes after the parenthesis, and `:global([dir="rtl"]) .mur` becomes a rule on every element in Hebrew. The entire selector goes into `:global()`, or the ancestor is written without it (`:root.dark .planche`). |
 | `parcoursUnits.test.ts` | `src/datas/parcoursUnits.json` (what each chapter counts in the texts that a Mon parcours program can finish) follows `public/texts/`: `node scripts/parcours-units.mjs` rewrites it, `--check` verifies it. A text corrected without it would shift all the following portions (`docs/parcours.md`). |
+| `readerArrows.test.ts` | Every arrow of the reader, the library, the times and the siddur turns round in Hebrew (`rtl:rotate-180`). |
+| `privateNames.test.ts` | The names of people (personal dates, chains, those a reading is for) carry `data-ph-mask`, stand in no `aria-label` or `title`, and what is touched around them says `ph-sensitive`: neither the session replay nor a tap sends them. |
 | `i18nUsage.test.ts` | Every key passed to `t("…")` or `$t("…")` in `src/` exists in the French locale. |
 | `emailAuthErrors.test.ts` | Every key that `describeEmailAuthError` can return (`EMAIL_AUTH_ERROR_KEYS`, the sign-in screen's failure messages) exists in the French locale: they are chosen through a table, which `i18nUsage.test.ts` does not see. |
 | `appLinks.test.ts` | The list of paths that the installed app claims (`scripts/lib/app-links.mjs`, served under `/.well-known/`) covers the router's routes and catches no technical path, `/__/auth/` first of all. |
@@ -88,6 +100,10 @@ documentation included; the French non-breaking-space rule
 | `zmanimDeviceTimezone.test.ts` | A location's times are the same instants whatever the MACHINE's time zone (`process.env.TZ` changed under the computation's feet): it is the test that enforces the fix applied to `@hebcal/core`, described below. |
 | `zmanimMatrice.test.ts` | The audit matrix replayed: 59 locations, 30 dates, two opinions, under three device time zones. More than one hundred fifty thousand lines, which must all return the SAME instant whatever the machine's time zone. |
 | `zmanimInvariants.test.ts` | The ratios that define each zman over two years and across the catalog's 243 cities, and the fixed points of the solar engine: sunrise and sunset within ten seconds of PyEphem's values, for five cities at the four turning points of the year. |
+| `hostileSessions.test.ts` | A session document with a field of the wrong type (a deadline that is a list, a name that is an object, a malformed booking) never blanks the sharing pages: they open on each, and the other sessions stay listed. |
+| `sessionFeed.test.ts` | The sharing home reads the ongoing sessions by pages, loses none from view (a search or an account reads them all), and its query has its index in `firestore.indexes.json`. |
+| `preferencesRules.test.ts` | The rules leave room for the fields of `UserPreferences` to come (past the cap, every write is refused without a word), and type each of them. |
+| `perpetualRoundGuard.test.ts` | A round of the perpetual chain that nobody can have read is not counted, a mass rewrite is undone without losing what others did, and a real round passes (`docs/chaine-perpetuelle.md`). |
 
 When a PR is red without any functional test seeming concerned, it is almost
 always one of these; the failure message names the file and the rule.
@@ -267,8 +283,10 @@ rewrites a booking that is not theirs, the reservations being an array on
 the session), and a `test.fixme` marks a hole that was found and reported
 but not fixed; it becomes a plain `test` with the rule that closes it.
 
-`storage.rules` has no test: the suite starts the Auth and Firestore
-emulators only.
+`storage.rules` has its own spec too, `e2e/firebase/storageRules.spec.ts`:
+the audio of unpublished lessons, the published ones, and the studio links.
+It needs the Storage emulator, which `npm run test:e2e` starts; it is skipped
+when the emulators already running do not have it.
 
 When a rule changes, its test changes in the same PR; a new `match` block
 comes with its `test.describe`.

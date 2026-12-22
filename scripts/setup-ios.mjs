@@ -47,7 +47,6 @@
  *   IOS_WATCH_PROVISIONING_PROFILE   profil de l'app de montre, pour la même
  *                          raison : elle a elle aussi son propre App ID.
  */
-import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,6 +78,8 @@ import {
   WATCH_SOURCES,
   WATCH_TARGET,
 } from "./lib/xcode-watch.mjs";
+import { replacer } from "./lib/must-replace.mjs";
+import { generateIcons } from "./lib/native-icons.mjs";
 import { buildTehilimAsset, TEHILIM_ASSET } from "./lib/watch-tehilim.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -136,18 +137,10 @@ for (const [name, value] of [
 /** Identifiant pbxproj (24 hexa majuscules) stable pour un même nom de fichier. */
 const stableId = (seed) => createHash("md5").update(seed).digest("hex").slice(0, 24).toUpperCase();
 
-/** Applique un remplacement en échouant bruyamment si l'ancre a disparu. */
-function mustReplace(text, pattern, replacement, what) {
-  const next = text.replace(pattern, replacement);
-  if (next === text) {
-    console.error(
-      `setup-ios: impossible d'appliquer « ${what} », le template Xcode de Capacitor a changé.\n` +
-        "  Comparer avec node_modules/@capacitor/cli/assets/ios-spm-template.tar.gz et mettre ce script à jour.",
-    );
-    process.exit(1);
-  }
-  return next;
-}
+const mustReplace = replacer(
+  "setup-ios",
+  "node_modules/@capacitor/cli/assets/ios-spm-template.tar.gz",
+);
 
 // ---------------------------------------------------------------------------
 // 1. GoogleService-Info.plist (config Firebase, auth native + push)
@@ -695,6 +688,23 @@ pbxproj = pbxproj
     `PRODUCT_BUNDLE_IDENTIFIER = ${BUNDLE_ID};`,
   );
 
+// The oldest iOS the app installs on. The template says 15.0, where the site's
+// code does not fully run: up to 16.3, WebKit refuses the regular expressions
+// that look behind them (the search, the moderation of a name), and Tailwind
+// asks for 16.4. No iOS below 16.7 was seen in 60 days (PostHog, 2026-12-22),
+// and every phone that has 16.0 can install 16.7. The App Store keeps offering
+// the last compatible version to the older ones.
+const IOS_DEPLOYMENT_TARGET = "16.4";
+if (!pbxproj.includes(`IPHONEOS_DEPLOYMENT_TARGET = ${IOS_DEPLOYMENT_TARGET};`)) {
+  pbxproj = mustReplace(
+    pbxproj,
+    /IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;/g,
+    `IPHONEOS_DEPLOYMENT_TARGET = ${IOS_DEPLOYMENT_TARGET};`,
+    "oldest iOS",
+  );
+  console.log(`setup-ios: iOS ${IOS_DEPLOYMENT_TARGET} and above`);
+}
+
 /** Pose ou remplace un réglage dans un bloc buildSettings. */
 function setSetting(block, key, value) {
   const existing = new RegExp(`(\\n\\t+${key} = )[^;]*(;)`);
@@ -924,19 +934,7 @@ if (!existsSync(schemePath)) {
 // de marqueur, on en écrit donc un explicitement après un succès.
 const iconMarker = join(appDir, "Assets.xcassets/.pj-assets-generated");
 if (!existsSync(iconMarker)) {
-  try {
-    execSync(
-      "npx @capacitor/assets generate --ios --assetPath assets --iconBackgroundColor '#fff9f3' --iconBackgroundColorDark '#fff9f3'",
-      { cwd: root, stdio: "inherit" },
-    );
-    writeFileSync(iconMarker, "");
-    console.log("setup-ios: icônes et splash générés depuis assets/logo.png");
-  } catch {
-    console.warn(
-      "setup-ios: ⚠️ génération des icônes échouée, lancer à la main :\n" +
-        "  npx @capacitor/assets generate --ios --assetPath assets --iconBackgroundColor '#fff9f3' --iconBackgroundColorDark '#fff9f3'",
-    );
-  }
+  if (generateIcons("ios", root)) writeFileSync(iconMarker, "");
 }
 
 // ---------------------------------------------------------------------------

@@ -15,7 +15,7 @@ import {
   type OfflineBook,
 } from "../services/offlineLibraryService";
 import { analyticsService } from "../services/analyticsService";
-import { isStoragePermissionDenied } from "../services/offlineTextStore";
+import { batchIndexWrites, isStoragePermissionDenied } from "../services/offlineTextStore";
 
 /**
  * Le message d'un téléchargement en échec. Sous Android 10 et moins, un refus
@@ -57,6 +57,13 @@ const bulk = reactive<BulkDownload>({
 
 /** Le lot en cours, en lecture seule. */
 export const bulkDownload = readonly(bulk);
+
+/**
+ * How many books « Tout télécharger » fetches at once. Most of the time of a
+ * book goes in waiting for the site's answer: three share that wait, more
+ * would only split the same bandwidth.
+ */
+export const PARALLEL_DOWNLOADS = 3;
 
 /** Échecs de suite au-delà desquels « Tout télécharger » renonce au reste du lot. */
 export const MAX_CONSECUTIVE_FAILURES = 3;
@@ -126,7 +133,8 @@ export function useBookDownload() {
 
   /**
    * « Tout télécharger » : les livres d'un onglet de la bibliothèque (ou
-   * toute la bibliothèque depuis l'accueil), l'un après l'autre.
+   * toute la bibliothèque depuis l'accueil), quelques-uns à la fois (voir
+   * PARALLEL_DOWNLOADS).
    *
    * Un échec n'abandonne que le livre en cause. Avant, il abandonnait le lot
    * entier, en supposant l'appareil hors connexion ; l'Error tracking a
@@ -160,17 +168,21 @@ export function useBookDownload() {
       startedAt: Date.now(),
     });
     try {
-      await runBatch(pending, tab);
+      await batchIndexWrites(() => runBatch(pending, tab));
     } finally {
       bulk.active = false;
     }
   }
 
   async function runBatch(pending: OfflineBook[], tab: string): Promise<void> {
+    let next = 0;
     let downloaded = 0;
     let failed = 0;
     let consecutiveFailures = 0;
-    for (const book of pending) {
+    /** What stopped the batch, if anything did. */
+    let stoppedBy: { error: unknown } | null = null;
+
+    async function fetchBook(book: OfflineBook): Promise<void> {
       try {
         await downloadBook(book);
         downloaded++;
@@ -207,10 +219,35 @@ export function useBookDownload() {
           isStoragePermissionDenied(e) ||
           consecutiveFailures >= MAX_CONSECUTIVE_FAILURES
         ) {
-          toast.error(t(downloadErrorKey(e)));
-          return;
+          stoppedBy ??= { error: e };
         }
       }
+    }
+
+    // One book at a time until one has gone through, and after a failure: the
+    // storage permission is asked once, and a site out of reach is not tried
+    // three times over at each step. Then PARALLEL_DOWNLOADS at once.
+    const underway = new Set<Promise<void>>();
+    while (!stoppedBy && (next < pending.length || underway.size > 0)) {
+      const smooth = downloaded > 0 && consecutiveFailures === 0;
+      const room = smooth ? PARALLEL_DOWNLOADS : 1;
+      while (next < pending.length && underway.size < room) {
+        const book = pending[next++];
+        if (!book) break;
+        const work: Promise<void> = fetchBook(book).finally(() => underway.delete(work));
+        underway.add(work);
+      }
+      await Promise.race(underway);
+    }
+    // The ones already started finish: what they brought is kept.
+    await Promise.all(underway);
+
+    // Read through a function: TypeScript does not see the write made by
+    // fetchBook.
+    const stop = (() => stoppedBy as { error: unknown } | null)();
+    if (stop) {
+      toast.error(t(downloadErrorKey(stop.error)));
+      return;
     }
     analyticsService.capture("offline_download_completed", {
       scope: "all",

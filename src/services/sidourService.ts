@@ -1,6 +1,6 @@
 import type { HDate } from "@hebcal/core";
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "./catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import { corpusOf, slugOf, latinName, hubPath } from "../content/etudeTexts";
 import type { WeeklyParasha } from "./dailyCycles";
 import type { Rubric, TextBlock, TextContent, TextParagraph } from "./textService";
@@ -27,8 +27,6 @@ import {
 
 export type TefilaKey = "chaharit" | "minha" | "arvit";
 
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
-
 /** L'office du sidour que porte une entrée du catalogue, null sinon. */
 export function tefilaOf(entry: TextStudyJsonEntry | null): TefilaKey | null {
   if (!entry || corpusOf(entry) !== "sidour") return null;
@@ -47,7 +45,7 @@ export function nextTefilaEntry(entry: TextStudyJsonEntry | null): TextStudyJson
   const tefila = tefilaOf(entry);
   const next = tefila ? NEXT_TEFILA[tefila] : undefined;
   if (!next) return null;
-  return allTexts.find((e) => corpusOf(e) === "sidour" && slugOf(e) === next) ?? null;
+  return catalogTexts.find((e) => corpusOf(e) === "sidour" && slugOf(e) === next) ?? null;
 }
 
 /**
@@ -284,6 +282,6 @@ export function nextTefilaWindow(place: ZmanimPlace, now: Date = new Date()): Te
 
 /** Le chemin de lecture d'un office ("/bibliotheque/sidour/minha"). */
 export function tefilaPath(tefila: TefilaKey): string | null {
-  const entry = allTexts.find((e) => corpusOf(e) === "sidour" && slugOf(e) === tefila);
+  const entry = catalogTexts.find((e) => corpusOf(e) === "sidour" && slugOf(e) === tefila);
   return entry ? hubPath(entry) : null;
 }

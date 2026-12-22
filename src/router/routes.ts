@@ -110,6 +110,12 @@ const redirectPublicLire: NavigationGuardWithThis<undefined> = async (to) => {
   );
 };
 
+/** Starts the book of the page about to open; nothing waits for it (warmText). */
+const warmBook: NavigationGuardWithThis<undefined> = (to) => {
+  import("./warmText").then(({ warmTextOf }) => warmTextOf(to)).catch(() => {});
+  return true;
+};
+
 /** Les sections traduites, et la vue qui les rend. */
 type LocalizedSection = {
   section: SeoSection;
@@ -413,12 +419,14 @@ export default [
     path: "/bibliotheque/:corpus/:slug",
     name: "etude-reading",
     meta: { offlineOk: true, plainBackground: true, ...SCROLL_TO_TOP },
+    beforeEnter: warmBook,
     component: TextReadingPage,
   },
   {
     path: "/bibliotheque/:corpus/:slug/:section",
     name: "etude-reading-section",
     meta: { offlineOk: true, plainBackground: true, ...SCROLL_TO_TOP },
+    beforeEnter: warmBook,
     component: TextReadingPage,
   },
   // Horaires (zmanim) : tout est calculé sur l'appareil, aucune donnée à
@@ -587,14 +595,14 @@ export default [
     path: "/lire/:textId",
     name: "text-reading",
     meta: { offlineOk: true, plainBackground: true, ...SCROLL_TO_TOP },
-    beforeEnter: redirectPublicLire,
+    beforeEnter: [redirectPublicLire, warmBook],
     component: TextReadingPage,
   },
   {
     path: "/lire/:textId/:section",
     name: "text-reading-section",
     meta: { offlineOk: true, plainBackground: true, ...SCROLL_TO_TOP },
-    beforeEnter: redirectPublicLire,
+    beforeEnter: [redirectPublicLire, warmBook],
     component: TextReadingPage,
   },
   // SEO landing pages, rendered from src/content/seoPages.ts (same markup the

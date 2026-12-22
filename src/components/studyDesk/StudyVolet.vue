@@ -69,8 +69,8 @@ const options = computed(() =>
         @reset="emit('reset-width')"
       />
       <header class="study-volet-head">
-        <button type="button" class="back-link min-w-0" @click="emit('back')">
-          <AppIcon name="chevron-left" :size="14" />
+        <button type="button" class="back-link tap-area min-w-0" @click="emit('back')">
+          <AppIcon name="chevron-left" :size="14" class="flex-shrink-0 rtl:rotate-180" />
           <span class="truncate">{{ back }}</span>
         </button>
         <button

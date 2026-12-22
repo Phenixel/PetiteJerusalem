@@ -6,6 +6,7 @@ import type { User } from "../../services/authService";
 import { ModerationError } from "../../services/moderationService";
 import { analyticsService } from "../../services/analyticsService";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import EmailVerification from "./EmailVerification.vue";
 
 const { t } = useI18n();
 
@@ -161,6 +162,7 @@ const save = async () => {
           <p class="text-xs text-text-secondary mt-1">
             {{ t("profile.emailReadOnly") }}
           </p>
+          <EmailVerification :user-id="user.id" />
         </div>
 
         <div>

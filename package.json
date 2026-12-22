@@ -38,6 +38,7 @@
     "store:screenshots": "node scripts/store-screenshots.mjs"
   },
   "dependencies": {
+    "@capacitor-firebase/app-check": "^8.7.0",
     "@capacitor-firebase/authentication": "^8.6.0",
     "@capacitor-firebase/messaging": "^8.6.0",
     "@capacitor/android": "^8.6.2",
@@ -45,7 +46,7 @@
     "@capacitor/core": "^8.6.2",
     "@capacitor/file-transfer": "^2.0.4",
     "@capacitor/filesystem": "^8.1.2",
-    "@capacitor/geolocation": "^8.2.0",
+    "@capacitor/geolocation": "8.2.0",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.6.2",
     "@capacitor/local-notifications": "^8.2.1",
@@ -66,6 +67,7 @@
     "vue-router": "^4.5.1"
   },
   "devDependencies": {
+    "@capacitor/assets": "4.0.0",
     "@capacitor/cli": "^8.6.2",
     "@eslint/js": "^9.39.5",
     "@googleapis/androidpublisher": "^36.0.0",

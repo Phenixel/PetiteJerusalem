@@ -15,8 +15,8 @@
  * de /sidour, la page en fait sa liste. Le moment (l'office en cours, la fête)
  * se calcule ailleurs (services/sidourMoment), avec le moteur des horaires.
  */
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "../services/catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import { searchFields } from "../services/catalogSearch";
 import { searchItems, type SearchField } from "../services/fuzzySearch";
 import { corpusOf, hubPath, latinName, slugOf } from "./etudeTexts";
@@ -182,7 +182,7 @@ function toText(entry: TextStudyJsonEntry): SidourText {
 }
 
 /** Tous les textes de la page, dans l'ordre du catalogue. */
-export const sidourTexts: SidourText[] = (textStudiesJson as TextStudiesJson).textStudies
+export const sidourTexts: SidourText[] = catalogTexts
   .filter((entry) => LITURGY.has(corpusOf(entry)))
   .map(toText);
 

@@ -283,7 +283,13 @@ onUnmounted(() => {
           />
         </SettingsGroup>
 
-        <SettingsGroup :title="t('profile.native.groups.settings')">
+        <!-- Without an account the page itself is called « Réglages »: the
+             group says where these are kept instead of repeating it. -->
+        <SettingsGroup
+          :title="
+            t(currentUser ? 'profile.native.groups.settings' : 'profile.native.groups.device')
+          "
+        >
           <SettingsRow
             icon="palette"
             :label="t('profile.tabs.appearance')"

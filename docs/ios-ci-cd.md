@@ -428,6 +428,14 @@ The App Store Connect scripts look the app up by its exact bundle id
 returns the staging app, whose bundle id extends the production one, and
 tag v4.0.0 sent its listing there.
 
+## Pull requests: compiled before the merge
+
+`.github/workflows/native-check.yml` compiles the app, its widgets and its
+watch without signing them, when a pull request touches the native code or
+the dependencies: see the section of the same name in
+[android-ci-cd.md](android-ci-cd.md). It does not take part in the
+`apple-signing` queue: it creates no certificate.
+
 ## Notes
 
 - **The App Store Connect version number must be identical to the tag**,

@@ -10,6 +10,9 @@ import {
   unverifiedAdmin,
   create,
   update,
+  creation,
+  change,
+  together,
   remove,
   get,
   list,
@@ -37,6 +40,9 @@ const DAY = 24 * HOUR;
 
 const without = (fields: Fields, ...keys: string[]): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([key]) => !keys.includes(key)));
+
+/** A date from the device: now would at times be the server's very millisecond. */
+const aMinuteAgo = () => new Date(Date.now() - 60_000);
 
 /** The refusals of a block, each under the name that says what was tried. */
 async function expectAll(
@@ -148,6 +154,10 @@ test.describe("rules: sessions", () => {
       "a name of 300 characters": attempt({ name: "n".repeat(300) }),
       "a description of 5000 characters": attempt({ description: "d".repeat(5000) }),
       "a start day": attempt({ startDay: "2026-11-20", startsWhenFull: false }),
+      "books and a deadline day": attempt({
+        selectedBooks: ["Sefer Rishon"],
+        dateLimitDay: "2026-12-30",
+      }),
     });
     await expectAll(DENIED, {
       "a name of 301 characters": attempt({ name: "n".repeat(301) }),
@@ -165,6 +175,81 @@ test.describe("rules: sessions", () => {
       "a start day with a time": attempt({ startDay: "2026-11-20T10:00:00Z" }),
       "a start day that is a date": attempt({ startDay: new Date() }),
       "a start flag that is not a boolean": attempt({ startsWhenFull: "yes" }),
+      "a deadline that is a string": attempt({ dateLimit: "2026-12-30" }),
+      "no deadline": () => create(uid, newSessionPath(), without(sessionFields(uid), "dateLimit")),
+      "a deadline day that is a list": attempt({ dateLimitDay: ["2026-12-30"] }),
+      "a type the app does not know": attempt({ type: "constructor" }),
+      "a type that is a map": attempt({ type: { a: 1 } }),
+      "books that are not a list": attempt({ selectedBooks: "Sefer Rishon" }),
+      "more than 200 books": attempt({ selectedBooks: Array(201).fill("b") }),
+      "an email setting that is not a boolean": attempt({ guestEmailRequired: "yes" }),
+      "an end that is not a boolean": attempt({ isEnded: "no" }),
+      "an end date that is a string": attempt({ endedAt: "2026-12-30" }),
+      "a field the app never wrote": attempt({ anything: "else" }),
+    });
+  });
+
+  // One entry per shape a published version has sent, read in the source of
+  // its tag: a rule that types the fields must refuse none of them.
+  test("every published version still creates, edits and ends its sessions", async () => {
+    const uid = account();
+    const id = uniqueId();
+    const day = new Date(Date.now() + 7 * DAY);
+    const v21 = {
+      name: `Chain ${id}`,
+      description: "For a refoua chelema",
+      type: "ParashaDevarim",
+      dateLimit: day,
+      personId: uid,
+      creatorName: "Sarah",
+      slug: `chain-${id}`,
+      reservations: [],
+      createdAt: new Date(),
+      isCompleted: false,
+    };
+    const v27 = { ...v21, type: "Mishna", selectedBooks: ["Zeraim"] };
+    const v36 = { ...v27, guestEmailRequired: true };
+    const v31011 = { ...without(v36, "isCompleted"), dateLimitDay: "2026-12-30" };
+    const v4 = { ...v31011, type: "Nichmat", selectedBooks: [] };
+    await expectAll(ALLOWED, {
+      "v2.1": () => create(uid, newSessionPath(), v21),
+      "v2.7": () => create(uid, newSessionPath(), v27),
+      "v3.6": () => create(uid, newSessionPath(), v36),
+      "v3.10.11": () => create(uid, newSessionPath(), v31011),
+      "v4.0, a start day": () => create(uid, newSessionPath(), { ...v4, startDay: "2026-12-30" }),
+      "v4.0, once full": () => create(uid, newSessionPath(), { ...v4, startsWhenFull: true }),
+    });
+
+    const path = await seedSession(uid);
+    const slug = (await readDoc("sessions", docId(path)))?.slug;
+    const edit = { name: "Renamed", description: "", dateLimit: day, updatedAt: new Date() };
+    const edited = (fields: Fields) => () => update(uid, path, fields, Object.keys(fields));
+    await expectAll(ALLOWED, {
+      "v2.1 edits": edited(edit),
+      "v3.0 edits": edited({ ...edit, slug }),
+      "v3.6 edits": edited({ ...edit, slug, guestEmailRequired: true }),
+      "v3.10.11 edits": edited({ ...edit, slug, dateLimitDay: "2026-12-31" }),
+      "v4.0 records the start": edited({
+        startDay: "2026-12-30",
+        dateLimit: day,
+        dateLimitDay: "2027-02-08",
+        updatedAt: new Date(),
+      }),
+      "any version ends it": edited({ isEnded: true, endedAt: new Date(), updatedAt: new Date() }),
+    });
+  });
+
+  test("an update answers for the fields it writes, not for older ones", async () => {
+    const uid = account();
+    const path = await seedSession(uid, { dateLimitDay: ["odd"], legacyField: 1, type: "Old" });
+    expect(await update(uid, path, { name: "Renamed" }, ["name"])).toBe(ALLOWED);
+    await expectAll(DENIED, {
+      "a deadline day that is a list": () =>
+        update(uid, path, { dateLimitDay: ["other"] }, ["dateLimitDay"]),
+      "an end date that is a map": () => update(uid, path, { endedAt: { a: 1 } }, ["endedAt"]),
+      "books that are a string": () => update(uid, path, { selectedBooks: "x" }, ["selectedBooks"]),
+      "a new field": () => update(uid, path, { payload: "x" }, ["payload"]),
+      "dropping its deadline": () => update(uid, path, {}, ["dateLimit"]),
     });
   });
 
@@ -312,6 +397,138 @@ test.describe("rules: sessions", () => {
         "its slug": () => update(caller, path, { slug: "taken" }, ["slug"]),
       });
     }
+  });
+
+  // The emails guests leave (docs/chaines-reservations.md): in the session,
+  // everyone could read them.
+  test("a guest leaves an email with a booking, and only the owner reads it", async () => {
+    const owner = account("owner");
+    const path = await seedSession(owner);
+    const contactPath = (guestId: string) => `${path}/guestContacts/${guestId}`;
+    const contact = { ownerId: owner, guestId: "guest-1", email: "sarah@example.com" };
+    const stamped = { serverTime: ["createdAt"] };
+    /** The list with `count` bookings, the last one by `guestId`. */
+    const booking = (count: number, guestId = "guest-1") =>
+      change(
+        path,
+        {
+          reservations: bookings(count).map((r, i) =>
+            i === count - 1 ? { ...r, chosenByGuestId: guestId } : r,
+          ),
+        },
+        ["reservations"],
+      );
+    const second = { ...contact, guestId: "guest-2" };
+
+    const written = contactPath("guest-1");
+    expect(
+      await together(GUEST, [booking(1), creation(written, contact, stamped)]),
+      "with a booking",
+    ).toBe(ALLOWED);
+
+    const withSecond = (fields: Fields, options: WriteOptions = stamped) =>
+      together(GUEST, [
+        booking(2, "guest-2"),
+        creation(contactPath("guest-2"), { ...second, ...fields }, options),
+      ]);
+    await expectAll(DENIED, {
+      "on its own": () => together(GUEST, [creation(contactPath("guest-2"), second, stamped)]),
+      "with a booking that changes nothing": () =>
+        together(GUEST, [booking(1), creation(contactPath("guest-2"), second, stamped)]),
+      "with the booking of another guest": () =>
+        together(GUEST, [booking(2), creation(contactPath("guest-2"), second, stamped)]),
+      "under a session that does not exist": () =>
+        create(GUEST, `sessions/none-${uniqueId()}/guestContacts/guest-1`, contact, stamped),
+      "under another name than the guest's": () =>
+        together(GUEST, [booking(2, "guest-2"), creation(contactPath("guest-3"), second, stamped)]),
+      "for another owner to read": () => withSecond({ ownerId: account("other") }),
+      "with a field of its own": () => withSecond({ note: "x" }),
+      "with an email that is not one": () => withSecond({ email: "sarah" }),
+      "with an endless email": () => withSecond({ email: `a@${"b".repeat(300)}` }),
+      backdated: () => withSecond({ createdAt: new Date(0) }, {}),
+    });
+    // Refused alike for the right email and for a wrong one: the answer says
+    // nothing of what is stored. The guest books again without the contact.
+    for (const caller of [GUEST, account("other"), owner]) {
+      for (const email of [contact.email, "x@example.com"]) {
+        const over = { ...contact, email };
+        await expectAll(DENIED, {
+          "with every field": () =>
+            together(caller, [
+              booking(2),
+              change(written, over, ["ownerId", "guestId", "email"], stamped),
+            ]),
+          "with the email alone": () =>
+            together(caller, [booking(2), change(written, over, ["email"], stamped)]),
+          "as the app writes it": () =>
+            together(caller, [
+              booking(2),
+              { ...creation(written, over, stamped), currentDocument: undefined },
+            ]),
+        });
+      }
+    }
+    expect(await together(GUEST, [booking(2)]), "the same guest, who books again").toBe(ALLOWED);
+
+    const stranger = { uid: account("other"), email: "other@example.com", emailVerified: true };
+    for (const caller of [GUEST, account("other"), stranger]) {
+      await expectAll(DENIED, {
+        "reading it": () => get(caller, written),
+        "listing them": () => list(caller, `${path}/guestContacts`),
+        "asking for the owner's": () =>
+          query(caller, "guestContacts", {
+            parent: path,
+            where: { field: "ownerId", value: owner },
+          }),
+        "listing those of every chain": () =>
+          query(caller, "guestContacts", { allDescendants: true }),
+        "looking an email up": () =>
+          query(caller, "guestContacts", {
+            allDescendants: true,
+            where: { field: "email", value: contact.email },
+          }),
+        "deleting it": () => remove(caller, written),
+        "changing it": () => update(caller, written, { email: "x@example.com" }, ["email"]),
+      });
+    }
+    expect(await update(owner, written, { email: "x@example.com" }, ["email"])).toBe(DENIED);
+    expect(await get(owner, written)).toBe(ALLOWED);
+    const asOwner = (uid: string) =>
+      query(uid, "guestContacts", { parent: path, where: { field: "ownerId", value: uid } });
+    expect(await asOwner(owner)).toBe(ALLOWED);
+    expect(await list(admin(), `${path}/guestContacts`)).toBe(ALLOWED);
+
+    // Deleted, then created again by someone else under the same identifier:
+    // what the first owner's guests left stays closed.
+    expect(await remove(owner, path)).toBe(ALLOWED);
+    const taker = account("taker");
+    expect(await create(taker, path, sessionFields(taker))).toBe(ALLOWED);
+    expect(await get(taker, written), "the new owner").toBe(DENIED);
+    expect(await list(taker, `${path}/guestContacts`)).toBe(DENIED);
+    expect(await remove(owner, written)).toBe(ALLOWED);
+  });
+
+  test("an account finds the contacts of its email, once the email is verified", async () => {
+    const email = `sarah-${uniqueId()}@example.com`;
+    const path = await seedSession(account("owner"));
+    const id = uniqueId();
+    await seedDoc(`${path}/guestContacts`, id, {
+      ownerId: "someone",
+      guestId: "g",
+      email,
+      createdAt: new Date(),
+    });
+    const search = (emailVerified: boolean, as = email) =>
+      query({ uid: account(), email: as, emailVerified }, "guestContacts", {
+        allDescendants: true,
+        where: { field: "email", value: email },
+      });
+    expect(await search(false), "unverified").toBe(DENIED);
+    expect(await search(true, "david@example.com"), "another email").toBe(DENIED);
+    expect(await search(true)).toBe(ALLOWED);
+    expect(await search(true, email.toUpperCase()), "in capitals").toBe(ALLOWED);
+    const sarah = { uid: account(), email, emailVerified: true };
+    expect(await remove(sarah, `${path}/guestContacts/${id}`)).toBe(ALLOWED);
   });
 
   test("a guest books, marks read and cancels, on the reservations alone", async () => {
@@ -465,7 +682,7 @@ test.describe("rules: names of the perpetual chain", () => {
     const uid = account();
     await expectAll(DENIED, {
       "a creation date from the device": () =>
-        create(uid, newNamePath(chain.id), nameFields(uid, { createdAt: new Date() }), {
+        create(uid, newNamePath(chain.id), nameFields(uid, { createdAt: aMinuteAgo() }), {
           serverTime: ["updatedAt"],
         }),
       "a creation date in the past": () =>
@@ -476,7 +693,7 @@ test.describe("rules: names of the perpetual chain", () => {
           { serverTime: ["updatedAt"] },
         ),
       "an update date from the device": () =>
-        create(uid, newNamePath(chain.id), nameFields(uid, { updatedAt: new Date() }), {
+        create(uid, newNamePath(chain.id), nameFields(uid, { updatedAt: aMinuteAgo() }), {
           serverTime: ["createdAt"],
         }),
       "no date": () => create(uid, newNamePath(chain.id), nameFields(uid)),
@@ -526,7 +743,7 @@ test.describe("rules: names of the perpetual chain", () => {
       "its owner, giving it away": () =>
         update(uid, path, { ownerId: account("other") }, ["ownerId"], touched),
       "its owner, moving its creation date": () =>
-        update(uid, path, { createdAt: new Date() }, ["createdAt"], touched),
+        update(uid, path, { createdAt: aMinuteAgo() }, ["createdAt"], touched),
       "its owner, without the time of the server": () => update(uid, path, later, ["expiresAt"]),
       "its owner, past 31 days": () =>
         update(uid, path, { expiresAt: new Date(Date.now() + 60 * DAY) }, ["expiresAt"], touched),
@@ -844,6 +1061,54 @@ test.describe("rules: chiourim", () => {
     const draft = await seedChiour({ published: false, views: 0 });
     expect(await update(GUEST, draft, { views: 1 }, ["views"]), "a view on a draft").toBe(DENIED);
   });
+
+  test("the listens counted apart follow the same bounds", async () => {
+    const counterOf = (path: string) => `chiourViews/${docId(path)}`;
+    const counter = counterOf(await seedChiour());
+    await expectAll(DENIED, {
+      "a first listen of 5": () => create(GUEST, counter, { views: 5 }),
+      "a first listen with a field of its own": () =>
+        create(GUEST, counter, { views: 1, note: "x" }),
+      "a lesson that does not exist": () =>
+        create(GUEST, `chiourViews/missing-${uniqueId()}`, { views: 1 }),
+      "changing nothing there": () => update(GUEST, counter, { views: 1 }, ["views"]),
+    });
+    const draft = counterOf(await seedChiour({ published: false }));
+    expect(await create(GUEST, draft, { views: 1 }), "a draft").toBe(DENIED);
+
+    expect(await create(GUEST, counter, { views: 1 }), "the first listen").toBe(ALLOWED);
+    expect(await update(GUEST, counter, { views: 2 }, ["views"]), "one more").toBe(ALLOWED);
+    await expectAll(DENIED, {
+      "two at once": () => update(GUEST, counter, { views: 4 }, ["views"]),
+      "one taken back": () => update(GUEST, counter, { views: 1 }, ["views"]),
+      "a count that is a string": () => update(GUEST, counter, { views: "3" }, ["views"]),
+      "one more field": () => update(GUEST, counter, { views: 3, a: 1 }, ["views", "a"]),
+      "reading them": () => get(GUEST, counter),
+      "listing them": () => list(account(), "chiourViews"),
+      "removing them": () => remove(account(), counter),
+    });
+    expect(await get(admin(), counter), "the admin reads them").toBe(ALLOWED);
+  });
+
+  test("an unpublished lesson is the admin's alone", async () => {
+    const path = `chiourimDrafts/draft-${uniqueId()}`;
+    await seedDoc("chiourimDrafts", docId(path), chiourFields({ published: false }));
+    for (const caller of [GUEST, account(), unverifiedAdmin()]) {
+      await expectAll(DENIED, {
+        reading: () => get(caller, path),
+        listing: () => list(caller, "chiourimDrafts"),
+        creating: () => create(caller, `chiourimDrafts/d-${uniqueId()}`, chiourFields()),
+        changing: () => update(caller, path, { name: "Defaced" }, ["name"]),
+        removing: () => remove(caller, path),
+      });
+    }
+    const boss = admin();
+    await expectAll(ALLOWED, {
+      listing: () => list(boss, "chiourimDrafts"),
+      changing: () => update(boss, path, { name: "Renamed" }, ["name"]),
+      removing: () => remove(boss, path),
+    });
+  });
 });
 
 for (const collection of ["auteurs", "series"]) {
@@ -1031,7 +1296,8 @@ test.describe("rules: poll votes", () => {
       "no choice": () => vote(votePath(id), []),
       "choices that are not a list": () => vote(votePath(id), "a"),
       "a field of its own": () => vote(votePath(id), ["a"], { note: "x".repeat(1000) }),
-      "a date from the device": () => vote(votePath(id), ["a"], { votedAt: new Date() }, {}),
+      "a date from the device": () =>
+        vote(votePath(id), ["a"], { votedAt: new Date(Date.now() - 60_000) }, {}),
       "no date": () => vote(votePath(id), ["a"], {}, {}),
       "an identifier of 7 characters": () => vote(votePath(id, "abcdefg"), ["a"]),
       "an identifier of 65 characters": () => vote(votePath(id, "v".repeat(65)), ["a"]),
@@ -1103,6 +1369,8 @@ test.describe("rules: userPreferences", () => {
   test("an account writes its own preferences only, within their bounds", async () => {
     const uid = account();
     const path = `userPreferences/${uid}`;
+    const entries = (count: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => [`k${i}`, { at: i }]));
     await expectAll(DENIED, {
       "a guest": () => create(GUEST, path, { theme: "dark" }),
       "another account": () => create(account("other"), path, { theme: "dark" }),
@@ -1117,8 +1385,12 @@ test.describe("rules: userPreferences", () => {
         create(uid, path, { dailyReadingIds: Array.from({ length: 201 }, (_, i) => `id-${i}`) }),
       "a place of four fields": () =>
         create(uid, path, { pushReminderPlace: { lat: 48.9, lng: 2.3, tz: "Europe/Paris", x: 1 } }),
-      "26 fields": () =>
-        create(uid, path, Object.fromEntries(Array.from({ length: 26 }, (_, i) => [`f${i}`, i]))),
+      "61 fields": () =>
+        create(uid, path, Object.fromEntries(Array.from({ length: 61 }, (_, i) => [`f${i}`, i]))),
+      "a color scheme that is a list": () => create(uid, path, { colorScheme: ["dark"] }),
+      "1001 reading positions": () => create(uid, path, { readingPositions: entries(1001) }),
+      "a daily progress of 21 fields": () =>
+        create(uid, path, { dailyReadingProgress: entries(21) }),
     });
     expect(
       await create(uid, path, {
@@ -1128,6 +1400,9 @@ test.describe("rules: userPreferences", () => {
         pushReminderMinute: 30,
         pushReminderPlace: null,
         fcmTokens: ["a-device-token"],
+        colorScheme: "system",
+        readingPositions: entries(400),
+        dailyReadingProgress: { date: "2026-12-21", completedIds: [1], completedSections: {} },
       }),
       "one's own",
     ).toBe(ALLOWED);

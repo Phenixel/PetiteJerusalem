@@ -178,53 +178,32 @@ export function readTimeZone(value: unknown): string {
   return typeof tzid === "string" && tzid && isKnownTimeZone(tzid) ? tzid : DEFAULT_PLACE.tzid;
 }
 
-/** Un lieu tel qu'il a été écrit dans les préférences, ou Paris s'il est inutilisable. */
+/** Not only a number: the rules let any through, and the sun has no answer for those. */
+function isDegrees(value: unknown, max: number): value is number {
+  return typeof value === "number" && Math.abs(value) <= max;
+}
+
+/** A place as written in the preferences, or Paris when it cannot be used. */
 export function readPlace(value: unknown): ReminderPlace {
   if (typeof value !== "object" || value === null) return DEFAULT_PLACE;
   const place = value as Partial<ReminderPlace>;
-  if (typeof place.latitude !== "number" || typeof place.longitude !== "number") {
-    return DEFAULT_PLACE;
-  }
+  if (!isDegrees(place.latitude, 90) || !isDegrees(place.longitude, 180)) return DEFAULT_PLACE;
   if (typeof place.tzid !== "string" || !place.tzid) return DEFAULT_PLACE;
   return { latitude: place.latitude, longitude: place.longitude, tzid: place.tzid };
 }
 
 /**
- * L'instant du rappel d'avant-chkia pour aujourd'hui, au lieu donné.
- *
- * Le jour dont on calcule la chkia est celui qu'il est **au lieu** : à minuit
- * passé à Paris, un utilisateur à New York est encore la veille, et ce serait
- * la chkia du lendemain qu'on viserait. `null` aux latitudes extrêmes, où le
- * soleil ne se couche pas, et pour un fuseau que le serveur ne connaît pas.
+ * The moment of the reminder before chkia on a given day, as that day is
+ * lived at the place. `null` at the extreme latitudes, where the sun does not
+ * set, and for a time zone the server does not know.
  */
-export function sunsetReminderAt(place: ReminderPlace, now: Date): Date | null {
-  let parts: Intl.DateTimeFormatPart[];
-  try {
-    parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: place.tzid,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(now);
-  } catch {
-    return null;
-  }
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  const sunset = sunsetOn(get("year"), get("month"), get("day"), place.latitude, place.longitude);
+export function sunsetReminderOn(
+  place: ReminderPlace,
+  year: number,
+  month: number,
+  day: number,
+): Date | null {
+  if (!isKnownTimeZone(place.tzid)) return null;
+  const sunset = sunsetOn(year, month, day, place.latitude, place.longitude);
   return sunset ? new Date(sunset.getTime() - SUNSET_OFFSET_MINUTES * 60_000) : null;
-}
-
-/**
- * Le rappel tombe-t-il dans le créneau en cours ?
- *
- * Le scheduler ne repasse que dans 5 minutes : on envoie dès que l'instant visé
- * est dans le créneau, quitte à prendre jusqu'à 5 minutes d'avance, et une
- * seule fois, puisque les créneaux ne se chevauchent pas. `now` est calé sur le
- * début du créneau, un déclenchement en retard de quelques secondes ne devant
- * pas décaler la fenêtre.
- */
-export function isInCurrentSlot(target: Date, now: Date): boolean {
-  const slot = SLOT_MINUTES * 60_000;
-  const slotStart = Math.floor(now.getTime() / slot) * slot;
-  return target.getTime() >= slotStart && target.getTime() < slotStart + slot;
 }

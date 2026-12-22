@@ -290,6 +290,7 @@ initial bundle...).
 | [docs/compatibilite-textes.md](docs/compatibilite-textes.md) | Served texts are read by older apps: how to write a condition without making a passage disappear. |
 | [docs/traductions.md](docs/traductions.md) | The free translations shipped with the texts. |
 | [docs/parcours.md](docs/parcours.md) | "My journey": goals, habits and the daily reading. |
+| [docs/chaines-reservations.md](docs/chaines-reservations.md) | The bookings of a sharing session: what is public, a guest's email, how the lists are read. |
 | [docs/chaine-perpetuelle.md](docs/chaine-perpetuelle.md) | The perpetual Tehilim chain. |
 | [docs/nichmat-40-jours.md](docs/nichmat-40-jours.md) | Nichmat 40: forty readers, forty days. |
 | [docs/informations.md](docs/informations.md) | Team announcements: what's new, incidents, questions and polls. |
@@ -300,6 +301,7 @@ initial bundle...).
 | [docs/moderation.md](docs/moderation.md) | Session moderation (App Store requirements, guideline 1.2). |
 | [docs/backoffice-cli.md](docs/backoffice-cli.md) | The command line back office (`scripts/admin.mjs`). |
 | [docs/app-native.md](docs/app-native.md) | Capacitor native app: generate, build, test; offline reading, native auth, push, widgets. |
+| [docs/app-check.md](docs/app-check.md) | Firebase App Check: ready, off, and how to turn it on. |
 | [docs/app-links.md](docs/app-links.md) | App links: a link to the site opens the installed app (`/.well-known/`). |
 | [docs/app-widgets.md](docs/app-widgets.md) | Home screen widgets (Android / iOS): prayer times, daily reading and their shortcuts. |
 | [docs/app-watch.md](docs/app-watch.md) | Watches (Wear OS / Apple Watch): prayer times, daily reading, Tehilim. |

@@ -112,14 +112,19 @@ function toggle(kind: PrayerNameKind): void {
           <button
             v-if="isMine(name)"
             type="button"
-            class="chip !text-[15px] md:!text-base !font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors align-baseline"
-            :aria-label="t('perpetual.names.edit', { name: formatPrayerName(name) })"
+            class="ph-sensitive chip !text-[15px] md:!text-base !font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors align-baseline"
+            :aria-labelledby="`edit-name-${name.id}`"
             @click="emit('edit', name)"
           >
+            <span :id="`edit-name-${name.id}`" hidden data-ph-mask>{{
+              t("perpetual.names.edit", { name: formatPrayerName(name) })
+            }}</span>
             <AppIcon name="pencil" :size="12" />
-            {{ formatPrayerName(name) }}
+            <span data-ph-mask>{{ formatPrayerName(name) }}</span>
           </button>
-          <span v-else class="whitespace-nowrap">{{ formatPrayerName(name) }}</span>
+          <span v-else class="ph-sensitive whitespace-nowrap" data-ph-mask>{{
+            formatPrayerName(name)
+          }}</span>
           <span v-if="i < group.shown.length - 1" class="text-text-secondary/50" aria-hidden="true">
             ·
           </span>
@@ -152,12 +157,15 @@ function toggle(kind: PrayerNameKind): void {
         <li v-for="name in waiting" :key="name.id">
           <button
             type="button"
-            class="chip !text-sm bg-black/5 text-text-secondary hover:text-text-primary dark:bg-white/10 transition-colors"
-            :aria-label="t('perpetual.names.edit', { name: formatPrayerName(name) })"
+            class="ph-sensitive chip !text-sm bg-black/5 text-text-secondary hover:text-text-primary dark:bg-white/10 transition-colors"
+            :aria-labelledby="`edit-name-${name.id}`"
             @click="emit('edit', name)"
           >
+            <span :id="`edit-name-${name.id}`" hidden data-ph-mask>{{
+              t("perpetual.names.edit", { name: formatPrayerName(name) })
+            }}</span>
             <AppIcon name="pencil" :size="12" />
-            {{ formatPrayerName(name) }}
+            <span data-ph-mask>{{ formatPrayerName(name) }}</span>
           </button>
         </li>
       </ul>

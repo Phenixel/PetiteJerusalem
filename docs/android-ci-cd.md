@@ -228,6 +228,24 @@ then install the APK on the emulator and go through at least one page that
 requests a permission (Horaires, « Utiliser ma position », "Use my
 location").
 
+## Pull requests: compiled before the merge
+
+`.github/workflows/native-check.yml` generates the native projects and
+compiles them, unsigned, on every pull request that touches `native/`, the
+setup scripts, `capacitor.config.ts` or the dependencies. It reads no secret.
+Before it, an edit that no longer compiled was only seen on `main` or on the
+release tag.
+
+Two safeguards in the setup scripts themselves, for the same reason:
+
+- every edit of a file of the Capacitor template goes through `mustReplace`
+  (`scripts/lib/must-replace.mjs`): if the template changed and the edit no
+  longer finds its place, the script stops instead of shipping an app without
+  it;
+- the icons come from `@capacitor/assets`, a pinned devDependency
+  (`scripts/lib/native-icons.mjs`), no longer downloaded by `npx` during a
+  release. If they cannot be generated, a CI build stops; locally it warns.
+
 ## Notes
 
 - The `versionCode` is derived from the tag's semver: republishing requires

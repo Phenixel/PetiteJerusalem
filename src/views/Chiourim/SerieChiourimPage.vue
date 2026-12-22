@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from "vue";
+import { ref, shallowRef, onMounted, watch, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { chiourService } from "../../services/chiourService";
@@ -32,10 +32,12 @@ const { player, playFrom } = useChiourPlayback();
 const { chapitreLabel, chiourTexteLabel } = useTexteLabels();
 
 const serie = ref<Serie | null>(null);
-const episodes = ref<Chiour[]>([]);
+const episodes = shallowRef<Chiour[]>([]);
 const auteurName = ref<string | null>(null);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
+/** The network failed: trying again makes sense, unlike for a missing series. */
+const canRetry = ref(false);
 
 const totalLabel = computed(() => formatMinutes(totalDuration(episodes.value), locale.value));
 const texte = computed(() => serieTexte(episodes.value));
@@ -90,19 +92,24 @@ function episodeLine(chiour: Chiour): string {
 
 const loadSerie = async () => {
   const serieId = String(route.params.serieId ?? "");
+  // The page is being left (its address no longer names a series).
+  if (!serieId) return;
   error.value = null;
+  canRetry.value = false;
   isLoading.value = true;
   try {
-    const [found, all] = await Promise.all([
+    const [found, list] = await Promise.all([
       serieService.getSerie(serieId),
-      chiourService.getAllChiourim(),
+      chiourService.getChiourimOfSerie(serieId),
     ]);
+    // Another series was opened meanwhile: its own load fills the page.
+    if (route.params.serieId !== serieId) return;
     if (!found) {
       error.value = t("serie.notFound");
       return;
     }
     serie.value = found;
-    episodes.value = serieService.episodesOf(serieId, all);
+    episodes.value = list;
     auteurName.value = episodes.value.find((c) => c.auteur)?.auteur ?? null;
     // Les deux portes d'entrée du catalogue (une série, un auteur) n'étaient
     // pas mesurées : on ne savait pas si les visiteurs suivent un cours de
@@ -119,10 +126,12 @@ const loadSerie = async () => {
       canonical: SITE_URL + `/chiourim/serie/${serieId}`,
     });
   } catch (err) {
-    console.error("Erreur lors du chargement de la série:", err);
-    error.value = err instanceof Error ? err.message : t("chiourim.loadError");
+    if (route.params.serieId !== serieId) return;
+    console.error("Series not loaded:", err);
+    error.value = t("chiourim.loadError");
+    canRetry.value = true;
   } finally {
-    isLoading.value = false;
+    if (route.params.serieId === serieId) isLoading.value = false;
   }
 };
 
@@ -141,7 +150,7 @@ watch(() => route.params.serieId, loadSerie);
 </script>
 
 <template>
-  <main class="mx-auto max-w-5xl px-6 py-8 md:py-12">
+  <main class="mx-auto max-w-5xl [:root:not(.native-app)_&]:min-h-screen px-6 py-8 md:py-12">
     <button @click="router.push('/chiourim')" class="back-link mb-6">
       <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
       {{ t("detailChiour.backToList") }}
@@ -151,7 +160,7 @@ watch(() => route.params.serieId, loadSerie);
     <div v-if="isLoading" class="skeleton" aria-hidden="true">
       <div class="flex flex-col gap-6 md:flex-row md:items-end">
         <div
-          class="mx-auto h-56 w-56 rounded-card bg-black/10 md:mx-0 md:h-56 md:w-56 dark:bg-white/10"
+          class="mx-auto aspect-square w-[min(64vw,15rem)] rounded-card bg-black/10 md:mx-0 md:w-56 dark:bg-white/10"
         ></div>
         <div class="flex-1 space-y-3">
           <div class="h-9 w-2/3 rounded-lg bg-black/10 dark:bg-white/10"></div>
@@ -164,8 +173,8 @@ watch(() => route.params.serieId, loadSerie);
     <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
       <p class="text-text-primary font-medium mb-6">{{ error }}</p>
-      <button @click="router.push('/chiourim')" class="btn btn-soft">
-        {{ t("detailChiour.backToList") }}
+      <button v-if="canRetry" class="btn btn-soft" @click="loadSerie">
+        {{ t("common.retry") }}
       </button>
     </div>
 
@@ -200,7 +209,7 @@ watch(() => route.params.serieId, loadSerie);
             {{ auteurName }}
           </router-link>
           <p class="mt-1 text-sm text-text-secondary">
-            {{ t("serie.episodesCount", { count: episodes.length }) }}
+            {{ t("serie.episodesCount", { count: episodes.length }, episodes.length) }}
             <template v-if="totalLabel"> · {{ totalLabel }}</template>
           </p>
         </div>

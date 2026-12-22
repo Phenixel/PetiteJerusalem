@@ -2,26 +2,46 @@ name: Preview Deploy
 
 # Deploys every PR to a temporary Firebase Hosting preview channel and posts
 # the URL as a PR comment. Channels expire on their own after 7 days.
+#
+# Two jobs on purpose: `build` runs the site's npm tree with no secret and a
+# read-only token; `deploy` holds the credentials and takes from it a dist
+# folder of plain files, checked, nothing else.
+#
+# That protects from a hijacked npm package, not from the PR itself: this
+# file, firebase.json, the local actions and the CLI's lockfile are the ones of
+# the PR's own checkout, and they do run beside the credentials. Whoever can
+# push a branch to this repository is trusted; a fork gets no secrets. See
+# docs/firebase-ci-cd.md, "Where the credentials are".
 on:
   pull_request:
     branches:
       - main
 
+permissions:
+  contents: read
+
+# A new push makes the preview of the previous one pointless.
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  preview:
-    # PRs from forks don't get secrets; skip instead of failing.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  build:
+    # PRs from forks and from Dependabot get no secrets: nothing to deploy
+    # with, skip instead of failing.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    permissions:
-      checks: write
-      contents: read
-      pull-requests: write
+    timeout-minutes: 20
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: "npm"
@@ -32,10 +52,92 @@ jobs:
       - name: Build project
         run: npm run build
 
-      - name: Deploy to preview channel
-        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
+      # A tar, not the folder: upload-artifact leaves out hidden folders
+      # (dist/.well-known) unless told otherwise.
+      - name: Pack the site
+        run: tar -czf "$RUNNER_TEMP/site.tgz" dist
+
+      - name: Hand the site to the deploy job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: petite-jerusalem-dev
-          expires: 7d
+          name: site
+          path: ${{ runner.temp }}/site.tgz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      # Workload Identity Federation, once PROD_WIF_PROVIDER is set.
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install Firebase CLI
+        uses: ./.github/actions/install-firebase-cli
+
+      # After every install, before the credentials: what the build hands over
+      # is not trusted (.github/actions/unpack-site).
+      - name: Fetch and unpack the site
+        uses: ./.github/actions/unpack-site
+
+      # The Hosting-only account once the federation is set up
+      # (scripts/setup-production-iam.sh), the JSON key until then.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.PROD_WIF_PROVIDER }}
+          service_account: ${{ vars.PROD_WIF_PROVIDER && 'github-hosting@petite-jerusalem-dev.iam.gserviceaccount.com' || '' }}
+          credentials_json: ${{ !vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
+
+      # The branch name is written by whoever opens the PR: it goes through
+      # the environment, never into the script itself.
+      - name: Deploy to preview channel
+        id: channel
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          channel="pr$PR-$(printf '%s' "${BRANCH:0:20}" | tr -c 'a-zA-Z0-9_.-' '_')"
+          firebase hosting:channel:deploy "$channel" --expires 7d \
+            --project petite-jerusalem-dev --non-interactive --json > "$RUNNER_TEMP/channel.json" \
+            || { cat "$RUNNER_TEMP/channel.json"; exit 1; }
+          url="$(jq -er '.result | to_entries[0].value.url' "$RUNNER_TEMP/channel.json")"
+          expires="$(jq -r '.result | to_entries[0].value.expireTime' "$RUNNER_TEMP/channel.json")"
+          echo "Preview: $url (expires $expires)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "expires=$expires" >> "$GITHUB_OUTPUT"
+
+      # One comment per PR, edited at each push.
+      - name: Post the URL on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.channel.outputs.url }}
+          EXPIRES: ${{ steps.channel.outputs.expires }}
+        run: |
+          set -euo pipefail
+          marker='<!-- preview-channel -->'
+          body="$(printf '%s\nPreview of %s: %s\n\nExpires %s.' "$marker" "${SHA:0:7}" "$URL" "$EXPIRES")"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" --silent
+          fi

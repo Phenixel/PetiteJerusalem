@@ -22,7 +22,7 @@ const readingSize = useReadingSizeControl();
     <button
       @click="readingSize.decrease()"
       :disabled="!readingSize.canDecrease.value"
-      class="px-3 py-1.5 text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors disabled:opacity-35"
+      class="tap-area px-3 py-1.5 text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors disabled:opacity-35"
       :aria-label="t('textReading.textSizeDecrease')"
       :title="t('textReading.textSizeDecrease')"
     >
@@ -31,7 +31,7 @@ const readingSize = useReadingSizeControl();
     <button
       @click="readingSize.increase()"
       :disabled="!readingSize.canIncrease.value"
-      class="px-3 py-1.5 text-base font-semibold text-text-secondary hover:text-text-primary transition-colors disabled:opacity-35"
+      class="tap-area px-3 py-1.5 text-base font-semibold text-text-secondary hover:text-text-primary transition-colors disabled:opacity-35"
       :aria-label="t('textReading.textSizeIncrease')"
       :title="t('textReading.textSizeIncrease')"
     >

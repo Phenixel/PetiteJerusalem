@@ -163,14 +163,74 @@ through the `topicId` of each thread, a team field the person never sees.
 - **A topic comes back on its own**, marked « Signalé à nouveau », when a
   thread sent after it was solved is filed under it.
 
+## How sending is limited
+
+Anyone can write, without an account, so `submitFeedback` and
+`replySupportThread` share the same counts (`functions/src/rateLimit.ts`). One
+used up refuses the call (`resource-exhausted`), and nothing is written:
+
+| Who is counted | At most |
+| --- | --- |
+| an address (an IPv6 network, `/64`, counts as one) | 10 in ten minutes |
+| a place (the address, or an IPv6 `/48`) | 50 a day |
+| an account, or a device by its key | 40 a day |
+| everyone together, accounts apart from visitors | 500 a day |
+
+A follow-up on a thread that is not the caller's only counts for its address.
+The last line is what bounds the collection: whatever the number of
+addresses, a day cannot add more. A busy day is a few dozen messages. It is
+in `feedback.ts` (`FOR_ALL`), if that ever changes.
+
+That line is a choice. A few places writing together all day can reach it, and
+sending then closes for every visitor until midnight UTC; signed-in people
+still write, and so does anyone by email. A higher figure would not prevent
+that, only cost more to sort: the back office reads the whole collection. What
+tells a flood from people is App Check, below. Until then, reaching the limit
+is logged as an error (`closed until midnight UTC`): put an alert on it, or
+raise `FOR_ALL` for the day if the messages are real.
+
+The counts are in Firestore (`rateLimits/{hash}`), so that every instance of
+the function shares them; no address is written, only a hash, and the TTL
+policy on `expiresAt` sweeps the past ones. If a count cannot be written, the
+message goes through; if too many calls fight over one, they are refused.
+
+**Which address.** `X-Forwarded-For` lists the addresses a call went
+through, each proxy adding the one it was called from at the END. So
+`callerAddress` reads the last public entry, the one Google's front end
+added, never `req.ip`:
+
+- a callable is called on its own address (`cloudfunctions.net`): the last
+  entry is the visitor;
+- behind Firebase Hosting (`/mcp`), the last entry is the address Hosting
+  calls from, shared by everyone. The limits of the MCP server are therefore
+  shared by everyone too, or by client (`docs/mcp.md`).
+
+Google documents that position for its load balancers, not for functions
+called directly: check on staging that the eleventh message in ten minutes is
+refused, from one network, and that another network still gets through. If
+both are refused, the last entry is not the visitor: do not release.
+
+## App Check
+
+App Check tells the app and the site from a script. The published apps send
+no token, so requiring one would silence them: the functions only watch.
+With `APP_CHECK_MODE=monitor` in `functions/.env.<project>`, each call to
+`submitFeedback` or `replySupportThread` logs `appCheck` with a verdict
+(`valid`, `invalid`, `missing`). Without the variable, nothing is looked at.
+No value refuses a call today (`functions/src/appCheck.ts`).
+
+In order, for whoever turns it on: register the apps in the Firebase console
+(Play Integrity, App Attest, reCAPTCHA Enterprise), have the app and the site
+send the token, set the variable, then wait until `missing` comes only from
+versions nobody uses. Only then is `enforceAppCheck` worth adding.
+
 ## The path of a message, and of a reply
 
 1. `src/services/feedbackService.ts` completes the message (medium,
    platform, version, language, page, device key and token), then calls
    the `submitFeedback` callable.
 2. `functions/src/feedback.ts` validates (`functions/src/support.ts`),
-   rate-limits submissions per IP address (ten per ten minutes) and creates
-   the thread.
+   counts the message (below) and creates the thread.
 3. The « Nous écrire » page rereads the threads through
    `listSupportThreads` (the account, and the device key) and shows them as
    cards, without marking anything read. A card opens the thread page

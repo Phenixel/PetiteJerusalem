@@ -6,6 +6,7 @@ import {
   audioExtension,
   downloadUrl,
   findTopic,
+  isWorkingLink,
   localizedText,
   parseKind,
   parseList,
@@ -15,6 +16,7 @@ import {
   releaseAnnouncementId,
   searchCatalog,
   slugify,
+  studioLinkExpiry,
   supportReplyText,
   supportStatusLabel,
   texteFields,
@@ -363,5 +365,18 @@ describe("the topic --sujet names", () => {
     expect(findTopic(topics, "mode  Sombre")?.id).toBe("abc");
     expect(findTopic(topics, "Widget")).toBeNull();
     expect(() => findTopic(topics, "x".repeat(121))).toThrow(BackofficeInputError);
+  });
+});
+
+describe("the studio links", () => {
+  const now = Date.parse("2026-12-22T10:00:00Z");
+  const until = (at: number) => ({ toMillis: () => at });
+
+  it("last a year, those without a date until they are renewed", () => {
+    expect(studioLinkExpiry(now).toISOString()).toBe("2027-12-22T10:00:00.000Z");
+    expect(isWorkingLink({ active: true }, now)).toBe(true);
+    expect(isWorkingLink({ active: true, expiresAt: until(now + 1) }, now)).toBe(true);
+    expect(isWorkingLink({ active: true, expiresAt: until(now) }, now)).toBe(false);
+    expect(isWorkingLink({ active: false }, now)).toBe(false);
   });
 });

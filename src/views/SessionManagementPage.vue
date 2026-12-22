@@ -9,6 +9,8 @@ import {
   ReservationGoneError,
   type ReservationForm,
 } from "../services/reservationService";
+import { guestContactService, type GuestContact } from "../services/guestContactService";
+import { looksLikeEmail, newGuestId, normalizeEmail } from "../services/guestService";
 import { SearchService } from "../services/searchService";
 import { searchItems } from "../services/fuzzySearch";
 import { TextTypeService } from "../services/textTypeService";
@@ -84,6 +86,36 @@ const guestNameInput = ref<HTMLInputElement | null>(null);
 const showGuestSuggestions = ref(false);
 const activeSuggestion = ref(-1);
 
+/**
+ * The emails the guests left, which only the chain's owner can read. A
+ * session holds none of them any more (see guestContactService).
+ */
+const contacts = ref<GuestContact[]>([]);
+const emailsByGuest = computed(() => guestContactService.emailsByGuest(contacts.value));
+
+/** A guest's email, or undefined: they left none, or have an account. */
+const guestEmailOf = (reservation: TextStudyReservation): string | undefined => {
+  const guestId = reservation.chosenByGuestId;
+  if (reservation.chosenById || !guestId) return undefined;
+  // Booked with an older version of the app, which still writes the email as
+  // the identifier.
+  return emailsByGuest.value.get(guestId) ?? (looksLikeEmail(guestId) ? guestId : undefined);
+};
+
+/** Reads the contacts, and drops those whose guest no longer reads anything. */
+const loadContacts = async () => {
+  const current = session.value;
+  if (!current) return;
+  try {
+    contacts.value = await guestContactService.list(current.id, current.personId);
+    const guestIds = new Set((current.reservations ?? []).map((r) => r.chosenByGuestId ?? ""));
+    await guestContactService.prune(current.id, contacts.value, guestIds);
+  } catch (error) {
+    // The page works without them: the names are in the session.
+    console.warn("Guest contacts not loaded:", error);
+  }
+};
+
 const loadData = async () => {
   try {
     isLoading.value = true;
@@ -106,6 +138,8 @@ const loadData = async () => {
       void router.push("/share-reading");
       return;
     }
+
+    void loadContacts();
 
     // Nichmat 40: a chain that waited for its readers records its start
     // before anything here frees a place (see recordNichmatStart).
@@ -161,6 +195,11 @@ const filteredTextStudies = computed(() => {
   return filtered;
 });
 
+const showEverything = () => {
+  searchTerm.value = "";
+  selectedBook.value = "";
+};
+
 const groupedTextStudies = computed(() => {
   return sessionService.groupTextStudiesByBook(filteredTextStudies.value);
 });
@@ -207,6 +246,7 @@ const reservationsCountByText = computed(() => {
 interface SectionRow {
   section: number;
   reservation: TextStudyReservation | undefined;
+  guestEmail: string | undefined;
   /** Case cochée : la réservation à supprimer, ou la section libre à réserver. */
   checked: boolean;
 }
@@ -235,6 +275,7 @@ const cardOf = (text: TextStudy): TextCard => {
       return {
         section,
         reservation,
+        guestEmail: reservation && guestEmailOf(reservation),
         checked: reservation
           ? selectedReservations.value.has(reservation.id)
           : selectedItems.value.has(slotKey(text.id, section)),
@@ -255,7 +296,10 @@ const groupedCards = computed(() => {
 // cette liste, réattribuer un chapitre à quelqu'un qui a déjà réservé créait un
 // invité de plus : même nom, identifiant différent, réservations dispersées.
 const sessionGuests = computed(() => {
-  const byGuestId = new Map<string, { guestId: string; name: string; count: number }>();
+  const byGuestId = new Map<
+    string,
+    { guestId: string; name: string; email: string; count: number }
+  >();
 
   for (const reservation of activeReservations.value) {
     if (reservation.chosenById || !reservation.chosenByGuestId) continue;
@@ -266,6 +310,7 @@ const sessionGuests = computed(() => {
       byGuestId.set(reservation.chosenByGuestId, {
         guestId: reservation.chosenByGuestId,
         name: reservation.chosenByName || "",
+        email: guestEmailOf(reservation) ?? "",
         count: 1,
       });
     }
@@ -277,7 +322,10 @@ const sessionGuests = computed(() => {
 // Un invité se retrouve comme on l'écrit (« Yonathan », « Jonathan »), le
 // plus proche d'abord.
 const guestSuggestions = computed(() =>
-  searchItems(sessionGuests.value, guestForm.value.name, (guest) => [guest.name]).slice(0, 6),
+  searchItems(sessionGuests.value, guestForm.value.name, (guest) => [
+    guest.name,
+    guest.email,
+  ]).slice(0, 6),
 );
 
 const selectGuest = (guest: { guestId: string; name: string }) => {
@@ -332,13 +380,15 @@ const createGuestReservation = async () => {
     return;
   }
 
-  // Invité repris dans la liste : on réutilise son identifiant pour que toutes
-  // ses réservations restent celles d'une seule et même personne. Sinon l'email
-  // sert d'identifiant quand il est fourni (il pourra récupérer ses
-  // réservations en créant un compte), et à défaut un UUID jetable : seule la
-  // page de gestion pourra alors les annuler.
-  const guestId =
-    selectedGuestId.value || guestForm.value.email.trim() || `guest-${crypto.randomUUID()}`;
+  // A guest picked in the list, or known by the email typed, keeps their
+  // identifier: all their bookings stay one person's. A new one gets a random
+  // identifier, and their email goes to the contacts: it lets them find these
+  // bookings again from an account.
+  const typedEmail = selectedGuestId.value ? "" : normalizeEmail(guestForm.value.email);
+  const knownGuest = typedEmail
+    ? sessionGuests.value.find((guest) => normalizeEmail(guest.email) === typedEmail)
+    : undefined;
+  const guestId = selectedGuestId.value || knownGuest?.guestId || newGuestId();
 
   try {
     // Pas de isLoading ici : il remplace toute la page par un spinner, ce qui
@@ -359,15 +409,17 @@ const createGuestReservation = async () => {
         session.value.id,
         unreservedItems,
         undefined, // userId
-        guestId, // email si fourni, sinon UUID jetable
+        guestId,
         undefined, // userName
         guestForm.value.name, // guestName
+        ...(typedEmail && !knownGuest ? [{ guestEmail: typedEmail }] : []),
       );
     }
 
     selectedItems.value.clear();
 
     await reloadSession();
+    void loadContacts();
     showGuestForm.value = false;
     if (unreservedItems.length > 0) {
       // Le créateur inscrit lui-même quelqu'un qui a réservé hors ligne (au
@@ -379,7 +431,7 @@ const createGuestReservation = async () => {
         text_type: session.value.type,
         sections_count: unreservedItems.length,
         // Invité déjà connu de la chaîne, ou nouveau nom saisi de zéro.
-        is_existing_guest: selectedGuestId.value != null,
+        is_existing_guest: selectedGuestId.value != null || knownGuest !== undefined,
         guest_has_email: guestForm.value.email.trim() !== "",
         source: "session_management",
       });
@@ -457,6 +509,7 @@ const deleteSelectedReservations = async () => {
     );
     selectedReservations.value.clear();
     await reloadSession();
+    void loadContacts();
     // Distinct de `reservation_cancelled` : ici c'est le créateur qui libère
     // les sections de quelqu'un d'autre (participant injoignable, doublon),
     // pas le participant qui rend les siennes.
@@ -679,16 +732,19 @@ onMounted(() => {
       <!-- En-tête -->
       <header class="mb-10">
         <button @click="goBackToSessions" class="back-link mb-6">
-          <AppIcon name="chevron-left" :size="14" />
+          <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
           {{ t("sessionManagement.backToSessions") }}
         </button>
 
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
-            <h1 class="text-3xl md:text-4xl font-bold text-text-primary mb-2 tracking-tight">
+            <h1
+              class="ph-sensitive text-3xl md:text-4xl font-bold text-text-primary mb-2 tracking-tight"
+              data-ph-mask
+            >
               {{ session.name }}
             </h1>
-            <p class="text-text-secondary text-lg max-w-2xl">
+            <p class="ph-sensitive text-text-secondary text-lg max-w-2xl" data-ph-mask>
               {{ session.description }}
             </p>
           </div>
@@ -701,7 +757,7 @@ onMounted(() => {
                 t("common.dateLimitValue", { date: DateService.formatDate(deadlineOf(session)) })
               }}</span>
               <span
-                v-if="session.isEnded"
+                v-if="sessionService.isSessionFinished(session)"
                 class="chip bg-black/5 text-text-secondary dark:bg-white/10"
               >
                 {{ t("common.finished") }}
@@ -795,8 +851,16 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Liste des textes groupés par livre -->
-      <div class="space-y-12">
+      <!-- A search that finds nothing: said, with the way back. -->
+      <div v-if="filteredTextStudies.length === 0" class="py-12 text-center" role="status">
+        <p class="text-text-secondary text-lg">{{ t("detailSession.noSearchResults") }}</p>
+        <button class="btn btn-soft mt-4" @click="showEverything">
+          {{ t("detailSession.showAllTexts") }}
+        </button>
+      </div>
+
+      <!-- The texts, by book -->
+      <div v-else class="space-y-12">
         <div
           v-for="(cards, bookName) in groupedCards"
           :key="bookName"
@@ -904,10 +968,19 @@ onMounted(() => {
                       </span>
                       <span
                         v-if="row.reservation"
-                        class="text-xs text-text-secondary truncate mt-0.5"
+                        class="ph-sensitive text-xs text-text-secondary truncate mt-0.5"
+                        data-ph-mask
                       >
                         {{ row.reservation.chosenByName || t("detailSession.textList.someone") }}
                       </span>
+                      <!-- The email a guest left, for the owner alone.
+                           data-ph-mask: hidden in the session replays. -->
+                      <span
+                        v-if="row.guestEmail"
+                        class="ph-sensitive text-xs text-text-secondary truncate"
+                        data-ph-mask
+                        ><bdi>{{ row.guestEmail }}</bdi></span
+                      >
                     </div>
 
                     <div v-if="row.reservation" class="flex items-center gap-1.5">
@@ -1029,7 +1102,7 @@ onMounted(() => {
                 :key="guest.guestId"
                 role="option"
                 :aria-selected="index === activeSuggestion"
-                class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm"
+                class="ph-sensitive flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm"
                 :class="
                   index === activeSuggestion
                     ? 'bg-primary/10 text-text-primary'
@@ -1037,7 +1110,17 @@ onMounted(() => {
                 "
                 @mousedown.prevent="selectGuest(guest)"
               >
-                <span class="font-medium text-text-primary truncate">{{ guest.name }}</span>
+                <span class="min-w-0">
+                  <span class="block font-medium text-text-primary truncate" data-ph-mask>{{
+                    guest.name
+                  }}</span>
+                  <span
+                    v-if="guest.email"
+                    class="block text-xs text-text-secondary truncate"
+                    data-ph-mask
+                    ><bdi>{{ guest.email }}</bdi></span
+                  >
+                </span>
                 <span class="text-xs text-text-secondary shrink-0">
                   {{ t("sessionManagement.reservationsCount", { count: guest.count }) }}
                 </span>
@@ -1049,7 +1132,9 @@ onMounted(() => {
             v-if="selectedGuestId"
             class="flex items-center gap-2 text-xs text-text-secondary mt-2"
           >
-            {{ t("sessionManagement.guestLinkedTo", { name: guestForm.name }) }}
+            <span class="ph-sensitive" data-ph-mask>{{
+              t("sessionManagement.guestLinkedTo", { name: guestForm.name })
+            }}</span>
             <button
               type="button"
               class="font-semibold text-primary hover:underline"

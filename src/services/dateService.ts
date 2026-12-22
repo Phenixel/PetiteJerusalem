@@ -83,7 +83,7 @@ export function deadlineDayOf(session: {
 }): string {
   const instant = new Date(session.dateLimit);
   const day = session.dateLimitDay;
-  if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+  if (typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
     const endUtc = Date.parse(`${day}T23:59:59.999Z`);
     const at = instant.getTime();
     if (at >= endUtc - 14 * HOUR_MS && at <= endUtc + 12 * HOUR_MS) return day;

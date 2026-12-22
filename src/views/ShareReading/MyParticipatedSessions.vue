@@ -238,7 +238,7 @@ const goToSession = (session: Session) => {
                  refoua de Sarah bat Rivka » que « Tehilim pour… », et deux
                  chaînes se ressemblaient. -->
             <button
-              class="flex-1 min-w-0 flex items-start gap-2 text-left group sm:items-center"
+              class="ph-sensitive flex-1 min-w-0 flex items-start gap-2 text-start group sm:items-center"
               @click="toggleExpand(session.id)"
               :aria-expanded="expandedIds.has(session.id)"
             >
@@ -252,6 +252,7 @@ const goToSession = (session: Session) => {
                      que de se couper au milieu ; en ligne, il se coupe. -->
                 <span
                   class="font-semibold text-text-primary line-clamp-2 sm:truncate group-hover:text-primary transition-colors"
+                  data-ph-mask
                 >
                   {{ session.name }}
                 </span>

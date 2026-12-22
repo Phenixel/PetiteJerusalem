@@ -65,6 +65,8 @@ function seed(id: string, hidden = false): Session {
 
 beforeEach(() => {
   docs.clear();
+  // The device keeps the chains it still has bookings to move in.
+  localStorage.clear();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 

@@ -103,7 +103,7 @@ watch([locale, localeMessagesReady, () => route.path], applyMeta);
 
 <template>
   <main class="flex-1 mx-auto w-full max-w-3xl px-6 py-10">
-    <RouterLink to="/bibliotheque/tanakh" class="back-link mb-6">
+    <RouterLink to="/bibliotheque/tanakh" class="back-link tap-area mb-6">
       <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
       {{ t("study.types.tanakh") }}
     </RouterLink>

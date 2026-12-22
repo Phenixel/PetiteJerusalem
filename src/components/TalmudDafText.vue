@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { DafBlock } from "../services/textService";
 import TranslationText from "./TranslationText.vue";
 import MarkedText from "./MarkedText.vue";
 import BookmarkRibbon from "./BookmarkRibbon.vue";
 import { talmudOpenings, type Leads } from "../services/pageForm";
+import { layTextGradually, layTextNow } from "../composables/gradualLayout";
+import { useScrollFrame } from "../composables/useScrollFrame";
 
 /**
  * Une guemara : le texte d'un chapitre d'un seul tenant, un repère à chaque
@@ -116,6 +118,39 @@ function offsetOf(index: number): number {
   return offsets.value[index] ?? 0;
 }
 
+/**
+ * A chapter with its translation is the longest page of the app: in the
+ * reader, it is laid out from the top (gradualLayout). The daily reading
+ * already leaves its far sections out (DailyReadingItem).
+ */
+const passages = ref<HTMLElement[]>([]);
+const scrollFrame = useScrollFrame();
+watch(
+  () => (props.variant === "reader" ? props.translationByDaf : null),
+  (translation) => {
+    if (!translation || !passages.value.length) return;
+    // `ref` in a v-for does not promise the order of the list.
+    const units = [...passages.value].sort(
+      (a, b) => Number(a.dataset.unit) - Number(b.dataset.unit),
+    );
+    // Of the screen, not of the window: asking for that one lays the text out.
+    const width = Math.min(screen.width, 768) - 48;
+    // About 9.5 px per Hebrew letter at 41 px a line, 7.7 px per Latin one at 28.
+    const lines = (el: Element | undefined, letter: number) =>
+      Math.ceil(((el?.textContent?.length ?? 0) * letter) / width);
+    layTextGradually(
+      units,
+      (index) => {
+        const [hebrew, translated] = units[index].children;
+        return 8 + lines(hebrew, 9.5) * 41 + lines(translated, 7.7) * 28;
+      },
+      scrollFrame.value.scrollY <= scrollFrame.value.viewport,
+    );
+  },
+  { flush: "post", immediate: true },
+);
+onBeforeUnmount(layTextNow);
+
 /** Le passage porte un marque-page : le signet se pose avant lui. */
 function bookmarked(line: number): boolean {
   return props.bookmarkedLines.includes(line);
@@ -140,7 +175,12 @@ function bookmarked(line: number): boolean {
     </p>
     <!-- Avec la traduction : passage par passage, l'hébreu puis sa traduction. -->
     <div v-if="translationByDaf" class="space-y-5">
-      <div v-for="(line, lineIndex) in block.lines" :key="lineIndex">
+      <div
+        v-for="(line, lineIndex) in block.lines"
+        :key="lineIndex"
+        ref="passages"
+        :data-unit="offsetOf(index) + lineIndex"
+      >
         <BookmarkRibbon v-if="bookmarked(offsetOf(index) + lineIndex)" />
         <p
           v-if="!transliterate"

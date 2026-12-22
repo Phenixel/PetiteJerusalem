@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
+import { useHeldRoute } from "../../composables/useHeldRoute";
+import { isNativeApp } from "../../composables/useNativeApp";
 import { useI18n } from "vue-i18n";
 import {
   adjacentParasha,
@@ -63,7 +65,9 @@ import { SITE_URL } from "../../config/site";
  */
 
 const { t, locale } = useI18n();
-const route = useRoute();
+// Held to the end: leaving another week (`?semaine=`) must not bring this
+// week's parasha back on a page that is going.
+const { route } = useHeldRoute(["chnei-mikra"]);
 const router = useRouter();
 // App native : pincer dans la page agrandit le texte lu, pas la page.
 useReadingPinch();
@@ -314,9 +318,10 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
 </script>
 
 <template>
-  <main class="mx-auto px-6 py-12">
+  <!-- On the website, the footer waits below the screen while the text comes. -->
+  <main class="mx-auto px-6 py-12" :class="{ 'min-h-screen': !isNativeApp }">
     <div class="max-w-3xl mx-auto">
-      <RouterLink to="/bibliotheque/tanakh" class="back-link mb-4">
+      <RouterLink to="/bibliotheque/tanakh" class="back-link tap-area mb-4">
         <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
         {{ t("study.types.tanakh") }}
       </RouterLink>
@@ -334,7 +339,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
             type="button"
             @click="goTo(previous, 'previous')"
             :disabled="!previous"
-            class="icon-btn disabled:opacity-30"
+            class="icon-btn tap-area disabled:opacity-30"
             :aria-label="t('chneiMikra.previous')"
             :title="t('chneiMikra.previous')"
           >
@@ -369,7 +374,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
             type="button"
             @click="goTo(next, 'next')"
             :disabled="!next"
-            class="icon-btn disabled:opacity-30"
+            class="icon-btn tap-area disabled:opacity-30"
             :aria-label="t('chneiMikra.next')"
             :title="t('chneiMikra.next')"
           >
@@ -415,6 +420,7 @@ watch([title, locale, localeMessagesReady], applySeoMeta, { immediate: true });
             :entry="shown.entry"
             :blocks="shown.blocks"
             :with-targoum="true"
+            fills-screen
             :double-verses="doubleVerses"
             :with-rashi="withRashi"
             :aliya-week="parasha.weekKey"

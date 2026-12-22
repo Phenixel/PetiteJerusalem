@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android backs up, up to Android 11. From Android 12 on, the system
+     reads pj_data_extraction_rules.xml: the two lists say the same thing, a
+     test compares them (src/__tests__/androidSetup.test.ts).
+
+     Everything is backed up but what is listed here: the settings, the marks,
+     the reading progress of someone without an account find their place on a
+     new phone.
+     - texts, texts-incoming: the downloaded books. Android gives up on the
+       whole backup of an app above 25 MB, so a single corpus was enough to
+       lose the rest. They are downloaded again.
+     - IndexedDB: the Firebase session (a token that opens the account) and the
+       Firestore cache. One signs in again on a new phone.
+     - com.google.android.gms.appid: the push token, which belongs to one
+       installation. Restored elsewhere, notifications go to the wrong phone. -->
+<full-backup-content>
+    <exclude domain="file" path="texts/" />
+    <exclude domain="file" path="texts-incoming/" />
+    <exclude domain="root" path="app_webview/Default/IndexedDB/" />
+    <exclude domain="root" path="app_webview/IndexedDB/" />
+    <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+</full-backup-content>

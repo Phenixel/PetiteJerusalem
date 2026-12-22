@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, h, nextTick, ref, type App, type Ref } from "vue";
 import { createI18n } from "vue-i18n";
 import fr from "../locales/fr";
+import he from "../locales/he";
 
 const { haptic } = vi.hoisted(() => ({ haptic: vi.fn() }));
 vi.mock("../services/haptics", () => ({ haptic }));
@@ -22,7 +23,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function mountField(name: Ref<string>): HTMLElement {
+function mountField(name: Ref<string>, locale = "fr"): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
   app = createApp({
@@ -33,7 +34,7 @@ function mountField(name: Ref<string>): HTMLElement {
         "onUpdate:modelValue": (next: string) => (name.value = next),
       }),
   });
-  app.use(createI18n({ legacy: false, locale: "fr", messages: { fr } }));
+  app.use(createI18n({ legacy: false, locale, messages: { fr, he } }));
   app.mount(host);
   return host;
 }
@@ -72,5 +73,21 @@ describe("Psalm119NameField, the keyboard of the name", () => {
     await nextTick();
     expect(name.value).toBe("משה");
     expect(haptic).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns the arrow of its erase key with the interface", () => {
+    // The letters around it run from right to left in every language.
+    const drawn = (locale: string, label: string) => {
+      const button = key(mountField(ref("מש"), locale), label);
+      const turned = button.querySelector("svg")!.classList.contains("rotate-180");
+      const dir = button.getAttribute("dir");
+      app?.unmount();
+      return { dir, turned };
+    };
+    expect(drawn("fr", fr.tehilimIntentions.nameField.erase)).toEqual({
+      dir: "ltr",
+      turned: false,
+    });
+    expect(drawn("he", he.tehilimIntentions.nameField.erase)).toEqual({ dir: "rtl", turned: true });
   });
 });

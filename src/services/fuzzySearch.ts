@@ -15,6 +15,8 @@
  * le livre 1 des Tehilim, pas le Tehilim 100 du livre 4).
  */
 
+// No lookbehind in the patterns of this file, `(?<=` nor `(?<!`: before 16.4,
+// Safari refuses the whole module, and every page with a search bar.
 const HEBREW_FINALS: Record<string, string> = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
 const HEBREW_LETTER = /[\u05D0-\u05EA]/;
 const NUMBER = /^\d+$/;
@@ -33,15 +35,18 @@ export function normalizeText(value: string, apostrophe: "" | " " = ""): string 
     .replace(/æ/g, "ae")
     .replace(/[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7\u05F3\u05F4]/g, "")
     .replace(/[ךםןףץ]/g, (letter) => HEBREW_FINALS[letter])
-    .replace(/(?<=[\u05D0-\u05EA])["'](?=[\u05D0-\u05EA])/g, "")
+    .replace(/([\u05D0-\u05EA])["'](?=[\u05D0-\u05EA])/g, "$1")
     .replace(/['‘’ʼ`´]/g, apostrophe)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
-/** Les mots ; « tehilim23 » donne « tehilim », « 23 ». */
+/** The words; "tehilim23" gives "tehilim", "23". */
 function splitWords(normalized: string): string[] {
-  return normalized.split(/ |(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})/u).filter(Boolean);
+  return normalized
+    .replace(/(\p{L})(?=\p{N})|(\p{N})(?=\p{L})/gu, "$1$2 ")
+    .split(" ")
+    .filter(Boolean);
 }
 
 /**
@@ -74,7 +79,7 @@ function latinKey(word: string, typed: boolean): string {
   const key = (finalH ? spelled.slice(0, -1) : spelled)
     .replace(/h/g, "H")
     .replace(/(\D)\1+/g, "$1")
-    .replace(/(?<=[^aeiou\d])e(?=[^aeiou\d])/g, "");
+    .replace(/([^aeiou\d])e(?=[^aeiou\d])/g, "$1");
   return finalH && !typed ? key + "H" : key;
 }
 
@@ -85,8 +90,7 @@ function latinKey(word: string, typed: boolean): string {
  */
 function hebrewKey(word: string): string {
   if (word.length <= 3) return word;
-  return word
-    .replace(/(?<!^)[וי]/g, "")
+  return (word[0] + word.slice(1).replace(/[וי]/g, ""))
     .replace(/[קח]/g, "כ")
     .replace(/ט/g, "ת")
     .replace(/ס/g, "ש")
@@ -139,20 +143,81 @@ interface PreparedText {
   keyStarts: number[];
 }
 
-// Le catalogue ne change pas : chaque texte ne se prépare qu'une fois.
-const prepared = new Map<string, PreparedText>();
+/**
+ * Preparing a text costs far more than searching it, so each is prepared
+ * once. Two generations rather than one emptied when full: with more texts
+ * than it held, a catalog was prepared again from scratch at every key press
+ * (0.5 to 1.1 s near 2,500 lessons).
+ */
+const GENERATION = 10_000;
+let recent = new Map<string, PreparedText>();
+let older = new Map<string, PreparedText>();
 
 function prepareText(value: string): PreparedText {
-  const cached = prepared.get(value);
-  if (cached) return cached;
+  const known = recent.get(value) ?? older.get(value);
+  if (known) {
+    if (!recent.has(value)) remember(value, known);
+    return known;
+  }
   const merged = splitWords(normalizeText(value));
   const words = [...new Set([...merged, ...splitWords(normalizeText(value, " "))])];
   const wordKeys = merged.map((word) => phoneticKey(word));
   const keyStarts = wordKeys.map((_, i) => wordKeys.slice(0, i).join("").length);
   const text = { words, compact: merged.join(""), wordKeys, key: wordKeys.join(""), keyStarts };
-  if (prepared.size > 5000) prepared.clear();
-  prepared.set(value, text);
+  remember(value, text);
   return text;
+}
+
+function remember(value: string, text: PreparedText): void {
+  if (recent.size >= GENERATION) {
+    older = recent;
+    recent = new Map();
+  }
+  recent.set(value, text);
+}
+
+/**
+ * Prepares texts ahead of a search, a few milliseconds at a time: the
+ * descriptions of 2,000 lessons take a quarter of a second on a desktop, which
+ * the first key press would otherwise wait for.
+ */
+export async function prepareTexts(texts: Iterable<string>): Promise<void> {
+  let until = performance.now() + 8;
+  for (const text of texts) {
+    prepareText(text);
+    if (performance.now() < until) continue;
+    await new Promise((resolve) => setTimeout(resolve));
+    until = performance.now() + 8;
+  }
+}
+
+/** The prepared fields of one item, kept with it and as long as it. */
+interface PreparedItem {
+  texts: (string | null | undefined)[];
+  fields: { text: PreparedText; long: boolean }[];
+}
+const preparedItems = new WeakMap<object, PreparedItem>();
+
+const textOf = (field: SearchField) => (typeof field === "object" && field ? field.text : field);
+
+function prepareItem(item: unknown, fields: SearchField[]): PreparedItem["fields"] {
+  const key = typeof item === "object" && item !== null ? item : null;
+  const known = key && preparedItems.get(key);
+  // The same item can be searched on other fields (another page), or have
+  // gained one (its series name, its description).
+  if (
+    known &&
+    known.texts.length === fields.length &&
+    fields.every((field, i) => textOf(field) === known.texts[i])
+  )
+    return known.fields;
+  const prepared = fields.flatMap((field) => {
+    const text = textOf(field);
+    const long = typeof field === "object" && field?.long === true;
+    return text ? [{ text: prepareText(text), long }] : [];
+  });
+  if (key) preparedItems.set(key, { texts: fields.map(textOf), fields: prepared });
+  return prepared;
 }
 
 /** « st etienne » trouve Saint-Étienne ; « rabbi » trouve le « Rav » d'un auteur. */
@@ -212,12 +277,7 @@ export type SearchField =
   | { text: string | null | undefined; long?: boolean };
 
 /** Rang (millier) et score : 2 = tous les mots dans un champ, 1 = dans plusieurs, 0 = approchant. */
-function scoreItem(words: Token[][], fields: SearchField[], typos: boolean): number {
-  const prepared = fields.flatMap((field) => {
-    const text = typeof field === "object" && field ? field.text : field;
-    const long = typeof field === "object" && field?.long === true;
-    return text ? [{ text: prepareText(text), long }] : [];
-  });
+function scoreItem(words: Token[][], prepared: PreparedItem["fields"], typos: boolean): number {
   if (prepared.length === 0) return 0;
   // scores[w][f] : le mot w de la requête (ou une de ses équivalences) dans le champ f.
   const scores = words.map((forms) =>
@@ -249,7 +309,11 @@ export function searchItems<T>(
   if (words.length === 0) return items as T[];
   const score = (typos: boolean) =>
     items
-      .map((item, index) => ({ item, index, score: scoreItem(words, fieldsOf(item), typos) }))
+      .map((item, index) => ({
+        item,
+        index,
+        score: scoreItem(words, prepareItem(item, fieldsOf(item)), typos),
+      }))
       .filter((entry) => entry.score > 0);
   // Les fautes de frappe, les plus coûteuses, ne se cherchent que faute de mieux.
   let found = score(false);

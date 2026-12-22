@@ -203,8 +203,10 @@ const FOCUSABLE =
   "button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
 function onKeydown(event: KeyboardEvent) {
-  // La fenêtre de partage, ouverte par-dessus, se ferme seule d'abord.
+  // The share window, open above, closes on its own first. With the keyboard
+  // inside it, it has already taken the key when it gets here.
   if (event.key === "Escape") {
+    if (event.defaultPrevented) return;
     if (showShare.value) showShare.value = false;
     else player.closeSheet();
     return;
@@ -483,7 +485,7 @@ const shareUrl = computed(() =>
               >
                 <span class="sheet-label">{{ t("chiourim.player.earlier") }}</span>
                 <span class="flex items-center gap-1.5 text-xs opacity-60">
-                  {{ t("chiourim.coursesCount", { count: earlier.length }) }}
+                  {{ t("chiourim.coursesCount", { count: earlier.length }, earlier.length) }}
                   <AppIcon
                     name="chevron-down"
                     :size="16"
@@ -531,7 +533,7 @@ const shareUrl = computed(() =>
               <div class="flex items-baseline justify-between px-5 pt-2">
                 <h3 class="sheet-label">{{ t("chiourim.player.upNext") }}</h3>
                 <span class="text-xs opacity-60">{{
-                  t("chiourim.coursesCount", { count: following.length })
+                  t("chiourim.coursesCount", { count: following.length }, following.length)
                 }}</span>
               </div>
               <ol class="sheet-queue mt-2">

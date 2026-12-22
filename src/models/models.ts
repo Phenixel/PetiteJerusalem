@@ -195,7 +195,8 @@ export interface TextStudiesJson {
 export interface Chiour {
   slug: string;
   name: string;
-  description: string;
+  /** Null when it was not read: the light catalog leaves it out (chiourimIndex.ts). */
+  description: string | null;
   auteur: string | null;
   categories: string[];
   mediaUrl: string;
@@ -292,4 +293,6 @@ export interface StudioTokenDoc {
   auteurName: string;
   active: boolean;
   createdAt?: Date;
+  /** After this date the link no longer opens anything. Absent on the links made before 2027. */
+  expiresAt?: Date;
 }

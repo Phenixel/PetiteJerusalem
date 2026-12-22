@@ -6,7 +6,7 @@ import { sessionService } from "../../services/sessionService";
 import { reservationService, ReservationGoneError } from "../../services/reservationService";
 import { SlotTakenError } from "../../services/appError";
 import { SearchService } from "../../services/searchService";
-import type { PrayerName, Session, TextStudy } from "../../models/models";
+import type { Session, TextStudy } from "../../models/models";
 import { authService, type User } from "../../services/authService";
 import GuestForm from "../../components/GuestForm.vue";
 import ShareModal from "../../components/ShareModal.vue";
@@ -35,10 +35,10 @@ import { isNichmat } from "../../services/nichmatChain";
 // La fenêtre d'un nom emporte le calendrier hébraïque (date du décès) : elle
 // ne se charge qu'à la première ouverture.
 const PrayerNameModal = defineAsyncComponent(() => import("../../components/PrayerNameModal.vue"));
-import { prayerNameService } from "../../services/prayerNameService";
-import { isPerpetual as isPerpetualSession, waitForNextRound } from "../../services/perpetualChain";
-import { EnumTypeTextStudy } from "../../models/typeTextStudy";
-import { isOffline } from "../../services/userPreferencesService";
+import { usePrayerNames } from "./detailSession/usePrayerNames";
+import { useNextRound } from "./detailSession/useNextRound";
+import { useDrawCard } from "./detailSession/useDrawCard";
+import { isPerpetual as isPerpetualSession } from "../../services/perpetualChain";
 import { useToast } from "../../composables/useToast";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
@@ -310,11 +310,6 @@ const loadSessionData = async () => {
       void router.replace(`/share-reading/session/${sessionData.slug}`);
     }
 
-    // Un document sans champ reservations en reçoit un : les réservations
-    // ajoutées localement doivent avoir un tableau où aller.
-    if (!Array.isArray(sessionData.reservations)) {
-      sessionData.reservations = [];
-    }
     textStudies.value = sessionService.getSessionTextStudies(sessionData);
     session.value = sessionData;
 
@@ -346,11 +341,15 @@ const handleItemClick = (textStudyId: string, section: number) => {
   if (isSlotReserved(textStudyId, section)) {
     selectedItems.value.delete(key);
 
-    void confirm({ title: t("detailSession.cancelReservationConfirm"), danger: true }).then(
-      (accepted) => {
-        if (accepted) void cancelReservation(textStudyId, section);
-      },
-    );
+    // « Annuler » alone would answer both ways: keep the booking, or cancel it.
+    void confirm({
+      title: t("detailSession.cancelReservationConfirm"),
+      confirmLabel: t("detailSession.cancelReservationYes"),
+      cancelLabel: t("detailSession.cancelReservationNo"),
+      danger: true,
+    }).then((accepted) => {
+      if (accepted) void cancelReservation(textStudyId, section);
+    });
     return;
   }
 
@@ -434,10 +433,10 @@ const submitReservations = async () => {
     );
 
     if (unreservedItems.length === 0) {
-      // Sortie silencieuse : entre la sélection et la confirmation, quelqu'un
-      // d'autre a tout pris. La sélection se vide sans un mot, et rien ne le
-      // disait dans les stats : ces visites comptaient comme des
-      // `reservation_confirm_clicked` sans suite, indistinguables d'un bug.
+      // Between the selection and the confirmation, someone took it all. The
+      // selection empties: said to the reader, and counted, where these visits
+      // looked like a `reservation_confirm_clicked` without an end.
+      toast.error(t("detailSession.takenMeanwhile"));
       analyticsService.capture("reservation_failed", {
         session_id: current.id,
         reason: "already_reserved",
@@ -676,108 +675,29 @@ const clearSearch = () => {
   searchTerm.value = "";
 };
 
-// --- Chaîne perpétuelle (voir docs/chaine-perpetuelle.md) ---
+/** Nothing left in the list, because of the search or of the filter. */
+const nothingShown = computed(
+  () => textStudies.value.length > 0 && Object.keys(groupedTextStudies.value).length === 0,
+);
+const showEverything = () => {
+  clearSearch();
+  showOnlyAvailable.value = false;
+};
+
+// --- Perpetual chain (see docs/chaine-perpetuelle.md) ---
 
 const isPerpetual = computed(() => isPerpetualSession(session.value));
 
-/** Tous les noms de la chaîne, tels que Firestore les rend. */
-const prayerNames = ref<PrayerName[]>([]);
-/** Ceux qu'on lit aujourd'hui, et tous ceux du lecteur. */
-const listedNames = ref<PrayerName[]>([]);
-const myNames = ref<PrayerName[]>([]);
-const namesLoadError = ref(false);
+const names = usePrayerNames(session, currentUser);
 
-const showPrayerNameModal = ref(false);
-const prayerNameModalMounted = ref(false);
-const editedName = ref<PrayerName | null>(null);
-const showNameAuthPrompt = ref(false);
-
-/** Range les noms pour la page (le lecteur d'abord, les défunts dans leur semaine). */
-const arrangeNames = async () => {
-  const board = await prayerNameService.arrange(prayerNames.value, currentUser.value?.id ?? null);
-  listedNames.value = board.listed;
-  myNames.value = board.mine;
-};
-
-const loadPrayerNames = async () => {
-  const current = session.value;
-  if (!current || !isPerpetualSession(current)) return;
-  try {
-    namesLoadError.value = false;
-    prayerNames.value = await prayerNameService.list(current.id);
-    await arrangeNames();
-  } catch (err) {
-    console.error("Erreur lors du chargement des noms:", err);
-    namesLoadError.value = true;
-  }
-};
-
-/**
- * Proposer un nom demande un compte : c'est lui qui permet d'y revenir pour
- * le prolonger, le corriger ou le retirer. Sans compte, l'invitation à se
- * connecter, qui ramène ici.
- */
-const openPrayerNameForm = (source: "session_page" | "new_session", name: PrayerName | null) => {
-  analyticsService.capture("prayer_name_form_opened", {
-    session_id: session.value?.id,
-    mode: name ? "edit" : "add",
-    source,
-    is_authenticated: currentUser.value != null,
-  });
-  if (!currentUser.value) {
-    showNameAuthPrompt.value = true;
-    return;
-  }
-  editedName.value = name;
-  prayerNameModalMounted.value = true;
-  showPrayerNameModal.value = true;
-};
-
-const onPrayerNameSaved = (saved: PrayerName) => {
-  const others = prayerNames.value.filter((name) => name.id !== saved.id);
-  prayerNames.value = [...others, saved];
-  // La fenêtre reste ouverte après une prolongation : elle montre le nom à jour.
-  if (editedName.value?.id === saved.id) editedName.value = saved;
-  void arrangeNames();
-};
-
-const onPrayerNameRemoved = (id: string) => {
-  prayerNames.value = prayerNames.value.filter((name) => name.id !== id);
-  void arrangeNames();
-};
-
-/**
- * Tout est lu : la Cloud Function remet la chaîne à zéro, dans la seconde
- * d'habitude, en quelques secondes après un démarrage à froid. La page le
- * dit, puis relit la chaîne jusqu'à voir le tour suivant, par quelques essais
- * espacés et bornés (waitForNextRound). L'attente se coupe quand on quitte la
- * page ou la chaîne, et se réarme au tour d'après.
- */
+/** Every psalm of the round is read: the next one is on its way (useNextRound). */
 const isRoundDone = computed(
   () =>
     isPerpetual.value &&
     progressStats.value.total > 0 &&
     progressStats.value.read >= progressStats.value.total,
 );
-let nextRoundWait: AbortController | null = null;
-const stopWaitingForNextRound = () => {
-  nextRoundWait?.abort();
-  nextRoundWait = null;
-};
-watch(isRoundDone, (done) => {
-  const current = session.value;
-  if (!done || !current || nextRoundWait) return;
-  const wait = new AbortController();
-  nextRoundWait = wait;
-  void waitForNextRound(current, () => sessionService.getSessionById(current.id), {
-    signal: wait.signal,
-  }).then((latest) => {
-    if (nextRoundWait === wait) nextRoundWait = null;
-    if (!latest || wait.signal.aborted || session.value?.id !== latest.id) return;
-    if (!Array.isArray(latest.reservations)) latest.reservations = [];
-    session.value = latest;
-  });
-});
+const nextRound = useNextRound(session, isRoundDone);
 
 // --- Nichmat 40 (see docs/nichmat-40-jours.md) ---
 
@@ -815,55 +735,7 @@ watch([session, currentUser], async ([current, user]) => {
   }
 });
 
-// --- Tirage aléatoire (sessions Tehilim uniquement) ---
-
-const isTehilimSession = computed(() => session.value?.type === EnumTypeTextStudy.Tehilim);
-
-const randomAvailableCount = computed(
-  () => textStudies.value.filter((text) => !isSlotReserved(text.id, 1)).length,
-);
-
-/**
- * Ouvre un Téhilim libre, tiré au sort, sans aucun prérequis : même un
- * visiteur qui n'a rien rempli repart avec un texte.
- *
- * Le tirage lui-même est local et instantané ; c'est la réservation qui coûte
- * un aller-retour Firestore (une transaction, qui lit le document sur le
- * serveur avant d'écrire). L'attendre ici laissait le lecteur devant un bouton
- * qui tourne pour un texte déjà choisi : on navigue tout de suite, et c'est la
- * page de lecture qui pose la réservation pendant que le texte s'affiche.
- */
-const drawRandomTehilim = () => {
-  const current = session.value;
-  if (!current) return;
-
-  analyticsService.capture("random_tehilim_clicked", {
-    session_id: current.id,
-    available_count: randomAvailableCount.value,
-    is_guest: currentUser.value == null,
-    source: "session_page",
-  });
-
-  // Une réservation passe par une transaction Firestore, qui ne se joue pas
-  // hors ligne : le dire ici plutôt que d'ouvrir une lecture qu'on ne pourra
-  // pas retenir.
-  if (isOffline()) {
-    toast.error(t("detailSession.randomDraw.offline"));
-    return;
-  }
-
-  const text = sessionService.pickRandomAvailableText(current, textStudies.value);
-  if (!text) {
-    toast.error(t("detailSession.randomDraw.noneAvailable"));
-    return;
-  }
-
-  void router.push({
-    name: "text-reading",
-    params: { textId: text.id },
-    query: { session: current.slug ?? current.id, tirage: "1" },
-  });
-};
+const randomDraw = useDrawCard({ session, textStudies, currentUser, isSlotReserved });
 
 function openInstructions(): void {
   instructionsMounted.value = true;
@@ -987,14 +859,12 @@ onMounted(async () => {
   // sans rechargement.
   unsubscribeAuth = authService.onAuthChanged((user) => {
     currentUser.value = user;
-    // Les noms du lecteur passent en tête, et à sa couleur.
-    if (prayerNames.value.length) void arrangeNames();
   });
   // Arrivée depuis la création (`?partager=1`, voir NewSession) : lu avant le
   // chargement, dont la redirection vers le slug efface la requête.
   const justCreated = route.query.partager === "1";
   await loadSessionData();
-  await loadPrayerNames();
+  await names.load();
   // Arriving from the creation of a session ("Proposer son nom", then
   // `?partager=1`, see NewSession): the window opens by itself, once the
   // address is cleaned. The cleaning is waited for: a window closes when the
@@ -1002,7 +872,7 @@ onMounted(async () => {
   // still on its way would be closed by it.
   if (isPerpetual.value && route.query.proposer === "1") {
     await addressCleaned({ query: { ...route.query, proposer: undefined } });
-    openPrayerNameForm("new_session", null);
+    names.openForm("new_session", null);
   }
   if (justCreated && session.value) {
     // Taken out of the address: a reload would not open the window again.
@@ -1039,7 +909,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   unsubscribeAuth?.();
-  stopWaitingForNextRound();
 });
 
 // Même composant réutilisé d'une chaîne à l'autre (lien « Mes sessions »,
@@ -1049,12 +918,10 @@ watch(
   () => route.params.slug,
   (slug) => {
     if (!slug || slug === session.value?.slug || slug === session.value?.id) return;
-    stopWaitingForNextRound();
+    nextRound.stop();
     selectedItems.value.clear();
-    prayerNames.value = [];
-    listedNames.value = [];
-    myNames.value = [];
-    void loadSessionData().then(loadPrayerNames);
+    names.clear();
+    void loadSessionData().then(names.load);
   },
 );
 
@@ -1196,12 +1063,12 @@ watch(session, (s) => applySessionSeo(s));
           :total="progressStats.total"
         />
         <PrayerNamesCard
-          :listed="listedNames"
-          :mine="myNames"
+          :listed="names.listed.value"
+          :mine="names.mine.value"
           :current-user-id="currentUser?.id ?? null"
-          :load-error="namesLoadError"
-          @propose="openPrayerNameForm('session_page', null)"
-          @edit="(name) => openPrayerNameForm('session_page', name)"
+          :load-error="names.loadError.value"
+          @propose="names.openForm('session_page', null)"
+          @edit="(name) => names.openForm('session_page', name)"
         />
         <!-- Personne ne possède la chaîne pour libérer une place oubliée : une
              place réservée ne tient qu'un jour (functions/src/perpetualRound.ts). -->
@@ -1225,9 +1092,9 @@ watch(session, (s) => applySessionSeo(s));
            avec ou sans compte. Plus rien à tirer, plus de carte : elle ne
            proposerait qu'un bouton éteint. -->
         <RandomTehilimCard
-          v-if="isTehilimSession && randomAvailableCount > 0"
+          v-if="randomDraw.isOffered.value"
           :read-now="readNow"
-          @draw="drawRandomTehilim"
+          @draw="randomDraw.draw"
         />
 
         <!-- Barre de progression -->
@@ -1287,8 +1154,22 @@ watch(session, (s) => applySessionSeo(s));
           </div>
         </div>
 
+        <!-- A search or the filter that leaves nothing: said, with the way
+             back, rather than an empty page. -->
+        <div v-if="nothingShown" class="py-12 text-center" role="status">
+          <p class="text-text-secondary text-lg">
+            {{
+              searchTerm.trim() ? t("detailSession.noSearchResults") : t("detailSession.allTaken")
+            }}
+          </p>
+          <button class="btn btn-soft mt-4" @click="showEverything">
+            {{ t("detailSession.showAllTexts") }}
+          </button>
+        </div>
+
         <!-- Liste des textes groupés par livre -->
         <TextStudiesList
+          v-else
           :grouped-text-studies="groupedTextStudies"
           :session="session"
           :current-user="currentUser"
@@ -1349,17 +1230,17 @@ watch(session, (s) => applySessionSeo(s));
     <SignupPromptModal v-model:show="showSignupPrompt" :guest-email="reservationForm.email" />
 
     <!-- Chaîne perpétuelle : proposer un nom demande un compte. -->
-    <SignupPromptModal v-model:show="showNameAuthPrompt" variant="prayer_name" />
+    <SignupPromptModal v-model:show="names.signupOpen.value" variant="prayer_name" />
     <PrayerNameModal
-      v-if="prayerNameModalMounted && session && currentUser"
-      :open="showPrayerNameModal"
+      v-if="names.formMounted.value && session && currentUser"
+      :open="names.formOpen.value"
       :session-id="session.id"
       :owner-id="currentUser.id"
-      :name="editedName"
-      :owned-count="myNames.length"
-      @close="showPrayerNameModal = false"
-      @saved="onPrayerNameSaved"
-      @removed="onPrayerNameRemoved"
+      :name="names.edited.value"
+      :owned-count="names.mine.value.length"
+      @close="names.formOpen.value = false"
+      @saved="names.onSaved"
+      @removed="names.onRemoved"
     />
 
     <!-- Comment réserver, à la demande : la pastille « Instructions » du

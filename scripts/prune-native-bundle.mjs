@@ -20,10 +20,22 @@
 //    s'adressent au système depuis le site, pour qu'un lien ouvre l'app
 //    installée ; embarqués dans le bundle, ils ne servent à rien.
 //
+// It also adds the one page only the app has: native/web/webview.html, shown
+// when the WebView of the phone cannot run the app.
+//
 // À lancer entre `vite build` et `cap sync` (voir app:build), jamais pour le
 // déploiement web, qui sert tout cela depuis dist/.
-import { copyFileSync, existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { MIN_WEBVIEW_VERSION, WEBVIEW_PAGE } from "./lib/webview.mjs";
 
 const root = process.argv[2] ?? "dist";
 
@@ -157,3 +169,12 @@ for (const dir of WEB_ONLY_DIRS) {
 }
 
 pruneEmptyDirs(root);
+
+writeFileSync(
+  join(root, WEBVIEW_PAGE),
+  readFileSync(new URL(`../native/web/${WEBVIEW_PAGE}`, import.meta.url), "utf-8").replace(
+    "__MIN_WEBVIEW__",
+    String(MIN_WEBVIEW_VERSION),
+  ),
+);
+console.log(`prune-native-bundle: ${WEBVIEW_PAGE} added (WebView below ${MIN_WEBVIEW_VERSION})`);

@@ -139,7 +139,7 @@ function onClick(event: MouseEvent) {
     <span class="min-w-0 flex-1">
       <span
         dir="auto"
-        class="block truncate font-semibold transition-colors"
+        class="line-clamp-2 font-semibold leading-snug transition-colors"
         :class="current ? 'text-primary' : 'text-text-primary'"
         >{{ title }}</span
       >

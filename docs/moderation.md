@@ -30,9 +30,32 @@ on every document created in `reports`:
 1. it recounts the session's **open** reports, per distinct person (uid or
    local guest identifier);
 2. it denormalizes that counter into `sessions.{id}.reportsCount`;
-3. from **3 distinct reporters** on, it sets `hidden: true`
+3. from **3 distinct trusted accounts** on, it sets `hidden: true`
    (`hiddenReason: "reports"`), and the session disappears from the public
    app until the admin steps in.
+
+An account is trusted when its email is verified (Google and Apple accounts
+always are), or when it is a week old (`isTrustedReporter`,
+`functions/src/reportTally.ts`, held by `src/__tests__/reportTally.test.ts`).
+The reports of guests and of new accounts are kept, counted in
+`reportsCount` and shown to the admin; they hide nothing on their own.
+
+Reading the accounts takes the **`roles/firebaseauth.viewer`** role on the
+service account of the functions (the one the MCP server needs too, see
+`docs/mcp.md`). Without it the function logs an error and hides nothing:
+reports still arrive, and still show in the back office. To grant it, once:
+
+```bash
+gcloud projects add-iam-policy-binding petite-jerusalem-dev \
+  --member="serviceAccount:152837353533-compute@developer.gserviceaccount.com" \
+  --role="roles/firebaseauth.viewer"
+```
+
+An automatic hiding waits for a decision: `session:signalements` lists those
+sessions first, marked « MASQUÉE AUTOMATIQUEMENT » ("hidden automatically"),
+even once their reports are resolved. `session:masquer <id>` confirms (the
+reason becomes "admin"), `session:demasquer <id>` brings the session back. It
+also points out a session three accounts reported that stayed visible.
 
 ## The perpetual chain
 
@@ -58,7 +81,7 @@ On the chain, reporting follows this nature (`moderationService`, held by
   To remove a name, the way is a report, then removal by the admin.
 
 Ordinary sessions do not change: one report per device, the block checkbox,
-hiding at the third reporter.
+hiding at the third trusted account.
 
 The chain is **not hidden automatically** at the third report
 (`onSessionReported` skips it): three accounts would be enough to take it away
@@ -107,8 +130,13 @@ it.
   Test: `sessionSlugCollision.test.ts`. A backdated copy still wins over an
   ordinary session: the creation date comes from the client, and only slug
   uniqueness rules would close that case.
-- A session's fields are bounded by `validSessionFields` (title 300,
-  description 5000, slug 200). The creation form and the edit dialog carry
+- A session's fields are known, typed and bounded by `validSessionFields`
+  (title 300, description 5000, slug 200): a field the app never wrote is
+  refused, and an update only answers for the fields it writes. What was
+  written before, and the reservations, go through
+  `src/services/sessionDocument.ts`, which reads a document field by field;
+  `src/__tests__/hostileSessions.test.ts` mounts the sharing pages on
+  documents with a wrong type in every field. The creation form and the edit dialog carry
   the same `maxlength`, and the slug is cut at the last whole word before 180
   characters (`truncateSlug`), which leaves room for a duplicate suffix. A
   long title used to be rejected with a generic message. Held by
@@ -134,6 +162,43 @@ tolerance stated for abusive content) and a published means of contact:
 soon as a Google login is offered, guideline 4.8), shown on iOS only. Account
 deletion (guideline 5.1.1(v)) handles recent re-authentication for all three
 account types: password, Google and Apple.
+
+What the account leaves is erased twice. The app does it just before the
+deletion (`authService.deleteAccount`), as best it can; then the function
+`onAccountDeleted` (`functions/src/accountCleanup.ts`) does it all again on
+the server, whether the account was deleted from an old version, offline
+halfway, or from the Firebase console:
+
+| What | What becomes of it |
+| --- | --- |
+| Preferences, Mon parcours, messages to the team, prayer names, reminder schedule, connected assistants | Erased |
+| Emails left when booking as a guest, messages sent signed out with that address as the contact | Erased, only if the account had verified that address |
+| Chains they created | **Kept**: others read in them. The creator becomes « Anonyme », and the chain has no owner any more: only the admin can edit or delete it |
+| The emails other guests left in those chains | Kept: that is how each finds their own bookings. They no longer name the owner |
+| What they read in a chain, theirs or not | Kept as read, without name or account: in the list, in the document of each booking, in the copies of the perpetual chain |
+| What they booked as a guest | The same, only if the account had verified the address they left |
+| What they had booked and not read | Freed, for someone else to take |
+| Reports they sent | Kept, without the account |
+
+The title and description of a chain they created are kept as written, and
+may hold a name: removing one is up to the admin, on request. A phone still
+signed in when the account is deleted elsewhere can write its preferences
+again for up to an hour, the life of its token: `finishAccountDeletions` goes
+through the same steps a second time once that hour is over, from the uid kept
+until then in `departedAccounts` (no rule opens it).
+
+Only the first pass is told the address, and its event comes back for a day at
+most when it fails. Until it succeeds, `departedAccounts` also holds a salted
+hash of the address: the hourly pass then looks for the address in what would
+be erased (messages, contacts, old bookings), compares, and does the whole
+cleanup again. When nothing matches, nothing is left to erase. An account that
+fails goes to the end of the queue, keeps its mark (`tries` counts), and shows
+as an error in the logs of `finishAccountDeletions` every time.
+
+Deleting several accounts at
+once with the Admin SDK (`deleteUsers`) sends no event: delete them one by
+one. Held by `src/__tests__/accountRemains.test.ts` and
+`functions/test/firestore.emulator.test.ts`.
 
 Console prerequisites: enable the **Apple** provider in Firebase
 Authentication, and the **Sign in with Apple** capability on the App ID in the

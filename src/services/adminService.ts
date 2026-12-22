@@ -9,11 +9,14 @@ import {
   getCountFromServer,
   query,
   where,
+  documentId,
   writeBatch,
   serverTimestamp,
   arrayUnion,
   Timestamp,
+  type DocumentSnapshot,
 } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 import {
   ref as storageRef,
   uploadBytesResumable,
@@ -22,6 +25,8 @@ import {
   getDownloadURL,
 } from "firebase/storage";
 import { db } from "../firebase/firestore";
+import { serverDocs } from "../firebase/serverDocs";
+import { functions } from "../firebase/functions";
 import { storage } from "../firebase/storage";
 import type {
   AuteurDoc,
@@ -34,7 +39,7 @@ import type {
 import { chiourService } from "./chiourService";
 import { serieService } from "./serieService";
 import { firestoreService } from "./firestoreService";
-import { studioService } from "./studioService";
+import { studioLinkExpired, studioService } from "./studioService";
 import { announcementService, parseAnnouncement } from "./announcementService";
 import { parseStats, type AdminStats } from "./adminStats";
 import { parseAdminThread, type AdminSupportThread, type SupportStatus } from "./support";
@@ -51,7 +56,8 @@ import {
 
 /**
  * Backoffice admin : CRUD direct Firestore/Storage, autorisé par les règles
- * (`isAdmin()` = compte admin connecté). Aucune Cloud Function nécessaire ici.
+ * (`isAdmin()` = compte admin connecté). Only publishing a lesson goes through
+ * a function (`publishChiourim`).
  *
  * Toute mutation invalide le cache 1h de chiourService pour que l'app
  * publique (même session) voie les changements immédiatement.
@@ -72,10 +78,32 @@ export interface ChiourAdminFields {
   niveau?: string | null;
   serieId?: string | null;
   episode?: number | null;
-  published?: boolean;
   duration?: number | null;
   texteId?: number | null;
   texteChapitre?: number | null;
+}
+
+/** Where the lessons live: see functions/src/lessonStore.js. */
+const PUBLISHED = "chiourim";
+const DRAFTS = "chiourimDrafts";
+
+/** Lessons moved by one call: the function takes 200 at most, and 5 minutes. */
+const PUBLISH_AT_ONCE = 50;
+
+/** What Firestore takes in one `in`. */
+const IDS_PER_QUERY = 30;
+
+/**
+ * Null when the rules in place do not know a collection yet: the site is
+ * deployed before them, and the pages must open in between.
+ */
+async function orNothingYet<T>(reading: Promise<T>): Promise<T | null> {
+  try {
+    return await reading;
+  } catch (error) {
+    if ((error as { code?: string }).code === "permission-denied") return null;
+    throw error;
+  }
 }
 
 function slugify(name: string): string {
@@ -129,6 +157,16 @@ function withDates(chiour: ChiourDoc): ChiourDoc {
 export function generateStudioToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** How long a studio link works before it has to be extended or renewed. */
+export const STUDIO_LINK_DAYS = 365;
+
+const studioLinkEnd = () => Timestamp.fromMillis(Date.now() + STUDIO_LINK_DAYS * 86_400_000);
+
+/** Does this link still open the studio? */
+export function isWorkingLink(link: TokenWithId): boolean {
+  return link.active && !studioLinkExpired(link);
 }
 
 class AdminService {
@@ -232,51 +270,152 @@ class AdminService {
 
   // --- Chiourim -----------------------------------------------------------
 
-  /** Tous les chiourim, brouillons inclus, sans cache. */
+  /**
+   * Every lesson, drafts included, without a cache. The drafts have their own
+   * collection (functions/src/lessonStore.js), and so have the counts of
+   * views; those the released apps add on the lesson are added up.
+   */
   async listAllChiourim(): Promise<ChiourDoc[]> {
-    const snap = await getDocs(collection(db, "chiourim"));
-    const docs = snap.docs.map((d) => withDates(d.data() as ChiourDoc));
-    docs.sort((a, b) => a.name.localeCompare(b.name, "fr"));
-    return docs;
+    const [open, drafts] = await Promise.all([
+      serverDocs(collection(db, PUBLISHED)),
+      orNothingYet(serverDocs(collection(db, DRAFTS))),
+    ]);
+    return this.withViews([...open.docs, ...(drafts?.docs ?? [])]);
+  }
+
+  /** The lessons of one author, drafts included. */
+  async listChiourimOf(auteurId: string): Promise<ChiourDoc[]> {
+    return this.withViews(await this.chiourimWhere("auteurId", auteurId));
+  }
+
+  private async withViews(docs: DocumentSnapshot[]): Promise<ChiourDoc[]> {
+    const views = await orNothingYet(this.viewsOf(docs.map((d) => d.id)));
+    const counted = new Map(views?.map((d) => [d.id, Number(d.data().views) || 0]));
+    const french = new Intl.Collator("fr");
+    return docs
+      .map((d) => {
+        const chiour = withDates(d.data() as ChiourDoc);
+        return { ...chiour, views: (chiour.views ?? 0) + (counted.get(d.id) ?? 0) };
+      })
+      .sort((a, b) => french.compare(a.name, b.name));
+  }
+
+  /**
+   * The counts of these lessons only: the collection has one document for
+   * every lesson ever opened. Past some number it is read whole, in one go: a
+   * single rav has nearly all the lessons.
+   */
+  private async viewsOf(slugs: string[]) {
+    const all = collection(db, "chiourViews");
+    if (slugs.length > IDS_PER_QUERY * 10) return (await serverDocs(all)).docs;
+    const batches: string[][] = [];
+    for (let i = 0; i < slugs.length; i += IDS_PER_QUERY) {
+      batches.push(slugs.slice(i, i + IDS_PER_QUERY));
+    }
+    const found = await Promise.all(
+      batches.map((ids) => serverDocs(query(all, where(documentId(), "in", ids)))),
+    );
+    return found.flatMap((snap) => snap.docs);
+  }
+
+  /**
+   * The lessons of an author or of a series, drafts included. Drafts that may
+   * not be read stop whoever is about to delete or rename from what they see.
+   */
+  private async chiourimWhere(field: "auteurId" | "serieId", value: string) {
+    const [open, drafts] = await Promise.all(
+      [PUBLISHED, DRAFTS].map((place) =>
+        serverDocs(query(collection(db, place), where(field, "==", value))),
+      ),
+    );
+    return [...open.docs, ...drafts.docs];
+  }
+
+  /** Where a lesson is: among the drafts, else among the published ones. */
+  private async findChiour(slug: string): Promise<DocumentSnapshot | null> {
+    const draft = await orNothingYet(getDoc(doc(db, DRAFTS, slug)));
+    if (draft?.exists()) return draft;
+    const open = await getDoc(doc(db, PUBLISHED, slug));
+    return open.exists() ? open : null;
   }
 
   async getChiour(slug: string): Promise<ChiourDoc | null> {
-    const snap = await getDoc(doc(db, "chiourim", slug));
-    return snap.exists() ? withDates(snap.data() as ChiourDoc) : null;
+    const [snap, views] = await Promise.all([
+      this.findChiour(slug),
+      orNothingYet(getDoc(doc(db, "chiourViews", slug))),
+    ]);
+    if (!snap) return null;
+    const chiour = withDates(snap.data() as ChiourDoc);
+    return { ...chiour, views: (chiour.views ?? 0) + (Number(views?.data()?.views) || 0) };
   }
 
   async updateChiour(slug: string, fields: ChiourAdminFields): Promise<void> {
-    await updateDoc(doc(db, "chiourim", slug), { ...fields, updatedAt: serverTimestamp() });
-    chiourService.invalidateCache();
+    await this.batchUpdateChiourim([slug], fields);
   }
 
   async setPublished(slug: string, published: boolean): Promise<void> {
-    await this.updateChiour(slug, { published });
+    await this.publishChiourim([slug], published);
   }
 
-  /** Rattrapage en masse : applique les mêmes champs à plusieurs chiourim. */
-  async batchUpdateChiourim(slugs: string[], fields: ChiourAdminFields): Promise<void> {
-    const batch = writeBatch(db);
-    for (const slug of slugs) {
-      batch.update(doc(db, "chiourim", slug), { ...fields, updatedAt: serverTimestamp() });
+  /**
+   * Puts lessons online or takes them offline. A function does it: the
+   * document changes collection and its audio changes folder. Throws when one
+   * of them could not be moved; the others are.
+   */
+  async publishChiourim(slugs: string[], published: boolean): Promise<void> {
+    const call = httpsCallable<
+      { slugs: string[]; published: boolean },
+      { done: string[]; failed: { slug: string; reason: string }[] }
+    >(functions, "adminPublishChiourim", { timeout: 300_000 });
+    const failed: { slug: string; reason: string }[] = [];
+    try {
+      for (let i = 0; i < slugs.length; i += PUBLISH_AT_ONCE) {
+        const result = await call({ slugs: slugs.slice(i, i + PUBLISH_AT_ONCE), published });
+        failed.push(...result.data.failed);
+      }
+    } finally {
+      chiourService.invalidateCache();
     }
+    if (failed.length) {
+      throw new Error(`not moved: ${failed.map((f) => `${f.slug} (${f.reason})`).join(", ")}`);
+    }
+  }
+
+  /** The same fields on several lessons. Publishing is `publishChiourim`. */
+  async batchUpdateChiourim(slugs: string[], fields: ChiourAdminFields): Promise<void> {
+    const found = await Promise.all(slugs.map((slug) => this.findChiour(slug)));
+    const batch = writeBatch(db);
+    found.forEach((snap, i) => {
+      if (!snap) throw new Error(`lesson not found: ${slugs[i]}`);
+      batch.update(snap.ref, { ...fields, updatedAt: serverTimestamp() });
+    });
     await batch.commit();
     chiourService.invalidateCache();
   }
 
-  /** Supprime le doc et son fichier audio. */
+  /** Deletes the document and its audio. */
   async deleteChiour(chiour: ChiourDoc): Promise<void> {
-    if (chiour.audioPath) {
-      await deleteObject(storageRef(storage, chiour.audioPath)).catch(() => undefined);
+    // Read again: it may have been published, and moved, since the page opened.
+    const snap = await this.findChiour(chiour.slug);
+    if (snap) {
+      const { audioPath } = snap.data() as ChiourDoc;
+      // The audio first: if it cannot be deleted, the lesson stays there to try
+      // again, instead of a recording left public that nothing points to.
+      if (audioPath) {
+        await deleteObject(storageRef(storage, audioPath)).catch((error) => {
+          if (error?.code !== "storage/object-not-found") throw error;
+        });
+      }
+      await deleteDoc(snap.ref);
     }
-    await deleteDoc(doc(db, "chiourim", chiour.slug));
+    await orNothingYet(deleteDoc(doc(db, "chiourViews", chiour.slug)));
     chiourService.invalidateCache();
   }
 
   /**
-   * Remplace (ou ajoute) l'audio d'un chiour : upload direct sous
-   * `chiourim/{slug}/audio.{ext}` puis mise à jour du doc. `getDownloadURL`
-   * crée le token de download permanent.
+   * Replaces (or adds) a lesson's audio: uploaded next to the lesson, in the
+   * folder of its collection, then written on its document. `getDownloadURL`
+   * makes the permanent download token.
    */
   async replaceAudio(
     chiour: ChiourDoc,
@@ -287,7 +426,10 @@ class AdminService {
     if (problem) throw new Error(problem);
 
     const ext = (file.name.split(".").pop() ?? "mp3").toLowerCase();
-    const audioPath = `chiourim/${chiour.slug}/audio.${ext}`;
+    const snap = await this.findChiour(chiour.slug);
+    if (!snap) throw new Error(`lesson not found: ${chiour.slug}`);
+    const previous = (snap.data() as ChiourDoc).audioPath;
+    const audioPath = `${snap.ref.parent.id}/${chiour.slug}/audio.${ext}`;
     const contentType = file.type.startsWith("audio/") ? file.type : "audio/mpeg";
 
     const duration = await studioService.computeDuration(file);
@@ -301,27 +443,25 @@ class AdminService {
       );
     });
 
-    // Ancien fichier sous une autre extension : on le retire pour ne pas
-    // laisser d'orphelin servi publiquement.
-    if (chiour.audioPath && chiour.audioPath !== audioPath) {
-      await deleteObject(storageRef(storage, chiour.audioPath)).catch(() => undefined);
-    }
-
     const mediaUrl = await getDownloadURL(storageRef(storage, audioPath));
-    await updateDoc(doc(db, "chiourim", chiour.slug), {
+    await updateDoc(snap.ref, {
       audioPath,
       mediaUrl,
       fileSize: file.size,
       duration,
       updatedAt: serverTimestamp(),
     });
+    // The former file under another extension: no orphan stays served.
+    if (previous && previous !== audioPath) {
+      await deleteObject(storageRef(storage, previous)).catch(() => undefined);
+    }
     chiourService.invalidateCache();
   }
 
   // --- Auteurs ------------------------------------------------------------
 
   async listAuteurs(): Promise<AuteurWithId[]> {
-    const snap = await getDocs(collection(db, "auteurs"));
+    const snap = await serverDocs(collection(db, "auteurs"));
     const auteurs = snap.docs.map((d) => ({ ...(d.data() as AuteurDoc), id: d.id }));
     auteurs.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return auteurs;
@@ -352,8 +492,8 @@ class AdminService {
   }
 
   /**
-   * Renomme un auteur et propage le nouveau nom (dénormalisé) sur ses
-   * chiourim et ses tokens, en un seul batch.
+   * Renames an author, on their lessons (drafts included) and their links
+   * too, in one batch.
    */
   async renameAuteur(auteurId: string, newName: string): Promise<void> {
     const trimmed = newName.trim();
@@ -362,12 +502,10 @@ class AdminService {
     batch.update(doc(db, "auteurs", auteurId), { name: trimmed, updatedAt: serverTimestamp() });
 
     const [chiourim, tokens] = await Promise.all([
-      getDocs(query(collection(db, "chiourim"), where("auteurId", "==", auteurId))),
-      getDocs(query(collection(db, "studioTokens"), where("auteurId", "==", auteurId))),
+      this.chiourimWhere("auteurId", auteurId),
+      serverDocs(query(collection(db, "studioTokens"), where("auteurId", "==", auteurId))),
     ]);
-    chiourim.docs.forEach((d) =>
-      batch.update(d.ref, { auteur: trimmed, updatedAt: serverTimestamp() }),
-    );
+    chiourim.forEach((d) => batch.update(d.ref, { auteur: trimmed, updatedAt: serverTimestamp() }));
     tokens.docs.forEach((d) => batch.update(d.ref, { auteurName: trimmed }));
 
     await batch.commit();
@@ -377,12 +515,10 @@ class AdminService {
 
   /** Supprime un auteur sans chiourim (sinon refuse), tokens compris. */
   async deleteAuteur(auteurId: string): Promise<void> {
-    const chiourim = await getDocs(
-      query(collection(db, "chiourim"), where("auteurId", "==", auteurId)),
-    );
-    if (!chiourim.empty) throw new Error("has-chiourim");
+    const chiourim = await this.chiourimWhere("auteurId", auteurId);
+    if (chiourim.length) throw new Error("has-chiourim");
 
-    const tokens = await getDocs(
+    const tokens = await serverDocs(
       query(collection(db, "studioTokens"), where("auteurId", "==", auteurId)),
     );
     const batch = writeBatch(db);
@@ -395,12 +531,12 @@ class AdminService {
 
   /** Tous les liens studio, pour savoir d'un coup d'œil quels auteurs en ont un. */
   async listAllTokens(): Promise<TokenWithId[]> {
-    const snap = await getDocs(collection(db, "studioTokens"));
+    const snap = await serverDocs(collection(db, "studioTokens"));
     return snap.docs.map((d) => ({ ...(d.data() as StudioTokenDoc), id: d.id }));
   }
 
   async listTokens(auteurId: string): Promise<TokenWithId[]> {
-    const snap = await getDocs(
+    const snap = await serverDocs(
       query(collection(db, "studioTokens"), where("auteurId", "==", auteurId)),
     );
     return snap.docs.map((d) => ({ ...(d.data() as StudioTokenDoc), id: d.id }));
@@ -413,8 +549,14 @@ class AdminService {
       auteurName,
       active: true,
       createdAt: serverTimestamp(),
+      expiresAt: studioLinkEnd(),
     });
     return token;
+  }
+
+  /** Keeps the same link working for another year: nothing to send to the author. */
+  async extendToken(token: string): Promise<void> {
+    await updateDoc(doc(db, "studioTokens", token), { expiresAt: studioLinkEnd() });
   }
 
   async revokeToken(token: string): Promise<void> {
@@ -559,7 +701,7 @@ class AdminService {
 
   async listSeries(auteurId?: string): Promise<SerieWithId[]> {
     const base = collection(db, "series");
-    const snap = await getDocs(auteurId ? query(base, where("auteurId", "==", auteurId)) : base);
+    const snap = await serverDocs(auteurId ? query(base, where("auteurId", "==", auteurId)) : base);
     const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
     series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return series;
@@ -586,11 +728,9 @@ class AdminService {
 
   /** Supprime la série et détache ses chiourim (serieId/episode remis à null). */
   async deleteSerie(serieId: string): Promise<void> {
-    const chiourim = await getDocs(
-      query(collection(db, "chiourim"), where("serieId", "==", serieId)),
-    );
+    const chiourim = await this.chiourimWhere("serieId", serieId);
     const batch = writeBatch(db);
-    chiourim.docs.forEach((d) =>
+    chiourim.forEach((d) =>
       batch.update(d.ref, { serieId: null, episode: null, updatedAt: serverTimestamp() }),
     );
     batch.delete(doc(db, "series", serieId));

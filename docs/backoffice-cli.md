@@ -140,9 +140,9 @@ by a script, for example to find an identifier).
 
 ### Status
 
-| Command | What it does                                                                                                                                                                                 |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `etat`  | What « À traiter » ("To do") shows in the backoffice: chiourim to review, without an author, reported sessions, ongoing incident, drafts, authors without a studio link, messages to handle. |
+| Command | What it does                                                                                                                                                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `etat`  | What « À traiter » ("To do") shows in the backoffice: chiourim to review, without an author, reported sessions, ongoing incident, drafts, authors without a working studio link, messages to handle, lessons stuck between Telegram and the drafts. |
 
 ### Information items (`announcements` collection, see `docs/informations.md`)
 
@@ -200,6 +200,20 @@ non-breaking spaces (U+202F before ! ? ;, U+00A0 before : and inside « »).
 | `chiour:modifier <slug>`   | `--titre`, `--description`, `--auteur <id>`, `--serie <id>` or `--sans-serie`, `--episode N`, `--categories a,b`, `--niveau`, `--livre <id>` (or `aucun`), `--chapitre N` (or `aucun`), `--publier` / `--depublier`.                                                                       |
 | `chiour:ajouter <fichier>` | Adds a chiour with its audio (mp3, m4a, wav, ogg, aac), like an author's studio: `--titre`, `--auteur <id>` required; `--description`, `--categories`, `--serie`, `--episode`, `--niveau`, `--publier`. Duration measured by `ffprobe` if it is installed, otherwise `--duree <secondes>`. |
 
+A draft is private: its document is in `chiourimDrafts` and its audio in the
+folder of the same name, which only the administrator reads (and its author,
+through their studio). Publishing moves both to `chiourim`, unpublishing moves
+them back (`functions/src/lessonStore.js`, shared with the functions).
+
+`chiour:ranger-brouillons` is a one-time migration: it takes the drafts made
+before that out of the public collection. Without `--confirmer`, it lists
+them.
+
+A lesson that cannot be moved does not hold back the others: the command
+prints what moved, then one `ÉCHEC <slug> : <reason>` line each, and ends in
+error. When it says that the audio is still public, run
+`chiour:depublier <slug>` again: it removes what was left.
+
 ### The book of a chiour
 
 A class can state the library book it studies, and its chapter: it is then
@@ -232,8 +246,12 @@ both.
 | `auteur:voir <id>`             | An author and their series (identifiers to pass to `--serie`).                            |
 | `auteur:creer "Nom"`           | Creates the author and their studio link, displayed only once: pass it on to the author.  |
 | `auteur:lien <id>`             | New studio link; the old one stops working.                                               |
+| `auteur:lien <id> --prolonger` | Another year for the link the author already has.                                         |
 | `serie:creer <auteurId> "Nom"` | Creates a series for this author.                                                         |
 | `auteur:telegram <id>`         | Their link to the Telegram bot, taken from their active studio link (see below).          |
+
+A studio link works for a year. The ones made before December 2026 carry no
+date and keep working: renew them (`auteur:lien`).
 
 ### Telegram bot (see `docs/telegram.md`)
 
@@ -249,11 +267,12 @@ studio submission. Once the bot is installed, `auteur:creer` and
 
 ### Sessions (moderation)
 
-| Command                  | What it does                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| `session:signalements`   | The reported sessions and the reason for each open report.                          |
-| `session:masquer <id>`   | Removes a session from public view.                                                 |
-| `session:demasquer <id>` | Makes it public again and resolves its open reports (the counter starts from zero). |
+| Command                  | What it does                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `session:signalements`   | The reported sessions and the reason for each open report; those hidden on their own, to be confirmed.    |
+| `session:masquer <id>`   | Removes a session from public view.                                                                       |
+| `session:demasquer <id>` | Makes it public again and resolves its open reports (the counter starts from zero).                       |
+| `session:emails-invites` | Takes the guests' emails out of the public sessions (`docs/chaines-reservations.md`). Prints counts only. |
 
 ### Nous écrire ("Write to us") (`support` collection, see `docs/feedback.md`)
 
@@ -280,6 +299,15 @@ account from a version predating threads can only receive an email.
 | `chaine:creer`            | Creates the perpetual Tehilim chain (`sessions/chaine-perpetuelle`), only once; refuses if it already exists.         |
 | `chaine:noms`             | Its round, its completed rounds, and each name with its identifier, its intention, its deadline or date, its account. |
 | `chaine:retirer-nom <id>` | Removes a name (reported, or at its author's request).                                                                |
+| `chaine:tours [<copy>]`   | The copies kept of its rounds; with an identifier, who read what in that one (`docs/chaine-perpetuelle.md`).          |
+| `chaine:restaurer <copy>` | Puts a copy back in place of the current round, which is copied first. `--sans <reader>` leaves a reader out.         |
+
+## Connected assistants (MCP)
+
+| Command           | What it does                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `mcp:connexions`  | The live connections of the MCP server (`docs/mcp.md`): their client, what they may do, their dates. |
+| `mcp:couper <id>` | Cuts one: its tokens are deleted, and the assistant has to be approved again.                        |
 
 ## Release notes, automatically
 

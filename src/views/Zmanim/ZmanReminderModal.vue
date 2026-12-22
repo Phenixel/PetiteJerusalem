@@ -102,7 +102,7 @@ function remove(): void {
     <div class="mt-2 flex items-center justify-center gap-3">
       <button
         type="button"
-        class="icon-btn"
+        class="icon-btn tap-area"
         :disabled="minutes <= MIN_MINUTES_BEFORE"
         :aria-label="t('zmanim.reminder.less')"
         @click="step(-MINUTES_STEP)"
@@ -117,7 +117,7 @@ function remove(): void {
       </span>
       <button
         type="button"
-        class="icon-btn"
+        class="icon-btn tap-area"
         :disabled="minutes >= MAX_MINUTES_BEFORE"
         :aria-label="t('zmanim.reminder.more')"
         @click="step(MINUTES_STEP)"

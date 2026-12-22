@@ -55,15 +55,21 @@ function isTashlumin(hd: HDate): boolean {
 }
 
 /**
- * La fin de Tichri, du 25 au 30.
+ * The end of Tishri, from the 24th to the 30th.
  *
- * hebcal y rend le tahanoun, et ne range ces jours que parmi ceux où CERTAINES
- * communautés l'omettent. Or l'usage séfarade, que suit l'application, est de
- * ne pas le dire de tout le mois de Tichri (Kaf Ha'haïm sur Ora'h
- * 'Haïm 131) : il ne reprend qu'après Roch 'Hodech 'Hechvan. L'application
- * annonçait donc « On dit Ta'hanoun » du mardi 6 au vendredi 9 octobre 2026.
+ * hebcal says the tachanun again as soon as the festival is over, and only
+ * lists these days among those when SOME communities leave it out. The
+ * Sephardi custom, which the app follows, is not to say it after Sukkot until
+ * 2 Heshvan (Kaf HaChaim on Orach Chaim 131, 98): most of the month has
+ * passed in holiness, as in Nisan. The app thus announced « On dit
+ * Ta'hanoun » from Tuesday 6 to Friday 9 October 2026.
+ *
+ * The 24th is the first of them in Israel, where the festival ends on the
+ * 22nd and the 23rd is Isru Chag; the Kaf HaChaim counts the people of Israel
+ * and their eight days in so many words. In the diaspora the 24th is Isru
+ * Chag, without tachanun either way.
  */
-const TISHREI_FIRST_DAY_WITHOUT = 25;
+const TISHREI_FIRST_DAY_WITHOUT = 24;
 
 function isEndOfTishrei(hd: HDate): boolean {
   return hd.getMonth() === months.TISHREI && hd.getDate() >= TISHREI_FIRST_DAY_WITHOUT;

@@ -1,4 +1,4 @@
-import { firestoreService } from "./firestoreService";
+import { firestoreService, type SessionPage } from "./firestoreService";
 import {
   reservationService,
   RANDOM_RESERVATION_TTL_MS,
@@ -15,7 +15,6 @@ import type {
   Session,
   TextStudy,
   TextStudyReservation,
-  TextStudiesJson,
   TextStudyJsonEntry,
 } from "../models/models";
 import { EnumTypeTextStudy } from "../models/typeTextStudy";
@@ -31,7 +30,7 @@ import {
   progressOf,
   startToRecord,
 } from "./nichmatChain";
-import textStudiesJson from "../datas/textStudies.json";
+import { catalogTexts } from "./catalog";
 
 /**
  * Avancement d'une chaîne, en places (sections). Une réservation « texte
@@ -83,9 +82,7 @@ export function truncateSlug(slug: string): string {
  * (Edouyot, 442) prend un identifiant neuf et se range pourtant à sa place
  * dans son seder, entre Shevuot et Avodah Zarah.
  */
-const catalogRanks = new Map(
-  (textStudiesJson as TextStudiesJson).textStudies.map((text, rank) => [String(text.id), rank]),
-);
+const catalogRanks = new Map(catalogTexts.map((text, rank) => [String(text.id), rank]));
 const catalogRank = (id: string): number => catalogRanks.get(id) ?? Number.MAX_SAFE_INTEGER;
 
 /**
@@ -100,8 +97,14 @@ function participantKey(reservation: TextStudyReservation): string | null {
 }
 
 class SessionService {
-  async getAllSessions(): Promise<Session[]> {
-    return await firestoreService.getSessions();
+  /** One page of the public list: see firestoreService.getOngoingSessions. */
+  async getOngoingSessions(after: SessionPage["next"] = null): Promise<SessionPage> {
+    return await firestoreService.getOngoingSessions(after);
+  }
+
+  /** The sessions an account created, finished ones included. */
+  async getSessionsCreatedBy(personId: string): Promise<Session[]> {
+    return await firestoreService.getSessionsCreatedBy(personId);
   }
 
   /**
@@ -126,7 +129,7 @@ class SessionService {
   private getTextStudiesByTypeSync(type: EnumTypeTextStudy): TextStudy[] {
     // Le JSON nomme les types comme l'interface les affiche.
     const label = TextTypeService.formatType(type);
-    const all = (textStudiesJson as TextStudiesJson).textStudies;
+    const all = catalogTexts;
 
     // Nichmat 40: one text, whose forty sections are the forty places.
     const matches = (t: TextStudyJsonEntry) =>
@@ -370,9 +373,6 @@ class SessionService {
      */
     readNow?: { expiresAt: string; anonymousName: string },
   ): Promise<string[]> {
-    // The options only go out when there are some: the ordinary call stays
-    // as it was.
-    const extra = readNow ? [{ expiresAt: readNow.expiresAt }] : [];
     if (currentUser) {
       return await reservationService.createBatchReservations(
         sessionId,
@@ -381,7 +381,7 @@ class SessionService {
         undefined,
         currentUser.name,
         undefined,
-        ...extra,
+        ...(readNow ? [{ expiresAt: readNow.expiresAt }] : []),
       );
     }
     if (!readNow) reservationService.assertGuestFormValid(reservationForm, guestEmailRequired);
@@ -392,7 +392,7 @@ class SessionService {
       reservationService.resolveGuestId(reservationForm),
       undefined,
       readNow ? reservationForm.name.trim() || readNow.anonymousName : reservationForm.name,
-      ...extra,
+      ...reservationService.guestOptions(reservationForm, readNow?.expiresAt),
     );
   }
 
@@ -450,6 +450,7 @@ class SessionService {
 
     const guestName = currentUser ? undefined : reservationForm.name.trim() || anonymousName;
     const guestId = currentUser ? undefined : reservationService.resolveGuestId(reservationForm);
+    const guestEmail = currentUser ? undefined : reservationService.guestEmailOf(reservationForm);
 
     // Le texte annoncé d'abord, puis les autres au hasard.
     let first = preferred != null;
@@ -467,7 +468,7 @@ class SessionService {
           guestId,
           currentUser?.name,
           guestName,
-          { expiresAt },
+          { expiresAt, ...(guestEmail && { guestEmail }) },
         );
 
         const reservation: TextStudyReservation = {

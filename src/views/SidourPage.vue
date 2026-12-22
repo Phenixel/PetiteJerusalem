@@ -551,7 +551,7 @@ onMounted(() => {
     <p class="mt-4 flex justify-center">
       <RouterLink
         :to="localePath('horaires')"
-        class="inline-flex items-center gap-1.5 text-xs text-text-secondary hover:text-primary transition-colors"
+        class="tap-area inline-flex items-center gap-1.5 text-xs text-text-secondary hover:text-primary transition-colors"
       >
         {{ t("sidour.placeLink", { place: placeLabel }) }}
       </RouterLink>
@@ -599,12 +599,12 @@ onMounted(() => {
       <h2 id="sidour-tools" class="mb-1 ms-1 text-sm font-semibold text-text-secondary">
         {{ t("sidour.tools.label") }}
       </h2>
-      <div class="sidour-tools -mx-6 flex gap-2 overflow-x-auto px-6 py-1">
+      <div class="sidour-tools -mx-6 flex gap-2 overflow-x-auto px-6 py-1.5">
         <button
           v-for="tool in tools"
           :key="tool.id"
           type="button"
-          class="sidour-tool"
+          class="sidour-tool tap-area"
           :class="`sidour-tool-${tool.id}`"
           @click="TOOL_OPENERS[tool.id]()"
         >

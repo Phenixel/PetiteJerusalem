@@ -1,16 +1,26 @@
 import type { ReservationRecord } from "../models/models";
 
+const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
+
 /**
- * Une entrée du tableau `reservations` qui a la forme d'une réservation. Les
- * règles Firestore ne contrôlent que la taille du tableau : n'importe qui peut
- * y ajouter `null`, un nombre ou un objet sans texte, et une seule entrée de
- * ce genre faisait planter, chez tout le monde, chaque écran qui parcourt les
- * réservations (`null.expiresAt`). Le client ne parcourt donc que celles-ci.
+ * An entry of the `reservations` array that is a booking: an identifier, a
+ * text, and a section that is a whole number, or none (the whole text).
+ *
+ * The rules only bound the size of the array: anyone can push `null`, a
+ * number or an object without a text into it, and a single one of those used
+ * to break, for everyone, each screen that goes through the reservations.
+ * Every version of the app has written these three fields this way. The other
+ * ones are repaired when read (services/sessionDocument.ts), so that a wrong
+ * name does not free the place it holds.
  */
 export function isReservationShape(value: unknown): value is ReservationRecord {
+  if (value === null || typeof value !== "object") return false;
+  const { id, textStudyId, section } = value as Record<string, unknown>;
   return (
-    value !== null &&
-    typeof value === "object" &&
-    typeof (value as { textStudyId?: unknown }).textStudyId === "string"
+    isText(id) &&
+    id.length <= 200 &&
+    isText(textStudyId) &&
+    textStudyId.length <= 100 &&
+    (section === undefined || Number.isInteger(section))
   );
 }

@@ -4,10 +4,22 @@
  * One text, one thread, per call: no sending in bulk.
  */
 import { z } from "zod";
+import type { RateRule } from "../../rateLimit";
 import { TEXT_MAX } from "../../support";
 import { isThreadId } from "../feedbackView";
 import { ReplyRefused } from "../teamReply";
 import { defineTool, ToolInputError } from "./types";
+
+/**
+ * Each reply rings on someone's phone and cannot be taken back: past this
+ * many in an hour, whatever the number of connections, something is wrong.
+ */
+export const REPLY_LIMIT: RateRule = {
+  scope: "mcp:reply",
+  key: "all",
+  max: 20,
+  windowMs: 60 * 60 * 1000,
+};
 
 export const replyToFeedback = defineTool({
   name: "reply_to_feedback",
@@ -34,8 +46,14 @@ export const replyToFeedback = defineTool({
       .optional()
       .describe("true: the thread becomes `done` instead of `answered`."),
   },
-  async run({ id, text, close }, { replies }) {
+  async run({ id, text, close }, { replies, limiter }) {
     if (!isThreadId(id)) throw new ToolInputError(`Not a thread id: ${id}`);
+    if (await limiter.consume([REPLY_LIMIT])) {
+      throw new ToolInputError(
+        `Not sent: ${REPLY_LIMIT.max} replies went out in the last hour, the most this tool ` +
+          "sends. Tell the owner, and send the rest from the back office or later.",
+      );
+    }
     try {
       const plan = await replies.reply(id, text, close === true);
       if (!plan) throw new ToolInputError(`No thread with id ${id}.`);

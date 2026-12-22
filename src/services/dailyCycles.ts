@@ -1,6 +1,6 @@
 import { HDate, Sedra, flags, getHolidaysOnDate, months } from "@hebcal/core";
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "./catalog";
+import type { TextStudyJsonEntry } from "../models/models";
 import { TORAH_LIVRES } from "../content/etudeTexts";
 import { appendHebrewNumeral } from "./hebrewNumerals";
 import { saidTachanun } from "./tachanun";
@@ -20,14 +20,12 @@ import { saidTachanun } from "./tachanun";
 export const DAILY_OPTION_KEYS = ["parasha", "tehilim-jour"] as const;
 export type DailyOptionKey = (typeof DAILY_OPTION_KEYS)[number];
 
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
-
 const normalize = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "");
 
 // Parachiot du catalogue, indexées par nom normalisé (Torah uniquement,
 // le Choftim des Nevi'im ne doit pas masquer celui du Deutéronome).
 const parashaByKey = new Map<string, TextStudyJsonEntry>();
-for (const entry of allTexts) {
+for (const entry of catalogTexts) {
   if (String(entry.type) === "Tanakh" && TORAH_LIVRES.has(entry.livre)) {
     parashaByKey.set(normalize(entry.name), entry);
   }
@@ -35,7 +33,7 @@ for (const entry of allTexts) {
 
 // Psaumes du catalogue par numéro (lien "…/Psalms.N").
 const psalmByNumber = new Map<number, TextStudyJsonEntry>();
-for (const entry of allTexts) {
+for (const entry of catalogTexts) {
   if (String(entry.type) === "Tehilim") {
     const num = Number(String(entry.link).split(".").pop());
     if (Number.isInteger(num)) psalmByNumber.set(num, entry);

@@ -65,9 +65,3 @@ export async function writeAccountEntries(
   }
   await sdk.setDoc(sdk.doc(db, COLLECTION, uid), payload, { mergeFields: fields });
 }
-
-/** Efface le document du compte (suppression du compte). */
-export async function deleteAccountParcours(uid: string): Promise<void> {
-  const { sdk, db } = await loadFirestore();
-  await sdk.deleteDoc(sdk.doc(db, COLLECTION, uid));
-}

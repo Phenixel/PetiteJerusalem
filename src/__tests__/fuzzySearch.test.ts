@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   approximateDistance,
   normalizeText,
@@ -149,5 +149,34 @@ describe("recherche", () => {
     expect(matches("rabbi yossef", ["Rav Yossef"])).toBe(true);
     expect(matches("שַׁבָּת", ["שבת (Shabbat)"])).toBe(true);
     expect(matches("מידות", ["מדות (Middot)"])).toBe(true);
+  });
+});
+
+describe("a catalog of 5,000 lessons", () => {
+  const lessons = Array.from({ length: 5000 }, (_, i) => ({
+    name: `Cours ${i} sur la paracha`,
+    auteur: `Rav ${i % 16}`,
+    description: `Ce que dit le texte numéro ${i}.`,
+  }));
+  const search = (query: string) =>
+    searchItems(lessons, query, (c) => [c.name, c.auteur, { text: c.description, long: true }]);
+
+  // Counted rather than timed: a slow machine must not fail it. The cache was
+  // emptied past 5,000 texts, and every key press prepared all 10,016 again.
+  it("is prepared once, not at every key press", () => {
+    const normalize = vi.spyOn(String.prototype, "normalize");
+    search("c");
+    expect(normalize.mock.calls.length).toBeGreaterThan(5000);
+    normalize.mockClear();
+    expect(search("cours 4321").map((c) => c.name)).toEqual(["Cours 4321 sur la paracha"]);
+    search("paracha");
+    expect(normalize.mock.calls.length).toBeLessThan(20);
+    normalize.mockRestore();
+  });
+
+  it("is prepared again for a lesson whose text changed", () => {
+    expect(search("bitahon")).toEqual([]);
+    lessons[12].description = "Une étude du Bitahon.";
+    expect(search("bitahon")).toEqual([lessons[12]]);
   });
 });

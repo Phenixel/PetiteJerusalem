@@ -38,6 +38,7 @@ import {
   linkWithPollPage,
   pollFields,
   downloadUrl,
+  isWorkingLink,
   localizedText,
   parseKind,
   parseSupportStatus,
@@ -49,12 +50,20 @@ import {
   searchCatalog,
   slugify,
   studioLink,
+  studioLinkExpiry,
   telegramLink,
   telegramWebhookSecret,
   topicSummaries,
   texteFields,
   versionOf,
 } from "./lib/backoffice.mjs";
+import { cleanGuestEmails } from "./lib/guest-emails.mjs";
+import { roundReaders, roundToRestore } from "./lib/perpetual-rounds.mjs";
+
+/** Where the lessons live, and how they go online: shared with the functions. */
+const { DRAFTS, PUBLISHED, lessonStore } = createRequire(import.meta.url)(
+  "../functions/src/lessonStore.js",
+);
 
 const PROJECT_ID = "petite-jerusalem-dev";
 const STORAGE_BUCKET = "petite-jerusalem-dev.firebasestorage.app";
@@ -109,6 +118,7 @@ const OPTIONS = {
   categories: { type: "string" },
   niveau: { type: "string" },
   duree: { type: "string" },
+  prolonger: { type: "boolean" },
   filtre: { type: "string" },
   recherche: { type: "string" },
   livre: { type: "string" },
@@ -117,6 +127,8 @@ const OPTIONS = {
   clore: { type: "boolean" },
   sujet: { type: "string" },
   "sans-sujet": { type: "boolean" },
+  // Perpetual chain
+  sans: { type: "string", multiple: true },
   // Access
   compte: { type: "string" },
   // Telegram
@@ -759,10 +771,39 @@ commands["info:depuis-release"] = async () => {
 
 // ---- Chiourim ------------------------------------------------------------------
 
+let storeCache = null;
+function lessons() {
+  const { db, bucket, FieldValue } = firebase();
+  storeCache ??= lessonStore({ db, bucket, serverTimestamp: () => FieldValue.serverTimestamp() });
+  return storeCache;
+}
+
+/** A lesson, draft or published, with its views (see allChiourim). */
 async function getChiour(slug) {
-  const snap = await firebase().db.collection("chiourim").doc(slug).get();
-  if (!snap.exists) fail(`chiour introuvable : ${slug}`);
-  return snap.data();
+  const [lesson, views] = await Promise.all([
+    lessons().find(slug),
+    firebase().db.collection("chiourViews").doc(slug).get(),
+  ]);
+  if (!lesson) fail(`chiour introuvable : ${slug}`);
+  return { ...lesson.data, views: (lesson.data.views ?? 0) + (views.data()?.views ?? 0) };
+}
+
+/**
+ * Every lesson, drafts included. The views are counted apart from the lessons;
+ * those the released apps add on the lesson itself are added up.
+ */
+async function allChiourim() {
+  const { db } = firebase();
+  const [open, drafts, views] = await Promise.all([
+    db.collection(PUBLISHED).get(),
+    db.collection(DRAFTS).get(),
+    db.collection("chiourViews").get(),
+  ]);
+  const counted = new Map(views.docs.map((d) => [d.id, d.data().views ?? 0]));
+  return [...open.docs, ...drafts.docs].map((d) => {
+    const c = d.data();
+    return { ...c, views: (c.views ?? 0) + (counted.get(d.id) ?? 0) };
+  });
 }
 
 async function getAuteur(auteurId) {
@@ -801,8 +842,7 @@ function describeChiour(c) {
 }
 
 commands["chiour:liste"] = async () => {
-  const snap = await firebase().db.collection("chiourim").get();
-  let list = snap.docs.map((d) => d.data());
+  let list = await allChiourim();
   const filters = {
     brouillons: (c) => !c.published,
     publies: (c) => c.published,
@@ -840,28 +880,60 @@ commands["chiour:voir"] = async ([slug]) => {
   );
 };
 
+const MOVE_ERRORS = {
+  "audio-missing": "pas de fichier audio, non publié",
+  "audio-left": "dépublié, mais son audio est encore public : relancer la même commande",
+  "already-exists": "ce slug est déjà pris de l'autre côté",
+  busy: "en cours de modification, relancer dans deux minutes",
+};
+
+/**
+ * The document changes collection, and its audio folder: a draft is private.
+ * One lesson that cannot move does not hold back the others; both lists are
+ * given back, and the command ends in error.
+ */
+async function movePublished(slugs, published) {
+  const moved = [];
+  const failed = [];
+  for (const slug of slugs) {
+    try {
+      if (published) await lessons().publish(slug, { updatedVia: VIA });
+      else await lessons().unpublish(slug, { updatedVia: VIA });
+      moved.push(slug);
+    } catch (error) {
+      failed.push({ slug, reason: MOVE_ERRORS[error.code] ?? String(error.message ?? error) });
+    }
+  }
+  if (failed.length) process.exitCode = 1;
+  return { moved, failed };
+}
+
+/** What moved, then what did not and why. */
+function moveReport(label, { moved, failed }) {
+  return [
+    ...(moved.length ? [`${label} : ${moved.join(", ")}`] : []),
+    ...failed.map((f) => `ÉCHEC ${f.slug} : ${f.reason}`),
+  ];
+}
+
 async function setPublished(slugs, published) {
   if (slugs.length === 0) fail(`usage : chiour:${published ? "publier" : "depublier"} <slug>…`);
   const docs = await Promise.all(slugs.map(getChiour));
-  const { db, FieldValue } = firebase();
   const names = docs.map((c) => `« ${c.name} »`).join(", ");
+  let result;
   if (
     await write(
       `${published ? "Publier" : "Dépublier"} ${slugs.length} chiour(im) : ${names}.`,
       async () => {
-        const batch = db.batch();
-        for (const slug of slugs) {
-          batch.update(db.collection("chiourim").doc(slug), {
-            published,
-            updatedAt: FieldValue.serverTimestamp(),
-            updatedVia: VIA,
-          });
-        }
-        await batch.commit();
+        result = await movePublished(slugs, published);
       },
     )
   ) {
-    out([`${published ? "Publié(s)" : "Dépublié(s)"} : ${slugs.join(", ")}`], { slugs, published });
+    out(moveReport(published ? "Publié(s)" : "Dépublié(s)", result), {
+      slugs: result.moved,
+      failed: result.failed,
+      published,
+    });
   }
 }
 
@@ -891,20 +963,30 @@ commands["chiour:modifier"] = async ([slug]) => {
     fields.serieId = opts.serie;
   }
   Object.assign(fields, texteFields({ livre: opts.livre, chapitre: opts.chapitre }, catalog(), c));
-  if (opts.publier) fields.published = true;
-  if (opts.depublier) fields.published = false;
+  const published = opts.publier ? true : opts.depublier ? false : undefined;
   if (fields.name === "") fail("le titre ne peut pas être vide.");
-  if (Object.keys(fields).length === 0) fail("rien à modifier (voir `aide`).");
-  const { db, FieldValue } = firebase();
+  if (Object.keys(fields).length === 0 && published === undefined)
+    fail("rien à modifier (voir `aide`).");
+  const { FieldValue } = firebase();
+  const changes = { ...fields, ...(published === undefined ? {} : { published }) };
+  let failed = [];
   if (
-    await write(`Modifier ${slug} : ${JSON.stringify(fields)}.`, () =>
-      db
-        .collection("chiourim")
-        .doc(slug)
-        .update({ ...fields, updatedAt: FieldValue.serverTimestamp(), updatedVia: VIA }),
-    )
+    await write(`Modifier ${slug} : ${JSON.stringify(changes)}.`, async () => {
+      const lesson = await lessons().find(slug);
+      await lesson.ref.update({
+        ...fields,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedVia: VIA,
+      });
+      // Last: it goes online with its corrections, not before them.
+      if (published !== undefined) failed = (await movePublished([slug], published)).failed;
+    })
   ) {
-    out([`Chiour modifié : ${slug}`], { slug, ...fields });
+    out([`Chiour modifié : ${slug}`, ...moveReport("", { moved: [], failed })], {
+      slug,
+      ...changes,
+      failed,
+    });
   }
 };
 
@@ -924,10 +1006,9 @@ function probeDuration(path) {
 }
 
 /**
- * Ajoute un chiour avec son audio, comme le dépose le studio d'un auteur
- * (functions/src/studio.ts, studioSubmitChiour) : fichier sous
- * `chiourim/{slug}/audio.{ext}` avec un jeton de téléchargement permanent,
- * document au même slug, en brouillon sauf --publier.
+ * Adds a lesson with its audio, as an author's studio does
+ * (functions/src/studio.ts, studioSubmitChiour): the draft first, which
+ * reserves the slug, then its audio next to it, and online with --publier.
  */
 commands["chiour:ajouter"] = async ([file]) => {
   if (!file || !existsSync(file))
@@ -941,62 +1022,84 @@ commands["chiour:ajouter"] = async ([file]) => {
   const texte = texteFields({ livre: opts.livre, chapitre: opts.chapitre }, catalog());
   const base = slugify(name);
   if (!base) fail("titre invalide.");
-  const { db, FieldValue, bucket } = firebase();
+  const { bucket, FieldValue } = firebase();
+  const taken = await lessons().find(base);
   let slug = base;
-  for (let i = 2; (await db.collection("chiourim").doc(slug).get()).exists; i += 1) {
-    slug = `${base}-${i}`;
-  }
   const duration = opts.duree ? Math.round(Number(opts.duree)) : probeDuration(file);
   const fileSize = statSync(file).size;
-  const audioPath = `chiourim/${slug}/audio.${ext}`;
   const published = opts.publier === true;
-  const summary = `Ajouter le chiour ${slug} (« ${name} », ${auteur.name}, ${duration ? `${Math.round(duration / 60)} min` : "durée inconnue"}, ${(fileSize / 1048576).toFixed(1)} Mo, ${published ? "publié" : "brouillon"}) : envoi de ${basename(file)} vers ${audioPath}.`;
+  let failed = [];
+  const summary = `Ajouter le chiour ${base}${taken ? " (titre déjà pris : numéroté à la suite)" : ""} (« ${name} », ${auteur.name}, ${duration ? `${Math.round(duration / 60)} min` : "durée inconnue"}, ${(fileSize / 1048576).toFixed(1)} Mo, ${published ? "publié" : "brouillon"}) : envoi de ${basename(file)}.`;
   const done = await write(summary, async () => {
-    const token = randomUUID();
-    await bucket.upload(file, {
-      destination: audioPath,
-      metadata: {
-        contentType: AUDIO_CONTENT_TYPES[ext],
-        metadata: { firebaseStorageDownloadTokens: token },
-      },
-    });
-    const mediaUrl = downloadUrl(
-      bucket.name,
-      audioPath,
-      token,
-      process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? null,
-    );
-    await db
-      .collection("chiourim")
-      .doc(slug)
-      .set({
-        slug,
-        name,
-        description: opts.description?.trim() ?? "",
-        auteur: auteur.name,
-        auteurId: auteur.id,
-        categories: parseList(opts.categories),
-        niveau: opts.niveau?.trim() || null,
-        serieId: opts.serie ?? null,
-        episode: episodeOf(opts.episode),
-        texteId: texte.texteId ?? null,
-        texteChapitre: texte.texteChapitre ?? null,
-        audioPath,
-        mediaUrl,
-        duration,
-        fileSize,
-        published,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedVia: VIA,
+    const fields = {
+      name,
+      description: opts.description?.trim() ?? "",
+      auteur: auteur.name,
+      auteurId: auteur.id,
+      categories: parseList(opts.categories),
+      niveau: opts.niveau?.trim() || null,
+      serieId: opts.serie ?? null,
+      episode: episodeOf(opts.episode),
+      texteId: texte.texteId ?? null,
+      texteChapitre: texte.texteChapitre ?? null,
+      duration,
+      updatedVia: VIA,
+    };
+    slug = await lessons().reserve(base, () => fields);
+    try {
+      const audioPath = `${DRAFTS}/${slug}/audio.${ext}`;
+      await bucket.upload(file, {
+        destination: audioPath,
+        metadata: { contentType: AUDIO_CONTENT_TYPES[ext] },
       });
+      const lesson = await lessons().find(slug);
+      await lesson.ref.update({
+        ...(await lessons().audioFields(audioPath)),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      // Nothing half done stays under this title.
+      await lessons().discard(slug);
+      throw error;
+    }
+    if (published) failed = (await movePublished([slug], true)).failed;
   });
   if (done) {
-    out([`Chiour ajouté : ${slug}`, `Fiche : https://petite-jerusalem.fr/admin/chiourim/${slug}`], {
-      slug,
-      published,
-    });
+    out(
+      [
+        `Chiour ajouté${failed.length ? " en brouillon" : ""} : ${slug}`,
+        ...moveReport("", { moved: [], failed }),
+        `Fiche : https://petite-jerusalem.fr/admin/chiourim/${slug}`,
+      ],
+      { slug, published: published && !failed.length },
+    );
   }
+};
+
+/**
+ * One-time: takes the drafts made before the private collection existed out of
+ * the public one, audio included. They keep their slug, and nobody who knew
+ * their address can open them any more.
+ */
+commands["chiour:ranger-brouillons"] = async () => {
+  const { db } = firebase();
+  const old = await db.collection(PUBLISHED).where("published", "==", false).get();
+  if (old.empty) {
+    out(["Aucun brouillon dans la collection publique."], { moved: [] });
+    return;
+  }
+  const names = old.docs.map((d) => `« ${d.data().name} » (${d.id})`).join(", ");
+  let result;
+  const done = await write(
+    `Déplacer ${old.size} brouillon(s) et leur audio hors de la collection publique : ${names}.`,
+    async () => {
+      result = await movePublished(
+        old.docs.map((d) => d.id),
+        false,
+      );
+    },
+  );
+  if (done) out(moveReport("Déplacé(s)", result), result);
 };
 
 // ---- Livres de la bibliothèque ----------------------------------------------------
@@ -1017,12 +1120,12 @@ commands["auteur:liste"] = async () => {
   const [auteurs, tokens, chiourim] = await Promise.all([
     db.collection("auteurs").get(),
     db.collection("studioTokens").where("active", "==", true).get(),
-    db.collection("chiourim").get(),
+    allChiourim(),
   ]);
-  const linked = new Set(tokens.docs.map((d) => d.data().auteurId));
+  const linked = authorsLinked(tokens);
   const rows = auteurs.docs
     .map((d) => {
-      const own = chiourim.docs.map((c) => c.data()).filter((c) => c.auteurId === d.id);
+      const own = chiourim.filter((c) => c.auteurId === d.id);
       return {
         id: d.id,
         name: d.data().name,
@@ -1057,16 +1160,30 @@ commands["auteur:voir"] = async ([auteurId]) => {
   );
 };
 
-/** Un lien studio neuf : 32 octets aléatoires, le document EST le secret. */
+/** The authors whose link still opens the studio. */
+function authorsLinked(tokens) {
+  return new Set(
+    tokens.docs
+      .map((d) => d.data())
+      .filter((link) => isWorkingLink(link))
+      .map((link) => link.auteurId),
+  );
+}
+
+/** A new studio link: 32 random bytes, the document IS the secret. */
 async function createStudioToken(auteurId, auteurName) {
-  const { db, FieldValue } = firebase();
+  const { db, FieldValue, Timestamp } = firebase();
   const token = randomBytes(32).toString("hex");
-  await db.collection("studioTokens").doc(token).set({
-    auteurId,
-    auteurName,
-    active: true,
-    createdAt: FieldValue.serverTimestamp(),
-  });
+  await db
+    .collection("studioTokens")
+    .doc(token)
+    .set({
+      auteurId,
+      auteurName,
+      active: true,
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt: Timestamp.fromDate(studioLinkExpiry()),
+    });
   return token;
 }
 
@@ -1106,12 +1223,31 @@ commands["auteur:creer"] = async (words) => {
   }
 };
 
-/** Remplace le lien studio d'un auteur : l'ancien cesse de fonctionner. */
+/**
+ * Replaces an author's studio link: the old one stops working. With
+ * --prolonger, the same link gets another year instead.
+ */
 commands["auteur:lien"] = async ([auteurId]) => {
-  if (!auteurId) fail("usage : auteur:lien <id>");
+  if (!auteurId) fail("usage : auteur:lien <id> [--prolonger]");
   const auteur = await getAuteur(auteurId);
-  const { db } = firebase();
+  const { db, Timestamp } = firebase();
   const existing = await db.collection("studioTokens").where("auteurId", "==", auteurId).get();
+  if (opts.prolonger) {
+    const active = existing.docs.filter((d) => d.data().active === true);
+    if (active.length === 0) fail(`${auteur.name} n'a pas de lien studio actif à prolonger.`);
+    const expiresAt = studioLinkExpiry();
+    const until = expiresAt.toLocaleDateString("fr-FR");
+    const extended = await write(
+      `Prolonger ${active.length} lien(s) studio de ${auteur.name} jusqu'au ${until}, sans le(s) changer.`,
+      async () => {
+        const batch = db.batch();
+        active.forEach((d) => batch.update(d.ref, { expiresAt: Timestamp.fromDate(expiresAt) }));
+        await batch.commit();
+      },
+    );
+    if (extended) out([`Prolongé jusqu'au ${until}.`], { expiresAt: expiresAt.toISOString() });
+    return;
+  }
   let token = null;
   const done = await write(
     `Nouveau lien studio pour ${auteur.name} (${existing.size} ancien(s) lien(s) supprimé(s)).`,
@@ -1153,10 +1289,11 @@ commands["auteur:telegram"] = async ([auteurId]) => {
       .get(),
     db.collection("telegramChats").where("auteurId", "==", auteurId).get(),
   ]);
-  if (tokens.empty) {
+  const working = tokens.docs.filter((d) => isWorkingLink(d.data()));
+  if (working.length === 0) {
     fail(`${auteur.name} n'a pas de lien studio actif : en créer un avec auteur:lien ${auteurId}.`);
   }
-  const links = tokens.docs.map((d) => telegramLink(bot, d.id));
+  const links = working.map((d) => telegramLink(bot, d.id));
   const people = linkedChats.docs.map((d) => {
     const user = d.data().telegramUser ?? {};
     return user.username ? `@${user.username}` : (user.firstName ?? d.id);
@@ -1425,9 +1562,24 @@ async function openReports(sessionId = null) {
   return (await query.get()).docs;
 }
 
+/**
+ * What the admin has to look at: the sessions with open reports, and those
+ * hidden on their own, first, whose reports may have been resolved since.
+ * `session:masquer` confirms a hiding, `session:demasquer` lifts it.
+ */
 commands["session:signalements"] = async () => {
-  const reports = await openReports();
-  const bySession = new Map();
+  const { db } = firebase();
+  const [reports, autoHidden] = await Promise.all([
+    openReports(),
+    db
+      .collection("sessions")
+      .where("hiddenReason", "==", "reports")
+      .where("hidden", "==", true)
+      .select("name", "hidden", "hiddenReason", "hiddenAt")
+      .get(),
+  ]);
+  const sessions = new Map(autoHidden.docs.map((d) => [d.id, d.data()]));
+  const bySession = new Map(autoHidden.docs.map((d) => [d.id, []]));
   for (const r of reports) {
     const data = r.data();
     const list = bySession.get(data.sessionId) ?? [];
@@ -1435,8 +1587,28 @@ commands["session:signalements"] = async () => {
     bySession.set(data.sessionId, list);
   }
   const lines = [];
+  const missing = [...bySession.keys()].filter((id) => !sessions.has(id));
+  if (missing.length) {
+    const snaps = await db.getAll(...missing.map((id) => db.collection("sessions").doc(id)), {
+      fieldMask: ["name", "hidden", "hiddenReason"],
+    });
+    for (const snap of snaps) if (snap.exists) sessions.set(snap.id, snap.data());
+  }
   for (const [sessionId, list] of bySession) {
-    lines.push(`${sessionId}  « ${list[0].sessionName} »  ${list.length} signalement(s)`);
+    const session = sessions.get(sessionId);
+    const accounts = new Set(list.map((r) => r.reporterId).filter(Boolean)).size;
+    lines.push(
+      `${sessionId}  « ${session?.name ?? list[0]?.sessionName ?? ""} »  ${list.length} signalement(s), ${accounts} compte(s)`,
+    );
+    if (!session) lines.push("    session supprimée");
+    else if (session.hidden === true && session.hiddenReason === "reports") {
+      lines.push(
+        "    MASQUÉE AUTOMATIQUEMENT : session:masquer pour confirmer, session:demasquer pour la rendre",
+      );
+    } else if (session.hidden === true) lines.push("    masquée par l'admin");
+    else if (accounts >= 3) {
+      lines.push("    visible : comptes trop récents ou non vérifiés, à regarder");
+    }
     for (const r of list) lines.push(`    ${r.reason}${r.details ? ` : ${r.details}` : ""}`);
   }
   out(lines.length ? lines : ["Aucun signalement ouvert."], Object.fromEntries(bySession));
@@ -1479,6 +1651,87 @@ commands["session:demasquer"] = async ([sessionId]) => {
     )
   ) {
     out([`Session démasquée : ${sessionId}`], { sessionId, hidden: false });
+  }
+};
+
+/** The contacts of a session, oldest first: the first one wins. */
+async function guestContactsOf(ref, reader) {
+  const query = ref.collection("guestContacts");
+  const snap = reader ? await reader.get(query) : await query.get();
+  return snap.docs
+    .map((d) => ({ ref: d.ref, ...d.data() }))
+    .sort((a, b) => millis(a.createdAt) - millis(b.createdAt));
+}
+
+/**
+ * Takes the guests' emails out of the public sessions, into the contacts only
+ * the chain's owner reads (docs/chaines-reservations.md), and removes the
+ * contacts of deleted sessions. Prints counts, never an email. Older versions
+ * of the app keep writing emails: to be run again until they are gone.
+ */
+commands["session:emails-invites"] = async () => {
+  const { db, FieldValue } = firebase();
+  const newGuestId = () => `guest-${randomUUID()}`;
+  const [sessions, contacts] = await Promise.all([
+    db.collection("sessions").select("reservations").get(),
+    db.collectionGroup("guestContacts").select().get(),
+  ]);
+  const existing = new Set(sessions.docs.map((d) => d.id));
+  const orphans = contacts.docs.filter((d) => !existing.has(d.ref.parent.parent.id));
+  const todo = sessions.docs
+    .map((d) => ({ ref: d.ref, plan: cleanGuestEmails(d.data().reservations, [], newGuestId) }))
+    .filter(({ plan }) => plan !== null);
+  const bookings = todo.reduce((sum, { plan }) => sum + plan.cleaned, 0);
+
+  const lines = [
+    ...todo.map(
+      ({ ref, plan }) =>
+        `${ref.id}  ${plan.cleaned} réservation(s), ${plan.contacts.length} invité(s)`,
+    ),
+    `${todo.length} session(s) à nettoyer sur ${sessions.size}, ${bookings} réservation(s) ; ${orphans.length} contact(s) sans session`,
+  ];
+  if (todo.length === 0 && orphans.length === 0) {
+    out(["Aucun email d'invité dans les sessions."], { sessions: 0, bookings: 0, orphans: 0 });
+    return;
+  }
+  // Which sessions, on the dry run as on the real one; on stderr, so that
+  // --json stays readable.
+  for (const line of lines) console.error(line);
+  if (
+    await write(
+      `Remplacer ${bookings} email(s) d'invités dans ${todo.length} session(s), supprimer ${orphans.length} contact(s) orphelin(s).`,
+      async () => {
+        for (const { ref } of todo) {
+          // Read again in the transaction: someone may be booking meanwhile.
+          await db.runTransaction(async (transaction) => {
+            const snap = await transaction.get(ref);
+            if (!snap.exists) return;
+            const known = await guestContactsOf(ref, transaction);
+            const plan = cleanGuestEmails(snap.data().reservations, known, newGuestId);
+            if (!plan) return;
+            // `updatedAt` tells the guards of the functions this is no reader.
+            transaction.update(ref, {
+              reservations: plan.reservations,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+            for (const contact of plan.contacts) {
+              transaction.set(ref.collection("guestContacts").doc(contact.guestId), {
+                ...contact,
+                ownerId: String(snap.data().personId ?? ""),
+                createdAt: FieldValue.serverTimestamp(),
+              });
+            }
+          });
+        }
+        for (const orphan of orphans) await orphan.ref.delete();
+      },
+    )
+  ) {
+    out([`${todo.length} session(s) nettoyée(s).`], {
+      sessions: todo.length,
+      bookings,
+      orphans: orphans.length,
+    });
   }
 };
 
@@ -1747,23 +2000,188 @@ commands["chaine:retirer-nom"] = async ([nameId]) => {
   }
 };
 
+const COPY_KINDS = {
+  hourly: "copie de l'heure",
+  closed: "tour terminé",
+  discarded: "tour écarté",
+  replaced: "remplacé par une restauration",
+};
+
+function describeRound(id, copy) {
+  return `${id}  ${COPY_KINDS[copy.kind] ?? copy.kind}  ${day(copy.savedAt)}  tour ${copy.counters?.cycle ?? "?"}, ${copy.read} lu(s), ${copy.readers} lecteur(s)`;
+}
+
+/** The copies of the chain's rounds, or one of them with its readers. */
+commands["chaine:tours"] = async ([copyId]) => {
+  const { db } = firebase();
+  const rounds = db.collection("perpetualRounds");
+  if (copyId) {
+    const snap = await rounds.doc(copyId).get();
+    if (!snap.exists) fail(`copie introuvable : ${copyId}`);
+    const readers = roundReaders(snap.data().reservations);
+    out(
+      [
+        describeRound(copyId, snap.data()),
+        ...readers.map((r) => `    ${r.key}  « ${r.name} »  ${r.read} lu(s) sur ${r.held}`),
+      ],
+      { id: copyId, readers },
+    );
+    return;
+  }
+  const snap = await rounds.orderBy("savedAt", "desc").limit(50).get();
+  out(
+    snap.empty ? ["Aucune copie."] : snap.docs.map((d) => describeRound(d.id, d.data())),
+    snap.docs.map((d) => ({ id: d.id, ...d.data(), reservations: undefined })),
+  );
+};
+
+/**
+ * Puts a copy back in place of the current round, which is copied first.
+ * `--sans` leaves a reader out (the keys: chaine:tours <id>): a complete round
+ * put back whole would close again at once.
+ */
+commands["chaine:restaurer"] = async ([copyId]) => {
+  if (!copyId) fail("usage : chaine:restaurer <id> [--sans <lecteur>]…   (chaine:tours)");
+  const { db, Timestamp } = firebase();
+  const ref = perpetualRef();
+  const [copySnap, chainSnap] = await Promise.all([
+    db.collection("perpetualRounds").doc(copyId).get(),
+    ref.get(),
+  ]);
+  if (!copySnap.exists) fail(`copie introuvable : ${copyId}`);
+  if (!chainSnap.exists) fail("la chaîne perpétuelle n'existe pas encore : chaine:creer");
+  const copy = copySnap.data();
+  const without = opts.sans ?? [];
+  const kept = roundToRestore(copy.reservations, without);
+  const read = kept.filter((r) => r.isCompleted === true).length;
+  if (read >= chainSnap.data().slotCount) {
+    fail(
+      "cette copie est un tour entier : la remettre le terminerait aussitôt. --sans <lecteur> retire quelqu'un, ou choisir une copie de l'heure.",
+    );
+  }
+  // A copy may hold the emails of older apps' guests: they do not go back
+  // into the public document.
+  const clean = cleanGuestEmails(kept, [], () => `guest-${randomUUID()}`);
+  if (
+    await write(
+      `Remettre la chaîne à ${describeRound(copyId, copy)}${without.length ? `, sans ${without.join(", ")}` : ""} : ${read} lu(s). Le tour en cours est copié avant.`,
+      () =>
+        db.runTransaction(async (transaction) => {
+          const chain = (await transaction.get(ref)).data();
+          const now = Timestamp.now();
+          const reservations = Array.isArray(chain.reservations) ? chain.reservations : [];
+          transaction.set(db.collection("perpetualRounds").doc(`${ref.id}-${now.toMillis()}`), {
+            sessionId: ref.id,
+            kind: "replaced",
+            savedAt: now,
+            expiresAt: Timestamp.fromMillis(now.toMillis() + 90 * 24 * 60 * 60 * 1000),
+            counters: Object.fromEntries(
+              Object.keys(copy.counters ?? {})
+                .filter((key) => chain[key] !== undefined)
+                .map((key) => [key, chain[key]]),
+            ),
+            readers: roundReaders(reservations).length,
+            read: reservations.filter((r) => r?.isCompleted === true).length,
+            reservations: reservations.slice(0, 300),
+          });
+          transaction.update(ref, {
+            ...copy.counters,
+            reservations: clean?.reservations ?? kept,
+            updatedAt: now,
+          });
+        }),
+    )
+  ) {
+    out([`Chaîne remise à la copie ${copyId}.`], { id: copyId, read });
+  }
+};
+
+// ---- Connexions MCP (docs/mcp.md) ----------------------------------------------
+
+/**
+ * The live connections of the MCP server: the tokens of one approval share a
+ * `connection`, the older ones only their client. A token's document id is
+ * never shown: it is the hash of the token.
+ */
+async function mcpConnections() {
+  const { db } = firebase();
+  const { docs } = await db.collection("mcpTokens").get();
+  const byId = new Map();
+  for (const doc of docs) {
+    const token = doc.data();
+    const expiresAt =
+      typeof token.expiresAt === "number" ? token.expiresAt : millis(token.expiresAt);
+    if (expiresAt < Date.now()) continue;
+    const id = token.connection ?? token.clientId;
+    const known = byId.get(id);
+    if (known) {
+      known.expiresAt = Math.max(known.expiresAt, expiresAt);
+      known.refs.push(doc.ref);
+      continue;
+    }
+    const client = await db.collection("mcpClients").doc(token.clientId).get();
+    byId.set(id, {
+      id,
+      // The name the client gave itself: anything, control characters included.
+      client: String(client.get("client_name") ?? "")
+        .replace(/\p{C}+/gu, " ")
+        .slice(0, 80),
+      scopes: Array.isArray(token.scopes) ? token.scopes : [],
+      approvedAt: token.approvedAt ?? null,
+      expiresAt,
+      refs: [doc.ref],
+    });
+  }
+  return [...byId.values()].sort((a, b) => b.expiresAt - a.expiresAt);
+}
+
+commands["mcp:connexions"] = async () => {
+  const at = (ms) => (ms ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") : "?");
+  const list = await mcpConnections();
+  out(
+    list.length
+      ? list.map(
+          (c) =>
+            `${c.id}  ${c.client}  ${c.scopes.join(" ")}  accordée ${at(c.approvedAt)}, expire ${at(c.expiresAt)}`,
+        )
+      : ["Aucune connexion."],
+    list.map(({ refs, ...c }) => ({ ...c, tokens: refs.length })),
+  );
+};
+
+commands["mcp:couper"] = async ([id]) => {
+  if (!id) fail("usage : mcp:couper <id>   (les identifiants : mcp:connexions)");
+  const found = (await mcpConnections()).find((c) => c.id === id);
+  if (!found) fail(`connexion introuvable : ${id}`);
+  if (
+    await write(`Couper la connexion de ${found.client || id}.`, () =>
+      Promise.all(found.refs.map((ref) => ref.delete())),
+    )
+  ) {
+    out([`Connexion coupée : ${id}`], { id, cut: true });
+  }
+};
+
 // ---- État ----------------------------------------------------------------------
 
 /** Ce que la vue d'ensemble du backoffice met dans « À traiter ». */
 commands.etat = async () => {
   const { db } = firebase();
-  const [chiourim, reports, announcements, tokens, auteurs, support] = await Promise.all([
-    db.collection("chiourim").get(),
+  const [list, reports, announcements, tokens, auteurs, support, sent] = await Promise.all([
+    allChiourim(),
     db.collection("reports").where("status", "==", "open").get(),
     db.collection("announcements").get(),
     db.collection("studioTokens").where("active", "==", true).get(),
     db.collection("auteurs").get(),
     db.collection("support").where("status", "==", "new").get(),
+    db.collection("telegramSubmissions").where("status", "in", ["pending", "processing"]).get(),
   ]);
-  const list = chiourim.docs.map((d) => d.data());
   const anns = announcements.docs.map((d) => ({ id: d.id, ...d.data() }));
   const incidents = anns.filter((a) => a.kind === "incident" && a.published && !a.resolved);
-  const linked = new Set(tokens.docs.map((d) => d.data().auteurId));
+  const linked = authorsLinked(tokens);
+  // The bot takes a lesson up again by itself for a day (telegramQueue.ts).
+  const dayAgo = Date.now() - 24 * 60 * 60_000;
+  const stuck = sent.docs.filter((d) => (d.data().createdAt?.toMillis?.() ?? 0) < dayAgo);
   const state = {
     chiourimPublished: list.filter((c) => c.published).length,
     chiourimDrafts: list.filter((c) => !c.published).map((c) => c.slug),
@@ -1773,6 +2191,7 @@ commands.etat = async () => {
     announcementDrafts: anns.filter((a) => !a.published).map((a) => a.id),
     authorsWithoutStudioLink: auteurs.docs.filter((d) => !linked.has(d.id)).map((d) => d.id),
     supportToHandle: support.docs.map((d) => d.id),
+    telegramStuck: stuck.map((d) => d.id),
   };
   out(
     [
@@ -1785,6 +2204,7 @@ commands.etat = async () => {
       `Informations en brouillon : ${state.announcementDrafts.length}`,
       `Auteurs sans lien studio : ${state.authorsWithoutStudioLink.length}`,
       `Messages à traiter : ${state.supportToHandle.length}`,
+      `Cours restés bloqués sur Telegram : ${stuck.length}${stuck.length ? `  (${stuck.map((d) => `${d.data().auteurId ?? "?"}, ${d.id}`).join(" ; ")})` : ""}`,
     ],
     state,
   );
@@ -1831,6 +2251,7 @@ Chiourim
   chiour:modifier <slug> [--titre … --description … --auteur <id> --serie <id>|--sans-serie
                   --episode N --categories a,b --niveau … --livre <id>|aucun --chapitre N|aucun
                   --publier|--depublier]
+  chiour:ranger-brouillons   (une seule fois : sort les anciens brouillons de la collection publique)
   chiour:ajouter <fichier.mp3> --titre … --auteur <id> [--description … --categories a,b
                  --serie <id> --episode N --niveau … --livre <id> --chapitre N
                  --duree <secondes> --publier]
@@ -1842,7 +2263,8 @@ Auteurs et séries
   auteur:liste
   auteur:voir <id>
   auteur:creer "Nom"
-  auteur:lien <id>           (nouveau lien studio, l'ancien cesse de marcher)
+  auteur:lien <id>           (nouveau lien studio, valable un an ; l'ancien cesse de marcher)
+  auteur:lien <id> --prolonger   (garde le même lien, un an de plus)
   auteur:telegram <id>       (son lien vers le bot Telegram, tiré du lien studio)
   serie:creer <auteurId> "Nom de la série"
 
@@ -1853,6 +2275,7 @@ Bot Telegram (docs/telegram.md)
 Sessions
   session:signalements
   session:masquer <id>       session:demasquer <id>
+  session:emails-invites     (sort les emails des invités des sessions publiques)
 
 Nous écrire (messages des utilisateurs)
   support:liste [--filtre ouverts|a-traiter|en-cours|repondus|termines|tous]
@@ -1865,7 +2288,13 @@ Nous écrire (messages des utilisateurs)
 Chaîne perpétuelle
   chaine:creer
   chaine:noms
-  chaine:retirer-nom <id>`);
+  chaine:retirer-nom <id>
+  chaine:tours [<id>]        (les copies des tours, ou les lecteurs de l'une)
+  chaine:restaurer <id> [--sans <lecteur>]…
+
+Assistants connectés (docs/mcp.md)
+  mcp:connexions
+  mcp:couper <id>`);
 };
 
 // ---- Lancement -----------------------------------------------------------------

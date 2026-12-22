@@ -1,5 +1,5 @@
-import textStudiesJson from "../../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../../models/models";
+import { catalogTexts } from "../catalog";
+import type { TextStudyJsonEntry } from "../../models/models";
 import { texteOf } from "../chiourTexte";
 import { tehilimOfCycle } from "../dailyCycles";
 import { localDayFrom } from "../dateService";
@@ -65,9 +65,7 @@ export interface DailySection<R extends DailyReading = DailyReading> {
 }
 
 /** The order of the catalog: Tehilim 1, 4, 8, then Michna, Talmud, Tanakh. */
-const catalogRank = new Map<number, number>(
-  (textStudiesJson as TextStudiesJson).textStudies.map((entry, i) => [Number(entry.id), i]),
-);
+const catalogRank = new Map<number, number>(catalogTexts.map((entry, i) => [Number(entry.id), i]));
 
 export const rankOf = (textId: number): number => catalogRank.get(textId) ?? Infinity;
 

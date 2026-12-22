@@ -24,6 +24,10 @@ jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Workload Identity Federation, once PROD_WIF_PROVIDER is set.
+      id-token: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -39,10 +43,14 @@ jobs:
       - name: Install Functions dependencies
         run: npm ci --prefix functions --ignore-scripts
 
+      # An account limited to Firestore once the federation is set up
+      # (scripts/setup-production-iam.sh), the JSON key until then.
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
-          credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"
+          workload_identity_provider: ${{ vars.PROD_WIF_PROVIDER }}
+          service_account: ${{ vars.PROD_WIF_PROVIDER && 'github-stats@petite-jerusalem-dev.iam.gserviceaccount.com' || '' }}
+          credentials_json: ${{ !vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
 
       # A source without its setting is skipped, not failed.
       - name: Collect

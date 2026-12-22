@@ -6,6 +6,7 @@ import {
   type NearbyPlace,
   type ZmanimPlace,
 } from "../services/zmanimService";
+import { deviceTimeZone, knownTimeZone } from "../services/zmanim/timeZone";
 import { isNativeApp } from "./useNativeApp";
 
 /**
@@ -89,7 +90,7 @@ function readStoredPlace(): ZmanimPlace | null {
     const parsed = JSON.parse(raw) as Partial<ZmanimPlace>;
     if (typeof parsed.latitude !== "number" || typeof parsed.longitude !== "number") return null;
     if (typeof parsed.tzid !== "string" || !parsed.tzid) return null;
-    return {
+    const stored: ZmanimPlace = {
       // Une valeur écrite par une version antérieure n'avait que « device ».
       source: parsed.source === "city" ? "city" : "device",
       latitude: parsed.latitude,
@@ -98,18 +99,49 @@ function readStoredPlace(): ZmanimPlace | null {
       city: typeof parsed.city === "string" ? parsed.city : null,
       nearby: readStoredNearby(parsed.nearby),
     };
+    return withKnownZone(stored);
   } catch {
     return null;
   }
 }
 
+/**
+ * A place saved under a time zone this engine does not know (see timeZone.ts):
+ * the times page and the home page failed on it at each opening, until the
+ * city was picked again. The city stays; its zone is put right, and saved.
+ *
+ * Without another name for the zone, a position takes the device's zone,
+ * which is the one it had. A city waits with it for its own, read again in the
+ * catalog (repairCityZone): nothing is saved before that.
+ */
+function withKnownZone(stored: ZmanimPlace): ZmanimPlace {
+  const known = knownTimeZone(stored.tzid);
+  if (known === stored.tzid) return stored;
+  const repaired = { ...stored, tzid: known ?? deviceTimeZone() };
+  if (known || stored.source === "device") persist(repaired);
+  else cityWithoutZone = true;
+  return repaired;
+}
+
+let cityWithoutZone = false;
 const place: Ref<ZmanimPlace> = ref(readStoredPlace() ?? DEFAULT_PLACE);
 const status: Ref<GeoStatus> = ref("idle");
 
-/** Fuseau de l'appareil : celui dans lequel l'utilisateur lit ses horaires. */
-function deviceTzid(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_PLACE.tzid;
+async function repairCityZone(): Promise<void> {
+  const current = place.value;
+  try {
+    const { zoneOfCityAt } = await import("../services/nearestCity");
+    const zone = zoneOfCityAt(current.latitude, current.longitude);
+    const known = zone && knownTimeZone(zone);
+    // A city picked meanwhile has its own.
+    if (!known || place.value !== current) return;
+    place.value = { ...current, tzid: known };
+    persist(place.value);
+  } catch {
+    // The catalog is not there (offline): tried again at the next opening.
+  }
 }
+if (cityWithoutZone) void repairCityZone();
 
 function persist(value: ZmanimPlace | null): void {
   try {
@@ -272,7 +304,7 @@ export function useZmanimLocation() {
         source: "device",
         latitude: coords.latitude,
         longitude: coords.longitude,
-        tzid: deviceTzid(),
+        tzid: deviceTimeZone(),
         city: null,
       };
       place.value = devicePlace;
