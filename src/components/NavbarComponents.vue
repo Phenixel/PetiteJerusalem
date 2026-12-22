@@ -204,7 +204,7 @@ function goToLogin() {
           </RouterLink>
           <RouterLink
             to="/profile"
-            class="flex items-center gap-2 px-3 py-2 rounded-btn hover:bg-black/5 transition-colors dark:hover:bg-white/10"
+            class="ph-sensitive flex items-center gap-2 px-3 py-2 rounded-btn hover:bg-black/5 transition-colors dark:hover:bg-white/10"
             @click="trackProfileOpened('navbar')"
           >
             <AppIcon name="user" :size="16" />
@@ -309,7 +309,7 @@ function goToLogin() {
                 <RouterLink
                   to="/profile"
                   @click="trackProfileOpened('navbar_mobile')"
-                  class="btn btn-soft w-full !justify-start"
+                  class="ph-sensitive btn btn-soft w-full !justify-start"
                 >
                   <AppIcon name="user" :size="16" />
                   <span class="truncate" data-ph-mask>{{ username }}</span>

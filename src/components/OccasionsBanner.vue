@@ -65,7 +65,7 @@ function when(inDays: number, date: Parameters<typeof formatHebrewDate>[0]): str
     v-for="entry in upcoming"
     :key="entry.occasion.id"
     :to="localePath('calendrier')"
-    class="card card-hover group flex items-center justify-between gap-3 p-4"
+    class="ph-sensitive card card-hover group flex items-center justify-between gap-3 p-4"
     @click="analyticsService.capture('occasion_opened', { source: 'home' })"
   >
     <span class="flex min-w-0 items-center gap-3">
