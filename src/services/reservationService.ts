@@ -1,10 +1,12 @@
 import type { Session, TextStudy, TextStudyReservation, ReservationRecord } from "../models/models";
 import { db } from "../firebase/firestore";
 import { doc, runTransaction, type Transaction } from "firebase/firestore";
+import { FirebaseError } from "firebase/app";
 import { firestoreService } from "./firestoreService";
 import { isReservationShape } from "./reservationShape";
 import { looksLikeEmail, normalizeEmail, guestService } from "./guestService";
 import { guestContactService, type ClaimableContact } from "./guestContactService";
+import { writeBookingDocuments } from "./bookingDocuments";
 import { analyticsService } from "./analyticsService";
 import { moderationService } from "./moderationService";
 import { dayOfRecord, dayRecordTextId, isPlaceRecord } from "./nichmatChain";
@@ -219,16 +221,22 @@ class ReservationService {
     change: (
       reservations: ReservationRecord[],
       write: (next: ReservationRecord[]) => void,
-      booking: { transaction: Transaction; sessionId: string; ownerId: string },
+      booking: {
+        transaction: Transaction;
+        sessionId: string;
+        ownerId: string;
+        withDocuments: boolean;
+      },
     ) => T,
     ifMissing?: () => T,
+    claimed?: ReadonlySet<string>,
   ): Promise<T> {
     const sfDocRef = doc(db, "sessions", sessionId);
     // Le nombre d'essais reste celui du SDK (cinq). Il rejoue aussi une
     // panne de réseau, avec une attente qui grandit : dix essais tenaient
     // l'interrupteur « Lu » plus d'une minute hors ligne (huit secondes à
     // cinq), et la file ferait attendre d'autant chaque coche suivante.
-    const run = () =>
+    const attempt = (withDocuments: boolean) =>
       runTransaction(db, async (transaction) => {
         const sfDoc = await transaction.get(sfDocRef);
         if (!sfDoc.exists()) {
@@ -244,15 +252,32 @@ class ReservationService {
         // passant changerait le compte et ferait refuser l'écriture.
         const reservations = stored.filter(isReservationShape);
         const unreadable = stored.filter((r) => !isReservationShape(r));
+        const ownerId = typeof data.personId === "string" ? data.personId : "";
+        // `change` may edit the list it is given: the state of before is copied.
+        const before = reservations.map((r) => ({ ...r }));
         return change(
           reservations,
-          (next) => transaction.update(sfDocRef, { reservations: [...unreadable, ...next] }),
-          {
-            transaction,
-            sessionId,
-            ownerId: typeof data.personId === "string" ? data.personId : "",
+          (next) => {
+            const session = { id: sessionId, ownerId };
+            const list = withDocuments
+              ? writeBookingDocuments(transaction, session, before, next, claimed)
+              : next;
+            transaction.update(sfDocRef, { reservations: [...unreadable, ...list] });
           },
+          { transaction, sessionId, ownerId, withDocuments },
         );
+      });
+    // The list alone is still what every screen reads: when the rules refuse
+    // the documents (not deployed yet, a proof lost), the booking goes on
+    // without them, as it does for the older versions of the app. The guest's
+    // email still goes with it, or the booking is refused (bookWithGuestEmail).
+    const run = () =>
+      attempt(true).catch((error: unknown) => {
+        if (!(error instanceof FirebaseError) || error.code !== "permission-denied") throw error;
+        return attempt(false).then((result) => {
+          console.warn("Booking written without its document:", error);
+          return result;
+        });
       });
     // Une transaction à la fois par chaîne, sur cet appareil : la suivante
     // part quand la précédente a fini, réussie ou non.
@@ -275,7 +300,12 @@ class ReservationService {
    * it was written.
    */
   private keepGuestEmail(
-    booking: { transaction: Transaction; sessionId: string; ownerId: string },
+    booking: {
+      transaction: Transaction;
+      sessionId: string;
+      ownerId: string;
+      withDocuments: boolean;
+    },
     existing: readonly ReservationRecord[],
     guestId: string | undefined,
     guestEmail: string | undefined,
@@ -286,6 +316,7 @@ class ReservationService {
       ownerId: booking.ownerId,
       guestId,
       email: guestEmail,
+      proven: booking.withDocuments,
     });
     return true;
   }
@@ -847,7 +878,9 @@ class ReservationService {
   ): Promise<number> {
     const accountEmail = normalizeEmail(userEmail);
     const emailGuestId = guestService.knownGuestIdForEmail(userEmail);
-    const guestIds = new Set([localGuestId, emailGuestId].filter((id) => !!id));
+    const guestIds = new Set(
+      [localGuestId, ...guestService.getRetiredGuestIds(), emailGuestId].filter((id) => !!id),
+    );
     const contacts = await guestContactService.claimableBy(userEmail);
     const contactsBySession = new Map<string, ClaimableContact[]>();
     for (const contact of contacts) {
@@ -903,6 +936,7 @@ class ReservationService {
           },
           // Session supprimée entre-temps : rien à rattacher.
           () => ({ count: 0, others: false }),
+          new Set(contactsBySession.get(sessionId)?.map((contact) => contact.guestId)),
         );
         migratedCount += outcome.count;
         if (outcome.others && deviceSessions.ids.includes(sessionId)) remaining.push(sessionId);

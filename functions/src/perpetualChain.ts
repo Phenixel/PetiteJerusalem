@@ -181,7 +181,9 @@ export const onPerpetualSessionUpdated = onDocumentUpdated(
         // une. Rien d'autre ne change, et un second passage n'a plus rien à
         // poser : cette écriture ne se relance pas elle-même.
         const held = withHoldExpiry(current.reservations, new Date());
-        if (held) transaction.update(after.ref, { reservations: held });
+        if (held) {
+          transaction.update(after.ref, { reservations: held, updatedAt: Timestamp.now() });
+        }
         return null;
       }
 

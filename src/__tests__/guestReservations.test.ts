@@ -54,7 +54,7 @@ describe("guestService - identité locale", () => {
 describe("reservationService - invités sans email", () => {
   it("resolveGuestId never gives the email: a random identifier, the same for the same email", () => {
     const guestId = reservationService.resolveGuestId({ name: "Sarah", email: " Sarah@mail.fr " });
-    expect(guestId).toMatch(/^guest-[0-9a-f-]{36}$/);
+    expect(guestId).toMatch(/^guest-[0-9a-f]{64}$/);
     expect(reservationService.resolveGuestId({ name: "S", email: "sarah@mail.fr" })).toBe(guestId);
     expect(reservationService.resolveGuestId({ name: "D", email: "david@mail.fr" })).not.toBe(
       guestId,

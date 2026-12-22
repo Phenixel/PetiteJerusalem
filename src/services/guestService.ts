@@ -1,6 +1,12 @@
+import { sha256Hex } from "./sha256";
+
 const STORAGE_KEY = "pj_guest_id";
+/** The secret behind each identifier drawn here, see newProvenGuestId. */
+const SECRETS_KEY = "pj_guest_secrets";
 /** Emails saisis par l'invité sur cet appareil, voir rememberGuestEmail. */
 const EMAILS_KEY = "pj_guest_emails";
+/** The local identifiers without a secret, replaced since: their bookings stay ours. */
+const RETIRED_KEY = "pj_guest_retired_ids";
 /** The random identifier drawn for each email typed here, see guestIdForEmail. */
 const EMAIL_IDS_KEY = "pj_guest_email_ids";
 /** The chains booked in from this device as a guest, see getGuestSessionIds. */
@@ -19,6 +25,7 @@ const MAX_GUEST_SESSIONS = 200;
 let inMemoryGuestId: string | null = null;
 let inMemoryEmails: string[] = [];
 let inMemoryEmailIds: [string, string][] = [];
+let inMemorySecrets: Record<string, string> = {};
 let inMemoryLeftEmails: string[] = [];
 
 function readJson(key: string): unknown {
@@ -53,7 +60,10 @@ export function looksLikeEmail(email: string): boolean {
   return value.length <= 254 && /^[^@\s]+@[^@\s]+$/.test(value);
 }
 
-/** A public identifier for a guest: random, it says nothing about them. */
+/**
+ * A public identifier for a guest the owner of the chain signs up: random, it
+ * says nothing about them, and only the owner answers for it.
+ */
 export function newGuestId(): string {
   return `guest-${crypto.randomUUID()}`;
 }
@@ -78,10 +88,13 @@ class GuestService {
   /** Renvoie l'identifiant local, en le créant et le persistant au besoin. */
   getOrCreateLocalGuestId(): string {
     const existing = this.getLocalGuestId();
-    if (existing) return existing;
+    if (existing && this.secretOf(existing)) return existing;
 
-    const id = newGuestId();
     this.startTrackingSessions();
+    // Drawn before identifiers had a secret: nothing proves it is ours, so the
+    // next bookings go under a new one.
+    if (existing) writeJson(RETIRED_KEY, [...new Set([existing, ...this.getRetiredGuestIds()])]);
+    const id = this.newProvenGuestId();
     inMemoryGuestId = id;
     try {
       localStorage.setItem(STORAGE_KEY, id);
@@ -103,12 +116,44 @@ class GuestService {
     const known = this.emailIds();
     const found = known.find(([knownEmail]) => knownEmail === address);
     if (found) return found[1];
-    const id = newGuestId();
+    const id = this.newProvenGuestId();
     this.startTrackingSessions();
     const next = [[address, id] as [string, string], ...known].slice(0, MAX_EMAIL_IDS);
     inMemoryEmailIds = next;
     writeJson(EMAIL_IDS_KEY, next);
     return id;
+  }
+
+  /**
+   * An identifier this device can prove is its own: it is the hash of a secret
+   * that never leaves the device, but for the rules, which check one against
+   * the other (`guestProofs`, firestore.rules).
+   */
+  private newProvenGuestId(): string {
+    const secret = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+    const id = `guest-${sha256Hex(secret)}`;
+    inMemorySecrets = { ...this.secrets(), [id]: secret };
+    writeJson(SECRETS_KEY, inMemorySecrets);
+    return id;
+  }
+
+  /** The secret of an identifier drawn here, or null: another's, or an older one. */
+  secretOf(guestId: string): string | null {
+    const secret = Object.entries(this.secrets()).find(([id]) => id === guestId)?.[1];
+    return typeof secret === "string" ? secret : null;
+  }
+
+  private secrets(): Record<string, string> {
+    const stored = readJson(SECRETS_KEY);
+    return stored !== null && typeof stored === "object" && !Array.isArray(stored)
+      ? (stored as Record<string, string>)
+      : inMemorySecrets;
+  }
+
+  /** This device's earlier local identifiers, whose bookings are still its own. */
+  getRetiredGuestIds(): string[] {
+    const stored = readJson(RETIRED_KEY);
+    return Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : [];
   }
 
   /** The identifier already drawn for an email, without drawing one. */
@@ -154,7 +199,11 @@ class GuestService {
   /** Every identifier this device has booked with, without creating any. */
   getAllGuestIds(): string[] {
     const local = this.getLocalGuestId();
-    return [...(local ? [local] : []), ...this.emailIds().map(([, id]) => id)];
+    return [
+      ...(local ? [local] : []),
+      ...this.getRetiredGuestIds(),
+      ...this.emailIds().map(([, id]) => id),
+    ];
   }
 
   /** Has anyone booked (or reported) as a guest from this device? */

@@ -7,8 +7,8 @@
  * Pure: `session:emails-invites` (scripts/admin.mjs) reads and writes.
  */
 
-/** The identifiers the app draws: `guest-` and a uuid. */
-const RANDOM_GUEST_ID = /^guest-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** The identifiers the app draws: `guest-` and a uuid, or the hash of a secret. */
+const RANDOM_GUEST_ID = /^guest-([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64})$/i;
 
 /** What the cleanup of a deleted account leaves on its bookings. */
 const DELETED_ACCOUNT_ID = /^deleted-[\w-]+$/i;

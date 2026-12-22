@@ -10,7 +10,7 @@ import { sessionService } from "../../../services/sessionService";
 import { isOffline } from "../../../services/userPreferencesService";
 
 /** The random draw of a Tehilim chain: one tap, and a free psalm opens. */
-export function useRandomDraw(options: {
+export function useDrawCard(options: {
   session: Ref<Session | null>;
   textStudies: Ref<TextStudy[]>;
   currentUser: Ref<User | null>;

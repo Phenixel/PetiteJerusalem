@@ -54,6 +54,7 @@ vi.mock("firebase/firestore", () => ({
         exists: () => store.has(ref.path),
         data: () => store.get(ref.path),
       }),
+      delete: (ref: { path: string }) => writes.push(() => store.delete(ref.path)),
       update: (ref: { path: string }, data: object) =>
         writes.push(() => store.set(ref.path, { ...store.get(ref.path), ...data })),
       set: (ref: { path: string }, data: Record<string, unknown>) => {

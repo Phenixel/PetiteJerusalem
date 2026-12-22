@@ -76,6 +76,8 @@ export { onAnnouncementWritten } from "./announcements";
 export { onPerpetualSessionUpdated } from "./perpetualChain";
 // What a deleted session leaves: the emails of its guests go with it.
 export { onSessionDeleted } from "./sessionCleanup";
+// The bookings of a session, kept in step with their documents.
+export { onSessionBookingsChanged } from "./bookingGuard";
 // MCP server: lets an assistant (a Claude connector) read the user messages,
 // with the owner's consent. Served on the site's domain, see docs/mcp.md.
 export { mcp } from "./mcp";

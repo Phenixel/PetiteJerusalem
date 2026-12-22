@@ -220,13 +220,33 @@ service cloud.firestore {
       // the one of the session: a session deleted, then created again under
       // the same identifier, does not open what the first one left behind.
       match /guestContacts/{guestId} {
-        allow create: if validGuestContact(guestId) && writtenWithABooking(sessionId);
+        allow create: if validGuestContact(guestId) && writtenWithABooking(sessionId)
+          && (ownsChain(sessionId) || !hasSecret(guestId) || guestIsProven(guestId));
         // Never updated, not even with the same email: the answer would tell
         // whether a guess was right. The app knows on its own that the email
         // is already there (bookWithGuestEmail, reservationService.ts).
         allow update: if false;
         allow read, delete: if isAdmin()
           || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+      }
+
+      // One document per booking (docs/chaines-reservations.md), written with
+      // the `reservations` list, never alone. Here the rules see who holds a
+      // booking: only they, the owner of the chain and the admin touch it.
+      match /reservations/{bookingId} {
+        allow read: if true;
+        allow create: if validBooking(request.resource.data, bookingId)
+          && isInTheNewList(sessionId, request.resource.data)
+          && (ownsChain(sessionId) || holdsBooking(request.resource.data));
+        allow update: if validBooking(request.resource.data, bookingId)
+          && isInTheNewList(sessionId, request.resource.data)
+          && (ownsChain(sessionId)
+                || (holdsBooking(request.resource.data)
+                      && (holdsBooking(resource.data) || claimsBooking(sessionId, resource.data))));
+        // A document that is not there: the booking of an older app, cancelled.
+        allow delete: if resource == null
+          || ownsChain(sessionId)
+          || holdsBooking(resource.data);
       }
 
       // Noms de la chaîne perpétuelle (voir docs/chaine-perpetuelle.md) :
@@ -259,6 +279,82 @@ service cloud.firestore {
         && d.guestId == guestId && guestId.size() <= 100
         && d.email is string && d.email.size() <= 254 && d.email.matches('[^@ ]+@[^@ ]+')
         && d.createdAt == request.time;
+    }
+
+    function ownsChain(sessionId) {
+      return isAdmin() || (isAuthenticated()
+        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.personId
+             == request.auth.uid);
+    }
+
+    // The document says what the list says, field for field, and the list
+    // changes in the same commit: nobody writes a document of their own over
+    // a booking the list gives to somebody else.
+    function isInTheNewList(sessionId, booking) {
+      let before = get(/databases/$(database)/documents/sessions/$(sessionId)).data;
+      let list = getAfter(/databases/$(database)/documents/sessions/$(sessionId))
+        .data.reservations;
+      return before.get('hidden', false) != true
+        && list != before.get('reservations', [])
+        && booking in list;
+    }
+
+    // The fields every version of the app writes in a booking, bounded. Who
+    // holds it is an account or a guest, never both.
+    function validBooking(d, bookingId) {
+      return d.id == bookingId
+        && d.keys().hasOnly(['id', 'textStudyId', 'section', 'chosenById', 'chosenByGuestId',
+                               'chosenByName', 'isCompleted', 'createdAt', 'expiresAt'])
+        && d.textStudyId is string && d.textStudyId.size() > 0 && d.textStudyId.size() <= 100
+        && d.get('section', 1) is int
+        && d.isCompleted is bool
+        && d.createdAt is string && d.createdAt.size() <= 40
+        && d.get('expiresAt', '') is string && d.get('expiresAt', '').size() <= 40
+        && d.get('chosenByName', '') is string && d.get('chosenByName', '').size() <= 200
+        && ('chosenById' in d) != ('chosenByGuestId' in d)
+        && d.get('chosenById', 'x') is string && d.get('chosenById', 'x').size() <= 128
+        && d.get('chosenByGuestId', 'x') is string && d.get('chosenByGuestId', 'x').size() <= 254;
+    }
+
+    // Held by the account that writes, or by the guest who proves it.
+    function holdsBooking(d) {
+      return (isAuthenticated() && d.get('chosenById', '') == request.auth.uid)
+        || (!('chosenById' in d) && guestIsProven(d.get('chosenByGuestId', '')));
+    }
+
+    // Read as it is after the commit, and dated by it: the proof was given
+    // with this write, not with an earlier one.
+    function guestIsProven(guestId) {
+      let proof = /databases/$(database)/documents/guestProofs/$(guestId);
+      return hasSecret(guestId)
+        && existsAfter(proof)
+        && getAfter(proof).data.expiresAt == request.time;
+    }
+
+    // Drawn from a secret, unlike the identifiers of the older versions.
+    function hasSecret(guestId) {
+      return guestId.matches('guest-[0-9a-f]{64}');
+    }
+
+    // Booked as a guest from another device, with the email of this account.
+    function claimsBooking(sessionId, d) {
+      let contact = /databases/$(database)/documents/sessions/$(sessionId)/guestContacts/$(d.get('chosenByGuestId', '-'));
+      return !('chosenById' in d) && isAuthenticated()
+        && request.auth.token.get('email_verified', false) == true
+        && exists(contact)
+        && get(contact).data.email == request.auth.token.email.lower();
+    }
+
+    // A guest's identifier is the hash of a secret kept on their device: who
+    // knows the secret is the guest. Nobody reads these documents, and the
+    // TTL policy on `expiresAt` removes them.
+    match /guestProofs/{guestId} {
+      allow create, update: if request.resource.data.keys().hasOnly(['secret', 'expiresAt'])
+        && request.resource.data.secret is string
+        && request.resource.data.secret.size() >= 32
+        && request.resource.data.secret.size() <= 100
+        && guestId == 'guest-' + hashing.sha256(request.resource.data.secret).toHexString().lower()
+        && request.resource.data.expiresAt == request.time;
     }
 
     // Written with the booking of that guest, in one commit, and never alone:
