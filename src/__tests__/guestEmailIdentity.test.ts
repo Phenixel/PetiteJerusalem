@@ -5,10 +5,10 @@ vi.mock("../services/firestoreService");
 vi.mock("../firebase/firestore", () => ({ db: {} }));
 
 /**
- * Un invité qui réserve avec son email : l'email devient le
- * `chosenByGuestId` de la réservation, mais le formulaire se vide au
- * rechargement de la page. L'invité ne pouvait plus alors ni annuler ni
- * marquer lue sa propre réservation : l'appareil ne savait plus qui il était.
+ * A guest who books with their email. The form empties on reload, and the
+ * device must still know the booking is theirs: by the random identifier it
+ * drew, and by the email itself for the bookings of older versions, which
+ * wrote it as the identifier.
  */
 
 const memory = new Map<string, string>();
@@ -49,13 +49,21 @@ describe("l'email d'un invité, après rechargement", () => {
       name: "Sarah",
       email: " sarah@mail.fr ",
     });
-    expect(guestId).toBe("sarah@mail.fr");
+    expect(guestId).not.toContain("@");
 
     // Rechargement : nouveaux modules, formulaire vide, même stockage.
     const apres = await services();
     expect(apres.reservationService.canUserDeleteReservation(reservation(guestId), null, "")).toBe(
       true,
     );
+  });
+
+  it("still recognises a booking made by an older version, under the email", async () => {
+    const { reservationService, guestService } = await services();
+    guestService.rememberGuestEmail("sarah@mail.fr");
+    expect(
+      reservationService.canUserDeleteReservation(reservation("sarah@mail.fr"), null, ""),
+    ).toBe(true);
   });
 
   it("ne donne rien sur la réservation d'un autre email", async () => {

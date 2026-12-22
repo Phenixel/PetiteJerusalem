@@ -128,6 +128,15 @@ describe("Nichmat 40: the start", () => {
     expect(phaseOf(session, "2026-10-20")).toEqual({ kind: "waiting" });
   });
 
+  it("reads the day in Jerusalem whatever order the browser writes a date in", () => {
+    // Samsung Internet 21 writes en-CA as M/D/YYYY.
+    const dates = Intl.DateTimeFormat.prototype as { format: unknown };
+    const format = vi.spyOn(dates, "format", "get").mockReturnValue(() => "10/21/2026");
+    expect(jerusalemDayOf(new Date("2026-10-20T21:30:00Z"))).toBe("2026-10-21");
+    expect(jerusalemDayOf(new Date("2027-01-02T12:00:00Z"))).toBe("2027-01-02");
+    format.mockRestore();
+  });
+
   it("starts the day after the fortieth place, in Jerusalem", () => {
     // 22:30 in Paris on 20 October is already the 21st in Jerusalem.
     const session = chain({

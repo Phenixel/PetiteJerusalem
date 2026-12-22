@@ -260,9 +260,9 @@ onUnmounted(() => {
 
 <template>
   <main class="mx-auto w-full max-w-5xl px-6 pb-16 pt-[18px] md:py-12">
-    <RouterLink :to="sessionPath" class="back-link mb-5">
+    <RouterLink :to="sessionPath" class="ph-sensitive back-link mb-5">
       <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
-      {{ session?.name ?? t("sessionReading.backToSession") }}
+      <span data-ph-mask>{{ session?.name ?? t("sessionReading.backToSession") }}</span>
     </RouterLink>
 
     <!-- First load: gray shapes where the title, the count and the first

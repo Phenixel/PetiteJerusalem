@@ -123,13 +123,17 @@ export function daysBetween(from: string, to: string): number {
  * reader's own time zone, that day would not be the same for everyone.
  */
 export function jerusalemDayOf(instant: Date): string {
-  // en-CA writes dates as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
+  // By its parts: no locale writes YYYY-MM-DD on every browser (Samsung
+  // Internet 21 writes en-CA as M/D/YYYY).
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Jerusalem",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(instant);
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    (parts.find((p) => p.type === type)?.value ?? "").padStart(2, "0");
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;

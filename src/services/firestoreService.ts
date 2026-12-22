@@ -2,25 +2,43 @@ import {
   collection,
   doc,
   addDoc,
-  Timestamp,
   getDocs,
   getDoc,
   updateDoc,
   deleteDoc,
+  limit,
+  orderBy,
   query,
+  startAfter,
   where,
   serverTimestamp,
-  FirestoreError,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
+import { FirebaseError } from "firebase/app";
 import { db } from "../firebase/firestore";
 import type { Session } from "../models/models";
-import { isReservationShape } from "./reservationShape";
+import { parseSession } from "./sessionDocument";
 
-// Durée de vie du cache de la liste des sessions. Court : les réservations
-// des autres participants doivent apparaître rapidement.
+// How long a list of sessions is kept. Short: the bookings of the other
+// readers have to show quickly.
 const SESSIONS_CACHE_TTL_MS = 60_000;
+
+/** Sessions read at once by the public list. */
+const ONGOING_PAGE_SIZE = 50;
+
+/**
+ * A deadline counts for its whole day, wherever the reader is, and older
+ * sessions carry the midnight that opens it (deadlineOf, dateService): two
+ * days cover every case. The page then leaves out those really over.
+ */
+const DEADLINE_MARGIN_MS = 48 * 3600 * 1000;
+
+/** A page of the public list, and where the next one starts (null: the end). */
+export interface SessionPage {
+  sessions: Session[];
+  next: QueryDocumentSnapshot<DocumentData> | null;
+}
 
 /**
  * Erreur levée par FirestoreService : conserve le code Firestore d'origine
@@ -36,58 +54,45 @@ class FirestoreOperationError extends Error {
   }
 }
 
-/** Un horodatage Firestore en Date ; undefined pour tout le reste. */
-function toDate(value: unknown): Date | undefined {
-  return value instanceof Timestamp ? value.toDate() : undefined;
-}
-
 class FirestoreService {
-  private sessionsCache: { data: Session[]; fetchedAt: number } | null = null;
-  private sessionsCachePromise: Promise<Session[]> | null = null;
-  /** Avance à chaque invalidation : voir `getSessions`. */
-  private sessionsCacheGeneration = 0;
+  /** The lists read lately, by name; a write empties them all. */
+  private lists = new Map<string, { read: Promise<unknown>; startedAt: number }>();
 
   // === MÉTHODES UTILITAIRES ===
 
-  /**
-   * Un document de session tel que l'app le lit. Les règles ne typent ni les
-   * dates ni le contenu de `reservations` : une date posée en chaîne
-   * (`createdAt: "x"`) faisait lever `toDate`, et `getSessions` rejetait en
-   * entier, liste et accueil du partage compris, pour tout le monde. Une date
-   * illisible prend donc la valeur de repli, et une réservation sans forme
-   * est écartée (isReservationShape).
-   */
   private convertToSession(doc: QueryDocumentSnapshot<DocumentData>): Session {
-    const data = doc.data();
-    return {
-      ...data,
-      id: doc.id,
-      createdAt: toDate(data.createdAt) ?? new Date(),
-      dateLimit: toDate(data.dateLimit) ?? new Date(),
-      slug: typeof data.slug === "string" ? data.slug : "",
-      endedAt: toDate(data.endedAt),
-      updatedAt: toDate(data.updatedAt),
-      hiddenAt: toDate(data.hiddenAt),
-      cycleStartedAt: toDate(data.cycleStartedAt),
-      lastCycleStartedAt: toDate(data.lastCycleStartedAt),
-      lastCycleEndedAt: toDate(data.lastCycleEndedAt),
-      reservations: Array.isArray(data.reservations)
-        ? data.reservations.filter(isReservationShape)
-        : data.reservations,
-    } as Session;
+    return parseSession(doc.id, doc.data());
   }
 
   private handleFirestoreError(error: unknown, operation: string): never {
     console.error(`Erreur Firestore lors de ${operation}:`, error);
-    const code = error instanceof FirestoreError ? error.code : null;
+    // FirebaseError, not FirestoreError: the SDK gives its errors the
+    // prototype of the former, and `instanceof FirestoreError` is never true.
+    const code = error instanceof FirebaseError ? error.code : null;
     throw new FirestoreOperationError(`Erreur lors de ${operation}. Veuillez réessayer.`, code);
   }
 
-  /** À appeler après toute écriture qui modifie une session ou ses réservations. */
+  /**
+   * To call after every write that changes a session or its bookings. A read
+   * that started before the write brings back the state from before: gone from
+   * the map, it is given to nobody else.
+   */
   invalidateSessionsCache(): void {
-    this.sessionsCache = null;
-    this.sessionsCachePromise = null;
-    this.sessionsCacheGeneration++;
+    this.lists.clear();
+  }
+
+  /** `read`, or the same list if it was read less than a minute ago. */
+  private cachedList<T>(name: string, read: () => Promise<T>): Promise<T> {
+    const known = this.lists.get(name);
+    if (known && Date.now() - known.startedAt < SESSIONS_CACHE_TTL_MS) {
+      return known.read as Promise<T>;
+    }
+    const entry = { read: read(), startedAt: Date.now() };
+    this.lists.set(name, entry);
+    entry.read.catch(() => {
+      if (this.lists.get(name) === entry) this.lists.delete(name);
+    });
+    return entry.read;
   }
 
   // === MÉTHODES SESSION ===
@@ -109,48 +114,84 @@ class FirestoreService {
     }
   }
 
+  /**
+   * Every session, finished ones included, with all their bookings: for the
+   * back office, and for a device that no longer knows where it booked. The
+   * public list reads getOngoingSessions.
+   */
   async getSessions(): Promise<Session[]> {
-    if (this.sessionsCache && Date.now() - this.sessionsCache.fetchedAt < SESSIONS_CACHE_TTL_MS) {
-      return this.sessionsCache.data;
-    }
-    // Déduplique les requêtes concurrentes (plusieurs composants au montage).
-    if (this.sessionsCachePromise) {
-      return this.sessionsCachePromise;
-    }
-    // Une lecture partie avant une écriture rapporte l'état d'avant : elle
-    // ne remplit le cache (ni n'efface la lecture suivante) que si aucune
-    // invalidation n'est passée entre-temps.
-    const generation = this.sessionsCacheGeneration;
-    this.sessionsCachePromise = (async () => {
+    return this.cachedList("all", async () => {
       try {
-        const querySnapshot = await getDocs(collection(db, "sessions"));
-        const sessions = querySnapshot.docs.map((doc) => this.convertToSession(doc));
-        if (generation === this.sessionsCacheGeneration) {
-          this.sessionsCache = { data: sessions, fetchedAt: Date.now() };
-        }
-        return sessions;
+        const snapshot = await getDocs(collection(db, "sessions"));
+        return snapshot.docs.map((doc) => this.convertToSession(doc));
       } catch (error) {
         this.handleFirestoreError(error, "récupération des sessions");
-      } finally {
-        if (generation === this.sessionsCacheGeneration) this.sessionsCachePromise = null;
       }
-    })();
-    return this.sessionsCachePromise;
+    });
   }
 
   /**
-   * Les sessions marquées perpétuelles (une seule en pratique), sans
-   * télécharger toute la collection et ses réservations.
+   * The sessions whose deadline is still ahead, the latest created first, one
+   * page at a time. Sessions their creator closed, and hidden ones, are among
+   * them: the page leaves them out.
+   */
+  async getOngoingSessions(after: SessionPage["next"] = null): Promise<SessionPage> {
+    return this.cachedList(`ongoing:${after?.id ?? ""}`, async () => {
+      try {
+        const snapshot = await getDocs(
+          query(
+            collection(db, "sessions"),
+            where("dateLimit", ">=", new Date(Date.now() - DEADLINE_MARGIN_MS)),
+            orderBy("createdAt", "desc"),
+            ...(after ? [startAfter(after)] : []),
+            limit(ONGOING_PAGE_SIZE),
+          ),
+        );
+        return {
+          sessions: snapshot.docs.map((doc) => this.convertToSession(doc)),
+          next:
+            snapshot.docs.length < ONGOING_PAGE_SIZE ? null : snapshot.docs[ONGOING_PAGE_SIZE - 1],
+        };
+      } catch (error) {
+        // The index is still being built (it takes a few minutes after a
+        // deployment): the list is read as it used to be.
+        if (error instanceof FirebaseError && error.code === "failed-precondition") {
+          return { sessions: await this.getSessions(), next: null };
+        }
+        this.handleFirestoreError(error, "récupération des sessions en cours");
+      }
+    });
+  }
+
+  /** The sessions an account created, finished ones included. */
+  async getSessionsCreatedBy(personId: string): Promise<Session[]> {
+    return this.cachedList(`created:${personId}`, async () => {
+      try {
+        const snapshot = await getDocs(
+          query(collection(db, "sessions"), where("personId", "==", personId)),
+        );
+        return snapshot.docs.map((doc) => this.convertToSession(doc));
+      } catch (error) {
+        this.handleFirestoreError(error, "récupération des sessions créées");
+      }
+    });
+  }
+
+  /**
+   * The sessions marked perpetual (a single one in practice), without reading
+   * the whole collection and its bookings.
    */
   async getPerpetualSessions(): Promise<Session[]> {
-    try {
-      const snapshot = await getDocs(
-        query(collection(db, "sessions"), where("perpetual", "==", true)),
-      );
-      return snapshot.docs.map((doc) => this.convertToSession(doc));
-    } catch (error) {
-      this.handleFirestoreError(error, "récupération de la chaîne perpétuelle");
-    }
+    return this.cachedList("perpetual", async () => {
+      try {
+        const snapshot = await getDocs(
+          query(collection(db, "sessions"), where("perpetual", "==", true)),
+        );
+        return snapshot.docs.map((doc) => this.convertToSession(doc));
+      } catch (error) {
+        this.handleFirestoreError(error, "récupération de la chaîne perpétuelle");
+      }
+    });
   }
 
   async getSessionById(sessionId: string): Promise<Session | null> {

@@ -1,14 +1,17 @@
 import type { Session, TextStudy, TextStudyReservation, ReservationRecord } from "../models/models";
 import { db } from "../firebase/firestore";
-import { doc, runTransaction } from "firebase/firestore";
+import { doc, runTransaction, type Transaction } from "firebase/firestore";
 import { firestoreService } from "./firestoreService";
 import { isReservationShape } from "./reservationShape";
-import { guestService } from "./guestService";
+import { looksLikeEmail, normalizeEmail, guestService } from "./guestService";
+import { guestContactService, type ClaimableContact } from "./guestContactService";
 import { analyticsService } from "./analyticsService";
 import { moderationService } from "./moderationService";
 import { dayOfRecord, dayRecordTextId, isPlaceRecord } from "./nichmatChain";
 import {
   AccountGuestRenameError,
+  GuestEmailInvalidError,
+  GuestEmailNotKeptError,
   GuestEmailRequiredError,
   GuestNameRequiredError,
   ReservationGoneError,
@@ -23,6 +26,17 @@ export { ReservationGoneError } from "./appError";
 export interface ReservationForm {
   name: string;
   email: string;
+}
+
+/** What a booking may carry besides its slot and its reader. */
+export interface BookingOptions {
+  expiresAt?: string;
+  /**
+   * The email a guest left. It never goes into the session, which everyone
+   * can read: it is written apart, for the chain's owner alone (see
+   * guestContactService).
+   */
+  guestEmail?: string;
 }
 
 /** Un emplacement réservable : un chapitre précis, ou le texte entier. */
@@ -202,7 +216,11 @@ class ReservationService {
    */
   private updateReservations<T>(
     sessionId: string,
-    change: (reservations: ReservationRecord[], write: (next: ReservationRecord[]) => void) => T,
+    change: (
+      reservations: ReservationRecord[],
+      write: (next: ReservationRecord[]) => void,
+      booking: { transaction: Transaction; sessionId: string; ownerId: string },
+    ) => T,
     ifMissing?: () => T,
   ): Promise<T> {
     const sfDocRef = doc(db, "sessions", sessionId);
@@ -217,16 +235,23 @@ class ReservationService {
           if (ifMissing) return ifMissing();
           throw new SessionMissingError();
         }
-        const data = sfDoc.data() as { reservations?: unknown[] };
+        const data = sfDoc.data() as { reservations?: unknown[]; personId?: unknown };
         const stored = Array.isArray(data.reservations) ? data.reservations : [];
         // Une entrée sans forme de réservation (isReservationShape) n'est ni lue
-        // ni retirée : elle est reposée telle quelle, en fin de tableau. Les
+        // ni retirée : elle est reposée telle quelle, en tête de tableau (les
+        // règles lisent la réservation ajoutée à la fin, writtenWithABooking). Les
         // règles comptent la taille du tableau (+1, -1, égale) ; l'écarter en
         // passant changerait le compte et ferait refuser l'écriture.
         const reservations = stored.filter(isReservationShape);
         const unreadable = stored.filter((r) => !isReservationShape(r));
-        return change(reservations, (next) =>
-          transaction.update(sfDocRef, { reservations: [...next, ...unreadable] }),
+        return change(
+          reservations,
+          (next) => transaction.update(sfDocRef, { reservations: [...unreadable, ...next] }),
+          {
+            transaction,
+            sessionId,
+            ownerId: typeof data.personId === "string" ? data.personId : "",
+          },
         );
       });
     // Une transaction à la fois par chaîne, sur cet appareil : la suivante
@@ -244,6 +269,63 @@ class ReservationService {
     return current;
   }
 
+  /**
+   * Writes the guest's email next to the chain, once: a guest who already
+   * holds a booking under this identifier left it with that one. Says whether
+   * it was written.
+   */
+  private keepGuestEmail(
+    booking: { transaction: Transaction; sessionId: string; ownerId: string },
+    existing: readonly ReservationRecord[],
+    guestId: string | undefined,
+    guestEmail: string | undefined,
+  ): boolean {
+    if (!guestId || !guestEmail?.trim()) return false;
+    if (existing.some((r) => r.chosenByGuestId === guestId)) return false;
+    guestContactService.addToBooking(booking.transaction, booking.sessionId, {
+      ownerId: booking.ownerId,
+      guestId,
+      email: guestEmail,
+    });
+    return true;
+  }
+
+  /**
+   * Books with the guest's email. When the rules refuse, either the email is
+   * already there, left by a guest who cancelled everything and books again,
+   * and the booking goes on without it; or it was not kept, and saying so is
+   * better than a booking whose email is lost.
+   */
+  private async bookWithGuestEmail(
+    sessionId: string,
+    guestId: string | undefined,
+    guestEmail: string | undefined,
+    book: (guestEmail: string | undefined) => Promise<boolean>,
+  ): Promise<void> {
+    if (!guestId || !guestEmail?.trim()) {
+      await book(undefined);
+      return;
+    }
+    try {
+      if (await book(guestEmail)) guestService.rememberLeftEmail(sessionId, guestId);
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code !== "permission-denied") throw error;
+      if (!guestService.hasLeftEmail(sessionId, guestId)) throw new GuestEmailNotKeptError();
+      await book(undefined);
+    }
+  }
+
+  /**
+   * Signing in will look for this device's bookings in the chains noted here.
+   * Noted before the booking leaves: one whose answer is lost is there all the
+   * same, and a chain noted for nothing costs one read.
+   */
+  private rememberGuestBooking(sessionId: string, guestId: string | undefined): void {
+    if (guestId && guestService.getAllGuestIds().includes(guestId)) {
+      guestService.rememberGuestSession(sessionId);
+    }
+  }
+
   async createReservation(
     sessionId: string,
     textStudyId: string,
@@ -252,7 +334,7 @@ class ReservationService {
     guestId: string | undefined,
     userName: string | undefined,
     guestName: string | undefined,
-    options?: { expiresAt?: string },
+    options?: BookingOptions,
   ): Promise<string> {
     if (!userId && !guestId) {
       throw new ReservationOwnerRequiredError();
@@ -260,26 +342,31 @@ class ReservationService {
 
     // Modération App Store : le nom d'invité s'affiche publiquement sur la session.
     moderationService.assertClean(guestName);
+    this.assertGuestEmailValid(options?.guestEmail);
 
     const reservationId = crypto.randomUUID();
+    this.rememberGuestBooking(sessionId, guestId);
 
-    await this.updateReservations(sessionId, (existing, write) => {
-      if (this.findConflictingReservation(existing, textStudyId, section) !== undefined) {
-        throw new SlotTakenError();
-      }
+    const book = (guestEmail: string | undefined) =>
+      this.updateReservations(sessionId, (existing, write, booking) => {
+        if (this.findConflictingReservation(existing, textStudyId, section) !== undefined) {
+          throw new SlotTakenError();
+        }
 
-      // Un tirage aléatoire abandonné sur cet emplacement cède sa place.
-      const reservations = this.pruneExpiredForSlots(existing, [{ textStudyId, section }], 2);
+        // Un tirage aléatoire abandonné sur cet emplacement cède sa place.
+        const reservations = this.pruneExpiredForSlots(existing, [{ textStudyId, section }], 2);
 
-      reservations.push(
-        this.buildRecord(
-          reservationId,
-          { textStudyId, section },
-          { userId, guestId, name: userName || guestName, expiresAt: options?.expiresAt },
-        ),
-      );
-      write(reservations);
-    });
+        reservations.push(
+          this.buildRecord(
+            reservationId,
+            { textStudyId, section },
+            { userId, guestId, name: userName || guestName, expiresAt: options?.expiresAt },
+          ),
+        );
+        write(reservations);
+        return this.keepGuestEmail(booking, existing, guestId, guestEmail);
+      });
+    await this.bookWithGuestEmail(sessionId, guestId, options?.guestEmail, book);
 
     firestoreService.invalidateSessionsCache();
     return reservationId;
@@ -292,7 +379,7 @@ class ReservationService {
     guestId: string | undefined,
     userName: string | undefined,
     guestName: string | undefined,
-    options?: { expiresAt?: string },
+    options?: BookingOptions,
   ): Promise<string[]> {
     if (!userId && !guestId) {
       throw new ReservationOwnerRequiredError();
@@ -300,33 +387,38 @@ class ReservationService {
 
     // Modération App Store : le nom d'invité s'affiche publiquement sur la session.
     moderationService.assertClean(guestName);
+    this.assertGuestEmailValid(options?.guestEmail);
 
     if (items.length === 0) return [];
 
     const reservationIds = items.map(() => crypto.randomUUID());
+    this.rememberGuestBooking(sessionId, guestId);
 
-    await this.updateReservations(sessionId, (existing, write) => {
-      // Les emplacements demandés dont le tirage a expiré sont libérés.
-      const reservations = this.pruneExpiredForSlots(existing, items, items.length + 1);
+    const book = (guestEmail: string | undefined) =>
+      this.updateReservations(sessionId, (existing, write, booking) => {
+        // Les emplacements demandés dont le tirage a expiré sont libérés.
+        const reservations = this.pruneExpiredForSlots(existing, items, items.length + 1);
 
-      const newReservations = items.map((item, index) => {
-        if (
-          this.findConflictingReservation(reservations, item.textStudyId, item.section) !==
-          undefined
-        ) {
-          throw new SlotTakenError();
-        }
-        return this.buildRecord(reservationIds[index], item, {
-          userId,
-          guestId,
-          name: userName || guestName,
-          expiresAt: options?.expiresAt,
+        const newReservations = items.map((item, index) => {
+          if (
+            this.findConflictingReservation(reservations, item.textStudyId, item.section) !==
+            undefined
+          ) {
+            throw new SlotTakenError();
+          }
+          return this.buildRecord(reservationIds[index], item, {
+            userId,
+            guestId,
+            name: userName || guestName,
+            expiresAt: options?.expiresAt,
+          });
         });
-      });
 
-      reservations.push(...newReservations);
-      write(reservations);
-    });
+        reservations.push(...newReservations);
+        write(reservations);
+        return this.keepGuestEmail(booking, existing, guestId, guestEmail);
+      });
+    await this.bookWithGuestEmail(sessionId, guestId, options?.guestEmail, book);
 
     firestoreService.invalidateSessionsCache();
     return reservationIds;
@@ -421,22 +513,20 @@ class ReservationService {
   }
 
   /**
-   * L'identité invité du navigateur courant : l'email saisi dans le
-   * formulaire (identifiant historique), l'UUID local et les emails déjà
-   * saisis sur cet appareil. L'un ou l'autre peut correspondre au
-   * `chosenByGuestId` d'une réservation.
+   * Every identity a guest of this device may have booked under: the random
+   * identifiers drawn here, and the emails, which bookings made by older
+   * versions of the app carry as their identifier. The form empties on
+   * reload, hence the emails kept on the device.
    */
   getGuestIdentifiers(guestEmail?: string): string[] {
-    const ids: string[] = [];
-    if (guestEmail?.trim()) ids.push(guestEmail.trim());
-    const localId = guestService.getLocalGuestId();
-    if (localId) ids.push(localId);
-    // Les emails déjà saisis sur cet appareil : le formulaire, lui, se vide
-    // au rechargement.
-    for (const email of guestService.getGuestEmails()) {
-      if (!ids.includes(email)) ids.push(email);
-    }
-    return ids;
+    const typed = guestEmail?.trim();
+    return [
+      ...new Set([
+        ...(typed ? [typed] : []),
+        ...guestService.getAllGuestIds(),
+        ...guestService.getGuestEmails(),
+      ]),
+    ];
   }
 
   /**
@@ -503,8 +593,9 @@ class ReservationService {
     if (reservation) {
       return {
         isReserved: true,
-        reservedBy:
-          reservation.chosenByName || reservation.chosenById || reservation.chosenByGuestId,
+        // Never the identifier: on a booking made by an older version of the
+        // app, it is the guest's email. The view says « someone » instead.
+        reservedBy: reservation.chosenByName,
       };
     }
 
@@ -545,15 +636,37 @@ class ReservationService {
   }
 
   /**
-   * Identifiant d'une réservation invité : l'email s'il est fourni
-   * (récupérable depuis n'importe quel appareil), sinon l'UUID local du
-   * navigateur (créé à la volée).
+   * The public identifier of a guest's booking: random, drawn on this device,
+   * one per email so that two people booking in turn on one phone stay two
+   * guests. The email itself goes through guestEmailOf.
    */
   resolveGuestId(reservationForm: ReservationForm): string {
-    const email = reservationForm.email.trim();
+    const email = this.guestEmailOf(reservationForm);
     if (!email) return guestService.getOrCreateLocalGuestId();
-    guestService.rememberGuestEmail(email);
-    return email;
+    const guestId = guestService.guestIdForEmail(email);
+    guestService.rememberGuestEmail(reservationForm.email);
+    return guestId;
+  }
+
+  /** The email to keep for the chain's owner, if a usable one was typed. */
+  guestEmailOf(reservationForm: ReservationForm): string | undefined {
+    return looksLikeEmail(reservationForm.email)
+      ? normalizeEmail(reservationForm.email)
+      : undefined;
+  }
+
+  private assertGuestEmailValid(email: string | undefined): void {
+    if (email?.trim() && !looksLikeEmail(email)) throw new GuestEmailInvalidError();
+  }
+
+  /**
+   * The options a guest's booking goes out with, as the last arguments of
+   * createReservation: none at all when there is nothing to say.
+   */
+  guestOptions(reservationForm: ReservationForm, expiresAt?: string): [] | [BookingOptions] {
+    const guestEmail = this.guestEmailOf(reservationForm);
+    if (!guestEmail && !expiresAt) return [];
+    return [{ ...(expiresAt && { expiresAt }), ...(guestEmail && { guestEmail }) }];
   }
 
   /** Valide le formulaire invité selon l'exigence d'email de la session. */
@@ -564,6 +677,7 @@ class ReservationService {
     if (guestEmailRequired && !reservationForm.email.trim()) {
       throw new GuestEmailRequiredError();
     }
+    this.assertGuestEmailValid(reservationForm.email);
   }
 
   async createReservationForUser(
@@ -595,6 +709,7 @@ class ReservationService {
         this.resolveGuestId(reservationForm),
         undefined,
         reservationForm.name,
+        ...this.guestOptions(reservationForm),
       );
     }
   }
@@ -715,78 +830,94 @@ class ReservationService {
     firestoreService.invalidateSessionsCache();
   }
 
+  /**
+   * Moves the bookings made as a guest to the account that signs in: those of
+   * this device, and those whose email is the account's, if it is verified.
+   *
+   * Three places say where they are, none of which reads every chain, except
+   * once, on a device whose identity is older than the list it now keeps
+   * (guestService.getGuestSessionIds). A device that never booked as a guest
+   * reads nothing.
+   */
   async migrateGuestReservations(
     userEmail: string,
     userId: string,
     userName: string,
     localGuestId?: string | null,
   ): Promise<number> {
-    let migratedCount = 0;
+    const accountEmail = normalizeEmail(userEmail);
+    const emailGuestId = guestService.knownGuestIdForEmail(userEmail);
+    const guestIds = new Set([localGuestId, emailGuestId].filter((id) => !!id));
+    const contacts = await guestContactService.claimableBy(userEmail);
+    const contactsBySession = new Map<string, ClaimableContact[]>();
+    for (const contact of contacts) {
+      contactsBySession.set(contact.sessionId, [
+        ...(contactsBySession.get(contact.sessionId) ?? []),
+        contact,
+      ]);
+    }
+    const isOwnGuestReservation = (sessionId: string, r: { chosenByGuestId?: string }): boolean => {
+      const guestId = r.chosenByGuestId;
+      if (!guestId) return false;
+      return (
+        guestIds.has(guestId) ||
+        // Booked by an older version of the app: the email is the identifier.
+        (accountEmail !== "" && normalizeEmail(guestId) === accountEmail) ||
+        (contactsBySession.get(sessionId)?.some((contact) => contact.guestId === guestId) ?? false)
+      );
+    };
 
-    // Réservations faites avec l'email OU avec l'identité locale du
-    // navigateur (invités sans email) : les deux sont rattachées au compte.
-    const guestIds = new Set([userEmail, ...(localGuestId ? [localGuestId] : [])].filter(Boolean));
-    if (guestIds.size === 0) return 0;
-    const isOwnGuestReservation = (r: { chosenByGuestId?: string }) =>
-      r.chosenByGuestId !== undefined && guestIds.has(r.chosenByGuestId);
-
-    // Les sessions candidates viennent du cache partagé (celui de l'accueil et
-    // du partage de lectures), pas d'une lecture complète de la collection à
-    // chaque connexion, trois fois par page de connexion. La transaction relit
-    // chaque candidate à jour avant d'écrire.
-    const sessions = await firestoreService.getSessions();
+    const deviceSessions = await this.deviceGuestSessions(localGuestId);
     // Une session masquée par la modération refuse toute écriture sur ses
     // réservations (règle sessionNotHidden) : la tenter levait, et la boucle
     // s'arrêtait là, laissant à l'invité les réservations des suivantes.
-    const candidates = sessions.filter(
-      (s) => !s.hidden && (s.reservations ?? []).some(isOwnGuestReservation),
-    );
+    const candidates = new Set([...deviceSessions.ids, ...contactsBySession.keys()]);
 
-    for (const candidate of candidates) {
+    let migratedCount = 0;
+    // The chains where the device still has bookings to move, for the next
+    // sign-in: one that failed, or another guest's of the same device.
+    const remaining: string[] = [];
+    const deviceIds = new Set(this.getGuestIdentifiers());
+    for (const sessionId of candidates) {
       // Une session en échec (refus, réseau) ne prive pas les suivantes ; la
       // prochaine connexion la reprendra.
       try {
         // Le compteur est retourné par la transaction (le callback peut être
         // rejoué en cas de contention : ne jamais accumuler à l'intérieur).
-        const sessionMigrated = await this.updateReservations(
-          candidate.id,
-          (freshReservations, write) => {
+        const outcome = await this.updateReservations(
+          sessionId,
+          (fresh, write) => {
             let count = 0;
-            const updatedReservations = freshReservations.map((r) => {
-              if (isOwnGuestReservation(r)) {
-                count++;
-                const updated: ReservationRecord = {
-                  id: r.id,
-                  textStudyId: r.textStudyId,
-                  chosenByName: userName,
-                  chosenById: userId,
-                  isCompleted: r.isCompleted,
-                  createdAt: r.createdAt,
-                };
-                if (r.section !== undefined) {
-                  updated.section = r.section;
-                }
-                // Un tirage en cours garde son échéance : le compte reprend la
-                // réservation telle quelle, sans la rendre définitive.
-                if (r.expiresAt !== undefined) {
-                  updated.expiresAt = r.expiresAt;
-                }
-                return updated;
+            let others = false;
+            const updated = fresh.map((r) => {
+              if (!isOwnGuestReservation(sessionId, r)) {
+                others ||= r.chosenByGuestId !== undefined && deviceIds.has(r.chosenByGuestId);
+                return r;
               }
-              return r;
+              count++;
+              return this.givenToAccount(r, userId, userName);
             });
 
-            if (count > 0) write(updatedReservations);
-            return count;
+            if (count > 0) write(updated);
+            return { count, others };
           },
           // Session supprimée entre-temps : rien à rattacher.
-          () => 0,
+          () => ({ count: 0, others: false }),
         );
-
-        migratedCount += sessionMigrated;
+        migratedCount += outcome.count;
+        if (outcome.others && deviceSessions.ids.includes(sessionId)) remaining.push(sessionId);
+        // The account now answers for these bookings: the email has no
+        // reason to stay behind.
+        await guestContactService
+          .remove(sessionId, contactsBySession.get(sessionId) ?? [])
+          .catch((error) => console.warn("Guest contact not removed:", error));
       } catch (error) {
-        console.warn(`Réservations invité de la session ${candidate.id} non rattachées:`, error);
+        if (deviceSessions.ids.includes(sessionId)) remaining.push(sessionId);
+        console.warn(`Réservations invité de la session ${sessionId} non rattachées:`, error);
       }
+    }
+    if (deviceSessions.complete) {
+      guestService.setGuestSessionIds([...new Set([...deviceSessions.hidden, ...remaining])]);
     }
 
     if (migratedCount > 0) {
@@ -796,6 +927,54 @@ class ReservationService {
       analyticsService.capture("guest_reservations_migrated", { migrated_count: migratedCount });
     }
     return migratedCount;
+  }
+
+  /**
+   * The chains this device booked in as a guest. From its own list when it is
+   * complete; otherwise from every chain, once, which completes the list.
+   * `hidden` are those the moderation closed: nothing can be written there
+   * now, they wait for a later sign-in.
+   */
+  private async deviceGuestSessions(
+    localGuestId: string | null | undefined,
+  ): Promise<{ ids: string[]; hidden: string[]; complete: boolean }> {
+    if (!localGuestId && !guestService.hasGuestIdentity()) {
+      return { ids: [], hidden: [], complete: false };
+    }
+    const known = guestService.getGuestSessionIds();
+    if (known !== null) return { ids: known, hidden: [], complete: true };
+
+    const identifiers = new Set(this.getGuestIdentifiers());
+    if (localGuestId) identifiers.add(localGuestId);
+    const own = (await firestoreService.getSessions()).filter((s) =>
+      (s.reservations ?? []).some((r) => r.chosenByGuestId && identifiers.has(r.chosenByGuestId)),
+    );
+    return {
+      ids: own.filter((s) => !s.hidden).map((s) => s.id),
+      hidden: own.filter((s) => s.hidden).map((s) => s.id),
+      complete: true,
+    };
+  }
+
+  /** A guest's booking, taken over by an account. */
+  private givenToAccount(
+    r: ReservationRecord,
+    userId: string,
+    userName: string,
+  ): ReservationRecord {
+    const updated: ReservationRecord = {
+      id: r.id,
+      textStudyId: r.textStudyId,
+      chosenByName: userName,
+      chosenById: userId,
+      isCompleted: r.isCompleted,
+      createdAt: r.createdAt,
+    };
+    if (r.section !== undefined) updated.section = r.section;
+    // Un tirage en cours garde son échéance : le compte reprend la
+    // réservation telle quelle, sans la rendre définitive.
+    if (r.expiresAt !== undefined) updated.expiresAt = r.expiresAt;
+    return updated;
   }
 }
 

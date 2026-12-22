@@ -249,11 +249,12 @@ studio submission. Once the bot is installed, `auteur:creer` and
 
 ### Sessions (moderation)
 
-| Command                  | What it does                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| `session:signalements`   | The reported sessions and the reason for each open report.                          |
-| `session:masquer <id>`   | Removes a session from public view.                                                 |
-| `session:demasquer <id>` | Makes it public again and resolves its open reports (the counter starts from zero). |
+| Command                  | What it does                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `session:signalements`   | The reported sessions and the reason for each open report; those hidden on their own, to be confirmed.    |
+| `session:masquer <id>`   | Removes a session from public view.                                                                       |
+| `session:demasquer <id>` | Makes it public again and resolves its open reports (the counter starts from zero).                       |
+| `session:emails-invites` | Takes the guests' emails out of the public sessions (`docs/chaines-reservations.md`). Prints counts only. |
 
 ### Nous écrire ("Write to us") (`support` collection, see `docs/feedback.md`)
 
@@ -280,6 +281,15 @@ account from a version predating threads can only receive an email.
 | `chaine:creer`            | Creates the perpetual Tehilim chain (`sessions/chaine-perpetuelle`), only once; refuses if it already exists.         |
 | `chaine:noms`             | Its round, its completed rounds, and each name with its identifier, its intention, its deadline or date, its account. |
 | `chaine:retirer-nom <id>` | Removes a name (reported, or at its author's request).                                                                |
+| `chaine:tours [<copy>]`   | The copies kept of its rounds; with an identifier, who read what in that one (`docs/chaine-perpetuelle.md`).          |
+| `chaine:restaurer <copy>` | Puts a copy back in place of the current round, which is copied first. `--sans <reader>` leaves a reader out.         |
+
+## Connected assistants (MCP)
+
+| Command           | What it does                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `mcp:connexions`  | The live connections of the MCP server (`docs/mcp.md`): their client, what they may do, their dates. |
+| `mcp:couper <id>` | Cuts one: its tokens are deleted, and the assistant has to be approved again.                        |
 
 ## Release notes, automatically
 

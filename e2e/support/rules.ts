@@ -109,11 +109,11 @@ export type WriteOptions = {
   serverTime?: string[];
 };
 
-async function commit(caller: Caller, write: object): Promise<number> {
+async function commit(caller: Caller, ...writes: object[]): Promise<number> {
   const res = await fetch(`${ROOT}:commit`, {
     method: "POST",
     headers: headers(caller),
-    body: JSON.stringify({ writes: [write] }),
+    body: JSON.stringify({ writes }),
   });
   return res.status;
 }
@@ -128,6 +128,33 @@ const transforms = (options: WriteOptions) =>
       }
     : {};
 
+/** The write that creates the document at `path`, for `together`. */
+export const creation = (path: string, fields: Fields, options: WriteOptions = {}): object => ({
+  update: { name: `${DOCUMENTS}/${path}`, fields: toFirestoreFields(fields) },
+  ...transforms(options),
+  currentDocument: { exists: false },
+});
+
+/** The write that updates the fields in `mask`, for `together`. */
+export const change = (
+  path: string,
+  fields: Fields,
+  mask: string[],
+  options: WriteOptions = {},
+): object => ({
+  update: { name: `${DOCUMENTS}/${path}`, fields: toFirestoreFields(fields) },
+  updateMask: { fieldPaths: mask },
+  ...transforms(options),
+  currentDocument: { exists: true },
+});
+
+/** The write that deletes the document at `path`, for `together`. */
+export const deletion = (path: string): object => ({ delete: `${DOCUMENTS}/${path}` });
+
+/** Several writes in one commit, as a transaction sends them: all or none. */
+export const together = (caller: Caller, writes: object[]): Promise<number> =>
+  commit(caller, ...writes);
+
 /** Creates the document at `path` (`collection/id`, or deeper). */
 export function create(
   caller: Caller,
@@ -135,11 +162,7 @@ export function create(
   fields: Fields,
   options: WriteOptions = {},
 ): Promise<number> {
-  return commit(caller, {
-    update: { name: `${DOCUMENTS}/${path}`, fields: toFirestoreFields(fields) },
-    ...transforms(options),
-    currentDocument: { exists: false },
-  });
+  return commit(caller, creation(path, fields, options));
 }
 
 /**
@@ -153,17 +176,12 @@ export function update(
   mask: string[],
   options: WriteOptions = {},
 ): Promise<number> {
-  return commit(caller, {
-    update: { name: `${DOCUMENTS}/${path}`, fields: toFirestoreFields(fields) },
-    updateMask: { fieldPaths: mask },
-    ...transforms(options),
-    currentDocument: { exists: true },
-  });
+  return commit(caller, change(path, fields, mask, options));
 }
 
 /** Deletes the document at `path`. */
 export function remove(caller: Caller, path: string): Promise<number> {
-  return commit(caller, { delete: `${DOCUMENTS}/${path}` });
+  return commit(caller, deletion(path));
 }
 
 /** Reads one document (`get` in the rules). */

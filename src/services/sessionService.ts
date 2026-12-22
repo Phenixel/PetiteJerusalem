@@ -1,4 +1,4 @@
-import { firestoreService } from "./firestoreService";
+import { firestoreService, type SessionPage } from "./firestoreService";
 import {
   reservationService,
   RANDOM_RESERVATION_TTL_MS,
@@ -100,8 +100,14 @@ function participantKey(reservation: TextStudyReservation): string | null {
 }
 
 class SessionService {
-  async getAllSessions(): Promise<Session[]> {
-    return await firestoreService.getSessions();
+  /** One page of the public list: see firestoreService.getOngoingSessions. */
+  async getOngoingSessions(after: SessionPage["next"] = null): Promise<SessionPage> {
+    return await firestoreService.getOngoingSessions(after);
+  }
+
+  /** The sessions an account created, finished ones included. */
+  async getSessionsCreatedBy(personId: string): Promise<Session[]> {
+    return await firestoreService.getSessionsCreatedBy(personId);
   }
 
   /**
@@ -370,9 +376,6 @@ class SessionService {
      */
     readNow?: { expiresAt: string; anonymousName: string },
   ): Promise<string[]> {
-    // The options only go out when there are some: the ordinary call stays
-    // as it was.
-    const extra = readNow ? [{ expiresAt: readNow.expiresAt }] : [];
     if (currentUser) {
       return await reservationService.createBatchReservations(
         sessionId,
@@ -381,7 +384,7 @@ class SessionService {
         undefined,
         currentUser.name,
         undefined,
-        ...extra,
+        ...(readNow ? [{ expiresAt: readNow.expiresAt }] : []),
       );
     }
     if (!readNow) reservationService.assertGuestFormValid(reservationForm, guestEmailRequired);
@@ -392,7 +395,7 @@ class SessionService {
       reservationService.resolveGuestId(reservationForm),
       undefined,
       readNow ? reservationForm.name.trim() || readNow.anonymousName : reservationForm.name,
-      ...extra,
+      ...reservationService.guestOptions(reservationForm, readNow?.expiresAt),
     );
   }
 
@@ -450,6 +453,7 @@ class SessionService {
 
     const guestName = currentUser ? undefined : reservationForm.name.trim() || anonymousName;
     const guestId = currentUser ? undefined : reservationService.resolveGuestId(reservationForm);
+    const guestEmail = currentUser ? undefined : reservationService.guestEmailOf(reservationForm);
 
     // Le texte annoncé d'abord, puis les autres au hasard.
     let first = preferred != null;
@@ -467,7 +471,7 @@ class SessionService {
           guestId,
           currentUser?.name,
           guestName,
-          { expiresAt },
+          { expiresAt, ...(guestEmail && { guestEmail }) },
         );
 
         const reservation: TextStudyReservation = {

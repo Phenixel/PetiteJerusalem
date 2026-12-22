@@ -6,7 +6,7 @@ import { sessionService } from "../../services/sessionService";
 import { reservationService } from "../../services/reservationService";
 import { TextTypeService } from "../../services/textTypeService";
 import type { Session, TextStudy } from "../../models/models";
-import type { EnumTypeTextStudy } from "../../models/typeTextStudy";
+import { EnumTypeTextStudy } from "../../models/typeTextStudy";
 import SessionCard from "../../components/SessionCard.vue";
 import PerpetualChainCard from "../../components/PerpetualChainCard.vue";
 import { findPerpetualSession, isPerpetual } from "../../services/perpetualChain";
@@ -17,10 +17,13 @@ import AccountCta from "../../components/AccountCta.vue";
 import FeatureTour, { type TourStep } from "../../components/FeatureTour.vue";
 import { tipsOffered } from "../../composables/useFeatureTips";
 import HowItWorksTimeline from "../../components/HowItWorksTimeline.vue";
+import { useSessionFeed } from "../../composables/useSessionFeed";
+import { useToast } from "../../composables/useToast";
 import { useShareHowItWorks } from "../../composables/useShareHowItWorks";
 import ShareModal from "../../components/ShareModal.vue";
 import EditSessionModal from "../../components/EditSessionModal.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import BusyIcon from "../../components/icons/BusyIcon.vue";
 import MyParticipatedSessions from "./MyParticipatedSessions.vue";
 import MyCreatedSessions from "./MyCreatedSessions.vue";
 import { seoService } from "../../services/seoService";
@@ -37,6 +40,7 @@ import { SITE_URL } from "../../config/site";
 import { APP_SITE_URL } from "../../config/environment";
 
 const router = useRouter();
+const toast = useToast();
 const { t } = useI18n();
 
 /**
@@ -69,9 +73,10 @@ const shareTip = computed<TourStep[]>(() => {
 });
 const sessionEditing = useSessionEditing("share_home");
 
-const sessions = ref<Session[]>([]);
-const isLoading = ref(true);
-const error = ref<string | null>(null);
+// The list is read page by page (useSessionFeed), not the whole collection.
+const feed = useSessionFeed({ listed: (all) => publicSessions(all).length });
+const { sessions, isLoading, isLoadingMore, hasMore, readerReady, isLoadingReader } = feed;
+const error = computed(() => (feed.error.value ? t("shareReading.loadError") : null));
 const currentUser = ref<User | null>(null);
 const isAuthenticated = computed(() => currentUser.value !== null);
 // Visitors without an account can still click "create a session": instead of a
@@ -84,16 +89,30 @@ const searchTerm = ref("");
 const selectedType = ref<EnumTypeTextStudy | "">("");
 
 const loadSessions = async () => {
+  await feed.load();
+  if (feed.error.value) {
+    console.error("Erreur lors du chargement des sessions:", feed.error.value);
+  }
+};
+
+/**
+ * The public list stands, the reader's own sessions do not: said in their
+ * place, with a retry. When the list itself fails, its message says enough.
+ */
+const mySessionsFailed = computed(
+  () => isAuthenticated.value && !!feed.readerError.value && !feed.error.value,
+);
+watch(feed.readerError, (err) => {
+  if (err) console.error("Reader's sessions not loaded:", err);
+});
+
+/** More of the list, or all of it for a search. */
+const loadMore = async (everything = false) => {
   try {
-    isLoading.value = true;
-    error.value = null;
-    const fetchedSessions = await sessionService.getAllSessions();
-    sessions.value = sessionService.sortSessionsByDate(fetchedSessions);
+    await feed.loadMore(everything);
   } catch (err) {
     console.error("Erreur lors du chargement des sessions:", err);
-    error.value = t("shareReading.loadError");
-  } finally {
-    isLoading.value = false;
+    toast.errorFromException(err, t("shareReading.loadError"));
   }
 };
 
@@ -190,10 +209,7 @@ const openEditModal = (session: Session) => {
   showEditModal.value = true;
 };
 
-const replaceSession = (updated: Session) => {
-  const index = sessions.value.findIndex((s) => s.id === updated.id);
-  if (index > -1) sessions.value[index] = updated;
-};
+const replaceSession = feed.replace;
 
 const saveSessionChanges = async (sessionData: SessionEditData): Promise<boolean> => {
   const edited = selectedSession.value;
@@ -208,21 +224,34 @@ const endSession = async (session: Session) => {
   if (await sessionEditing.endSession(session)) replaceSession(sessionEditing.ended(session));
 };
 
-// Les types proposés en puces sont ceux de la liste « En cours » : une puce
-// tirée d'une chaîne terminée, masquée, au créateur bloqué ou de la chaîne
-// perpétuelle (qui a sa carte à part) menait à « aucun résultat ».
+/**
+ * The public list: neither hidden, nor from a creator this visitor blocked,
+ * nor over, nor the perpetual chain, which has its own card above.
+ */
+const publicSessions = (all: Session[]): Session[] => {
+  const blockedCreators = new Set(moderationService.getBlockedCreatorIds());
+  return all.filter(
+    (s) =>
+      s.hidden !== true &&
+      !blockedCreators.has(s.personId) &&
+      !isPerpetual(s) &&
+      !isSessionFinished(s),
+  );
+};
+
+// The types offered as chips are those of the list: one that led to « aucun
+// résultat » ("no result") has no use. While part of the list is still to be
+// read, every type is offered, and choosing one reads the rest.
 const availableTypes = computed(() =>
-  sessionService.listedTypes(sessions.value, moderationService.getBlockedCreatorIds()),
+  hasMore.value
+    ? Object.values(EnumTypeTextStudy)
+    : sessionService.listedTypes(sessions.value, moderationService.getBlockedCreatorIds()),
 );
 
-const filteredSessions = computed(() => {
-  // Modération : les sessions masquées et celles des créateurs bloqués par
-  // le visiteur ne figurent pas dans la liste publique.
-  const blockedCreators = new Set(moderationService.getBlockedCreatorIds());
-  const visible = sessions.value.filter((s) => {
-    if (s.hidden === true || blockedCreators.has(s.personId)) return false;
-    return !selectedType.value || s.type === selectedType.value;
-  });
+const ongoingSessions = computed(() => {
+  const visible = publicSessions(sessions.value).filter(
+    (s) => !selectedType.value || s.type === selectedType.value,
+  );
   // Par nom, créateur ou description, graphies et fautes comprises.
   return searchItems(visible, searchTerm.value, (s) => [
     s.name,
@@ -232,6 +261,9 @@ const filteredSessions = computed(() => {
 });
 
 const hasActiveFilter = computed(() => searchTerm.value.trim() !== "" || selectedType.value !== "");
+watch(hasActiveFilter, (active) => {
+  if (active) void loadMore(true);
+});
 
 // --- La chaîne perpétuelle : sa carte en tête, hors de la liste publique. ---
 
@@ -254,11 +286,6 @@ watch([perpetualSession, currentUser], async ([chain, user]) => {
   }
 });
 
-// La chaîne perpétuelle a sa carte en tête : elle ne se répète pas ici.
-const ongoingSessions = computed(() =>
-  filteredSessions.value.filter((s) => !isSessionFinished(s) && !isPerpetual(s)),
-);
-
 const clearFilters = () => {
   searchTerm.value = "";
   selectedType.value = "";
@@ -276,6 +303,7 @@ onMounted(() => {
   void loadSessions();
   unsubscribeAuth = authService.onAuthChanged((user) => {
     currentUser.value = user;
+    feed.setReader(user?.id ?? null);
     if (hasTrackedHomeView) return;
     hasTrackedHomeView = true;
     analyticsService.capture("share_home_viewed", {
@@ -301,10 +329,9 @@ onUnmounted(() => {
 // ouvrir « Mes sessions » sur le bon sous-onglet (participation si j'en ai,
 // sinon mes créations) et charger les noms de textes des réservations.
 watch(
-  [currentUser, isLoading],
+  readerReady,
   () => {
-    if (myTabInitialized.value) return;
-    if (!currentUser.value || isLoading.value) return;
+    if (myTabInitialized.value || !readerReady.value) return;
     myTabInitialized.value = true;
     if (participatedSessions.value.length === 0 && createdSessions.value.length > 0) {
       myTab.value = "created";
@@ -442,6 +469,31 @@ const handleCreateClick = () => {
       </div>
     </section>
 
+    <section
+      v-else-if="mySessionsFailed"
+      class="max-w-7xl mx-auto mb-16 animate-[fadeIn_0.5s_ease]"
+      data-my-sessions-error
+    >
+      <h3 class="text-2xl font-bold text-text-primary mb-6">
+        {{ t("shareReading.mySessions") }}
+      </h3>
+      <div class="card p-5 md:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+        <p class="flex-1 flex items-start gap-3 text-text-primary" role="alert">
+          <AppIcon name="alert-triangle" :size="20" class="mt-0.5 shrink-0 text-red-500" />
+          {{ t("shareReading.mySessionsLoadError") }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-soft self-start sm:self-auto shrink-0"
+          :disabled="isLoadingReader"
+          @click="feed.loadReader()"
+        >
+          <BusyIcon :busy="isLoadingReader" idle="rotate" :idle-size="16" />
+          {{ t("common.retry") }}
+        </button>
+      </div>
+    </section>
+
     <!-- Connecté : la timeline explicative vit entre « Mes sessions » et la
          liste publique. -->
     <HowItWorksTimeline
@@ -528,7 +580,7 @@ const handleCreateClick = () => {
         <div class="mb-16 animate-[fadeIn_0.5s_ease]">
           <h3 class="text-2xl font-bold text-text-primary mb-6 flex items-baseline gap-3">
             {{ t("shareReading.ongoingSessions") }}
-            <span class="text-sm font-normal text-text-secondary">{{
+            <span v-if="!hasMore" class="text-sm font-normal text-text-secondary">{{
               ongoingSessions.length
             }}</span>
           </h3>
@@ -546,7 +598,12 @@ const handleCreateClick = () => {
               class="h-full"
             />
           </div>
-          <div v-else class="py-12 text-center">
+          <div v-if="hasMore" class="mt-8 text-center">
+            <button class="btn btn-soft" :disabled="isLoadingMore" @click="loadMore()">
+              {{ isLoadingMore ? t("shareReading.loadingSessions") : t("shareReading.showMore") }}
+            </button>
+          </div>
+          <div v-else-if="ongoingSessions.length === 0" class="py-12 text-center">
             <p class="text-text-secondary text-lg">
               {{
                 hasActiveFilter

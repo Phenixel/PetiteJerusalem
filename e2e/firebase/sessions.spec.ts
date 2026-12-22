@@ -178,12 +178,15 @@ test.describe("chaînes de lecture", () => {
     await page.getByRole("checkbox", { name: "Terminé" }).first().click();
     await expect.poll(async () => (await reservationsOf(session.id))[0]?.isCompleted).toBe(true);
 
-    // Annuler : décocher sa propre réservation puis confirmer.
+    // Cancel: untick one's own reservation, then answer the question.
     await page
       .getByRole("checkbox", { name: /Réservé|Sélectionné|Réserver/ })
       .first()
       .uncheck();
-    await page.getByRole("button", { name: "Confirmer" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Annuler la réservation" })
+      .click();
     await expect.poll(async () => (await reservationsOf(session.id)).length).toBe(0);
   });
 

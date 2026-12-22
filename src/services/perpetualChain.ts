@@ -181,10 +181,10 @@ export function isRoundFinished(session: Pick<Session, "reservations" | "slotCou
 }
 
 /**
- * Les attentes entre deux relectures de la chaîne, une fois le tour lu. La
- * Cloud Function la remet à zéro dans la seconde, mais un démarrage à froid
- * peut prendre plusieurs secondes : on relit vite, puis de plus en plus
- * espacé, une quarantaine de secondes en tout, et pas au-delà.
+ * The waits between two reads of the chain, once the round is read. The Cloud
+ * Function empties it in four to five seconds (it looks at the round again
+ * before closing it), more after a cold start: some forty seconds in all, and
+ * no more.
  */
 export const NEXT_ROUND_RETRY_DELAYS_MS: readonly number[] = [1500, 3000, 5000, 10_000, 20_000];
 

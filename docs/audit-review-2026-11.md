@@ -174,6 +174,10 @@ with consent, 2,400 unit tests with no `skip`.
 
 ### 3.1 The reservation model (high, needs a migration)
 
+> December 2026: points 2 and 3 below are done, and the round of the
+> perpetual chain is guarded and restorable; `docs/chaines-reservations.md`
+> says how, and where point 1 stands.
+
 Three findings share one cause, the `reservations` array inside the session
 document, and one remedy.
 
