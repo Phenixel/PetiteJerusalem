@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-function deploy(failures: number) {
+function deploy(failures: number, what = "firestore:rules") {
   const calls = join(folder, "calls");
   const fake = join(folder, "firebase");
   writeFileSync(
@@ -23,7 +23,7 @@ function deploy(failures: number) {
     `#!/bin/sh\necho "$@" >> "${calls}"\n[ "$(wc -l < "${calls}")" -gt ${failures} ] || exit 2\n`,
   );
   chmodSync(fake, 0o755);
-  const { status, stdout } = spawnSync("bash", [script, "firestore:rules", "demo-pj"], {
+  const { status, stdout } = spawnSync("bash", [script, what, "demo-pj"], {
     encoding: "utf8",
     env: { ...process.env, PATH: `${folder}:${process.env.PATH}`, RETRY_SECONDS: "0" },
   });
@@ -45,6 +45,33 @@ describe("a deployment of the CI", () => {
     const { status, stdout, calls } = deploy(9);
     expect({ status, tries: calls.length }).toEqual({ status: 2, tries: 3 });
     expect(stdout).toContain("::error::");
+  });
+
+  // Without --force the CLI refuses to create a function that retries; with
+  // it, it deletes unasked what the code no longer has.
+  it("forces the functions that retry, alone, before all the functions", () => {
+    const { status, calls } = deploy(0, "functions");
+    expect(status).toBe(0);
+    expect(calls).toEqual([
+      "deploy --only functions:onAccountDeleted --project demo-pj --non-interactive --force",
+      "deploy --only functions --project demo-pj --non-interactive",
+    ]);
+  });
+
+  it("stops there when one of them cannot be deployed", () => {
+    expect(deploy(9, "functions")).toMatchObject({ status: 2, calls: { length: 3 } });
+  });
+
+  it("knows every function that retries", () => {
+    const retried = globSync(resolve(__dirname, "../../functions/src/**/*.ts")).flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split(/^export const /m)
+        .slice(1)
+        .filter((body) => /\bretry: true\b/.test(body))
+        .map((body) => body.match(/^\w+/)![0]),
+    );
+    const listed = readFileSync(script, "utf8").match(/^RETRIED=\((.*)\)$/m)![1];
+    expect(listed.split(" ").sort()).toEqual(retried.sort());
   });
 });
 
