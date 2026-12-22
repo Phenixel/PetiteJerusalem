@@ -13,24 +13,21 @@ const KEY = "pj_zmanim_place";
 const kiev = { source: "city", latitude: 50.4547, longitude: 30.5238, city: "Kiev" };
 const RealFormat = Intl.DateTimeFormat;
 
-/** An engine without these names, on a device in this zone. */
+/**
+ * An engine without these names, on a device in this zone. A plain function
+ * and not a subclass: where `Temporal` is missing (Node 22), its polyfill
+ * puts its own `Intl.DateTimeFormat`, whose `new` forgets the subclass.
+ */
 function engineWithout(unknown: string[], device: string) {
-  class OldFormat extends RealFormat {
-    constructor(locale?: string | string[], options?: Intl.DateTimeFormatOptions) {
-      if (options?.timeZone && unknown.includes(options.timeZone)) {
-        throw new RangeError(`Invalid time zone specified: ${options.timeZone}`);
-      }
-      super(locale, options);
+  function OldFormat(locale?: string | string[], options?: Intl.DateTimeFormatOptions) {
+    if (options?.timeZone && unknown.includes(options.timeZone)) {
+      throw new RangeError(`Invalid time zone specified: ${options.timeZone}`);
     }
-    override resolvedOptions() {
-      return { ...super.resolvedOptions(), timeZone: device };
-    }
+    const format = new RealFormat(locale, options);
+    const resolved = { ...format.resolvedOptions(), timeZone: options?.timeZone ?? device };
+    return Object.defineProperty(format, "resolvedOptions", { value: () => resolved });
   }
-  // Intl.DateTimeFormat() is also called without `new`.
-  const callable = new Proxy(OldFormat, {
-    apply: (target, _self, args: ConstructorParameters<typeof OldFormat>) => new target(...args),
-  });
-  vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: callable } }));
+  vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: OldFormat } }));
 }
 
 async function openApp(stored: object) {
