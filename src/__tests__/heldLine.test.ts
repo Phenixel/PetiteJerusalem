@@ -18,17 +18,17 @@ const lineAt = (top: number, height: number) =>
 describe("the line read, while the translation comes in or leaves", () => {
   const trLines = shallowRef<readonly string[]>([]);
   const section = shallowRef<object | null>(null);
-  const goToLine = vi.fn();
+  const putAgain = vi.fn();
   const scrollBy = vi.fn();
   const verseAt = vi.fn();
-  let arrival: number | null = null;
+  let arrival: (() => void) | null = null;
   let scope: EffectScope;
 
   beforeEach(() => {
     arrival = null;
     trLines.value = [];
     section.value = { index: 1 };
-    for (const mock of [goToLine, scrollBy, verseAt]) mock.mockReset();
+    for (const mock of [putAgain, scrollBy, verseAt]) mock.mockReset();
     verseAt.mockReturnValue(lineAt(5060, 40));
     vi.stubGlobal("scrollY", 9000);
     vi.stubGlobal("scrollBy", scrollBy);
@@ -36,9 +36,8 @@ describe("the line read, while the translation comes in or leaves", () => {
     scope.run(() =>
       useHeldLine({ section } as unknown as OpenText, {
         trLines,
-        goToLine,
         scroll: {
-          arrivalLine: () => arrival,
+          arrival: () => arrival,
           firstVisibleVerse: () => lineAt(60, 40),
           verseAt,
           markProgrammaticScroll: () => {},
@@ -59,11 +58,11 @@ describe("the line read, while the translation comes in or leaves", () => {
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 5060 - 68);
   });
 
-  it("goes again to the line of an arrival", async () => {
-    arrival = 224;
+  it("puts an arrival where it was going", async () => {
+    arrival = putAgain;
     trLines.value = ["translated"];
     await nextTick();
-    expect(goToLine).toHaveBeenCalledExactlyOnceWith(224);
+    expect(putAgain).toHaveBeenCalledOnce();
     expect(scrollBy).not.toHaveBeenCalled();
   });
 
@@ -79,6 +78,5 @@ describe("the line read, while the translation comes in or leaves", () => {
     trLines.value = ["translated"];
     await nextTick();
     expect(scrollBy).not.toHaveBeenCalled();
-    expect(goToLine).not.toHaveBeenCalled();
   });
 });

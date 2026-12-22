@@ -237,9 +237,6 @@ export function useReadingOnTable(text: OpenText, options: ReadingOnTableOptions
       const kept = takeTableRestore(route.path);
       if (!kept) return;
       options.beforeRestore();
-      awaitGesture();
-      await nextTick();
-      await waitUntilPositionReachable(readingTop() + kept.scrollY);
       // The wait may last: the reader may have scrolled, changed text or left
       // the page meanwhile. The table then does not take over again.
       const stillHere = () =>
@@ -248,7 +245,6 @@ export function useReadingOnTable(text: OpenText, options: ReadingOnTableOptions
         isAwaitingGesture() &&
         route.path === kept.path &&
         text.isLoaded();
-      if (!stillHere()) return;
       const place = () => {
         const verse = kept.line !== null ? verseAt(kept.line) : null;
         const top = verse
@@ -257,6 +253,13 @@ export function useReadingOnTable(text: OpenText, options: ReadingOnTableOptions
         markProgrammaticScroll();
         window.scrollTo({ top: Math.max(0, top) });
       };
+      // The translation comes in after the Hebrew: the place is taken again.
+      awaitGesture(() => {
+        if (stillHere()) place();
+      });
+      await nextTick();
+      await waitUntilPositionReachable(readingTop() + kept.scrollY);
+      if (!stillHere()) return;
       place();
       options.onRestored(kept.line);
       // Native app: the page being left stays in the document for the time of

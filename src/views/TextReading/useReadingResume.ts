@@ -197,7 +197,7 @@ export function useReadingResume(text: OpenText, options: ReadingResumeOptions) 
   function scrollToLine(line: number) {
     // A placing, not a reading: nothing is saved before the reader touches the
     // page (see awaitGesture).
-    awaitGesture(line);
+    awaitGesture(() => scrollToLine(line));
     verses.scrollTo(positionSection.value, line, () => {
       const verse = verseAt(line);
       // No such verse in this chapter (a tractate of Gemara has no lines of its
@@ -213,7 +213,6 @@ export function useReadingResume(text: OpenText, options: ReadingResumeOptions) 
   useHeldLine(text, {
     trLines: options.trLines,
     scroll: options.scroll,
-    goToLine: scrollToLine,
   });
 
   let releaseDafPage: (() => void) | null = null;

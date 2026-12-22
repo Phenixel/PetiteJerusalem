@@ -56,4 +56,37 @@ test.describe("arriving on a text", () => {
     await expect(page.locator(".daf-tr").nth(0)).toBeAttached();
     await expect(line).toBeInViewport();
   });
+
+  test("a text taken back from the study table is where it was left", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("pj-translation", "1"));
+    await gotoApp(page, "/bibliotheque/talmud/sukkah/5");
+    await expect(page.locator(".daf-tr").nth(0)).toBeAttached({ timeout: 20_000 });
+    // A passage low on the screen, under the end of a long translation: on the
+    // Hebrew alone, another one stands under the header.
+    const [number, top] = await page.evaluate(() => {
+      const passages = [...document.querySelectorAll<HTMLElement>("[data-line]")];
+      const low = passages.findIndex((passage, index) => {
+        const above = passages[index - 1]?.getBoundingClientRect().bottom ?? Infinity;
+        const gap = passage.getBoundingClientRect().top - above;
+        return index > 40 && gap > 250 && gap < 600;
+      });
+      window.scrollBy(0, passages[low - 1].getBoundingClientRect().bottom - 60);
+      return [passages[low].dataset.line, passages[low].getBoundingClientRect().top];
+    });
+    const line = page.locator(`[data-line="${number}"]`);
+    // The command is at the top of the page: pressed without going up to it.
+    await page.getByRole("button", { name: "Mettre de côté", exact: true }).dispatchEvent("click");
+    await expect(page).toHaveURL(/\/bibliotheque$/);
+    // The translation comes in when the page has already been put back.
+    await page.reload();
+    await page.route("**/texts/traductions/fr/talmud/sukkah.json*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
+    await page.getByRole("button", { name: /^Ouvrir la table d'étude/ }).click();
+    await page.getByRole("button", { name: /^(?!Ranger).*(Soucca|Sukkah)/ }).click();
+    await expect(page.locator(".daf-tr").nth(0)).toBeAttached({ timeout: 20_000 });
+    const height = () => line.evaluate((el) => el.getBoundingClientRect().top);
+    await expect.poll(async () => Math.abs((await height()) - top)).toBeLessThan(5);
+  });
 });

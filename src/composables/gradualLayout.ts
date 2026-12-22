@@ -28,9 +28,20 @@ const LARGEST_SLICE = 80;
 /** The text being laid out; one at a time, the last one asked. */
 let current: { finish: () => void } | null = null;
 
-/** The rest of the text at once, for who needs its true positions. */
+/** Someone asked for true positions since the last frame. */
+let askedWhole = false;
+
+/**
+ * The rest of the text at once, for who needs its true positions. It holds
+ * until the next frame: a translation comes in, the page is put back on its
+ * line, and the text that starts being laid out right after must not take from
+ * it the heights it was put on.
+ */
 export function layTextNow(): void {
   current?.finish();
+  if (askedWhole || typeof requestAnimationFrame === "undefined") return;
+  askedWhole = true;
+  requestAnimationFrame(() => (askedWhole = false));
 }
 
 function rest(unit: HTMLElement, height: number): void {
@@ -61,8 +72,8 @@ export function layTextGradually(
   heightOf: (index: number) => number,
   fromTheTop: boolean,
 ): void {
-  layTextNow();
-  if (units.length < LONG_TEXT || typeof CSS === "undefined") return;
+  current?.finish();
+  if (askedWhole || units.length < LONG_TEXT || typeof CSS === "undefined") return;
   if (!CSS.supports?.("content-visibility", "auto")) return;
   if (!fromTheTop) return;
 

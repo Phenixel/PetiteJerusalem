@@ -32,17 +32,18 @@ export function useReaderScroll(readingRoot: Readonly<Ref<HTMLElement | null>>) 
    * the screen was saved, half a page before the verse in its middle. Opening
    * again without reading made the place to resume go back each time, and a
    * shared link wrote over the reader's position. Nothing is saved any more
-   * before a real gesture. `line`: the one the page goes down to.
+   * before a real gesture. `again`: how to put the page there once more, if the
+   * text grows under it meanwhile.
    */
   let awaiting = false;
-  let arrival: number | null = null;
-  function awaitGesture(line: number | null = null) {
+  let putAgain: (() => void) | null = null;
+  function awaitGesture(again: () => void) {
     awaiting = true;
-    arrival = line;
+    putAgain = again;
   }
   const isAwaitingGesture = () => awaiting;
-  /** The line the page was put on, as long as the reader has not moved it. */
-  const arrivalLine = () => (awaiting ? arrival : null);
+  /** Puts the page back where it was put, as long as the reader has not moved it. */
+  const arrival = () => (awaiting ? putAgain : null);
   function onReaderGesture() {
     awaiting = false;
   }
@@ -89,7 +90,7 @@ export function useReaderScroll(readingRoot: Readonly<Ref<HTMLElement | null>>) 
     isProgrammatic,
     awaitGesture,
     isAwaitingGesture,
-    arrivalLine,
+    arrival,
     scrollTopProgrammatic,
     readingTop,
     verseAt,

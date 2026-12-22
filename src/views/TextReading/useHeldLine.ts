@@ -9,16 +9,15 @@ import type { ReaderScroll } from "./useReaderScroll";
  * chapter of Talmud is seven times longer translated). The line under the
  * header is put back where it was.
  *
- * An arrival still going down to its line (`arrivalLine`: a daf, a bookmark, a
- * shared link) starts again for it: the translation, asked for after the
- * Hebrew, usually comes in halfway.
+ * An arrival (a daf, a bookmark, a shared link, a text taken back from the
+ * study table) starts again for it: the translation, asked for after the Hebrew,
+ * usually comes in halfway.
  */
 export function useHeldLine(
   text: OpenText,
   options: {
     trLines: Readonly<Ref<readonly string[]>>;
     scroll: ReaderScroll;
-    goToLine: (line: number) => void;
   },
 ) {
   const { trLines, scroll } = options;
@@ -32,7 +31,7 @@ export function useHeldLine(
   // Before the page is drawn again: it still is the one being read.
   watch([trLines, text.section], (now, before) => {
     held = null;
-    if (!changed(now, before) || scroll.arrivalLine() !== null) return;
+    if (!changed(now, before) || scroll.arrival()) return;
     // On the first screen, the title and its commands are what is looked at.
     if (window.scrollY <= window.innerHeight) return;
     const verse = scroll.firstVisibleVerse();
@@ -44,8 +43,8 @@ export function useHeldLine(
     [trLines, text.section],
     (now, before) => {
       if (!changed(now, before)) return;
-      const arrival = scroll.arrivalLine();
-      if (arrival !== null) return options.goToLine(arrival);
+      const putAgain = scroll.arrival();
+      if (putAgain) return putAgain();
       const verse = held && scroll.verseAt(held.line);
       if (!held || !verse) return;
       const box = verse.getBoundingClientRect();
