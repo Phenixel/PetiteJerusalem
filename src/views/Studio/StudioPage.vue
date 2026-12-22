@@ -317,7 +317,7 @@ async function removeChiour(chiour: ChiourDoc) {
           class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-primary mb-6"
           @click="openSerieId = null"
         >
-          <AppIcon name="arrow-left" :size="14" />
+          <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
           {{ t("studio.serieView.back") }}
         </button>
 
