@@ -3086,6 +3086,12 @@ straight to what awaits a decision.
   audio player, then the content on the left and the filing on the right.
   What deletes is at the bottom, in red, never next to « Enregistrer »
   ("Save").
+- **A platform keeps its color on every chart** (`AdminStatsPage.vue`):
+  iPhone `#328cdc`, Android `#d46d01`, site `#7c5cc4` (`#8f72d8` on the
+  dark surface), told apart by a color-blind reader too. Charts
+  (`AdminChart.vue`) have one axis, hairline rules, a legend, a readout
+  under the pointer or the arrow keys, and the same figures as a table. A
+  figure not read yet is a « ? », never a zero.
 
 ### A short chain is confirmed
 

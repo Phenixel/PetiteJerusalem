@@ -36,7 +36,9 @@ import { serieService } from "./serieService";
 import { firestoreService } from "./firestoreService";
 import { studioService } from "./studioService";
 import { announcementService, parseAnnouncement } from "./announcementService";
+import { parseStats, type AdminStats } from "./adminStats";
 import { parseAdminThread, type AdminSupportThread, type SupportStatus } from "./support";
+import { parseTopic, type SupportTopic } from "./supportTopics";
 import type { FeedbackKind } from "./feedbackService";
 import {
   linkWithPollPage,
@@ -633,16 +635,72 @@ class AdminService {
     });
   }
 
-  /** Statut, nature ou note de l'équipe : ce qui se règle sans répondre. */
+  /** Status, kind, team note or topic: what is settled without replying. */
   async updateSupportThread(
     id: string,
-    fields: Partial<{ status: SupportStatus; kind: FeedbackKind; note: string }>,
+    fields: Partial<{
+      status: SupportStatus;
+      kind: FeedbackKind;
+      note: string;
+      topicId: string | null;
+    }>,
   ): Promise<void> {
     await updateDoc(doc(db, "support", id), fields);
   }
 
   async deleteSupportThread(id: string): Promise<void> {
     await deleteDoc(doc(db, "support", id));
+  }
+
+  // --- Topics of the messages (see docs/feedback.md) -------------------------
+
+  async listSupportTopics(): Promise<SupportTopic[]> {
+    const snap = await getDocs(collection(db, "supportTopics"));
+    return snap.docs.map((d) => parseTopic(d.id, d.data({ serverTimestamps: "estimate" })));
+  }
+
+  async createSupportTopic(title: string): Promise<string> {
+    const ref = doc(collection(db, "supportTopics"));
+    await setDoc(ref, { title, createdAt: serverTimestamp(), closedAt: null });
+    return ref.id;
+  }
+
+  async renameSupportTopic(id: string, title: string): Promise<void> {
+    await updateDoc(doc(db, "supportTopics", id), { title });
+  }
+
+  /**
+   * Marks a topic solved, and its waiting threads done with it. Nobody is
+   * told: a reply stays a gesture made thread by thread.
+   */
+  async closeSupportTopic(id: string, waitingThreadIds: string[]): Promise<void> {
+    const batch = writeBatch(db);
+    batch.update(doc(db, "supportTopics", id), { closedAt: serverTimestamp() });
+    for (const threadId of waitingThreadIds) {
+      batch.update(doc(db, "support", threadId), { status: "done" });
+    }
+    await batch.commit();
+  }
+
+  async reopenSupportTopic(id: string): Promise<void> {
+    await updateDoc(doc(db, "supportTopics", id), { closedAt: null });
+  }
+
+  /** Deletes a topic; its threads stay, filed nowhere. */
+  async deleteSupportTopic(id: string, threadIds: string[]): Promise<void> {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "supportTopics", id));
+    for (const threadId of threadIds) {
+      batch.update(doc(db, "support", threadId), { topicId: null });
+    }
+    await batch.commit();
+  }
+
+  // --- Statistics (see docs/statistiques.md) -----------------------------------
+
+  async getStats(): Promise<AdminStats> {
+    const snap = await getDocs(collection(db, "stats"));
+    return parseStats(Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])));
   }
 }
 

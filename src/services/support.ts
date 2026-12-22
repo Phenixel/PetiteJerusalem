@@ -53,6 +53,10 @@ export interface AdminSupportThread extends SupportThreadView {
   canNotify: boolean;
   note: string;
   lastFrom: "user" | "team";
+  /** The topic it is filed under (supportTopics.ts), or null. */
+  topicId: string | null;
+  /** The same for every thread of one person, as far as the team can tell. */
+  personKey: string;
 }
 
 /** Une date Firestore (Timestamp), une Date, un nombre : en millisecondes. */
@@ -105,6 +109,8 @@ export function parseAdminThread(id: string, doc: Record<string, unknown>): Admi
     canNotify: pushTokens.length > 0 || !!uid,
     note: str(doc.note),
     lastFrom: doc.lastFrom === "team" ? "team" : "user",
+    topicId: str(doc.topicId) || null,
+    personKey: uid || str(doc.guestKeyHash) || str(doc.contact) || id,
   };
 }
 

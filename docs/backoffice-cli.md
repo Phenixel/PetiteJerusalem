@@ -263,6 +263,9 @@ studio submission. Once the bot is installed, `auteur:creer` and
 | `support:voir <id>`            | One message in full: who, from what, the team's note, and each message in the thread.                                              |
 | `support:repondre <id>`        | Adds the reply (`--texte` or `--texte-fichier`); the thread becomes "replied", or "closed" with `--clore`.                         |
 | `support:statut <id> <statut>` | `a-traiter`, `en-cours`, `repondu` or `termine`.                                                                                   |
+| `support:classer <id>…`        | Files one or several messages under a topic: `--sujet <id>` or `--sujet "Title"` (created if new), or `--sans-sujet`.              |
+| `sujet:liste`                  | The topics, those that touch the most people first.                                                                                |
+| `sujet:clore <id>`             | Marks a topic solved and its waiting messages closed; nobody is notified. `sujet:rouvrir <id>` reopens the topic.                  |
 
 A reply shows up in the person's app or on the site, and the Cloud Function
 `onSupportThreadWritten` alerts their devices: a notification to them alone,

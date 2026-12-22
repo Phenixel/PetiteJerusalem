@@ -166,6 +166,7 @@ describe("scopes", () => {
     ]);
     expect(approvedScopes(ALL_SCOPES, undefined)).toEqual(["support:read"]);
     expect(SCOPES["support:reply"].preselected).toBe(false);
+    expect(SCOPES["support:sort"].preselected).toBe(false);
   });
 
   it("lets a refresh narrow its scopes, never widen them", () => {

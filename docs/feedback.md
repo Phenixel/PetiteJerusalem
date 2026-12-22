@@ -146,6 +146,23 @@ owner has connected it: the MCP server described in `docs/mcp.md`
 answer one thread at a time (`reply_to_feedback`), the same way as here:
 the person sees the reply and gets the notification.
 
+### Topics: one problem, however many messages
+
+Ten people who report the same misplaced vowel make ten threads and one
+problem. A **topic** (`supportTopics/{id}`: title, `closedAt`) gathers them
+through the `topicId` of each thread, a team field the person never sees.
+
+- **Filing**: from a thread's page (« Sujet »), from the « À classer » tab
+  of `/admin/messages/sujets`, with `support:classer`, or by the connected
+  assistant when the owner granted it `support:sort` (`docs/mcp.md`).
+- **The order is by people, not messages** (`src/services/supportTopics.ts`):
+  the same person writing five times counts once. A person is their
+  account, else their device, else the contact they left.
+- **Marking a topic solved** closes its waiting threads. Nobody is told: a
+  reply stays a gesture made thread by thread.
+- **A topic comes back on its own**, marked « Signalé à nouveau », when a
+  thread sent after it was solved is filed under it.
+
 ## The path of a message, and of a reply
 
 1. `src/services/feedbackService.ts` completes the message (medium,

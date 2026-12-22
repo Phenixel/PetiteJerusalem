@@ -296,6 +296,7 @@ initial bundle...).
 | [docs/help-center.md](docs/help-center.md) | The help center (`/aide`): the "what's new" video, the frequently asked questions, the page of each version. |
 | [docs/traduction-ia.md](docs/traduction-ia.md) | The guide followed for the AI-assisted French translations (`scripts/translate-ia.mjs`). |
 | [docs/feedback.md](docs/feedback.md) | "Write to us": user messages and the team's replies. |
+| [docs/statistiques.md](docs/statistiques.md) | The statistics page of the back office: downloads of both stores, active people, reviews, and their daily collection. |
 | [docs/moderation.md](docs/moderation.md) | Session moderation (App Store requirements, guideline 1.2). |
 | [docs/backoffice-cli.md](docs/backoffice-cli.md) | The command line back office (`scripts/admin.mjs`). |
 | [docs/app-native.md](docs/app-native.md) | Capacitor native app: generate, build, test; offline reading, native auth, push, widgets. |
