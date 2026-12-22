@@ -44,6 +44,12 @@ describe("App Store sales reports", () => {
   it("reads an empty report as no download", () => {
     expect(appleDownloads("", "6798778029")).toEqual({});
   });
+
+  it("fails by name when Apple renames a column: a day read as zero is never read again", () => {
+    expect(() => appleDownloads("Apple ID\tUnits\n6798778029\t3", "6798778029")).toThrow(
+      /apple identifier/,
+    );
+  });
 });
 
 describe("Play Console reports", () => {

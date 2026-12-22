@@ -68,14 +68,22 @@ const number = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+/** The value of a column, or an error naming it: a renamed one must not read as zero. */
+function column(row, title) {
+  if (!(title in row)) {
+    throw new Error(`report without its "${title}" column: ${Object.keys(row).join(", ")}`);
+  }
+  return row[title];
+}
+
 /** First downloads by country, from one daily App Store sales report (TSV). */
 export function appleDownloads(report, appleId) {
   const countries = {};
   for (const row of rowsOf(report, (line) => line.split("\t"))) {
-    if (row["apple identifier"] !== appleId) continue;
-    if (!FIRST_DOWNLOAD_TYPES.has(row["product type identifier"])) continue;
-    const country = row["country code"] || "??";
-    countries[country] = (countries[country] ?? 0) + number(row.units);
+    if (column(row, "apple identifier") !== appleId) continue;
+    if (!FIRST_DOWNLOAD_TYPES.has(column(row, "product type identifier"))) continue;
+    const country = column(row, "country code") || "??";
+    countries[country] = (countries[country] ?? 0) + number(column(row, "units"));
   }
   return countries;
 }
@@ -84,14 +92,6 @@ export function appleDownloads(report, appleId) {
 export function decodePlayReport(buffer) {
   const utf16 = buffer[0] === 0xff && buffer[1] === 0xfe;
   return new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(buffer);
-}
-
-/** The value of a column, or an error naming it: Google renames some at times. */
-function column(row, title) {
-  if (!(title in row)) {
-    throw new Error(`Play report without its "${title}" column: ${Object.keys(row).join(", ")}`);
-  }
-  return row[title];
 }
 
 /**
