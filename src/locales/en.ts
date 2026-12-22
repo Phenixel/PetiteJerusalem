@@ -2001,6 +2001,7 @@ const en: LocaleMessages = {
         unguided: "Look for it with your eyes",
         follow: "Follow the arrow",
         found: "The moon is here",
+        unsure: "The direction is not certain",
         belowFound: "The moon is here, below the horizon",
       },
       facts: {
@@ -2017,9 +2018,16 @@ const en: LocaleMessages = {
       notice: {
         orientationDenied: "Orientation denied: the line above says where to look.",
         noCompass: "This device does not tell where it points: the line above says where to look.",
+        metal:
+          "The compass is pulled off by metal or a magnet. Take a few steps away, tap “Calibrate”, then come back without closing this screen.",
         cameraDenied:
           "Camera denied: the moon is placed on a drawn sky. You can allow the camera in your device settings.",
         cameraUnavailable: "No back camera: the moon is placed on a drawn sky.",
+      },
+      compass: {
+        line: "Compass: {level}, ±{deg}°",
+        eight: "Draw figure 8s in the air, turning the phone every way",
+        back: "Back to the moon",
       },
       enable: "Turn on orientation",
       seeThrough: "See through the drawing",

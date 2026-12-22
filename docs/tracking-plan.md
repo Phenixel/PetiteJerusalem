@@ -484,6 +484,16 @@ give the north can send it.
 | `seconds` | whole seconds between the opening of the window and the moon in the middle | **new** |
 | `camera`  | `true` when the back camera's picture was shown, `false` on the drawn sky  | **new** |
 
+### `moon_finder_calibration_opened` and `moon_finder_calibrated` (new)
+
+Tapping « Calibrer » in « Trouver la lune », then the calibration taking.
+Compared with each other, they tell how many calibrations take.
+
+| Event                            | Property  | Values                                                                | Status  |
+| -------------------------------- | --------- | --------------------------------------------------------------------- | ------- |
+| `moon_finder_calibration_opened` | `spread`  | how far off the compass may be, in degrees; `null` when nothing tells | **new** |
+| `moon_finder_calibrated`         | `seconds` | whole seconds between the tap and the calibration taking              | **new** |
+
 ### Values added to existing properties
 
 | Event                                                                               | Property | Added value     | What it tells                                                                                                                                                                 |

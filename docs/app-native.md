@@ -706,6 +706,13 @@ doesn't need it: Safari gives the accuracy with the heading
 (`webkitCompassAccuracy`). See `docs/design.md`, « La boussole se demande en
 l'ouvrant, dit sa précision, et se tient à plat ».
 
+The same plugin gives « Trouver la lune » the raw magnetometer
+(`startMagnet`: `TYPE_MAGNETIC_FIELD_UNCALIBRATED`, the attitude of
+`TYPE_GAME_ROTATION_VECTOR`, and the Earth's field at the place from
+`GeomagneticField`), so that the page calibrates the compass itself
+(`src/services/compassFit.ts`). No permission is needed. On a binary older
+than this, or without a gyroscope, the web view's north serves as before.
+
 ## Quiet modes when a tefila opens
 
 When a service opens, the Android app offers to quiet the phone
