@@ -135,13 +135,13 @@ counts per client.
 
 ## Seeing and cutting connections
 
-`functions/src/mcp/connections.ts` lists the connections of an account (the
-client's name, its scopes, when it was approved, until when it lives) and
-cuts one, by deleting its tokens: the assistant gets a 401 at its next call
-and has to ask for consent again. Without a command for it, the same thing by
-hand, in the Firestore console: the documents of `mcpTokens` with the same
-`connection` (or, on the older ones, the same `clientId`) are one connection;
-delete them, or all of them to cut everyone.
+`functions/src/mcp/connections.ts` cuts a connection by deleting its tokens:
+the assistant gets a 401 at its next call and has to ask for consent again.
+It runs when an assistant revokes its token and when an account is deleted.
+There is no command to list or cut them: it is done by hand, in the Firestore
+console. The documents of `mcpTokens` with the same `connection` (or, on the
+older ones, the same `clientId`) are one connection; delete them, or all of
+them to cut everyone.
 
 ## Where it lives
 

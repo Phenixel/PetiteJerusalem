@@ -11,7 +11,6 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createMcpApp } from "../src/mcp/app";
-import { listConnections } from "../src/mcp/connections";
 import {
   AUTHORIZE_LIMIT,
   CLIENT_TTL_S,
@@ -553,22 +552,6 @@ describe("tokens", () => {
     expect((await renew(clientId, "legacy-refresh")).status).toBe(400);
     await legacy("refresh", "legacy-refresh-2");
     expect((await renew(clientId, "legacy-refresh-2")).status).toBe(200);
-  });
-
-  it("lists the live connections, one line each whatever the refreshes", async () => {
-    const mine = async () => {
-      const all = await listConnections(store, "owner-uid", Date.now() + ahead);
-      return all.filter((connection) => connection.client === "Claude <b>");
-    };
-    const before = (await mine()).length;
-    const { clientId, refresh_token } = await connect();
-    await renew(clientId, refresh_token);
-    const after = await mine();
-    expect(after).toHaveLength(before + 1);
-    expect(after[0]).toMatchObject({ scopes: ["support:read"], approvedAt: expect.any(Number) });
-    expect(JSON.stringify(after)).not.toContain(refresh_token);
-    ahead = 40 * 24 * 60 * 60 * 1000;
-    expect(await mine()).toEqual([]);
   });
 });
 

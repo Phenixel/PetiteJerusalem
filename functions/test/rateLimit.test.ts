@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { appCheckMode, appCheckVerdict } from "../src/appCheck";
-import { callerAddress, callerSite, memoryRateLimiter } from "../src/rateLimit";
+import { callerAddress, callerSite } from "../src/rateLimit";
 
 describe("the caller's address", () => {
   it("is the last entry, the one the front end appended", () => {
@@ -40,30 +40,6 @@ describe("the place an address belongs to", () => {
       callerSite(callerAddress(address)!),
     );
     expect(sites).toEqual(["2001:db8:1::/48", "2001:db8:1::/48", "2001:db8:0::/48"]);
-  });
-});
-
-describe("counting", () => {
-  const rule = { scope: "test", key: "a", max: 2, windowMs: 1000 };
-
-  it("refuses past the limit, then opens again with the next window", async () => {
-    let now = 10_000;
-    const limiter = memoryRateLimiter(() => now);
-    expect(await limiter.consume([rule])).toBeNull();
-    expect(await limiter.consume([rule])).toBeNull();
-    expect(await limiter.consume([rule])).toBe(rule);
-    expect(await limiter.consume([{ ...rule, key: "b" }])).toBeNull();
-    now += 1000;
-    expect(await limiter.consume([rule])).toBeNull();
-  });
-
-  it("counts on every rule or on none", async () => {
-    const limiter = memoryRateLimiter(() => 0);
-    const wide = { scope: "wide", key: "all", max: 3, windowMs: 1000 };
-    for (let i = 0; i < 10; i++) await limiter.consume([rule, wide]);
-    // Two went through; the eight refused left the shared count alone.
-    expect(await limiter.consume([{ ...rule, key: "b" }, wide])).toBeNull();
-    expect(await limiter.consume([{ ...rule, key: "c" }, wide])).toBe(wide);
   });
 });
 

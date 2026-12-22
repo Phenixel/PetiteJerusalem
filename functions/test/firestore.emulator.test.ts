@@ -74,6 +74,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("on the Firestore emulator
       now += rule.windowMs;
       expect(await limiter.consume([rule])).toBeNull();
     });
+
+    it("counts on every rule or on none", async () => {
+      const limiter = firestoreRateLimiter(db, () => 0);
+      const own = { scope: "own", key: "a", max: 2, windowMs: 1000 };
+      const wide = { scope: "wide", key: "all", max: 3, windowMs: 1000 };
+      for (let i = 0; i < 5; i++) await limiter.consume([own, wide]);
+      // Two went through; the three refused left the shared count alone.
+      expect(await limiter.consume([{ ...own, key: "b" }, wide])).toBeNull();
+      expect(await limiter.consume([{ ...own, key: "c" }, wide])).toBe(wide);
+    });
   });
 
   describe("the MCP store", () => {

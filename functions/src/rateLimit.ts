@@ -187,25 +187,3 @@ export function firestoreRateLimiter(
     },
   };
 }
-
-/** The same in memory: the tests, and what is not worth a write. */
-export function memoryRateLimiter(now: () => number = Date.now, maxKeys = 5000): RateLimiter {
-  const counts = new Map<string, { count: number; endsAt: number }>();
-  return {
-    async consume(rules) {
-      const at = now();
-      const slots = rules.map((rule) => slotOf(rule, at));
-      const full = slots.find((slot) => (counts.get(slot.id)?.count ?? 0) >= slot.rule.max);
-      if (full) return full.rule;
-      if (counts.size >= maxKeys) {
-        for (const [id, slot] of counts) if (slot.endsAt <= at) counts.delete(id);
-        if (counts.size >= maxKeys) counts.clear();
-      }
-      for (const slot of slots) {
-        const count = (counts.get(slot.id)?.count ?? 0) + 1;
-        counts.set(slot.id, { count, endsAt: slot.endsAt });
-      }
-      return null;
-    },
-  };
-}
