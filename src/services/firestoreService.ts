@@ -248,11 +248,6 @@ class FirestoreService {
 
   async deleteSession(sessionId: string): Promise<void> {
     try {
-      // The emails its guests left go with it: deleting a document keeps its
-      // subcollections. A chain deleted elsewhere (the back office, an older
-      // app) is cleaned by onSessionDeleted, in the functions.
-      const contacts = await getDocs(collection(db, "sessions", sessionId, "guestContacts"));
-      await Promise.all(contacts.docs.map((contact) => deleteDoc(contact.ref)));
       const docRef = doc(db, "sessions", sessionId);
       await deleteDoc(docRef);
       this.invalidateSessionsCache();

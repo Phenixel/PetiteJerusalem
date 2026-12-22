@@ -218,7 +218,7 @@ class ReservationService {
     change: (
       reservations: ReservationRecord[],
       write: (next: ReservationRecord[]) => void,
-      transaction: Transaction,
+      booking: { transaction: Transaction; sessionId: string; ownerId: string },
     ) => T,
     ifMissing?: () => T,
   ): Promise<T> {
@@ -234,18 +234,23 @@ class ReservationService {
           if (ifMissing) return ifMissing();
           throw new SessionMissingError();
         }
-        const data = sfDoc.data() as { reservations?: unknown[] };
+        const data = sfDoc.data() as { reservations?: unknown[]; personId?: unknown };
         const stored = Array.isArray(data.reservations) ? data.reservations : [];
         // Une entrée sans forme de réservation (isReservationShape) n'est ni lue
-        // ni retirée : elle est reposée telle quelle, en fin de tableau. Les
+        // ni retirée : elle est reposée telle quelle, en tête de tableau (les
+        // règles lisent la réservation ajoutée à la fin, writtenWithABooking). Les
         // règles comptent la taille du tableau (+1, -1, égale) ; l'écarter en
         // passant changerait le compte et ferait refuser l'écriture.
         const reservations = stored.filter(isReservationShape);
         const unreadable = stored.filter((r) => !isReservationShape(r));
         return change(
           reservations,
-          (next) => transaction.update(sfDocRef, { reservations: [...next, ...unreadable] }),
-          transaction,
+          (next) => transaction.update(sfDocRef, { reservations: [...unreadable, ...next] }),
+          {
+            transaction,
+            sessionId,
+            ownerId: typeof data.personId === "string" ? data.personId : "",
+          },
         );
       });
     // Une transaction à la fois par chaîne, sur cet appareil : la suivante
@@ -268,18 +273,25 @@ class ReservationService {
    * holds a booking under this identifier left it with that one.
    */
   private keepGuestEmail(
-    transaction: Transaction,
-    sessionId: string,
+    booking: { transaction: Transaction; sessionId: string; ownerId: string },
     existing: readonly ReservationRecord[],
     guestId: string | undefined,
     guestEmail: string | undefined,
   ): void {
     if (!guestId || !guestEmail?.trim()) return;
     if (existing.some((r) => r.chosenByGuestId === guestId)) return;
-    guestContactService.addToBooking(transaction, sessionId, { guestId, email: guestEmail });
+    guestContactService.addToBooking(booking.transaction, booking.sessionId, {
+      ownerId: booking.ownerId,
+      guestId,
+      email: guestEmail,
+    });
   }
 
-  /** Signing in will look for this device's bookings in the chains noted here. */
+  /**
+   * Signing in will look for this device's bookings in the chains noted here.
+   * Noted before the booking leaves: one whose answer is lost is there all the
+   * same, and a chain noted for nothing costs one read.
+   */
   private rememberGuestBooking(sessionId: string, guestId: string | undefined): void {
     if (guestId && guestService.getAllGuestIds().includes(guestId)) {
       guestService.rememberGuestSession(sessionId);
@@ -305,8 +317,9 @@ class ReservationService {
     this.assertGuestEmailValid(options?.guestEmail);
 
     const reservationId = crypto.randomUUID();
+    this.rememberGuestBooking(sessionId, guestId);
 
-    await this.updateReservations(sessionId, (existing, write, transaction) => {
+    await this.updateReservations(sessionId, (existing, write, booking) => {
       if (this.findConflictingReservation(existing, textStudyId, section) !== undefined) {
         throw new SlotTakenError();
       }
@@ -322,10 +335,9 @@ class ReservationService {
         ),
       );
       write(reservations);
-      this.keepGuestEmail(transaction, sessionId, existing, guestId, options?.guestEmail);
+      this.keepGuestEmail(booking, existing, guestId, options?.guestEmail);
     });
 
-    this.rememberGuestBooking(sessionId, guestId);
     firestoreService.invalidateSessionsCache();
     return reservationId;
   }
@@ -350,8 +362,9 @@ class ReservationService {
     if (items.length === 0) return [];
 
     const reservationIds = items.map(() => crypto.randomUUID());
+    this.rememberGuestBooking(sessionId, guestId);
 
-    await this.updateReservations(sessionId, (existing, write, transaction) => {
+    await this.updateReservations(sessionId, (existing, write, booking) => {
       // Les emplacements demandés dont le tirage a expiré sont libérés.
       const reservations = this.pruneExpiredForSlots(existing, items, items.length + 1);
 
@@ -372,10 +385,9 @@ class ReservationService {
 
       reservations.push(...newReservations);
       write(reservations);
-      this.keepGuestEmail(transaction, sessionId, existing, guestId, options?.guestEmail);
+      this.keepGuestEmail(booking, existing, guestId, options?.guestEmail);
     });
 
-    this.rememberGuestBooking(sessionId, guestId);
     firestoreService.invalidateSessionsCache();
     return reservationIds;
   }

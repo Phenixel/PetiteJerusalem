@@ -48,18 +48,19 @@ class GuestContactService {
   addToBooking(
     transaction: Transaction,
     sessionId: string,
-    contact: { guestId: string; email: string },
+    contact: { ownerId: string; guestId: string; email: string },
   ): void {
-    transaction.set(doc(contactsOf(sessionId)), {
+    transaction.set(doc(contactsOf(sessionId), contact.guestId), {
+      ownerId: contact.ownerId,
       guestId: contact.guestId,
       email: normalizeEmail(contact.email),
       createdAt: serverTimestamp(),
     });
   }
 
-  /** The contacts of a chain, oldest first. Its owner only. */
-  async list(sessionId: string): Promise<GuestContact[]> {
-    const snapshot = await getDocs(contactsOf(sessionId));
+  /** The contacts of a chain, for its owner: the rules demand the filter. */
+  async list(sessionId: string, ownerId: string): Promise<GuestContact[]> {
+    const snapshot = await getDocs(query(contactsOf(sessionId), where("ownerId", "==", ownerId)));
     return snapshot.docs
       .map((d) => {
         const data = d.data();
@@ -74,21 +75,12 @@ class GuestContactService {
               : null,
         };
       })
-      .filter((contact) => contact.guestId && contact.email)
-      .sort((a, b) => (a.createdAt?.getTime() ?? Infinity) - (b.createdAt?.getTime() ?? Infinity));
+      .filter((contact) => contact.guestId && contact.email);
   }
 
-  /**
-   * The email of each guest. The oldest contact wins: a guest identifier is
-   * public, and a contact added later under someone else's must not replace
-   * theirs.
-   */
+  /** The email of each guest. */
   emailsByGuest(contacts: readonly GuestContact[]): Map<string, string> {
-    const emails = new Map<string, string>();
-    for (const { guestId, email } of contacts) {
-      if (!emails.has(guestId)) emails.set(guestId, email);
-    }
-    return emails;
+    return new Map(contacts.map(({ guestId, email }) => [guestId, email]));
   }
 
   /** Deletes the contacts whose guest has no booking left in the chain. */

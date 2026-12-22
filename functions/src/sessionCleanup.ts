@@ -1,9 +1,8 @@
 /**
  * What a deleted session leaves behind: Firestore keeps the subcollections of
  * a deleted document, and `guestContacts` holds the emails its guests left
- * (docs/chaines-reservations.md). The app removes them itself when it deletes
- * a chain; this trigger covers the back office, older versions of the app,
- * and an app closed halfway.
+ * (docs/chaines-reservations.md). Whoever deletes the session, the back office
+ * or its owner, they go with it.
  */
 import { onDocumentDeleted } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";

@@ -107,7 +107,7 @@ const loadContacts = async () => {
   const current = session.value;
   if (!current) return;
   try {
-    contacts.value = await guestContactService.list(current.id);
+    contacts.value = await guestContactService.list(current.id, current.personId);
     const guestIds = new Set((current.reservations ?? []).map((r) => r.chosenByGuestId ?? ""));
     await guestContactService.prune(current.id, contacts.value, guestIds);
   } catch (error) {

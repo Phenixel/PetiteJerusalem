@@ -216,12 +216,16 @@ service cloud.firestore {
       allow delete: if isSessionOwner() || isAdmin();
 
       // The guests' emails: the chain's owner and the admin read them, the
-      // public never does.
-      match /guestContacts/{contactId} {
-        allow create: if validGuestContact() && bookingInSameCommit(sessionId);
-        allow read, delete: if isAdmin() || (isAuthenticated()
-          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.personId
-               == request.auth.uid);
+      // public never does. The owner is the one written in the contact, not
+      // the one of the session: a session deleted, then created again under
+      // the same identifier, does not open what the first one left behind.
+      match /guestContacts/{guestId} {
+        allow create: if validGuestContact(guestId) && writtenWithABooking(sessionId);
+        // Someone who had cancelled everything books again.
+        allow update: if validGuestContact(guestId) && writtenWithABooking(sessionId)
+          && request.resource.data.email == resource.data.email;
+        allow read, delete: if isAdmin()
+          || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
       }
 
       // Noms de la chaîne perpétuelle (voir docs/chaine-perpetuelle.md) :
@@ -245,21 +249,27 @@ service cloud.firestore {
     }
 
     // The email a guest left when booking (docs/chaines-reservations.md): the
-    // session is public, so its bookings only carry a random identifier.
-    function validGuestContact() {
+    // session is public, so its bookings only carry a random identifier. One
+    // contact per guest, under that identifier: nobody adds a second email to
+    // a guest who left theirs.
+    function validGuestContact(guestId) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['guestId', 'email', 'createdAt'])
-        && d.guestId is string && d.guestId.size() > 0 && d.guestId.size() <= 100
+      return d.keys().hasOnly(['ownerId', 'guestId', 'email', 'createdAt'])
+        && d.guestId == guestId && guestId.size() <= 100
         && d.email is string && d.email.size() <= 254 && d.email.matches('[^@ ]+@[^@ ]+')
         && d.createdAt == request.time;
     }
 
-    // Written with a booking, in one commit, and never alone: nobody can fill
-    // a chain with contacts.
-    function bookingInSameCommit(sessionId) {
-      let path = /databases/$(database)/documents/sessions/$(sessionId);
-      return getAfter(path).data.get('reservations', [])
-        != get(path).data.get('reservations', []);
+    // Written with the booking of that guest, in one commit, and never alone:
+    // nobody can fill a chain with contacts. The app writes the new booking at
+    // the end of the list.
+    function writtenWithABooking(sessionId) {
+      let before = get(/databases/$(database)/documents/sessions/$(sessionId)).data;
+      let list = getAfter(/databases/$(database)/documents/sessions/$(sessionId))
+        .data.reservations;
+      return request.resource.data.ownerId == before.get('personId', '')
+        && list != before.get('reservations', [])
+        && list[list.size() - 1].chosenByGuestId == request.resource.data.guestId;
     }
 
     // An account finds the bookings made with its email, once the email is

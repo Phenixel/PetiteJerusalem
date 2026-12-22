@@ -44,7 +44,7 @@ vi.mock("firebase/firestore", () => ({
     return { docs };
   },
   deleteDoc: async (ref: { path: string }) => void store.delete(ref.path),
-  runTransaction: async (_db: unknown, fn: (t: unknown) => Promise<unknown>) => {
+  runTransaction: vi.fn(async (_db: unknown, fn: (t: unknown) => Promise<unknown>) => {
     const writes: (() => void)[] = [];
     const result = await fn({
       get: async (ref: { path: string }) => ({
@@ -58,7 +58,7 @@ vi.mock("firebase/firestore", () => ({
     });
     writes.forEach((write) => write());
     return result;
-  },
+  }),
 }));
 
 // Loaded afresh by each test: guestService also keeps the identity in memory.
@@ -90,10 +90,18 @@ beforeEach(async () => {
   contactsReadable = true;
   vi.clearAllMocks();
   vi.mocked(firestoreService.getSessions).mockResolvedValue([]);
-  for (const id of ["s1", "s2"]) store.set(`sessions/${id}`, { reservations: [] });
+  for (const id of ["s1", "s2"])
+    store.set(`sessions/${id}`, { personId: "owner", reservations: [] });
 });
 
 describe("a guest's booking with an email", () => {
+  it("is noted on the device even when its answer is lost", async () => {
+    const { runTransaction } = await import("firebase/firestore");
+    vi.mocked(runTransaction).mockRejectedValueOnce(new Error("offline"));
+    await expect(book("s1", "103", sarah)).rejects.toThrow("offline");
+    expect(guestService.getGuestSessionIds()).toEqual(["s1"]);
+  });
+
   it("keeps the email out of the session, in one contact per guest", async () => {
     await book("s1", "103", sarah);
     await book("s1", "104", sarah);
@@ -109,8 +117,8 @@ describe("a guest's booking with an email", () => {
     expect(first).toBe(second);
     expect(david).not.toBe(first);
     expect(contactsOf("s1")).toEqual([
-      { guestId: first, email: "sarah@mail.fr", createdAt: "now" },
-      { guestId: david, email: "david@mail.fr", createdAt: "now" },
+      { ownerId: "owner", guestId: first, email: "sarah@mail.fr", createdAt: "now" },
+      { ownerId: "owner", guestId: david, email: "david@mail.fr", createdAt: "now" },
     ]);
   });
 
@@ -201,17 +209,6 @@ describe("signing in after booking as a guest", () => {
 describe("the contacts as the owner reads them", () => {
   const at = (ms: number) => ({ toDate: () => new Date(ms) });
 
-  it("keeps the first email of a guest: one added later does not replace it", async () => {
-    store.set("sessions/s1/guestContacts/b", {
-      guestId: "g",
-      email: "late@x.fr",
-      createdAt: at(2),
-    });
-    store.set("sessions/s1/guestContacts/a", { guestId: "g", email: "g@x.fr", createdAt: at(1) });
-    const emails = guestContactService.emailsByGuest(await guestContactService.list("s1"));
-    expect(emails.get("g")).toBe("g@x.fr");
-  });
-
   it("drops those whose guest holds nothing any more, except the very recent ones", async () => {
     for (const [id, when] of [
       ["here", 1],
@@ -219,12 +216,17 @@ describe("the contacts as the owner reads them", () => {
       ["new", Date.now()],
     ] as const) {
       store.set(`sessions/s1/guestContacts/${id}`, {
+        ownerId: "owner",
         guestId: id,
         email: `${id}@x.fr`,
         createdAt: at(when),
       });
     }
-    await guestContactService.prune("s1", await guestContactService.list("s1"), new Set(["here"]));
+    await guestContactService.prune(
+      "s1",
+      await guestContactService.list("s1", "owner"),
+      new Set(["here"]),
+    );
     expect(contactsOf("s1").map((c) => c.guestId)).toEqual(["here", "new"]);
   });
 });

@@ -24,22 +24,23 @@ Everything in this table is therefore public. An email never goes there.
 ## A guest's email
 
 A guest who books may leave an email, and a session may require one
-(`guestEmailRequired`). It goes to `sessions/{id}/guestContacts/{contactId}`
-(`guestId`, `email`, `createdAt`), written in the same transaction as the
-booking (`src/services/guestContactService.ts`). The rules hold it:
+(`guestEmailRequired`). It goes to `sessions/{id}/guestContacts/{guestId}`
+(`ownerId`, `guestId`, `email`, `createdAt`), written in the same transaction
+as the booking (`src/services/guestContactService.ts`). The rules hold it:
 
-- created only with a booking, in the same commit, so that nobody fills a
-  session with contacts;
-- read and deleted by the owner of the session and by the admin, never by
-  anyone else, and never changed;
+- created only with a booking by that guest, in the same commit, so that
+  nobody fills a session with contacts; one per guest, whose email never
+  changes;
+- read and deleted by the owner of the session, named in the contact itself,
+  and by the admin, never by anyone else. A session deleted, then created
+  again under the same identifier, does not open the contacts of the first;
 - read and deleted by an account whose **verified** email is the one it
   carries: that is how an account created later finds its bookings.
 
 The management page shows the email under the guest's name, to the owner. It
 also drops the contacts whose guest has no booking left. Contacts go when the
-session is deleted (by the app, and by `onSessionDeleted`,
-`functions/src/sessionCleanup.ts`, for the back office and older apps), and
-when a round of the perpetual chain ends.
+session is deleted (`onSessionDeleted`, `functions/src/sessionCleanup.ts`),
+and when a round of the perpetual chain ends.
 
 On the device, a guest is recognised by the identifiers it drew: one per
 email typed, or one for the device without an email (`guestService`). The
@@ -65,8 +66,13 @@ the email, so a guest who typed one no longer sees their bookings as theirs
 there, can no longer cancel them, and an account created from that version
 does not collect them. The bookings themselves stay, with their name, and
 the owner of the session can still move or remove them. Updating the app
-brings them back to whoever signs in with that email, once verified. A guest
-who typed no email loses nothing.
+brings them back to whoever signs in with that email, once verified: Google
+and Apple accounts are, an account made with a password is only after its
+address has been confirmed. A guest who typed no email loses nothing.
+
+A booking that still carries an email is no longer looked for from another
+device: finding it took a read of every session at each sign-in. The command
+gives it a contact, and the next sign-in finds it.
 
 ## Reading the sessions
 
