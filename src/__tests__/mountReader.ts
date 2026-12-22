@@ -105,6 +105,7 @@ async function readPublic(input: RequestInfo | URL): Promise<Response> {
 
 export function setOnline(value: boolean): void {
   Object.defineProperty(window.navigator, "onLine", { value, configurable: true });
+  window.dispatchEvent(new Event(value ? "online" : "offline"));
 }
 
 /** What the browser has and jsdom does not. To call in `beforeEach`. */

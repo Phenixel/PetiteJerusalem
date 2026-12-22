@@ -240,14 +240,25 @@ describe("the translation", () => {
 });
 
 describe("without the network", () => {
-  it("says the text could not be loaded, and « Réessayer » brings it", async () => {
+  it("says so, and opens the text by itself once the network is back", async () => {
     setOnline(false);
+    failFile("/texts/mishna/", "offline");
+    const { host, text, settle } = await mountReader("/bibliotheque/michna/kilayim/1");
+    expect(text()).toContain("Vous êtes hors connexion, et ce texte n'est pas sur cet appareil.");
+    expect(lines(host)).toHaveLength(0);
+    restoreFiles();
+    setOnline(true);
+    await settle();
+    expect(text()).not.toContain("hors connexion");
+    expect(lines(host).length).toBeGreaterThan(0);
+  });
+
+  it("says the text could not be loaded, and « Réessayer » brings it", async () => {
     failFile("/texts/mishna/", "offline");
     const { host, text, button, click } = await mountReader("/bibliotheque/michna/peah/1");
     expect(text()).toContain("Le texte n'a pas pu être chargé.");
     expect(lines(host)).toHaveLength(0);
     restoreFiles();
-    setOnline(true);
     await click(button("Réessayer"));
     expect(text()).not.toContain("Le texte n'a pas pu être chargé.");
     expect(lines(host).length).toBeGreaterThan(0);
@@ -263,8 +274,9 @@ describe("without the network", () => {
 
 describe("an address of no text", () => {
   it("says so", async () => {
-    const { text } = await mountReader("/bibliotheque/michna/inconnu/1");
+    const { host, text } = await mountReader("/bibliotheque/michna/inconnu/1");
     expect(text()).toContain("Ce texte est introuvable.");
+    expect(host.querySelector("main a.btn")?.getAttribute("href")).toBe("/bibliotheque");
     expect(opened()).toHaveLength(0);
   });
 });
