@@ -139,8 +139,8 @@ The page that sees everything read says so (« Tour terminé ! », "Round
 complete!"), then rereads the chain until it sees the next round
 (`waitForNextRound`, `services/perpetualChain`): five attempts,
 increasingly spaced out, about forty seconds in all
-(`NEXT_ROUND_RETRY_DELAYS_MS`). The function usually responds within a
-second, but a cold start can take several seconds: a single reload, five
+(`NEXT_ROUND_RETRY_DELAYS_MS`). The function closes the round in four
+to five seconds, a little more after a cold start: a single reload, five
 seconds later, used to leave the page frozen without a draw card. The wait
 is bounded, and stops when you leave the page.
 
@@ -159,13 +159,20 @@ guests. The function therefore checks, after the fact, what no app does
 
 - **a write that rewrites many psalms** (more than `MAX_READS_PER_WRITE`, 5,
   marked read or gone at once) is undone, and what others did in between is
-  kept (`undoRewrite`). The app moves one psalm per write. A write that also
-  stamps `updatedAt` comes from the server or from an admin command, and is
-  left alone: a reader cannot touch that field;
+  kept (`undoRewrite`): only a booking still as the rewrite left it goes back,
+  so that undoing twice changes nothing. What was rewritten is remembered for a
+  day (`perpetualRounds/{chain}-rewrites`): of two rewrites in a row, whose
+  events come in any order, the second must not have its state of before,
+  already rewritten, taken for the good one. The app moves one psalm per write.
+  A write that also stamps `updatedAt` comes from the server or from an admin
+  command, and is left alone: a reader cannot touch that field;
 - **a round nobody can have read** is not counted (`implausibleRound`): under
   five minutes in all, or under an hour of reading put together (a hundred
   and fifty psalms take two to three hours aloud). It is emptied all the
   same, since a chain left full would stop everyone.
+
+A complete round closes four seconds later, once looked at again
+(`SETTLE_MS`): the event of a rewrite that filled it may still be on its way.
 
 Both are logged as warnings. Before anything is lost, a copy is kept in the
 private collection `perpetualRounds`, which no rule opens:

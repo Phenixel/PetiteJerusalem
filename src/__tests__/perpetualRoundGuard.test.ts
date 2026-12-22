@@ -5,8 +5,11 @@ import {
   PERPETUAL_FIRST_TEXT_ID,
   implausibleRound,
   isMassRewrite,
+  rememberRewrites,
+  rewrittenBookings,
   roundReservations,
   undoRewrite,
+  type RewrittenBooking,
 } from "../../functions/src/perpetualRound";
 import { roundReaders, roundToRestore } from "../../scripts/lib/perpetual-rounds.mjs";
 
@@ -54,6 +57,25 @@ describe("a round nobody can have read", () => {
   });
 });
 
+const changedBetween = (before: unknown, after: unknown) =>
+  rewrittenBookings({ reservations: before, at: 1 }, { reservations: after, at: 2 });
+
+/** The state of the chain once the event of each write went through the guard. */
+function settle(versions: unknown[], order: number[]): unknown {
+  let current = versions.at(-1);
+  let remembered: RewrittenBooking[] = [];
+  for (const i of order) {
+    const changed = rewrittenBookings(
+      { reservations: versions[i], at: i },
+      { reservations: versions[i + 1], at: i + 1 },
+      remembered,
+    );
+    remembered = rememberRewrites(remembered, changed);
+    current = undoRewrite(current, changed) ?? current;
+  }
+  return current;
+}
+
 describe("a write that no app makes", () => {
   it("is one that reads, or loses, many psalms at once", () => {
     expect(isMassRewrite(reads(0, 20), reads(0, 150))).toBe(true);
@@ -85,7 +107,7 @@ describe("a write that no app makes", () => {
       ...reads(30, 100, "forged"),
       theirs,
     ];
-    expect(undoRewrite(before, after, current)).toEqual([
+    expect(undoRewrite(current, changedBetween(before, after))).toEqual([
       ...reads(0, 10),
       { ...pending, isCompleted: true },
       theirs,
@@ -95,7 +117,43 @@ describe("a write that no app makes", () => {
   it("gives back the psalms a wipe removed, over a place retaken since", () => {
     const before = reads(0, 10);
     const retaken = { ...read(3, "g9", { isCompleted: false }), id: "new" };
-    expect(undoRewrite(before, [], [retaken])).toEqual(before);
+    expect(undoRewrite([retaken], changedBetween(before, []))).toEqual(before);
+  });
+
+  it("is undone once: the event delivered again changes nothing", () => {
+    const before = reads(0, 100);
+    const wiped = before.map((r) => ({ ...r, isCompleted: false }));
+    const changed = changedBetween(before, wiped);
+    const repaired = undoRewrite(wiped, changed)!;
+    expect(repaired).toEqual(before);
+    expect(undoRewrite([...repaired, ...reads(100, 110)], changed)).toBeNull();
+  });
+
+  it("is undone through the hold the server set in between", () => {
+    const before = reads(0, 10);
+    const wiped = before.map((r) => ({ ...r, isCompleted: false }));
+    const held = wiped.map((r) => ({ ...r, expiresAt: "2026-12-02T10:00:00.000Z" }));
+    expect(undoRewrite(held, changedBetween(before, wiped))).toEqual(before);
+  });
+
+  it.each([[[0, 1, 2]], [[0, 2, 1]], [[1, 0, 2]], [[1, 2, 0]], [[2, 0, 1]], [[2, 1, 0]]])(
+    "is undone when several follow each other, their events in the order %j",
+    (order) => {
+      const first = reads(0, 100);
+      const unread = first.map((r) => ({ ...r, isCompleted: false }));
+      const long = first.map((r) => ({ ...r, chosenByName: "n".repeat(300) }));
+      expect(settle([first, unread, long, reads(0, 9, "x")], order)).toEqual(first);
+      // Wiped, put back, wiped again: the good state is also one of the others.
+      expect(settle([first, unread, first, unread], order)).toEqual(first);
+      expect(settle([first, unread, first, first], order)).toEqual(first);
+    },
+  );
+
+  it("is remembered within what a document holds", () => {
+    const heavy = reads(0, 5000).map((r) => ({ ...r, chosenByName: "é".repeat(200) }));
+    const kept = rememberRewrites([], changedBetween(heavy, []));
+    expect(kept.length).toBeGreaterThan(150);
+    expect(Buffer.byteLength(JSON.stringify(kept))).toBeLessThan(700_000);
   });
 });
 

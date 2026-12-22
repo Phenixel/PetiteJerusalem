@@ -23,6 +23,7 @@ import {
   Timestamp,
   type DocumentData,
   type DocumentReference,
+  type DocumentSnapshot,
   type Firestore,
 } from "firebase-admin/firestore";
 import {
@@ -30,17 +31,27 @@ import {
   isMassRewrite,
   isRoundComplete,
   nextRound,
+  rememberRewrites,
+  rewrittenBookings,
   roundCounters,
   roundParticipants,
   roundReservations,
   undoRewrite,
   withHoldExpiry,
+  type RewrittenBooking,
+  type RoundState,
 } from "./perpetualRound";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a copy is kept (TTL on `expiresAt`, firestore.indexes.json). */
 const CLOSED_COPY_DAYS = 90;
 const HOURLY_COPY_DAYS = 14;
+/**
+ * A complete round is looked at again after this long, before it closes: the
+ * event of a rewrite that filled it may still be on its way.
+ */
+const SETTLE_MS = 4000;
+const settled = () => new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
 
 /** What is kept of a round. `kind` says why the copy was made. */
 function roundCopy(
@@ -94,6 +105,42 @@ async function dropGuestContacts(ref: DocumentReference, before: Timestamp): Pro
   await writer.close();
 }
 
+/** The reservations of a version of the session, dated to the microsecond. */
+function roundState(version: DocumentSnapshot): RoundState {
+  const time = version.updateTime;
+  return {
+    reservations: version.data()?.reservations,
+    at: time ? time.seconds * 1e6 + Math.floor(time.nanoseconds / 1000) : 0,
+  };
+}
+
+/** Puts back what a mass rewrite changed. False when nothing of it is left. */
+function undoMassRewrite(
+  db: Firestore,
+  before: DocumentSnapshot,
+  after: DocumentSnapshot,
+): Promise<boolean> {
+  const { ref } = after;
+  const journalRef = db.collection("perpetualRounds").doc(`${ref.id}-rewrites`);
+  return db.runTransaction(async (transaction) => {
+    const [snap, journal] = await Promise.all([transaction.get(ref), transaction.get(journalRef)]);
+    const current = snap.data();
+    // Another round since: what was written then is gone.
+    if (!current || current.cycle !== after.data()?.cycle) return false;
+    const remembered = (journal.data()?.rewrites ?? []) as RewrittenBooking[];
+    const changed = rewrittenBookings(roundState(before), roundState(after), remembered);
+    const now = Timestamp.now();
+    transaction.set(journalRef, {
+      sessionId: ref.id,
+      expiresAt: Timestamp.fromMillis(now.toMillis() + DAY_MS),
+      rewrites: rememberRewrites(remembered, changed),
+    });
+    const reservations = undoRewrite(current.reservations, changed);
+    if (reservations) transaction.update(ref, { reservations, updatedAt: now });
+    return reservations !== null;
+  });
+}
+
 export const onPerpetualSessionUpdated = onDocumentUpdated(
   "sessions/{sessionId}",
   async (event) => {
@@ -109,16 +156,11 @@ export const onPerpetualSessionUpdated = onDocumentUpdated(
     const byReader = JSON.stringify(before.updatedAt) === JSON.stringify(data.updatedAt);
     if (byReader) await keepHourlyCopy(db, sessionId, before);
     if (byReader && isMassRewrite(before.reservations, data.reservations)) {
-      await db.runTransaction(async (transaction) => {
-        const current = (await transaction.get(after.ref)).data();
-        // Another round since: what was written then is gone.
-        if (!current || current.cycle !== data.cycle) return;
-        transaction.update(after.ref, {
-          reservations: undoRewrite(before.reservations, data.reservations, current.reservations),
-          updatedAt: Timestamp.now(),
-        });
-      });
-      logger.warn(`[perpetual] session ${sessionId}: a write rewriting many psalms was undone`);
+      const undone = await undoMassRewrite(db, event.data!.before, after);
+      logger.warn(
+        `[perpetual] session ${sessionId}: a write rewrote many psalms, ` +
+          (undone ? "undone" : "nothing left to undo"),
+      );
       return;
     }
 
@@ -129,6 +171,7 @@ export const onPerpetualSessionUpdated = onDocumentUpdated(
       return;
     }
 
+    if (isRoundComplete(data.reservations, data.slotCount)) await settled();
     const closedAt = await db.runTransaction(async (transaction) => {
       const snap = await transaction.get(after.ref);
       const current = snap.data();
