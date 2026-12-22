@@ -29,6 +29,8 @@ export function useSessionFeed(options: {
   const error = ref<unknown>(null);
   /** The reader's own sessions could not be read. */
   const readerError = ref<unknown>(null);
+  /** The reader's sessions are being read, the retry of a failure included. */
+  const isLoadingReader = ref(false);
   const readerId = ref<string | null>(null);
   /** Everything about the reader is there: what they created and take part in. */
   const readerReady = ref(false);
@@ -89,22 +91,30 @@ export function useSessionFeed(options: {
     }
     // The public list is there: what fails from here on does not hide it.
     // The visitor may change while this one's sessions are read.
-    while (readerId.value && !readerReady.value) {
-      if (!(await tryReader(readerId.value))) break;
-    }
+    await loadReader();
     isLoading.value = false;
   }
 
-  /** The reader's sessions, or `readerError`: retried by load(). */
-  async function tryReader(uid: string): Promise<boolean> {
-    readerError.value = null;
-    try {
-      await readForReader(uid);
-      return true;
-    } catch (err) {
-      readerError.value = err;
-      return false;
+  /**
+   * The reader's sessions, or `readerError`, which stays until a read
+   * succeeds: the message keeps its place while the reader tries again.
+   */
+  async function loadReader(): Promise<void> {
+    if (isLoadingReader.value) return;
+    isLoadingReader.value = true;
+    while (readerId.value && !readerReady.value) {
+      const uid = readerId.value;
+      try {
+        await readForReader(uid);
+        readerError.value = null;
+      } catch (err) {
+        // Another reader meanwhile: this failure is not theirs, they get a read.
+        if (readerId.value !== uid) continue;
+        readerError.value = err;
+        break;
+      }
     }
+    isLoadingReader.value = false;
   }
 
   /** « Afficher plus » ("Show more"), and a search: throws what the read throws. */
@@ -123,11 +133,12 @@ export function useSessionFeed(options: {
     if (uid === readerId.value) return;
     readerId.value = uid;
     readerReady.value = false;
+    readerError.value = null;
   }
 
   // Signed in after the first read: the rest comes without the skeleton.
   watch(readerId, (uid) => {
-    if (uid && !isLoading.value && !error.value) void tryReader(uid);
+    if (uid && !isLoading.value && !error.value) void loadReader();
   });
 
   return {
@@ -136,9 +147,11 @@ export function useSessionFeed(options: {
     isLoadingMore,
     error,
     readerError,
+    isLoadingReader,
     hasMore,
     readerReady,
     load,
+    loadReader,
     loadMore,
     replace,
     setReader,
