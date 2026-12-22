@@ -1,4 +1,4 @@
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import type { Session } from "../models/models";
 import { sessionService } from "../services/sessionService";
 import type { SessionPage } from "../services/firestoreService";
@@ -22,7 +22,8 @@ export function useSessionFeed(options: {
 
   const byId = ref(new Map<string, Session>());
   const sessions = computed(() => sessionService.sortSessionsByDate([...byId.value.values()]));
-  const next = ref<SessionPage["next"]>(null);
+  /** A Firestore document, kept as it is: its local database refuses a proxy. */
+  const next = shallowRef<SessionPage["next"]>(null);
   const isLoading = ref(true);
   const isLoadingMore = ref(false);
   /** The public list could not be read. */

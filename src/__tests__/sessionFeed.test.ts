@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { nextTick } from "vue";
+import { isProxy, nextTick } from "vue";
 import type { Session } from "../models/models";
 
 /**
@@ -36,7 +36,12 @@ vi.mock("firebase/firestore", async (original) => {
     collection: (_db: unknown, path: string) => ({ path, steps: [] as Step[] }),
     where: (field: string, op: string, value: unknown) => ({ where: field, op, value }),
     orderBy: (order: string, direction: string) => ({ order, direction }),
-    startAfter: (after: { id: string }) => ({ after }),
+    // The browser's local database copies the cursor: it refuses a Vue proxy,
+    // and Firestore then stops answering for the whole tab.
+    startAfter: (after: { id: string }) => {
+      if (isProxy(after)) throw new Error("DataCloneError");
+      return { after };
+    },
     limit: (max: number) => ({ max }),
     query: (source: { path: string }, ...steps: Step[]) => ({ ...source, steps }),
     getDocs: async ({ steps }: { steps: Step[] }) => {
