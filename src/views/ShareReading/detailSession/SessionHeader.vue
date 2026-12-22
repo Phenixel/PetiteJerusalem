@@ -40,10 +40,15 @@ const emit = defineEmits<{
 <template>
   <div class="mb-12 text-center max-w-3xl mx-auto">
     <!-- Le nom de la chaîne est le titre de la page : son seul h1. -->
-    <h1 class="text-4xl md:text-5xl font-bold text-text-primary mb-4 tracking-tight">
+    <h1
+      class="ph-sensitive text-4xl md:text-5xl font-bold text-text-primary mb-4 tracking-tight"
+      data-ph-mask
+    >
       {{ session.name }}
     </h1>
-    <p class="text-text-secondary text-lg mb-6">{{ session.description }}</p>
+    <p class="ph-sensitive text-text-secondary text-lg mb-6" data-ph-mask>
+      {{ session.description }}
+    </p>
     <div class="flex flex-wrap items-center justify-center gap-2">
       <span class="chip bg-primary/10 text-primary">{{
         TextTypeService.formatType(session.type)
@@ -65,9 +70,11 @@ const emit = defineEmits<{
         <span v-else class="chip bg-black/5 text-text-secondary dark:bg-white/10">{{
           t("common.dateLimitValue", { date: DateService.formatDate(deadlineOf(session)) })
         }}</span>
-        <span class="chip bg-black/5 text-text-secondary dark:bg-white/10">{{
-          t("common.createdByValue", { name: session.creatorName })
-        }}</span>
+        <span
+          class="ph-sensitive chip bg-black/5 text-text-secondary dark:bg-white/10"
+          data-ph-mask
+          >{{ t("common.createdByValue", { name: session.creatorName }) }}</span
+        >
         <!-- Over, closed by its creator or past its deadline: nothing else on
              the page says it. -->
         <span

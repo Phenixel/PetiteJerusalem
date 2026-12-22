@@ -45,11 +45,14 @@ const isFull = computed(
 
 <template>
   <div
-    class="card card-hover p-6 cursor-pointer group flex flex-col gap-4"
+    class="ph-sensitive card card-hover p-6 cursor-pointer group flex flex-col gap-4"
     @click="$emit('click', session)"
   >
     <div class="flex justify-between items-start gap-3">
-      <h4 class="text-xl font-bold text-text-primary group-hover:text-primary transition-colors">
+      <h4
+        class="text-xl font-bold text-text-primary group-hover:text-primary transition-colors"
+        data-ph-mask
+      >
         {{ session.name }}
       </h4>
       <span class="chip bg-primary/10 text-primary">{{
@@ -58,7 +61,7 @@ const isFull = computed(
     </div>
     <div class="text-text-secondary text-sm">
       {{ t("common.createdBy") }}
-      <strong class="text-text-primary">{{ session.creatorName }}</strong>
+      <strong class="text-text-primary" data-ph-mask>{{ session.creatorName }}</strong>
     </div>
     <!-- Pourcentage de réservation : indique s'il reste de la disponibilité -->
     <div v-if="reservationStats.total > 0">

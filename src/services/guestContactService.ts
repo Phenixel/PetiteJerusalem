@@ -49,7 +49,7 @@ class GuestContactService {
   addToBooking(
     transaction: Transaction,
     sessionId: string,
-    contact: { ownerId: string; guestId: string; email: string },
+    contact: { ownerId: string; guestId: string; email: string; proven: boolean },
   ): void {
     transaction.set(doc(contactsOf(sessionId), contact.guestId), {
       ownerId: contact.ownerId,
@@ -58,8 +58,9 @@ class GuestContactService {
       createdAt: serverTimestamp(),
     });
     // Whoever holds the contact may claim the bookings: only their guest
-    // leaves one, or the owner of the chain for a guest they sign up.
-    proveGuest(transaction, contact.guestId);
+    // leaves one, or the owner of the chain for a guest they sign up. Rules
+    // that know the contacts and not yet the proofs take it without.
+    if (contact.proven) proveGuest(transaction, contact.guestId);
   }
 
   /** The contacts of a chain, for its owner: the rules demand the filter. */

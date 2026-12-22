@@ -13,6 +13,7 @@ import { dayOfRecord, dayRecordTextId, isPlaceRecord } from "./nichmatChain";
 import {
   AccountGuestRenameError,
   GuestEmailInvalidError,
+  GuestEmailNotKeptError,
   GuestEmailRequiredError,
   GuestNameRequiredError,
   ReservationGoneError,
@@ -220,7 +221,12 @@ class ReservationService {
     change: (
       reservations: ReservationRecord[],
       write: (next: ReservationRecord[]) => void,
-      booking: { transaction: Transaction; sessionId: string; ownerId: string },
+      booking: {
+        transaction: Transaction;
+        sessionId: string;
+        ownerId: string;
+        withDocuments: boolean;
+      },
     ) => T,
     ifMissing?: () => T,
     claimed?: ReadonlySet<string>,
@@ -258,12 +264,13 @@ class ReservationService {
               : next;
             transaction.update(sfDocRef, { reservations: [...unreadable, ...list] });
           },
-          { transaction, sessionId, ownerId },
+          { transaction, sessionId, ownerId, withDocuments },
         );
       });
     // The list alone is still what every screen reads: when the rules refuse
     // the documents (not deployed yet, a proof lost), the booking goes on
-    // without them, as it does for the older versions of the app.
+    // without them, as it does for the older versions of the app. The guest's
+    // email still goes with it, or the booking is refused (bookWithGuestEmail).
     const run = () =>
       attempt(true).catch((error: unknown) => {
         if (!(error instanceof FirebaseError) || error.code !== "permission-denied") throw error;
@@ -289,21 +296,54 @@ class ReservationService {
 
   /**
    * Writes the guest's email next to the chain, once: a guest who already
-   * holds a booking under this identifier left it with that one.
+   * holds a booking under this identifier left it with that one. Says whether
+   * it was written.
    */
   private keepGuestEmail(
-    booking: { transaction: Transaction; sessionId: string; ownerId: string },
+    booking: {
+      transaction: Transaction;
+      sessionId: string;
+      ownerId: string;
+      withDocuments: boolean;
+    },
     existing: readonly ReservationRecord[],
     guestId: string | undefined,
     guestEmail: string | undefined,
-  ): void {
-    if (!guestId || !guestEmail?.trim()) return;
-    if (existing.some((r) => r.chosenByGuestId === guestId)) return;
+  ): boolean {
+    if (!guestId || !guestEmail?.trim()) return false;
+    if (existing.some((r) => r.chosenByGuestId === guestId)) return false;
     guestContactService.addToBooking(booking.transaction, booking.sessionId, {
       ownerId: booking.ownerId,
       guestId,
       email: guestEmail,
+      proven: booking.withDocuments,
     });
+    return true;
+  }
+
+  /**
+   * Books with the guest's email. When the rules refuse, either the email is
+   * already there, left by a guest who cancelled everything and books again,
+   * and the booking goes on without it; or it was not kept, and saying so is
+   * better than a booking whose email is lost.
+   */
+  private async bookWithGuestEmail(
+    sessionId: string,
+    guestId: string | undefined,
+    guestEmail: string | undefined,
+    book: (guestEmail: string | undefined) => Promise<boolean>,
+  ): Promise<void> {
+    if (!guestId || !guestEmail?.trim()) {
+      await book(undefined);
+      return;
+    }
+    try {
+      if (await book(guestEmail)) guestService.rememberLeftEmail(sessionId, guestId);
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code !== "permission-denied") throw error;
+      if (!guestService.hasLeftEmail(sessionId, guestId)) throw new GuestEmailNotKeptError();
+      await book(undefined);
+    }
   }
 
   /**
@@ -338,24 +378,26 @@ class ReservationService {
     const reservationId = crypto.randomUUID();
     this.rememberGuestBooking(sessionId, guestId);
 
-    await this.updateReservations(sessionId, (existing, write, booking) => {
-      if (this.findConflictingReservation(existing, textStudyId, section) !== undefined) {
-        throw new SlotTakenError();
-      }
+    const book = (guestEmail: string | undefined) =>
+      this.updateReservations(sessionId, (existing, write, booking) => {
+        if (this.findConflictingReservation(existing, textStudyId, section) !== undefined) {
+          throw new SlotTakenError();
+        }
 
-      // Un tirage aléatoire abandonné sur cet emplacement cède sa place.
-      const reservations = this.pruneExpiredForSlots(existing, [{ textStudyId, section }], 2);
+        // Un tirage aléatoire abandonné sur cet emplacement cède sa place.
+        const reservations = this.pruneExpiredForSlots(existing, [{ textStudyId, section }], 2);
 
-      reservations.push(
-        this.buildRecord(
-          reservationId,
-          { textStudyId, section },
-          { userId, guestId, name: userName || guestName, expiresAt: options?.expiresAt },
-        ),
-      );
-      write(reservations);
-      this.keepGuestEmail(booking, existing, guestId, options?.guestEmail);
-    });
+        reservations.push(
+          this.buildRecord(
+            reservationId,
+            { textStudyId, section },
+            { userId, guestId, name: userName || guestName, expiresAt: options?.expiresAt },
+          ),
+        );
+        write(reservations);
+        return this.keepGuestEmail(booking, existing, guestId, guestEmail);
+      });
+    await this.bookWithGuestEmail(sessionId, guestId, options?.guestEmail, book);
 
     firestoreService.invalidateSessionsCache();
     return reservationId;
@@ -383,29 +425,31 @@ class ReservationService {
     const reservationIds = items.map(() => crypto.randomUUID());
     this.rememberGuestBooking(sessionId, guestId);
 
-    await this.updateReservations(sessionId, (existing, write, booking) => {
-      // Les emplacements demandés dont le tirage a expiré sont libérés.
-      const reservations = this.pruneExpiredForSlots(existing, items, items.length + 1);
+    const book = (guestEmail: string | undefined) =>
+      this.updateReservations(sessionId, (existing, write, booking) => {
+        // Les emplacements demandés dont le tirage a expiré sont libérés.
+        const reservations = this.pruneExpiredForSlots(existing, items, items.length + 1);
 
-      const newReservations = items.map((item, index) => {
-        if (
-          this.findConflictingReservation(reservations, item.textStudyId, item.section) !==
-          undefined
-        ) {
-          throw new SlotTakenError();
-        }
-        return this.buildRecord(reservationIds[index], item, {
-          userId,
-          guestId,
-          name: userName || guestName,
-          expiresAt: options?.expiresAt,
+        const newReservations = items.map((item, index) => {
+          if (
+            this.findConflictingReservation(reservations, item.textStudyId, item.section) !==
+            undefined
+          ) {
+            throw new SlotTakenError();
+          }
+          return this.buildRecord(reservationIds[index], item, {
+            userId,
+            guestId,
+            name: userName || guestName,
+            expiresAt: options?.expiresAt,
+          });
         });
-      });
 
-      reservations.push(...newReservations);
-      write(reservations);
-      this.keepGuestEmail(booking, existing, guestId, options?.guestEmail);
-    });
+        reservations.push(...newReservations);
+        write(reservations);
+        return this.keepGuestEmail(booking, existing, guestId, guestEmail);
+      });
+    await this.bookWithGuestEmail(sessionId, guestId, options?.guestEmail, book);
 
     firestoreService.invalidateSessionsCache();
     return reservationIds;

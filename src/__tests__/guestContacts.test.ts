@@ -16,6 +16,8 @@ type Contact = { guestId: string; email: string };
 /** The documents, by path. */
 const store = new Map<string, Record<string, unknown>>();
 let contactsReadable = true;
+/** Rules older than the app: they know no contact. */
+let contactsWritable = true;
 let ids = 0;
 
 const pathOf = (parts: unknown[]) => parts.filter((p) => typeof p === "string").join("/");
@@ -46,16 +48,23 @@ vi.mock("firebase/firestore", () => ({
   deleteDoc: async (ref: { path: string }) => void store.delete(ref.path),
   runTransaction: vi.fn(async (_db: unknown, fn: (t: unknown) => Promise<unknown>) => {
     const writes: (() => void)[] = [];
+    let contactRefused = false;
     const result = await fn({
       get: async (ref: { path: string }) => ({
         exists: () => store.has(ref.path),
         data: () => store.get(ref.path),
       }),
+      delete: (ref: { path: string }) => writes.push(() => store.delete(ref.path)),
       update: (ref: { path: string }, data: object) =>
         writes.push(() => store.set(ref.path, { ...store.get(ref.path), ...data })),
-      set: (ref: { path: string }, data: Record<string, unknown>) =>
-        writes.push(() => store.set(ref.path, data)),
+      set: (ref: { path: string }, data: Record<string, unknown>) => {
+        // As in firestore.rules: a contact is created, never written over.
+        const contact = ref.path.includes("/guestContacts/");
+        if (contact && (!contactsWritable || store.has(ref.path))) contactRefused = true;
+        writes.push(() => store.set(ref.path, data));
+      },
     });
+    if (contactRefused) throw Object.assign(new Error("denied"), { code: "permission-denied" });
     writes.forEach((write) => write());
     return result;
   }),
@@ -88,6 +97,7 @@ beforeEach(async () => {
   ({ reservationService } = await import("../services/reservationService"));
   ({ sessionService } = await import("../services/sessionService"));
   contactsReadable = true;
+  contactsWritable = true;
   vi.clearAllMocks();
   vi.mocked(firestoreService.getSessions).mockResolvedValue([]);
   for (const id of ["s1", "s2"])
@@ -132,6 +142,40 @@ describe("a guest's booking with an email", () => {
       code: "guestEmailInvalid",
     });
     expect(bookingsOf("s1")).toEqual([]);
+  });
+
+  it("books again after cancelling everything, the email being there already", async () => {
+    await book("s1", "103", sarah);
+    await reservationService.deleteReservation("s1", bookingsOf("s1")[0].id);
+    await book("s1", "104", sarah);
+    expect(bookingsOf("s1")).toHaveLength(1);
+    expect(contactsOf("s1")).toHaveLength(1);
+
+    // Deleted since by the owner: the next booking leaves it again.
+    await reservationService.deleteReservation("s1", bookingsOf("s1")[0].id);
+    for (const path of [...store.keys()]) if (path.includes("guestContacts")) store.delete(path);
+    await book("s1", "105", sarah);
+    expect(contactsOf("s1")).toHaveLength(1);
+  });
+
+  it("books nothing, and says so, when the email is refused", async () => {
+    contactsWritable = false;
+    for (const attempt of [
+      () => book("s1", "103", sarah),
+      () =>
+        sessionService.createBatchReservationsForUser(
+          "s1",
+          [{ textStudyId: "105", section: 1 }],
+          null,
+          sarah,
+        ),
+    ]) {
+      await expect(attempt()).rejects.toMatchObject({ code: "guestEmailNotKept" });
+    }
+    expect(bookingsOf("s1")).toEqual([]);
+    await book("s1", "103", { name: "Sarah", email: "" });
+    expect(bookingsOf("s1")).toHaveLength(1);
+    expect(JSON.stringify([...store])).not.toContain("sarah@");
   });
 
   it("lets a draw go through a half-typed address, which is not kept", async () => {

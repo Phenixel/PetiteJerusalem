@@ -23,6 +23,7 @@ import { useShareHowItWorks } from "../../composables/useShareHowItWorks";
 import ShareModal from "../../components/ShareModal.vue";
 import EditSessionModal from "../../components/EditSessionModal.vue";
 import AppIcon from "../../components/icons/AppIcon.vue";
+import BusyIcon from "../../components/icons/BusyIcon.vue";
 import MyParticipatedSessions from "./MyParticipatedSessions.vue";
 import MyCreatedSessions from "./MyCreatedSessions.vue";
 import { seoService } from "../../services/seoService";
@@ -74,7 +75,7 @@ const sessionEditing = useSessionEditing("share_home");
 
 // The list is read page by page (useSessionFeed), not the whole collection.
 const feed = useSessionFeed({ listed: (all) => publicSessions(all).length });
-const { sessions, isLoading, isLoadingMore, hasMore, readerReady } = feed;
+const { sessions, isLoading, isLoadingMore, hasMore, readerReady, isLoadingReader } = feed;
 const error = computed(() => (feed.error.value ? t("shareReading.loadError") : null));
 const currentUser = ref<User | null>(null);
 const isAuthenticated = computed(() => currentUser.value !== null);
@@ -94,11 +95,15 @@ const loadSessions = async () => {
   }
 };
 
-/** The public list stands; the reader is told theirs is not all there. */
+/**
+ * The public list stands, the reader's own sessions do not: said in their
+ * place, with a retry. When the list itself fails, its message says enough.
+ */
+const mySessionsFailed = computed(
+  () => isAuthenticated.value && !!feed.readerError.value && !feed.error.value,
+);
 watch(feed.readerError, (err) => {
-  if (!err) return;
-  console.error("Reader's sessions not loaded:", err);
-  toast.errorFromException(err, t("shareReading.loadError"));
+  if (err) console.error("Reader's sessions not loaded:", err);
 });
 
 /** More of the list, or all of it for a search. */
@@ -461,6 +466,31 @@ const handleCreateClick = () => {
           @edit="openEditModal"
           @end="endSession"
         />
+      </div>
+    </section>
+
+    <section
+      v-else-if="mySessionsFailed"
+      class="max-w-7xl mx-auto mb-16 animate-[fadeIn_0.5s_ease]"
+      data-my-sessions-error
+    >
+      <h3 class="text-2xl font-bold text-text-primary mb-6">
+        {{ t("shareReading.mySessions") }}
+      </h3>
+      <div class="card p-5 md:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+        <p class="flex-1 flex items-start gap-3 text-text-primary" role="alert">
+          <AppIcon name="alert-triangle" :size="20" class="mt-0.5 shrink-0 text-red-500" />
+          {{ t("shareReading.mySessionsLoadError") }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-soft self-start sm:self-auto shrink-0"
+          :disabled="isLoadingReader"
+          @click="feed.loadReader()"
+        >
+          <BusyIcon :busy="isLoadingReader" idle="rotate" :idle-size="16" />
+          {{ t("common.retry") }}
+        </button>
       </div>
     </section>
 

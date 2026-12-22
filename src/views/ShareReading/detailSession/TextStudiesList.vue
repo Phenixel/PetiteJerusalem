@@ -345,7 +345,8 @@ const handleCardClick = (card: TextCard) => {
               class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <span
-                class="chip"
+                class="ph-sensitive chip"
+                data-ph-mask
                 :class="
                   card.single.completed
                     ? 'bg-green-600/10 text-green-700 dark:text-green-300'
@@ -386,7 +387,8 @@ const handleCardClick = (card: TextCard) => {
             <div v-else-if="!card.single">
               <span
                 v-if="card.status.status === 'fully_reserved'"
-                class="chip"
+                class="ph-sensitive chip"
+                data-ph-mask
                 :class="
                   card.fullyRead
                     ? 'bg-green-600/10 text-green-700 dark:text-green-300'
@@ -505,7 +507,8 @@ const handleCardClick = (card: TextCard) => {
 
                         <!-- Badge de statut compact -->
                         <span
-                          class="chip"
+                          class="ph-sensitive chip"
+                          data-ph-mask
                           :class="
                             row.completed
                               ? 'bg-green-600/10 text-green-700 dark:text-green-300'

@@ -123,7 +123,10 @@ const showParticipants = ref(false);
           :key="participant.key"
           class="flex items-center justify-between gap-3 px-1.5 py-2.5"
         >
-          <span class="min-w-0 truncate text-sm font-medium text-text-primary">
+          <span
+            class="ph-sensitive min-w-0 truncate text-sm font-medium text-text-primary"
+            data-ph-mask
+          >
             {{ nameOf(participant) }}
           </span>
           <span

@@ -65,6 +65,8 @@ const en: LocaleMessages = {
     guestNameRequired: "Please enter your name.",
     guestEmailRequired: "Please enter your name and email.",
     guestEmailInvalid: "This email address does not look right.",
+    guestEmailNotKept:
+      "Your email could not be saved, so nothing was booked. Please try again in a few minutes.",
     sessionMissing: "This session no longer exists.",
     reservationGone: "This reservation no longer exists: the slot has been taken over.",
     reservationOwnerRequired: "A reservation must belong to an account or a guest.",
@@ -1125,6 +1127,7 @@ const en: LocaleMessages = {
     myParticipated: "I participate",
     myCreated: "Created by me",
     allSessions: "All sessions",
+    mySessionsLoadError: "Your sessions could not be loaded. The list below is still available.",
     readCount: "{done}/{total} read",
     allRead: "All read",
     daysLeftChip: "Last day | 1d left | {count}d left",
@@ -1203,6 +1206,8 @@ const en: LocaleMessages = {
     confirmAsGuest: "Finalize as guest",
     reserving: "Reserving...",
     cancelReservationConfirm: "Do you want to cancel this reservation?",
+    cancelReservationYes: "Cancel the reservation",
+    cancelReservationNo: "Keep it",
     canOnlyCancelOwn: "You can only cancel your own reservations.",
     cancelError: "Error cancelling. Please try again.",
     reservationError: "Error reserving. Please try again.",
@@ -1494,6 +1499,7 @@ const en: LocaleMessages = {
     dayLabel: "Day {day}",
     leave: "Give up my place",
     leaveConfirm: "Give up your place?",
+    leaveNo: "Keep it",
     takeTitle: "Take a place",
     takeText:
       "One place left out of 40. Whoever takes it commits to saying Nishmat every day, for the 40 days. | {count} places left out of 40. Whoever takes one commits to saying Nishmat every day, for the 40 days.",

@@ -222,10 +222,10 @@ service cloud.firestore {
       match /guestContacts/{guestId} {
         allow create: if validGuestContact(guestId) && writtenWithABooking(sessionId)
           && (ownsChain(sessionId) || !hasSecret(guestId) || guestIsProven(guestId));
-        // Someone who had cancelled everything books again.
-        allow update: if validGuestContact(guestId) && writtenWithABooking(sessionId)
-          && (ownsChain(sessionId) || !hasSecret(guestId) || guestIsProven(guestId))
-          && request.resource.data.email == resource.data.email;
+        // Never updated, not even with the same email: the answer would tell
+        // whether a guess was right. The app knows on its own that the email
+        // is already there (bookWithGuestEmail, reservationService.ts).
+        allow update: if false;
         allow read, delete: if isAdmin()
           || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
       }

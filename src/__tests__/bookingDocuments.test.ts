@@ -137,6 +137,26 @@ describe("the document of a booking", () => {
     expect(documents()).toEqual([]);
   });
 
+  it("never costs a guest their email when it is refused", async () => {
+    const sarah = { name: "Sarah", email: "sarah@mail.fr" };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    // Rules that know the contacts, not yet the documents nor the proofs.
+    rulesRefuse = (path) => !/^sessions\/[^/]+(\/guestContacts\/[^/]+)?$/.test(path);
+    await book(null, sarah);
+    const guestId = listOf()[0].chosenByGuestId;
+    expect(store.get(`sessions/s/guestContacts/${guestId}`)).toMatchObject({ email: sarah.email });
+    expect([...documents(), ...proofs()]).toEqual([]);
+
+    // Rules that know none of them: nothing is booked, and the guest is told.
+    store.clear();
+    store.set("sessions/s", { personId: "owner", reservations: [] });
+    rulesRefuse = (path) => path !== "sessions/s";
+    await expect(book(null, { name: "David", email: "david@mail.fr" })).rejects.toMatchObject({
+      code: "guestEmailNotKept",
+    });
+    expect(listOf()).toEqual([]);
+  });
+
   it("never stands in the way: refused, the booking is written without it", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     rulesRefuse = (path) => path.includes("/reservations/");

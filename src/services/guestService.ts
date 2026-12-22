@@ -11,6 +11,8 @@ const RETIRED_KEY = "pj_guest_retired_ids";
 const EMAIL_IDS_KEY = "pj_guest_email_ids";
 /** The chains booked in from this device as a guest, see getGuestSessionIds. */
 const SESSIONS_KEY = "pj_guest_sessions";
+/** The chains where an identifier left its email, see hasLeftEmail. */
+const LEFT_EMAILS_KEY = "pj_guest_left_emails";
 /** Au-delà, les plus anciens s'oublient : la liste ne grossit pas sans fin. */
 const MAX_GUEST_EMAILS = 5;
 /** Identifiers cost a few bytes and losing one loses a booking: a wide bound. */
@@ -24,6 +26,7 @@ let inMemoryGuestId: string | null = null;
 let inMemoryEmails: string[] = [];
 let inMemoryEmailIds: [string, string][] = [];
 let inMemorySecrets: Record<string, string> = {};
+let inMemoryLeftEmails: string[] = [];
 
 function readJson(key: string): unknown {
   try {
@@ -166,6 +169,31 @@ class GuestService {
       (entry): entry is [string, string] =>
         Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string",
     );
+  }
+
+  /**
+   * Whether this device already left the email of `guestId` in a chain. The
+   * rules refuse a second contact and do not say whether it was the same: the
+   * device has to know on its own.
+   */
+  hasLeftEmail(sessionId: string, guestId: string): boolean {
+    return this.leftEmails().includes(`${sessionId}/${guestId}`);
+  }
+
+  rememberLeftEmail(sessionId: string, guestId: string): void {
+    const entry = `${sessionId}/${guestId}`;
+    inMemoryLeftEmails = [entry, ...this.leftEmails().filter((e) => e !== entry)].slice(
+      0,
+      MAX_GUEST_SESSIONS,
+    );
+    writeJson(LEFT_EMAILS_KEY, inMemoryLeftEmails);
+  }
+
+  private leftEmails(): string[] {
+    const stored = readJson(LEFT_EMAILS_KEY);
+    return Array.isArray(stored)
+      ? stored.filter((entry): entry is string => typeof entry === "string")
+      : inMemoryLeftEmails;
   }
 
   /** Every identifier this device has booked with, without creating any. */
