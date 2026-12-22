@@ -25,6 +25,7 @@
  * and a human get identical content. The big text files are passed in, never
  * imported here, so they never land in the SPA bundle.
  */
+import type { SupportedLocale } from "../i18n";
 import { catalogTexts } from "../services/catalog";
 import type { TextStudyJsonEntry } from "../models/models";
 import type { TextContent, TextSection } from "../services/textService";
@@ -342,26 +343,46 @@ function sectionTextHtml(section: TextSection, numbered: boolean): string {
   return `<ol class="reading-lines">\n      ${linesHtml(section.he, numbered)}\n      </ol>`;
 }
 
-/** Short SEO intro reused by the prerender AND the live reader (top of page). */
-export const READING_LEAD =
-  "Texte intégral en hébreu, accompagné de la phonétique pour le lire même sans maîtriser l'hébreu. Lisez-le seul ou partagez-en la lecture à plusieurs.";
-
-/** Même intro sans la promesse de partage, pour les corpus liturgiques. */
-const READING_LEAD_SOLO =
-  "Texte intégral en hébreu, accompagné de la phonétique pour le lire même sans maîtriser l'hébreu.";
-
 /**
- * Moussar : rien à partager, et pas toujours de phonétique (le Pélé Yoets
- * n'est pas vocalisé, la phonétique ne s'en déduit pas).
+ * The short intro of a text, for the prerendered page (in French) and for the
+ * live reader (top of page, in the language of the interface: a paragraph in
+ * French stood over the text in the Hebrew and English ones).
+ *
+ * - `shared`: a text one can read together.
+ * - `solo`: the same without the sharing, for the liturgy.
+ * - `study`: Moussar and halakha, where there is nothing to share, and not
+ *   always a phonetic text (the Pele Yoets has no vowels to deduce it from).
  */
-const READING_LEAD_MOUSSAR = "Texte intégral en hébreu, à étudier à son rythme.";
+const READING_LEADS: Record<SupportedLocale, Record<"shared" | "solo" | "study", string>> = {
+  fr: {
+    shared:
+      "Texte intégral en hébreu, accompagné de la phonétique pour le lire même sans maîtriser l'hébreu. Lisez-le seul ou partagez-en la lecture à plusieurs.",
+    solo: "Texte intégral en hébreu, accompagné de la phonétique pour le lire même sans maîtriser l'hébreu.",
+    study: "Texte intégral en hébreu, à étudier à son rythme.",
+  },
+  en: {
+    shared:
+      "The full Hebrew text, with a phonetic version for those who do not read Hebrew. Read it alone or share the reading with others.",
+    solo: "The full Hebrew text, with a phonetic version for those who do not read Hebrew.",
+    study: "The full Hebrew text, to study at your own pace.",
+  },
+  he: {
+    shared: "הטקסט המלא בעברית, עם תעתיק פונטי. אפשר לקרוא לבד או לחלק את הקריאה בין כמה אנשים.",
+    solo: "הטקסט המלא בעברית, עם תעתיק פונטי.",
+    study: "הטקסט המלא בעברית, ללימוד בקצב שלכם.",
+  },
+};
 
-export const readingLead = (entry: TextStudyJsonEntry): string =>
-  isBookCorpus(corpusOf(entry))
-    ? READING_LEAD_MOUSSAR
-    : isShareable(entry)
-      ? READING_LEAD
-      : READING_LEAD_SOLO;
+/** The intro of a text; without one, that of a text one can share. */
+export function readingLead(
+  entry: TextStudyJsonEntry | null,
+  locale: SupportedLocale = "fr",
+): string {
+  const leads = READING_LEADS[locale];
+  if (!entry) return leads.shared;
+  if (isBookCorpus(corpusOf(entry))) return leads.study;
+  return isShareable(entry) ? leads.shared : leads.solo;
+}
 
 /** A short human title for a section, used in H1 / breadcrumbs. */
 export function sectionHeading(entry: TextStudyJsonEntry, section: TextSection): string {

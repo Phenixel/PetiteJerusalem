@@ -12,6 +12,7 @@ import { HDate } from "@hebcal/core";
 import { useRouter } from "vue-router";
 import { useHeldRoute } from "../../composables/useHeldRoute";
 import { useI18n } from "vue-i18n";
+import type { SupportedLocale } from "../../i18n";
 import { catalogEntry } from "../../services/catalog";
 import type { TextStudyJsonEntry } from "../../models/models";
 import {
@@ -53,7 +54,6 @@ import {
   entryByCorpusSlug,
   isLiturgy,
   latinName,
-  READING_LEAD,
   readingLead as readingLeadOf,
 } from "../../content/etudeTexts";
 import { encadrementOf } from "../../services/encadrementService";
@@ -225,11 +225,8 @@ const parcoursObjective = computed(() =>
 /** Reading lead is shown on the public /bibliotheque pages (not in the session reader).
  * Les corpus liturgiques (non partageables) reçoivent la variante sans partage. */
 const readingLead = computed(() =>
-  etudeEntry.value ? readingLeadOf(etudeEntry.value) : READING_LEAD,
+  readingLeadOf(etudeEntry.value ?? null, locale.value as SupportedLocale),
 );
-/** The lead is written in French only: the Hebrew and English interfaces go
- * without it rather than show a paragraph in another language. */
-const showsLead = computed(() => isEtudeRoute.value && !isNativeApp && locale.value === "fr");
 const isTehilimEtude = computed(
   () => isEtudeRoute.value && String(route.params.corpus) === "tehilim",
 );
@@ -1087,7 +1084,7 @@ watch(textId, () => void loadContent());
 
       <!-- SEO intro (public /bibliotheque reading pages only ; masquée dans
            l'app native où elle n'apporte rien au lecteur) -->
-      <p v-if="showsLead" class="-mt-4 mb-8 text-text-secondary leading-relaxed">
+      <p v-if="isEtudeRoute && !isNativeApp" class="-mt-4 mb-8 text-text-secondary leading-relaxed">
         {{ readingLead }}
       </p>
 
