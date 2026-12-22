@@ -24,6 +24,12 @@ the site still online write. They are tried three times
 release of the site. If they still fail, the run stops there and the previous
 site stays online, whichever rules are in place.
 
+The functions declared with `retry: true` go before the others, alone and with
+`--force`: the CLI refuses to create one otherwise. They are listed in the same
+script (`RETRIED`), and a test compares the list with the code. `--force` is not
+given to the whole deployment, where it would delete, unasked, every function
+the code no longer has.
+
 ### New indexes
 
 `firebase deploy` asks for the indexes and returns; Firestore builds them in
