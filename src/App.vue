@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { freezeLeavingPage } from "./router/leavingPage";
 import Navbar from "./components/NavbarComponents.vue";
 import StoneWallBackground from "./components/StoneWallBackground.vue";
 import SiteFooter from "./components/SiteFooter.vue";
@@ -321,10 +322,11 @@ authService.onAuthChanged((user) => {
          The web keeps the bare RouterView (views with several roots do not
          sit well in a Transition, and the overlay is the app's alone). The
          view draws `pageRoute`: the page kept under the window of the times
-         while it is open (PageSheet), the address bar's route otherwise. -->
+         while it is open (PageSheet), the address bar's route otherwise. The
+         page being left takes no tap while it fades (router/leavingPage.ts). -->
       <RouteScope v-else-if="isNativeApp" :route="pageRoute">
         <RouterView v-slot="{ Component }" :route="pageRoute">
-          <Transition :name="pageTransition">
+          <Transition :name="pageTransition" @before-leave="freezeLeavingPage">
             <component :is="Component" />
           </Transition>
         </RouterView>
