@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { effectScope } from "vue";
+import { effectScope, nextTick, ref } from "vue";
 
 /**
  * Ce qui flotte au bas de l'écran (la pastille du défilement automatique, les
@@ -13,7 +13,11 @@ vi.mock("../composables/audioPlayerState", async () => {
   return { useMiniPlayerVisible: () => ref(false) };
 });
 
-import { bottomSheetSlot, useBottomChromeHeight } from "../composables/useBottomChrome";
+import {
+  bottomSheetSlot,
+  useBottomChromeHeight,
+  useCoverBar,
+} from "../composables/useBottomChrome";
 
 describe("le bas de l'écran", () => {
   it("monte au-dessus d'un volet ouvert, et redescend quand il se ferme", () => {
@@ -31,5 +35,27 @@ describe("le bas de l'écran", () => {
       expect(bottom.value).toBe("calc(1rem + env(safe-area-inset-bottom, 0px))");
     });
     scope.stop();
+  });
+
+  it("stands above the pinned bar of a page that covers the screen", async () => {
+    const scope = effectScope();
+    const bar = ref<HTMLElement | null>(null);
+    const bottom = scope.run(() => {
+      useCoverBar(bar);
+      return useBottomChromeHeight("1rem");
+    })!;
+    const before = bottom.value;
+    const element = document.createElement("footer");
+    Object.defineProperty(element, "offsetHeight", { value: 84 });
+    bar.value = element;
+    await nextTick();
+    expect(bottom.value).toBe("calc(0.5rem + 84px)");
+    bar.value = null; // The page of the consent has no bar.
+    await nextTick();
+    expect(bottom.value).toBe(before);
+    bar.value = element;
+    await nextTick();
+    scope.stop(); // The introduction is over.
+    expect(useBottomChromeHeight("1rem").value).toBe(before);
   });
 });

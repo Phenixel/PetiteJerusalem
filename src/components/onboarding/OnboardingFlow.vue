@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import { useOnboarding } from "../../composables/useOnboarding";
 import { useConsent, type ConsentChoice } from "../../composables/useConsent";
 import { prefersReducedMotion } from "../../composables/useMotion";
+import { useCoverBar } from "../../composables/useBottomChrome";
 import { useFocusTrap } from "../../composables/useFocusTrap";
 import { pushOverlay } from "../../composables/useOverlayStack";
 import { lockPageScroll } from "../../composables/usePageScrollLock";
@@ -131,6 +132,8 @@ const { keepFocus } = useFocusTrap(ref(true), scroller, {
 });
 /** The pinned bar of « Continuer », measured so a scroll does not hide under it. */
 const footer = ref<HTMLElement | null>(null);
+// The messages (ToastContainer) stand above it, not on « Continuer ».
+useCoverBar(footer);
 
 /** Slack, in pixels, under which the page counts as scrolled to its end. */
 const END_SLACK = 4;
