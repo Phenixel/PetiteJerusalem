@@ -327,6 +327,15 @@ Developer App ID. The *Service ID* and the *Sign in with Apple Key* are only
 used by the web flow. On the Xcode project side, `scripts/setup-ios.mjs`
 writes the entitlement.
 
+**Verifying the address.** Google and Apple vouch for theirs; an account made
+with a password has nobody to do it, so what the person booked as a guest with
+the same address, on another device, stays out of the account. « Vérifier mon
+adresse », in Mes informations, sends the Firebase email, only on a touch and
+never on its own. The link opens in a browser, where the app learns nothing:
+the account is read again on coming back, on the button, and at the next launch
+(`src/services/emailVerificationService.ts`), the token is renewed, and
+`migrateGuestReservations` runs once more. The site does the same.
+
 **Deleting the account** asks the person to confirm who they are, with the
 same native account picker (`reauthenticateWithCredential`, never a popup). A
 confirmation with another account is refused. On iOS an Apple account also

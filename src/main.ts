@@ -4,6 +4,7 @@ import { createApp, watch } from "vue";
 import App from "./App.vue";
 import router from "./router";
 import { preloadAuthPopup } from "./firebase/core";
+import { readPendingVerification } from "./services/emailVerificationMark";
 import i18n, { localeReady, waitsForLocale } from "./i18n";
 import { appPlatform, isNativeApp } from "./composables/useNativeApp";
 import { closeTopOverlay } from "./composables/useOverlayStack";
@@ -198,6 +199,16 @@ if (isNativeApp) {
 function whenIdle(task: () => void): void {
   if (typeof requestIdleCallback === "function") requestIdleCallback(() => task());
   else setTimeout(task, 1_500);
+}
+
+// An email to verify the address of the account was sent from here: its link
+// may have been opened since. Nothing is loaded for anybody else.
+if (readPendingVerification() !== null) {
+  whenIdle(() => {
+    void import("./services/emailVerificationService").then(({ resumeEmailVerification }) =>
+      resumeEmailVerification(),
+    );
+  });
 }
 
 // App native uniquement, imports dynamiques pour ne rien ajouter au bundle

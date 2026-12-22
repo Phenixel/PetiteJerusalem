@@ -11,7 +11,13 @@ import fr from "../locales/fr";
  * l'air d'un champ »).
  */
 
-vi.mock("../services/authService", () => ({ authService: { updateDisplayName: vi.fn() } }));
+vi.mock("../services/authService", () => ({
+  authService: {
+    updateDisplayName: vi.fn(),
+    needsEmailVerification: () => false,
+    onAuthChanged: () => () => {},
+  },
+}));
 vi.mock("../services/analyticsService", () => ({ analyticsService: { capture: vi.fn() } }));
 
 describe("les informations du profil", () => {

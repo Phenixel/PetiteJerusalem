@@ -3,7 +3,9 @@ import {
   type User as FirebaseUser,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
+  reload,
   signInWithPopup,
   signInWithCredential,
   reauthenticateWithPopup,
@@ -239,6 +241,34 @@ class AuthService {
       if (isPasswordResetSilent(authErrorCode(error))) return;
       throw error;
     }
+  }
+
+  /** An account made with a password, whose address nobody has vouched for. */
+  needsEmailVerification(): boolean {
+    const user = auth.currentUser;
+    return !!user?.email && !user.emailVerified && this.hasPasswordProvider();
+  }
+
+  /** Firebase's verification email, in the language of the interface. */
+  async sendEmailVerification(languageCode: string): Promise<void> {
+    if (!auth.currentUser) throw new AuthFlowError("noCurrentUser");
+    auth.languageCode = languageCode;
+    await sendEmailVerification(auth.currentUser);
+  }
+
+  /**
+   * The account, once its address is verified, or null. The link opens in a
+   * browser, where this session learns nothing of it: the account is read
+   * again, then the token renewed, since the rules of Firestore only trust the
+   * address the token says is verified (one hour late otherwise).
+   */
+  async refreshEmailVerification(): Promise<User | null> {
+    const user = auth.currentUser;
+    if (!user) return null;
+    if (!user.emailVerified) await reload(user);
+    if (!user.emailVerified) return null;
+    await user.getIdToken(true);
+    return toUser(user);
   }
 
   async signInWithGooglePopup(): Promise<User> {
