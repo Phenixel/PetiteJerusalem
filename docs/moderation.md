@@ -37,9 +37,8 @@ on every document created in `reports`:
 An account is trusted when its email is verified (Google and Apple accounts
 always are), or when it is a week old (`isTrustedReporter`,
 `functions/src/reportTally.ts`, held by `src/__tests__/reportTally.test.ts`).
-Three accounts made on the spot used to be enough to hide any session. The
-reports of guests and of new accounts are kept, counted in `reportsCount` and
-shown to the admin; they hide nothing on their own.
+The reports of guests and of new accounts are kept, counted in
+`reportsCount` and shown to the admin; they hide nothing on their own.
 
 Reading the accounts takes the **`roles/firebaseauth.viewer`** role on the
 service account of the functions (the one the MCP server needs too, see

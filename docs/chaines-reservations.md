@@ -92,5 +92,5 @@ gives it a contact, and the next sign-in finds it.
 
 A document is read field by field (`src/services/sessionDocument.ts`), and
 the rules type and bound each field that is written (`validSessionFields`), so
-that one wrong document no longer blanks the page of everyone. Held by
+that a document with a wrong field is shown without that field. Held by
 `src/__tests__/hostileSessions.test.ts` and `e2e/firebase/rules.spec.ts`.
