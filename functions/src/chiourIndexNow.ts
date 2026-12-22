@@ -67,8 +67,9 @@ export const onChiourPublished = onDocumentWritten(
     if (!changesCatalog(of(before), of(after))) return;
     await rebuild();
     if (!isPublishTransition(before, after) || !after) return;
-    // Staging is not indexed: nothing to tell a search engine about it.
-    if (SITE_URL !== PRODUCTION) return;
+    // Staging is not indexed, the local emulators are nowhere: nothing to tell
+    // a search engine about them.
+    if (SITE_URL !== PRODUCTION || process.env.FUNCTIONS_EMULATOR === "true") return;
 
     const urlList = publishedUrls(
       {
