@@ -479,7 +479,7 @@ watch(index, async () => {
           <span v-else></span>
           <button
             type="button"
-            class="text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+            class="tap-area text-sm font-medium text-text-secondary transition-colors hover:text-primary"
             @click="finish('skip')"
           >
             {{ t("tips.skip") }}
@@ -502,7 +502,7 @@ watch(index, async () => {
         <div class="mt-4 flex items-center justify-end gap-4">
           <button
             type="button"
-            class="text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+            class="tap-area text-sm font-medium text-text-secondary transition-colors hover:text-primary"
             @click="finish('later')"
           >
             {{ t("tips.later") }}

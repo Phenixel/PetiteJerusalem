@@ -9,6 +9,7 @@ import { isNativeApp } from "../composables/useNativeApp";
 import { useScrollFrame } from "../composables/useScrollFrame";
 import { useLocalePath } from "../composables/useLocalePath";
 import { useOverlay } from "../composables/useOverlayStack";
+import { useFocusTrap } from "../composables/useFocusTrap";
 import { useHolidayTheme } from "../composables/useHolidayTheme";
 import LanguageSelector from "./LanguageSelector.vue";
 import AppIcon from "./icons/AppIcon.vue";
@@ -74,8 +75,12 @@ function closeMobileMenu() {
   isMobileMenuOpen.value = false;
 }
 
-// Le retour Android referme le menu avant de naviguer (voir useOverlayStack).
+// Android's back closes the menu before it navigates (see useOverlayStack).
 useOverlay(isMobileMenuOpen, closeMobileMenu);
+
+// The menu covers the page: the keyboard stays in it, Escape closes it.
+const menuPanel = ref<HTMLElement | null>(null);
+useFocusTrap(isMobileMenuOpen, menuPanel, { onEscape: closeMobileMenu, initial: "root" });
 
 // D'où les utilisateurs ouvrent leur profil (navbar desktop / menu mobile /
 // bottom bar native) : sert à comparer l'usage des points d'entrée.
@@ -160,25 +165,17 @@ function goToLogin() {
       </p>
     </RouterLink>
 
-    <!-- Bouton hamburger pour mobile -->
+    <!-- The three-line button. The menu it opens has its own cross: this one
+         stays behind the veil. -->
     <button
+      type="button"
       @click="toggleMobileMenu"
-      class="flex flex-col justify-around w-7 h-5 shrink-0 bg-transparent border-none cursor-pointer p-0 z-[1000] xl:hidden text-text-primary"
-      :class="{ 'fixed right-4 top-4': isMobileMenuOpen }"
+      class="tap-area flex flex-col justify-around w-7 h-5 shrink-0 bg-transparent border-none cursor-pointer p-0 xl:hidden text-text-primary"
       :aria-label="$t('navbar.mainMenu')"
+      aria-haspopup="dialog"
+      :aria-expanded="isMobileMenuOpen"
     >
-      <span
-        class="w-full h-[2.5px] bg-current rounded-pill transition-[transform,opacity] duration-300 origin-center"
-        :class="{ 'rotate-45 translate-x-[5px] translate-y-[5px]': isMobileMenuOpen }"
-      ></span>
-      <span
-        class="w-full h-[2.5px] bg-current rounded-pill transition-[transform,opacity] duration-300 origin-center"
-        :class="{ 'opacity-0': isMobileMenuOpen }"
-      ></span>
-      <span
-        class="w-full h-[2.5px] bg-current rounded-pill transition-[transform,opacity] duration-300 origin-center"
-        :class="{ '-rotate-45 translate-x-[5px] -translate-y-[5px]': isMobileMenuOpen }"
-      ></span>
+      <span v-for="line in 3" :key="line" class="w-full h-[2.5px] bg-current rounded-pill"></span>
     </button>
 
     <!-- Navigation desktop. Sept entrées depuis l'arrivée du Sidour : elles ne
@@ -215,7 +212,7 @@ function goToLogin() {
           </RouterLink>
           <button
             @click="logout"
-            class="icon-btn"
+            class="icon-btn shrink-0"
             :aria-label="$t('common.logout')"
             :title="$t('common.logout')"
           >
@@ -239,15 +236,18 @@ function goToLogin() {
     <Transition name="slide-menu">
       <nav
         v-if="isMobileMenuOpen"
-        class="fixed top-0 left-0 w-[85vw] max-w-[320px] h-dvh z-[9999] overflow-y-auto bg-surface shadow-pop"
+        ref="menuPanel"
+        tabindex="-1"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="$t('navbar.mainMenu')"
+        class="fixed top-0 start-0 w-[85vw] max-w-[320px] h-dvh z-[9999] overflow-y-auto bg-surface shadow-pop outline-none"
       >
-        <!-- min-h + pb safe-area : le bloc profil/déconnexion (mt-auto) reste
-             atteignable même quand le contenu dépasse l'écran (petits écrans,
-             texte agrandi) et n'est pas masqué par la barre système Android. -->
-        <div
-          class="relative flex flex-col min-h-full p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
-        >
-          <div class="mb-8 pt-2">
+        <!-- The sign-in block stays at the bottom of the menu while the links
+             scroll behind it: on a small phone, or with larger text, it was
+             below the screen and nothing said so. -->
+        <div class="relative flex flex-col min-h-full p-6 pb-0">
+          <div class="mb-6 flex items-center justify-between gap-3">
             <h2
               class="flex items-center gap-3 font-display text-xl font-bold tracking-tight text-primary"
             >
@@ -258,6 +258,14 @@ function goToLogin() {
                 class="text-[1.6em]"
               />
             </h2>
+            <button
+              type="button"
+              class="icon-btn tap-area shrink-0 -me-2"
+              :aria-label="$t('common.close')"
+              @click="closeMobileMenu"
+            >
+              <AppIcon name="x" :size="20" />
+            </button>
           </div>
           <div class="flex flex-col gap-1">
             <RouterLink
@@ -273,14 +281,16 @@ function goToLogin() {
           </div>
 
           <!-- Language selector in mobile menu -->
-          <div class="mt-8">
+          <div class="mt-6">
             <p class="text-xs text-text-secondary mb-2 px-1">
               {{ $t("common.language") }}
             </p>
             <LanguageSelector />
           </div>
 
-          <div class="mt-auto pt-6">
+          <div
+            class="sticky bottom-0 -mx-6 mt-auto bg-surface px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          >
             <div class="space-y-2">
               <button v-if="!username" @click="goToLogin" class="btn btn-soft w-full">
                 <AppIcon name="login" :size="16" />
@@ -358,7 +368,7 @@ function goToLogin() {
 
 /* Mobile links: flat rows, active = primary tint. */
 .mobile-link {
-  padding: 0.85rem 1rem;
+  padding: 0.7rem 1rem;
   border-radius: var(--radius-btn);
   font-weight: 500;
   color: var(--color-text-primary);
@@ -396,6 +406,11 @@ function goToLogin() {
 .slide-menu-enter-from,
 .slide-menu-leave-to {
   transform: translateX(-100%);
+}
+/* It comes from the side where the line starts. */
+[dir="rtl"] .slide-menu-enter-from,
+[dir="rtl"] .slide-menu-leave-to {
+  transform: translateX(100%);
 }
 
 .slide-menu-enter-to,

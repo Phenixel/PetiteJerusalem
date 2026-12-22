@@ -204,7 +204,7 @@ watch(
         </div>
         <button
           type="button"
-          class="shrink-0 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+          class="tap-area shrink-0 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
           @click="finish('skip')"
         >
           {{ t("onboarding.skip") }}
@@ -228,7 +228,7 @@ watch(
         ref="footer"
         class="sticky bottom-0 z-10 -mx-6 mt-8 flex items-center justify-between gap-4 border-t border-black/5 bg-bg-beige px-6 pb-[calc(1.25rem+var(--safe-bottom))] pt-4 dark:border-white/10 dark:bg-gray-900"
       >
-        <button v-if="index > 0" type="button" class="back-link" @click="goTo(index - 1)">
+        <button v-if="index > 0" type="button" class="back-link tap-area" @click="goTo(index - 1)">
           <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
           {{ t("onboarding.back") }}
         </button>

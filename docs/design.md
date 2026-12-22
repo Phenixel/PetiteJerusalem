@@ -1801,6 +1801,14 @@ way out) and the study table. It lands on the first control, or on the window
 itself when that first control is the way out: a touch of Enter must not skip
 the introduction. A new full screen uses it too, or says it is not modal.
 
+### 44 px under the finger
+
+A control may be small to the eye (« Passer », « Modifier l'accueil », the
+pills that hide a block): the area that answers is at least 44 px each way.
+`tap-area` grows it around the control without moving anything; two controls
+closer than that are given the room instead. With a mouse, the links of the
+footer close up.
+
 ### One drawing for short choices
 
 Two to four words to choose from are a segmented control, and there is one:
@@ -5449,6 +5457,16 @@ they only fit on one line, with the site name and sign-in, from 1280 px.
 Below that, the menu (the three-line button) takes over; at 1024 px,
 « Partage de lectures » ("Reading sharing") already wrapped onto three lines
 and the site name got cut off.
+
+The menu is a window like the others: it comes from the side where the line
+starts (the right, in Hebrew), has its own cross, keeps the keyboard and
+closes on Escape. The three-line button used to turn into the cross, which
+stood under the veil, and on the site's name in Hebrew. The sign-in, or the
+account, stays at the bottom of the menu while the links scroll: on a small
+phone it was below the screen. Held by `src/__tests__/siteMenuAndFooter.test.ts`.
+
+The footer's links stand in rows, on a phone too. The app's two stores are
+there, except under the visitor's home page, which ends on them already.
 
 The native app has no banner: navigation goes through the bottom bar
 (`BottomTabBar`): Accueil, Sidour, the times circle, Étude, Profil. The

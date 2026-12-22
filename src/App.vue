@@ -49,6 +49,7 @@ import {
 import { prefersReducedMotion } from "./composables/useMotion";
 import PageTransition from "./components/PageTransition.vue";
 import RouteScope from "./components/RouteScope";
+import { isHomeRouteName } from "./router/homeRoute";
 import { isOverlayPath, pageSheetTouched, pageSheetUnder } from "./router/pageSheet";
 
 const router = useRouter();
@@ -206,7 +207,7 @@ watch(pageSheetUnder, (under) => {
   if (under) pageSheetMounted.value = true;
 });
 
-const isHome = computed(() => pageRoute.value.name === "home");
+const isHome = computed(() => isHomeRouteName(pageRoute.value.name));
 
 // The footer waits for the first route. Before it, the route has no name:
 // the app is not known to be on the home page, and the footer was drawn

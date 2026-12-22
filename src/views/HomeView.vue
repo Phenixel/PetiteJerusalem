@@ -356,7 +356,7 @@ onUnmounted(() => {
           </RouterLink>
           <button
             type="button"
-            class="px-2 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+            class="tap-area px-2 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
             @click="dismissAccountCta"
           >
             {{ t("accountCta.dismiss") }}
@@ -515,7 +515,7 @@ onUnmounted(() => {
         <button
           v-if="!editing"
           type="button"
-          class="text-[13px] font-semibold text-text-secondary underline underline-offset-4"
+          class="tap-area text-[13px] font-semibold text-text-secondary underline underline-offset-4"
           @click="startEditing"
         >
           {{ t("home.edit.link") }}
@@ -607,7 +607,7 @@ onUnmounted(() => {
         {{ t("feedback.homePrompt") }}
         <button
           type="button"
-          class="font-medium text-text-primary underline decoration-line underline-offset-4 hover:text-primary transition-colors"
+          class="tap-area font-medium text-text-primary underline decoration-line underline-offset-4 hover:text-primary transition-colors"
           @click="openFeedback()"
         >
           {{ t("feedback.homeLink") }}
@@ -629,7 +629,7 @@ onUnmounted(() => {
   </main>
 
   <!-- App native : pas de footer de site (l'essentiel vit dans le profil). -->
-  <SiteFooter v-if="!isNativeApp" />
+  <SiteFooter v-if="!isNativeApp" :app-offered-above="!dashboard" />
 
   <!-- « Tout se passe bien ? » : la relance du formulaire de support, sur
        l'accueil seulement (jamais pendant une lecture), après quelques jours
@@ -734,6 +734,12 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 700;
   box-shadow: var(--shadow-card);
+}
+/* 44 px under the finger, the pill itself stays small. */
+.tile-pill::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
 }
 .is-hidden .tile-pill {
   background: var(--color-primary);

@@ -669,7 +669,7 @@ button,
     gap: 0.5rem;
     border-radius: var(--radius-btn);
     font-weight: 600;
-    padding: 0.625rem 1.25rem;
+    padding: 0.6875rem 1.25rem;
     font-size: 0.9375rem;
     transition:
       transform var(--motion-mid) var(--ease-enter),
@@ -692,6 +692,21 @@ button,
 
   /* Small button: a command that serves a title (the place of the times)
      and must share one line with its neighbours on a phone. */
+  /* Small to the eye, 44 px to the finger: the area grows around the control
+     without moving anything (see docs/design.md, "44 px under the finger"). */
+  .tap-area {
+    position: relative;
+  }
+  .tap-area::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
   .btn-sm {
     gap: 0.375rem;
     padding: 0.4375rem 0.875rem;

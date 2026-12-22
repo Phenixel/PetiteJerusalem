@@ -67,6 +67,7 @@ const groups = computed(() => {
 
 <style scoped>
 .day-bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -75,6 +76,12 @@ const groups = computed(() => {
   padding: 8px 0;
   color: var(--color-text-primary);
   cursor: pointer;
+}
+/* 44 px under the finger, the bar itself stays thin. */
+.day-bar::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .day-cell {
   flex: 1;
