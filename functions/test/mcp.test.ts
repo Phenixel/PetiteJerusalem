@@ -15,6 +15,7 @@ import { PjOAuthProvider } from "../src/mcp/oauthProvider";
 import { memoryStore } from "../src/mcp/store";
 import { memorySupportReplies, memorySupportSource } from "../src/mcp/supportSource";
 import { toolsFor } from "../src/mcp/server";
+import { memoryTopics } from "../src/mcp/topicSource";
 
 const SITE = "https://pj.test";
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
@@ -83,6 +84,7 @@ const rows = [
 ];
 const support = memorySupportSource(rows);
 const replies = memorySupportReplies(rows, () => day("2026-11-24T20:00:00Z"));
+const topics = memoryTopics([], rows);
 
 let server: Server;
 let base: string;
@@ -90,7 +92,7 @@ let base: string;
 beforeAll(async () => {
   const app = createMcpApp({
     provider,
-    context: { support, replies },
+    context: { support, replies, topics, filing: topics },
     siteUrl: SITE,
     rateLimit: false,
   });
@@ -478,7 +480,60 @@ describe("the MCP endpoint", () => {
       "list_feedback",
       "get_feedback",
     ]);
+    expect(toolsFor(["support:sort"]).map((tool) => tool.name)).toEqual([
+      "list_topics",
+      "classify_feedback",
+    ]);
     expect(toolsFor(["support:reply"]).map((tool) => tool.name)).toEqual(["reply_to_feedback"]);
+  });
+});
+
+describe("filing by topic, a scope the owner grants apart", () => {
+  const ids = ["threadNew000000000001"];
+  const answer = (result: { content: { text: string }[] }) => JSON.parse(result.content[0].text);
+
+  it("needs its own scope", async () => {
+    const { access_token } = await connect();
+    const refused = await callTool(access_token, "classify_feedback", { threadIds: ids });
+    expect(refused.isError).toBe(true);
+  });
+
+  it("creates a topic once, files the thread, and leaves its status alone", async () => {
+    const { access_token } = await connect(["support:read", "support:sort"]);
+    const before = rows.find((row) => row.id === ids[0])!.data.status;
+    const first = answer(
+      await callTool(access_token, "classify_feedback", { threadIds: ids, newTopic: "Voyelles" }),
+    );
+    expect(first).toMatchObject({ filed: ids, created: true });
+    const again = answer(
+      await callTool(access_token, "classify_feedback", { threadIds: ids, newTopic: " voyelles " }),
+    );
+    expect(again).toMatchObject({ topicId: first.topicId, created: false });
+    const listed = answer(await callTool(access_token, "list_topics", {}));
+    expect(listed.topics).toEqual([
+      {
+        id: first.topicId,
+        title: "Voyelles",
+        closedAt: null,
+        reportedAgain: false,
+        threadCount: 1,
+        people: 1,
+      },
+    ]);
+    expect(rows.find((row) => row.id === ids[0])!.data.status).toBe(before);
+    await callTool(access_token, "classify_feedback", { threadIds: ids });
+    expect(rows.find((row) => row.id === ids[0])!.data).toMatchObject({ topicId: null });
+  });
+
+  it("refuses an unknown thread or topic, and two targets at once", async () => {
+    const { access_token } = await connect(["support:sort"]);
+    for (const args of [
+      { threadIds: ["nope"], newTopic: "X" },
+      { threadIds: ids, topicId: "nope" },
+      { threadIds: ids, topicId: "a", newTopic: "b" },
+    ]) {
+      expect((await callTool(access_token, "classify_feedback", args)).isError).toBe(true);
+    }
   });
 });
 

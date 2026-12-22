@@ -7,11 +7,15 @@
 import type { z } from "zod";
 import type { Scope } from "../scopes";
 import type { SupportReplies, SupportSource } from "../supportSource";
+import type { TopicFiling, TopicSource } from "../topicSource";
 
 export interface ToolContext {
   support: SupportSource;
   /** Only the tools of scope support:reply use it. */
   replies: SupportReplies;
+  /** Only the tools of scope support:sort use these two. */
+  topics: TopicSource;
+  filing: TopicFiling;
 }
 
 export interface ToolDefinition<Shape extends z.ZodRawShape = z.ZodRawShape> {

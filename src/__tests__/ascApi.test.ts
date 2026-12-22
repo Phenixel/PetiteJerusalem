@@ -18,13 +18,13 @@ const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toStri
 /** Un client dont les pauses ne dorment pas ; elles sont comptées. */
 function client() {
   const waited: number[] = [];
-  const { api } = createAscClient({
+  const { api, download } = createAscClient({
     keyId: "KEY",
     issuerId: "ISSUER",
     privateKeyPem,
     sleep: async (ms: number) => void waited.push(ms),
   });
-  return { api, waited };
+  return { api, download, waited };
 }
 
 /** Une réponse de l'API, JSON ou vide. */
@@ -184,5 +184,20 @@ describe("findApp", () => {
     const { api } = client();
 
     await expect(findApp(api, "fr.petitejerusalem.app")).resolves.toBeNull();
+  });
+});
+
+describe("download", () => {
+  it("returns the bytes of a report, and retries when Apple is down", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch(appleDown(), new Response(new Uint8Array([31, 139, 8])));
+    const { download, waited } = client();
+    expect([...(await download("/v1/salesReports"))]).toEqual([31, 139, 8]);
+    expect(waited).toHaveLength(1);
+  });
+
+  it("gives the status of a refusal: 404 is a day without a report", async () => {
+    stubFetch(reply(404, { errors: [{ status: "404", title: "No sales" }] }));
+    await expect(client().download("/v1/salesReports")).rejects.toMatchObject({ status: 404 });
   });
 });

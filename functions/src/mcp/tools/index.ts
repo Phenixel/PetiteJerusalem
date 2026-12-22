@@ -5,7 +5,14 @@
  */
 import { getFeedback, listFeedback } from "./feedback";
 import { replyToFeedback } from "./reply";
+import { classifyFeedback, listTopics } from "./topics";
 import type { ToolDefinition } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const TOOLS: ToolDefinition<any>[] = [listFeedback, getFeedback, replyToFeedback];
+export const TOOLS: ToolDefinition<any>[] = [
+  listFeedback,
+  getFeedback,
+  replyToFeedback,
+  listTopics,
+  classifyFeedback,
+];

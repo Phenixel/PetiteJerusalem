@@ -21,6 +21,7 @@ async function buildApp(): Promise<Express> {
     { PjOAuthProvider },
     { firestoreStore },
     { firestoreSupportReplies, firestoreSupportSource },
+    { firestoreTopicFiling, firestoreTopicSource },
     { isOwner, ownerVerdict, refreshSurvivesLookupError },
   ] = await Promise.all([
     import("firebase-admin/firestore"),
@@ -29,6 +30,7 @@ async function buildApp(): Promise<Express> {
     import("./oauthProvider"),
     import("./store"),
     import("./supportSource"),
+    import("./topicSource"),
     import("./owner"),
   ]);
   const siteUrl = process.env.SITE_URL || "https://petite-jerusalem.fr";
@@ -80,7 +82,12 @@ async function buildApp(): Promise<Express> {
   });
   return createMcpApp({
     provider,
-    context: { support: firestoreSupportSource(db), replies: firestoreSupportReplies(db) },
+    context: {
+      support: firestoreSupportSource(db),
+      replies: firestoreSupportReplies(db),
+      topics: firestoreTopicSource(db),
+      filing: firestoreTopicFiling(db),
+    },
     siteUrl,
   });
 }

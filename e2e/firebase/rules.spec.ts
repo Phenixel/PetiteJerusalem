@@ -928,6 +928,53 @@ test.describe("rules: support", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Topics of the messages, statistics
+// ---------------------------------------------------------------------------
+
+test.describe("rules: back office only", () => {
+  test("only the admin reads and writes the topics of the messages", async () => {
+    const id = `rules-topic-${uniqueId()}`;
+    const topic = { title: "Vowels", createdAt: new Date(), closedAt: null };
+    await seedDoc("supportTopics", id, topic);
+    const path = `supportTopics/${id}`;
+    const access = (caller: typeof GUEST | string) => ({
+      reading: () => get(caller, path),
+      listing: () => list(caller, "supportTopics"),
+      creating: () => create(caller, `supportTopics/rules-topic-${uniqueId()}`, topic),
+      renaming: () => update(caller, path, { title: "Other" }, ["title"]),
+      deleting: () => remove(caller, path),
+    });
+    for (const caller of [GUEST, account(), unverifiedAdmin()]) {
+      await expectAll(DENIED, access(caller));
+    }
+    await expectAll(ALLOWED, access(admin()));
+  });
+
+  test("the statistics are read by the admin, and written by nobody", async () => {
+    const id = `rules-stats-${uniqueId()}`;
+    await seedDoc("stats", id, { updatedAt: new Date() });
+    const path = `stats/${id}`;
+    const writes = (caller: typeof GUEST | string) => ({
+      creating: () => create(caller, `stats/rules-stats-${uniqueId()}`, { days: {} }),
+      changing: () => update(caller, path, { days: {} }, ["days"]),
+      deleting: () => remove(caller, path),
+    });
+    for (const caller of [GUEST, account(), unverifiedAdmin()]) {
+      await expectAll(DENIED, {
+        reading: () => get(caller, path),
+        listing: () => list(caller, "stats"),
+        ...writes(caller),
+      });
+    }
+    await expectAll(DENIED, writes(admin()));
+    await expectAll(ALLOWED, {
+      reading: () => get(admin(), path),
+      listing: () => list(admin(), "stats"),
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Chiourim, authors, series
 // ---------------------------------------------------------------------------
 

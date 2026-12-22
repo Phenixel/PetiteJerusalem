@@ -5,6 +5,7 @@ import {
   announcementFields,
   audioExtension,
   downloadUrl,
+  findTopic,
   localizedText,
   parseKind,
   parseList,
@@ -348,5 +349,19 @@ describe("Nous écrire au CLI", () => {
     expect(supportReplyText("  Merci  ")).toBe("Merci");
     expect(() => supportReplyText("  ")).toThrow(BackofficeInputError);
     expect(() => supportReplyText("x".repeat(2001))).toThrow(BackofficeInputError);
+  });
+});
+
+describe("the topic --sujet names", () => {
+  const topics = [
+    { id: "abc", title: "Mode sombre" },
+    { id: "def", title: "Voyelles" },
+  ];
+
+  it("is found by id or by title, else created", () => {
+    expect(findTopic(topics, "def")?.id).toBe("def");
+    expect(findTopic(topics, "mode  Sombre")?.id).toBe("abc");
+    expect(findTopic(topics, "Widget")).toBeNull();
+    expect(() => findTopic(topics, "x".repeat(121))).toThrow(BackofficeInputError);
   });
 });

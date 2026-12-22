@@ -44,6 +44,8 @@ export interface FeedbackSummary {
   /** Who wrote last: "user" means the ball is in the team's court. */
   lastFrom: "user" | "team";
   messageCount: number;
+  /** The topic the team filed it under, or null (its title: list_topics). */
+  topicId: string | null;
   /** The start of the person's first message. */
   excerpt: string;
 }
@@ -129,6 +131,7 @@ export function toFeedbackSummary(row: SupportRow): FeedbackSummary {
     updatedAt: iso(data.updatedAt),
     lastFrom: data.lastFrom === "team" ? "team" : "user",
     messageCount: messages.length,
+    topicId: str(data.topicId) || null,
     excerpt: excerpt(first?.text ?? ""),
   };
 }

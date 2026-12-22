@@ -25,6 +25,11 @@ export const SCOPES = {
       "Répondre en votre nom aux personnes, dans leur fil « Nous écrire » : une réponse à la fois, sur un fil précis, avec notification",
     preselected: false,
   },
+  "support:sort": {
+    label:
+      "Classer les messages « Nous écrire » par sujet dans le backoffice : créer un sujet, y ranger des messages, sans rien envoyer à personne",
+    preselected: false,
+  },
 } as const;
 
 export type Scope = keyof typeof SCOPES;

@@ -110,6 +110,12 @@ describe("i18n usage", () => {
       "admin.support.filters.",
       "admin.support.kinds.",
       "admin.support.statuses.",
+      "admin.support.tabs.",
+      "admin.support.topics.filters.",
+      // Statistics, by store, platform and source (AdminStatsPage).
+      "admin.stats.platforms.",
+      "admin.stats.stores.",
+      "admin.stats.sources.",
       "support.statuses.",
       "support.kinds.",
       "support.thread.statusHelp.",

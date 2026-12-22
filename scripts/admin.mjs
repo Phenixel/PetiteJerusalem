@@ -31,6 +31,7 @@ import {
   BackofficeInputError,
   PERPETUAL_SESSION_ID,
   describePrayerName,
+  findTopic,
   perpetualChainSession,
   announcementFields,
   audioExtension,
@@ -50,6 +51,7 @@ import {
   studioLink,
   telegramLink,
   telegramWebhookSecret,
+  topicSummaries,
   texteFields,
   versionOf,
 } from "./lib/backoffice.mjs";
@@ -115,6 +117,8 @@ const OPTIONS = {
   chapitre: { type: "string" },
   // Nous écrire
   clore: { type: "boolean" },
+  sujet: { type: "string" },
+  "sans-sujet": { type: "boolean" },
   // Perpetual chain
   sans: { type: "string", multiple: true },
   // Access
@@ -1705,6 +1709,102 @@ commands["support:statut"] = async ([id, value]) => {
   }
 };
 
+async function listTopics() {
+  const snap = await firebase().db.collection("supportTopics").get();
+  return snap.docs.map((d) => ({
+    id: d.id,
+    title: String(d.data().title ?? ""),
+    createdAt: millis(d.data().createdAt),
+    closedAt: millis(d.data().closedAt),
+  }));
+}
+
+/** Files messages under a topic, by its id or its title (created if new). */
+commands["support:classer"] = async (ids) => {
+  const wanted = opts.sujet?.trim();
+  if (!ids.length || !!wanted === !!opts["sans-sujet"]) {
+    fail('usage : support:classer <id>… --sujet <id|"Titre">   ou   --sans-sujet');
+  }
+  const { db, FieldValue } = firebase();
+  const threads = await Promise.all(ids.map(getThread));
+  const topic = wanted ? findTopic(await listTopics(), wanted) : null;
+  const newTopic = wanted && !topic ? db.collection("supportTopics").doc() : null;
+  const topicId = topic?.id ?? newTopic?.id ?? null;
+  const title = topic?.title ?? wanted;
+  const where = topicId ? `sous « ${title} »${newTopic ? " (nouveau sujet)" : ""}` : "sans sujet";
+  if (
+    await write(`Classer ${ids.length} message(s) ${where}.`, async () => {
+      const batch = db.batch();
+      if (newTopic) {
+        batch.set(newTopic, { title, createdAt: FieldValue.serverTimestamp(), closedAt: null });
+      }
+      threads.forEach((snap) => batch.update(snap.ref, { topicId }));
+      await batch.commit();
+    })
+  ) {
+    out([`Classé(s) ${where} : ${ids.join(", ")}`], { topicId, ids });
+  }
+};
+
+commands["sujet:liste"] = async () => {
+  const [topics, threads] = await Promise.all([
+    listTopics(),
+    firebase().db.collection("support").get(),
+  ]);
+  const list = topicSummaries(
+    topics,
+    threads.docs.map((d) => ({ ...d.data(), id: d.id, createdAt: millis(d.data().createdAt) })),
+  );
+  out(
+    list.length
+      ? list.map(
+          (s) =>
+            `${s.id}  [${s.cameBack ? "signalé à nouveau" : s.closed ? "réglé" : "en cours"}] ${s.people} personne(s), ${s.threadIds.length} message(s)  « ${s.title} »`,
+        )
+      : ["Aucun sujet."],
+    list,
+  );
+};
+
+async function getTopic(id) {
+  if (!id) fail("identifiant du sujet requis (les identifiants : sujet:liste)");
+  const snap = await firebase().db.collection("supportTopics").doc(id).get();
+  if (!snap.exists) fail(`sujet introuvable : ${id}`);
+  return snap;
+}
+
+/** Marks a topic solved and its waiting messages done; nobody is notified. */
+commands["sujet:clore"] = async ([id]) => {
+  const { db, FieldValue } = firebase();
+  const snap = await getTopic(id);
+  const threads = await db.collection("support").where("topicId", "==", id).get();
+  const waiting = threads.docs.filter((d) => SUPPORT_FILTERS.ouverts(d.data().status));
+  if (
+    await write(
+      `Marquer réglé le sujet « ${snap.data().title} » et terminer ses ${waiting.length} message(s) ouvert(s), sans prévenir personne.`,
+      async () => {
+        const batch = db.batch();
+        batch.update(snap.ref, { closedAt: FieldValue.serverTimestamp() });
+        waiting.forEach((d) => batch.update(d.ref, { status: "done" }));
+        await batch.commit();
+      },
+    )
+  ) {
+    out([`Sujet réglé : ${id}`], { id, closed: true, done: waiting.map((d) => d.id) });
+  }
+};
+
+commands["sujet:rouvrir"] = async ([id]) => {
+  const snap = await getTopic(id);
+  if (
+    await write(`Rouvrir le sujet « ${snap.data().title} ».`, () =>
+      snap.ref.update({ closedAt: null }),
+    )
+  ) {
+    out([`Sujet rouvert : ${id}`], { id, closed: false });
+  }
+};
+
 // ---- Chaîne perpétuelle (voir docs/chaine-perpetuelle.md) ------------------------
 
 function perpetualRef() {
@@ -2038,6 +2138,8 @@ Nous écrire (messages des utilisateurs)
   support:voir <id>
   support:repondre <id> --texte … [--texte-fichier f.md] [--clore]
   support:statut <id> a-traiter|en-cours|repondu|termine
+  support:classer <id>… --sujet <id|"Titre">   (ou --sans-sujet)
+  sujet:liste       sujet:clore <id>       sujet:rouvrir <id>
 
 Chaîne perpétuelle
   chaine:creer
