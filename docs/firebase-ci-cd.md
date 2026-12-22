@@ -51,6 +51,19 @@ workflow spots that warning and releases the site a second time after the
 functions, now that they exist. The files are already uploaded, so only the
 configuration changes. `deploy-staging.yml` does the same on staging.
 
+### The weekly refresh
+
+`refresh-seo.yml` builds the release that is online again, so that the pages
+with dates stay true. Which one that is comes from GitHub, not from the tags:
+`scripts/deployed-tag.mjs` takes the run of `deploy.yml` that last passed its
+« Deploy hosting » step. A tag whose release stopped before it (an approval
+refused, rules that failed) is left alone; one that stopped after it, on its
+functions for instance, is online and is the one refreshed. A release run
+again by hand counts from that new attempt: to go back to an older version
+for good, re-run its release. A rollback made in the Firebase console is not
+seen, and the next refresh undoes it. When the answer cannot be read, the
+refresh fails and the site stays as it is.
+
 ## Where the credentials are
 
 No job that holds Google credentials runs the site's npm tree. Building the
@@ -71,9 +84,9 @@ downloads the archive in a folder of its own and refuses it, before writing
 anything, unless it holds a `dist` folder of plain files: no other file, no
 link, no path that leaves. Everything else the deploy job uses, `firebase.json`
 first of all since it may hold commands the CLI runs, comes from git. The
-weekly refresh publishes the pages of the last tag: it reads that tag's
-`firebase.json` from git too, and the tag is found by a job that runs no npm
-code. No cache is restored in a deploy job.
+weekly refresh publishes the pages of the release that is online: it reads
+that release's `firebase.json` from git too, and the release is found by a job
+that runs no npm code. No cache is restored in a deploy job.
 
 What this does not protect from:
 

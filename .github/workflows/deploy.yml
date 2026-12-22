@@ -139,25 +139,12 @@ jobs:
       # independent: a functions failure must never block the hosting release
       # (the previous combined "--only hosting,functions" let a transient 409 on
       # a function abort the deploy before hosting was ever released).
+      #
+      # The name of this step is read by scripts/deployed-tag.mjs, which takes
+      # it as the proof that a release put its site online.
       - name: Deploy hosting
         id: hosting
-        run: |
-          set +e
-          out=$(firebase deploy --only hosting --project petite-jerusalem-dev --non-interactive 2>&1)
-          code=$?
-          echo "$out"
-          # A rewrite to a function this run is about to create: see the
-          # "Re-release hosting" step at the end.
-          if echo "$out" | grep -q "Unable to find a valid endpoint for function"; then
-            echo "rerelease=true" >> "$GITHUB_OUTPUT"
-          fi
-          # firebase-tools occasionally exits 1 on the final release with
-          # "is the current active version" even though the content is live.
-          # Swallow ONLY that exact benign case; ANY other error fails the job.
-          # The verification step below still proves the new bundle is served.
-          if [ "$code" -ne 0 ] && ! echo "$out" | grep -q "is the current active version"; then
-            exit "$code"
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-dev
 
       # Proves the release was actually ACTIVATED, not just uploaded. Compares
       # the entry bundle hash just built (dist/index.html) with the one served
@@ -216,15 +203,4 @@ jobs:
       # The files are already uploaded: only the configuration changes.
       - name: Re-release hosting for new functions
         if: steps.hosting.outputs.rerelease == 'true'
-        run: |
-          set +e
-          out=$(firebase deploy --only hosting --project petite-jerusalem-dev --non-interactive 2>&1)
-          code=$?
-          echo "$out"
-          if [ "$code" -ne 0 ] && ! echo "$out" | grep -q "is the current active version"; then
-            exit "$code"
-          fi
-          if echo "$out" | grep -q "Unable to find a valid endpoint for function"; then
-            echo "::error::A hosting rewrite still points at a function that does not exist."
-            exit 1
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-dev --functions-deployed

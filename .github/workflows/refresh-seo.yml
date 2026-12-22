@@ -8,10 +8,10 @@ name: Refresh SEO pages
 # un mois, « la paracha de cette semaine » parle de la semaine passée, et les
 # tableaux d'horaires reculent d'autant.
 #
-# Le déploiement partait jusqu'ici d'un tag seulement (deploy.yml). Ici, on
-# rebâtit le DERNIER TAG DÉPLOYÉ, pas la branche main : le site reste à la
-# version publiée, seules les dates changent. Un tag `web-vX.Y.Z` ou `vX.Y.Z`
-# plus récent que le dernier rafraîchissement est repris tel quel.
+# A deployment only ever started from a tag (deploy.yml). This one builds again
+# THE RELEASE THAT IS ONLINE, not main: the site stays at the published
+# version, only the dates change. A `vX.Y.Z` or `web-vX.Y.Z` tag whose release
+# did not go through is left alone (scripts/deployed-tag.mjs).
 #
 # Hosting seulement : ni functions, ni règles, rien d'autre ne bouge. IndexNow
 # est prévenu ensuite, comme après une release (Bing, Yandex, ChatGPT search).
@@ -41,28 +41,26 @@ jobs:
   tag:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # To read the runs of deploy.yml. No other job gets it.
+      actions: read
     outputs:
       name: ${{ steps.tag.outputs.tag }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
           persist-credentials: false
 
-      # Le dernier tag de déploiement web posé (vX.Y.Z ou web-vX.Y.Z) : le plus
-      # récent par date de création, c'est celui qui est en ligne.
-      - name: Resolve last deployed tag
+      # Stops the refresh when it cannot tell: the pages of last week are
+      # better than those of a release that was held back.
+      - name: Find the release that is online
         id: tag
-        run: |
-          tag=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' \
-            'refs/tags/v[0-9]*' 'refs/tags/web-v[0-9]*' | head -1)
-          if [ -z "$tag" ]; then
-            echo "::error::Aucun tag de déploiement (vX.Y.Z / web-vX.Y.Z) trouvé."
-            exit 1
-          fi
-          echo "Rebuilding $tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deployed-tag.mjs >> "$GITHUB_OUTPUT"
 
   build:
     needs: tag
@@ -72,7 +70,7 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: refs/tags/${{ needs.tag.outputs.name }}
+          ref: ${{ needs.tag.outputs.sha }}
           # The whole history: the sitemap dates each content page by its last
           # commit (lastmod).
           fetch-depth: 0
@@ -121,18 +119,18 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # The tags, for the step below.
+          # The whole history, for the step below.
           fetch-depth: 0
           persist-credentials: false
 
-      # The pages of a tag go with its hosting configuration: main may already
+      # The pages of a release go with its hosting configuration: main may already
       # carry rewrites to functions that are not deployed yet. Read from git,
       # not from the build: it may hold commands the CLI runs.
-      - name: Take the hosting configuration of the tag
+      - name: Take the hosting configuration of the release
         env:
-          TAG: ${{ needs.tag.outputs.name }}
+          SHA: ${{ needs.tag.outputs.sha }}
         run: |
-          git show "refs/tags/$TAG:firebase.json" > "$RUNNER_TEMP/firebase.json"
+          git show "$SHA:firebase.json" > "$RUNNER_TEMP/firebase.json"
           mv "$RUNNER_TEMP/firebase.json" firebase.json
 
       - name: Use Node.js 22
@@ -157,17 +155,10 @@ jobs:
           service_account: ${{ vars.PROD_WIF_PROVIDER && 'github-hosting@petite-jerusalem-dev.iam.gserviceaccount.com' || '' }}
           credentials_json: ${{ !vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
 
-      # Même tolérance que deploy.yml : firebase-tools sort parfois en erreur
-      # « is the current active version » alors que le contenu est en ligne.
+      # The functions of this release are deployed: a rewrite that finds none
+      # is an error here.
       - name: Deploy hosting
-        run: |
-          set +e
-          out=$(firebase deploy --only hosting --project petite-jerusalem-dev --non-interactive 2>&1)
-          code=$?
-          echo "$out"
-          if [ "$code" -ne 0 ] && ! echo "$out" | grep -q "is the current active version"; then
-            exit "$code"
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-dev --functions-deployed
 
       # Le bundle JS ne change pas d'un rafraîchissement à l'autre (même tag) :
       # c'est la date du sitemap qui prouve que la nouvelle version est servie.

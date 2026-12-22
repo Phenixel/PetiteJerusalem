@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-/** scripts/firebase-deploy.sh, with a `firebase` that fails as often as told. */
+/** The deploy scripts of the CI, with a `firebase` that answers as told. */
 const script = resolve(__dirname, "../../scripts/firebase-deploy.sh");
+const hostingScript = resolve(__dirname, "../../scripts/deploy-hosting.sh");
 
 let folder: string;
 beforeEach(() => {
@@ -44,5 +45,52 @@ describe("a deployment of the CI", () => {
     const { status, stdout, calls } = deploy(9);
     expect({ status, tries: calls.length }).toEqual({ status: 2, tries: 3 });
     expect(stdout).toContain("::error::");
+  });
+});
+
+describe("the release of the site", () => {
+  const MISSING =
+    "hosting[pj]: Unable to find a valid endpoint for function `mcp`, but still including it";
+
+  function release(says: string, exit: number, ...args: string[]) {
+    const fake = join(folder, "firebase");
+    writeFileSync(fake, `#!/bin/sh\ncat <<'END' >&2\n${says}\nEND\nexit ${exit}\n`);
+    chmodSync(fake, 0o755);
+    const output = join(folder, "output");
+    writeFileSync(output, "");
+    // As a step of a workflow runs it: `bash -e`, without pipefail.
+    const step = join(folder, "step.sh");
+    writeFileSync(step, `bash "${hostingScript}" demo-pj ${args.join(" ")}\n`);
+    const { status, stdout } = spawnSync("bash", ["-e", step], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${folder}:${process.env.PATH}`, GITHUB_OUTPUT: output },
+    });
+    return { status, stdout, output: readFileSync(output, "utf8") };
+  }
+
+  it("passes with the CLI, and shows what it says", () => {
+    const { status, stdout, output } = release("Deploy complete!", 0);
+    expect({ status, output }).toEqual({ status: 0, output: "" });
+    expect(stdout).toContain("Deploy complete!");
+  });
+
+  it("fails with the CLI, whatever it says of the functions", () => {
+    expect(release("HTTP Error: 403", 2)).toMatchObject({ status: 2, output: "" });
+    expect(release(`${MISSING}\nHTTP Error: 500`, 1)).toMatchObject({ status: 1, output: "" });
+  });
+
+  it("asks for a second release when a function is not there yet", () => {
+    expect(release(MISSING, 0)).toMatchObject({ status: 0, output: "rerelease=true\n" });
+  });
+
+  it("refuses a missing function once they are deployed", () => {
+    expect(release(MISSING, 0, "--functions-deployed")).toMatchObject({ status: 1, output: "" });
+    expect(release("Deploy complete!", 0, "--functions-deployed")).toMatchObject({ status: 0 });
+  });
+
+  it("gets over the one failure that leaves the site online", () => {
+    const active = "Error: version abc is the current active version";
+    expect(release(active, 1)).toMatchObject({ status: 0, output: "" });
+    expect(release(`${MISSING}\n${active}`, 1)).toMatchObject({ output: "rerelease=true\n" });
   });
 });

@@ -132,11 +132,43 @@ describe("GitHub Actions workflows", () => {
       const rules = steps.findIndex((step) =>
         step.includes("scripts/firebase-deploy.sh firestore:rules,firestore:indexes"),
       );
-      const site = steps.findIndex((step) => step.includes("--only hosting"));
+      const site = steps.findIndex((step) => step.includes("scripts/deploy-hosting.sh"));
       expect({ workflow, first: rules > 0 && rules < site }).toEqual({ workflow, first: true });
       expect(steps[rules]).not.toMatch(/continue-on-error|\|\|/);
       expect(steps[site]).not.toMatch(/^ {8}if:/m);
+      // What scripts/deployed-tag.mjs looks for in the runs of deploy.yml.
+      expect(steps[site]).toMatch(/^name: Deploy hosting$/m);
     }
+  });
+
+  // The shell of a step stops on an error (`-e`) but has no `pipefail`: in
+  // `firebase deploy | tee log`, a failed release looked green.
+  it("lets no pipe hide a failed command", () => {
+    for (const { name, text } of [...workflows, ...localActions]) {
+      const scripts = text.split(/^ *- (?=name:|uses:|run:|shell:)/m);
+      const hidden = scripts.filter(
+        (step) => /\|\s*tee\b/.test(step) && !/set -\w*o pipefail/.test(step),
+      );
+      expect({ name, hidden }).toEqual({ name, hidden: [] });
+      // The one script that releases the site reads the CLI's own status.
+      expect({ name, own: /firebase deploy [^\n]*hosting/.test(text) }).toEqual({
+        name,
+        own: false,
+      });
+    }
+  });
+
+  it("refreshes the release that is online, found by a job of its own", () => {
+    const { text } = workflows.find(({ name }) => name === "refresh-seo.yml")!;
+    const jobs = jobsOf(text);
+    const readers = jobs.filter(({ body }) => /^ +actions: read$/m.test(body));
+    expect(readers.map(({ name }) => name)).toEqual(["tag"]);
+    expect(readers[0].body).toContain('node scripts/deployed-tag.mjs >> "$GITHUB_OUTPUT"');
+    // The commit that was deployed, not a tag that may have moved since.
+    expect(text).not.toContain("refs/tags/");
+    expect(jobs.find(({ name }) => name === "build")!.body).toContain(
+      "ref: ${{ needs.tag.outputs.sha }}",
+    );
   });
 
   it("hands over the site and nothing else", () => {

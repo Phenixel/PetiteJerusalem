@@ -175,14 +175,7 @@ jobs:
 
       - name: Deploy hosting
         id: hosting
-        run: |
-          firebase deploy --only hosting --project petite-jerusalem-staging --non-interactive 2>&1 \
-            | tee "$RUNNER_TEMP/hosting.log"
-          # A rewrite to a function this run is about to create: see the
-          # "Re-release hosting" step after the functions.
-          if grep -q "Unable to find a valid endpoint for function" "$RUNNER_TEMP/hosting.log"; then
-            echo "rerelease=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-staging
 
       - name: Deploy Storage rules
         run: bash scripts/firebase-deploy.sh storage petite-jerusalem-staging
@@ -196,13 +189,7 @@ jobs:
       # existed cannot reach it until hosting is released again.
       - name: Re-release hosting for new functions
         if: steps.hosting.outputs.rerelease == 'true'
-        run: |
-          firebase deploy --only hosting --project petite-jerusalem-staging --non-interactive 2>&1 \
-            | tee "$RUNNER_TEMP/hosting.log"
-          if grep -q "Unable to find a valid endpoint for function" "$RUNNER_TEMP/hosting.log"; then
-            echo "::error::A hosting rewrite still points at a function that does not exist."
-            exit 1
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-staging --functions-deployed
 
   android:
     needs: version
