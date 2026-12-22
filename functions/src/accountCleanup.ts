@@ -20,8 +20,17 @@
  * device of theirs stays signed in until its ID token runs out, an hour at
  * most, and the rules cannot tell that the account is gone: what it writes
  * meanwhile, their preferences for instance, would stay for good.
+ *
+ * Only the first pass is told the address. Its event comes back for a day at
+ * most; if it never got to the end, the second pass has to know the address
+ * again, and it is not kept in clear for that: `departedAccounts` holds a
+ * salted hash, until the first pass that succeeds. What is left to erase
+ * still carries the address, so it is found by comparing (findAddress), and
+ * when nothing carries it, nothing is left. The hash does not hide the address
+ * from who can read the database and try some: they would read it in clear in
+ * those same documents. No rule opens the collection.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { onUserDeleted } from "firebase-functions/v2/identity";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions/v2";
@@ -31,6 +40,7 @@ import {
   getFirestore,
   Timestamp,
   type DocumentReference,
+  type DocumentSnapshot,
   type Firestore,
   type Query,
   type QueryDocumentSnapshot,
@@ -51,8 +61,16 @@ export const DEPARTED_NAME = "Anonyme";
 const BATCH = 400;
 /** Chains read at a time: one holds up to 5,000 bookings. */
 const PAGE = 50;
-/** The accounts to go through again: `{uid}`, `leftAt`. Server only. */
+/**
+ * The accounts to go through again. Server only. `{uid}`: `due`, the time of
+ * the next pass; `tries`, how many second passes began; `address`, only while
+ * no pass that knew the address has succeeded.
+ */
 export const DEPARTED = "departedAccounts";
+/** Second passes per run: each one goes through every chain. */
+const PASSES = 20;
+/** gRPC FAILED_PRECONDITION: what a query without its index answers. */
+const NO_INDEX = 9;
 /** An ID token lasts an hour; some room for clocks and writes on their way. */
 export const TOKEN_LIFE_MS = 70 * 60 * 1000;
 
@@ -60,41 +78,152 @@ const HEAVY = { timeoutSeconds: 540, memory: "512MiB", maxInstances: 1 } as cons
 
 export const onAccountDeleted = onUserDeleted({ ...HEAVY, retry: true }, async (event) => {
   const { uid, email, emailVerified } = event.data;
-  const db = getFirestore();
-  await db.collection(DEPARTED).doc(uid).set({ leftAt: Timestamp.now() });
-  const report = await cleanUpAccount(db, {
+  const account = {
     uid,
     // An address nobody proved may be someone else's: signing up with it
     // then leaving must not erase what its owner left as a guest.
-    email: emailVerified && email ? email.trim().toLowerCase() : null,
-  });
-  logger.info("onAccountDeleted", report);
+    email: emailVerified && email ? normalized(email) : null,
+  };
+  logger.info("onAccountDeleted", await startDeletion(getFirestore(), account, Date.now()));
 });
 
 export const finishAccountDeletions = onSchedule({ ...HEAVY, schedule: "every 60 minutes" }, () =>
   finishDeletions(getFirestore(), Date.now()),
 );
 
+const normalized = (address: unknown): string =>
+  String(address ?? "")
+    .trim()
+    .toLowerCase();
+
+/** An address that can be recognised, not read. */
+interface AddressMark {
+  salt: string;
+  hash: string;
+}
+
+function markOf(email: string, salt = randomBytes(16).toString("hex")): AddressMark {
+  return { salt, hash: createHash("sha256").update(`${salt}:${email}`).digest("hex") };
+}
+
+/**
+ * The first pass, the one that knows the address. Written down before
+ * anything: each try puts the second pass off, which so begins only once the
+ * event has stopped coming back.
+ */
+export async function startDeletion(
+  db: Firestore,
+  account: DepartedAccount,
+  now: number,
+): Promise<CleanupReport> {
+  const mark = db.collection(DEPARTED).doc(account.uid);
+  await mark.set({
+    due: Timestamp.fromMillis(now + TOKEN_LIFE_MS),
+    ...(account.email && { address: markOf(account.email) }),
+  });
+  const report = await cleanUpAccount(db, account);
+  await mark.update({ address: FieldValue.delete() });
+  return report;
+}
+
 /** The second pass, for the accounts whose last token has run out. */
 export async function finishDeletions(db: Firestore, now: number): Promise<void> {
   const due = await db
     .collection(DEPARTED)
-    .where("leftAt", "<=", Timestamp.fromMillis(now - TOKEN_LIFE_MS))
-    .limit(20)
+    .where("due", "<=", Timestamp.fromMillis(now))
+    .orderBy("due")
+    .limit(PASSES)
     .get();
   let failed = 0;
-  for (const { id: uid, ref } of due.docs) {
+  for (const mark of due.docs) {
+    const { id: uid, ref } = mark;
+    const tries = (Number(mark.get("tries")) || 0) + 1;
     try {
-      // By the uid alone: that is what a late write carries.
-      const report = await cleanUpAccount(db, { uid, email: null });
+      // To the end of the queue before it starts: an account that fails every
+      // time, or takes the whole run down, never keeps the others waiting.
+      await ref.update({ due: Timestamp.fromMillis(now), tries });
+      const address = mark.get("address") as AddressMark | undefined;
+      if (address) logger.warn("finishAccountDeletions: a first pass never got to its end");
+      // By the uid alone otherwise: that is what a late write carries.
+      const email = address ? await findAddress(db, address) : null;
+      const report = await cleanUpAccount(db, { uid, email });
       await ref.delete();
       logger.info("finishAccountDeletions", report);
     } catch (error) {
       failed++;
-      logger.error("finishAccountDeletions: one account kept for the next run", error);
+      logger.error(`finishAccountDeletions: one account kept after ${tries} tries`, error);
     }
   }
   if (failed) throw new Error(`${failed} account(s) to go through again.`);
+}
+
+/**
+ * The address behind a mark, read where the cleanup would erase it: messages
+ * sent signed out, contacts of guests, and bookings of the older versions,
+ * whose guest identifier was the address. Null when none of them has it.
+ */
+async function findAddress(db: Firestore, { salt, hash }: AddressMark): Promise<string | null> {
+  let found: string | null = null;
+  const look = (value: unknown) => {
+    const email = normalized(value);
+    if (!found && email.includes("@") && markOf(email, salt).hash === hash) found = email;
+  };
+  const lookIn = (collection: string, fields: string[], read: (doc: DocumentSnapshot) => void) =>
+    eachDocument(db, collection, fields, async (doc) => {
+      read(doc);
+      return false;
+    });
+  const lookAtBookings = (doc: DocumentSnapshot) => {
+    const bookings = [doc.get("reservations") ?? [], doc.get("rewrites") ?? []].flat();
+    for (const entry of bookings as ({ chosenByGuestId?: unknown; from?: unknown } | null)[]) {
+      look(entry?.chosenByGuestId);
+      look((entry?.from as { chosenByGuestId?: unknown } | null | undefined)?.chosenByGuestId);
+    }
+  };
+
+  await lookIn("support", ["contact"], (doc) => look(doc.get("contact")));
+  (await contactsOfEachChain(db, (contacts) => contacts.select("email"))).forEach((contact) =>
+    look(contact.get("email")),
+  );
+  await lookIn("sessions", ["reservations"], lookAtBookings);
+  await lookIn("perpetualRounds", ["reservations", "rewrites"], lookAtBookings);
+  return found;
+}
+
+/**
+ * The contacts of guests that a query picks, one chain after the other: a
+ * query over all the chains at once needs an index of its own. A chain already
+ * deleted counts, its contacts may have stayed.
+ */
+async function contactsOfEachChain(
+  db: Firestore,
+  pick: (contacts: Query) => Query,
+): Promise<QueryDocumentSnapshot[]> {
+  const chains = await db.collection("sessions").listDocuments();
+  const found: QueryDocumentSnapshot[] = [];
+  for (let i = 0; i < chains.length; i += PAGE) {
+    const page = chains.slice(i, i + PAGE);
+    const snaps = await Promise.all(
+      page.map((chain) => pick(chain.collection("guestContacts")).get()),
+    );
+    found.push(...snaps.flatMap((snap) => snap.docs));
+  }
+  return found;
+}
+
+/**
+ * The contacts that carry an address. The index comes with
+ * firestore.indexes.json, and takes a while to build after its deployment.
+ */
+async function contactsAt(db: Firestore, email: string): Promise<QueryDocumentSnapshot[]> {
+  const at = (contacts: Query) => contacts.where("email", "==", email);
+  try {
+    return (await at(db.collectionGroup("guestContacts")).get()).docs;
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code !== NO_INDEX) throw error;
+    logger.warn("account cleanup: no index on guestContacts.email, reading chain by chain");
+    return contactsOfEachChain(db, at);
+  }
 }
 
 /** How many documents each step erased or changed. */
@@ -109,8 +238,7 @@ export async function cleanUpAccount(
   /** Their guest identifiers in each chain (docs/chaines-reservations.md). */
   const guestIds = new Map<string, Set<string>>();
   const inChain = (id: string): DepartedAccount => ({ ...account, guestIds: guestIds.get(id) });
-  const theirContacts = () =>
-    email ? db.collectionGroup("guestContacts").where("email", "==", email) : null;
+  let contacts: QueryDocumentSnapshot[] = [];
   const failed: string[] = [];
   const steps: Record<string, () => Promise<number>> = {
     profile: async () => {
@@ -121,13 +249,15 @@ export async function cleanUpAccount(
       return refs.length;
     },
     support: () => deleteAll(db.collection("support").where("uid", "==", uid)),
-    // Written signed out, with the address they wanted the answer at.
+    // Written signed out, with the address they wanted the answer at: kept as
+    // typed, capitals included, which a query would miss.
     supportSignedOut: async () => {
       if (!email) return 0;
-      const threads = await db.collection("support").where("contact", "==", email).get();
-      const theirs = threads.docs.filter((thread) => !thread.get("uid"));
-      await Promise.all(theirs.map((thread) => thread.ref.delete()));
-      return theirs.length;
+      return eachDocument(db, "support", ["uid", "contact"], async (thread) => {
+        if (thread.get("uid") || normalized(thread.get("contact")) !== email) return false;
+        await thread.ref.delete();
+        return true;
+      });
     },
     assistants: () => cutConnectionsOf(firestoreStore(db), uid),
     prayerNames: async () => {
@@ -141,7 +271,7 @@ export async function cleanUpAccount(
     },
     // The only link between their address and what they booked as a guest.
     guestIdentities: async () => {
-      const contacts = (await theirContacts()?.get())?.docs ?? [];
+      contacts = email ? await contactsAt(db, email) : [];
       for (const { id, ref } of contacts) {
         const chain = ref.parent.parent?.id ?? "";
         guestIds.set(chain, (guestIds.get(chain) ?? new Set<string>()).add(id));
@@ -170,10 +300,9 @@ export async function cleanUpAccount(
       ),
     // Last, and only once their bookings are done: the next try needs them.
     guestContacts: async () => {
-      const contacts = theirContacts();
-      if (!contacts) return 0;
+      if (!email) return 0;
       if (failed.length) throw new Error("kept until the other steps pass");
-      return deleteAll(contacts);
+      return inBatches(contacts, (batch, { ref }) => batch.delete(ref));
     },
   };
 
@@ -192,22 +321,22 @@ export async function cleanUpAccount(
 }
 
 async function inBatches(
-  query: Query,
+  docs: QueryDocumentSnapshot[],
   write: (batch: FirebaseFirestore.WriteBatch, doc: QueryDocumentSnapshot) => void,
 ): Promise<number> {
-  const snap = await query.select().get();
-  for (let i = 0; i < snap.docs.length; i += BATCH) {
-    const batch = query.firestore.batch();
-    snap.docs.slice(i, i + BATCH).forEach((doc) => write(batch, doc));
+  for (let i = 0; i < docs.length; i += BATCH) {
+    const batch = docs[i].ref.firestore.batch();
+    docs.slice(i, i + BATCH).forEach((doc) => write(batch, doc));
     await batch.commit();
   }
-  return snap.size;
+  return docs.length;
 }
 
-const deleteAll = (query: Query) => inBatches(query, (batch, doc) => batch.delete(doc.ref));
+const deleteAll = async (query: Query) =>
+  inBatches((await query.select().get()).docs, (batch, { ref }) => batch.delete(ref));
 
-const updateAll = (query: Query, fields: Record<string, unknown>) =>
-  inBatches(query, (batch, doc) => batch.update(doc.ref, fields));
+const updateAll = async (query: Query, fields: Record<string, unknown>) =>
+  inBatches((await query.select().get()).docs, (batch, { ref }) => batch.update(ref, fields));
 
 /**
  * A chain they created goes on without an owner. The emails its guests left
@@ -282,7 +411,7 @@ function leaveCopy(
   account: DepartedAccount,
   reader: string,
 ): Promise<boolean> {
-  const without = (copy: FirebaseFirestore.DocumentSnapshot) => {
+  const without = (copy: DocumentSnapshot) => {
     const reservations = withoutAccount(copy.get("reservations"), account, reader);
     const rewrites = rewritesWithoutAccount(copy.get("rewrites"), account);
     if (!reservations && !rewrites) return null;

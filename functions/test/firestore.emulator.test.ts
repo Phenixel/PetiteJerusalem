@@ -16,6 +16,7 @@ import {
   DEPARTED,
   DEPARTED_NAME,
   finishDeletions,
+  startDeletion,
   TOKEN_LIFE_MS,
 } from "../src/accountCleanup";
 import { runReminders, SCHEDULE } from "../src/dailyReminder";
@@ -294,6 +295,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("on the Firestore emulator
         "support/t1": { uid: "gone", messages: [] },
         "support/t2": { uid: "other", messages: [], contact: "sarah@mail.fr" },
         "support/t3": { uid: null, messages: [], contact: "sarah@mail.fr" },
+        "support/t4": { uid: null, messages: [], contact: "Sarah@Mail.fr" },
         "mcpTokens/a": { uid: "gone", connection: "c" },
         "mcpTokens/b": { uid: "other", connection: "d" },
         "reports/r1": { reporterId: "gone", reporterGuestId: null, reason: "spam" },
@@ -324,6 +326,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("on the Firestore emulator
       };
       for (const [path, data] of Object.entries(docs)) await db.doc(path).set(data);
     }
+
+    /** The database, with one of its methods answering otherwise. */
+    function dbWith<K extends "collection" | "collectionGroup">(method: K, other: Firestore[K]) {
+      return new Proxy(db, {
+        get(target, key) {
+          if (key === method) return other;
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    }
+    const failingOn = (broken: string) =>
+      dbWith("collection", (name) => {
+        if (name === broken) throw new Error("unavailable");
+        return db.collection(name);
+      });
 
     /** Every document of the database, by path. */
     async function everything(): Promise<Record<string, unknown>> {
@@ -462,28 +480,104 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("on the Firestore emulator
 
       it("keeps the contact while a step has failed: the next try needs it", async () => {
         await seedDocuments();
-        const failing = new Proxy(db, {
-          get(target, key) {
-            if (key === "collection") {
-              return (name: string) => {
-                if (name === "perpetualRounds") throw new Error("unavailable");
-                return target.collection(name);
-              };
-            }
-            const value = Reflect.get(target, key);
-            return typeof value === "function" ? value.bind(target) : value;
-          },
-        });
-        await expect(cleanUpAccount(failing, gone)).rejects.toThrow("bookingCopies");
+        await expect(cleanUpAccount(failingOn("perpetualRounds"), gone)).rejects.toThrow(
+          "bookingCopies",
+        );
         expect((await db.doc("sessions/s/guestContacts/guest-s").get()).exists).toBe(true);
         await cleanUpAccount(db, gone);
         expect(JSON.stringify(await everything())).not.toContain("Sarah");
       });
+
+      it("does the same before the index on the contacts is built", async () => {
+        await seedDocuments();
+        // A chain deleted before them, whose contact stayed.
+        await db.doc("sessions/deleted/guestContacts/guest-x").set({ email: "sarah@mail.fr" });
+        // The emulator needs no index: the answer production gives without it.
+        const unindexed = dbWith("collectionGroup", () => {
+          throw Object.assign(new Error("The query requires an index."), { code: 9 });
+        });
+        await cleanUpAccount(unindexed, gone);
+        const text = JSON.stringify(await everything());
+        for (const trace of ["Sarah", "sarah@", '"gone"', "guest-s"]) {
+          expect(text).not.toContain(trace);
+        }
+        expect(text).toContain("dan@mail.fr");
+      });
+
+      it("finishes a first pass that never could, without keeping the address", async () => {
+        const now = Date.now();
+        await seedDocuments();
+        await db.doc("support/t3").set({ uid: null, contact: "Sarah@mail.fr", messages: [] });
+        for (const broken of ["perpetualRounds", "support"]) {
+          await expect(startDeletion(failingOn(broken), gone, now)).rejects.toThrow("again");
+        }
+        const mark = (await db.doc(`${DEPARTED}/gone`).get()).data();
+        expect(mark).toMatchObject({ address: { hash: expect.stringMatching(/^[0-9a-f]{64}$/) } });
+        expect(JSON.stringify(mark)).not.toContain("sarah");
+
+        // Still broken: the mark stays, with what the next pass needs.
+        const later = now + TOKEN_LIFE_MS;
+        await expect(finishDeletions(failingOn("perpetualRounds"), later)).rejects.toThrow("1 acc");
+        expect((await db.doc(`${DEPARTED}/gone`).get()).data()).toMatchObject({
+          address: mark?.address,
+          tries: 1,
+        });
+
+        await finishDeletions(db, later + MINUTE);
+        const text = JSON.stringify(await everything());
+        for (const trace of ["Sarah", "arah@", '"gone"', "guest-s", "address"]) {
+          expect(text).not.toContain(trace);
+        }
+      });
     });
+
+    it("finds the address again in a booking of the older versions", async () => {
+      const now = Date.now();
+      const booking = { ...read, id: "1", chosenByGuestId: "sarah@mail.fr", chosenByName: "Sarah" };
+      await db.doc("sessions/old").set({ personId: "other", reservations: [booking] });
+      await expect(startDeletion(failingOn("support"), gone, now)).rejects.toThrow("again");
+      // That try cleaned the list already: as if it had stopped before.
+      await db.doc("sessions/old").set({ personId: "other", reservations: [booking] });
+      await finishDeletions(db, now + TOKEN_LIFE_MS);
+      expect(JSON.stringify(await everything())).not.toMatch(/sarah/i);
+    });
+
+    it("keeps nothing of the address once the first pass is done, or when it is not proven", async () => {
+      await startDeletion(db, gone, Date.now());
+      await expect(
+        startDeletion(failingOn("support"), { uid: "unproven", email: null }, Date.now()),
+      ).rejects.toThrow("again");
+      for (const uid of ["gone", "unproven"]) {
+        const mark = (await db.doc(`${DEPARTED}/${uid}`).get()).data();
+        expect(Object.keys(mark ?? {})).toEqual(["due"]);
+      }
+    });
+
+    it("lets no account that always fails keep the others waiting", async () => {
+      const now = Date.now();
+      const due = Timestamp.fromMillis(now);
+      for (let i = 0; i < 20; i++) await db.doc(`${DEPARTED}/bad${i}`).set({ due });
+      await db.doc(`${DEPARTED}/good`).set({ due });
+      await db.doc("userPreferences/good").set({ fcmTokens: ["late"] });
+      const broken = dbWith("collection", (name) => {
+        const real = db.collection(name);
+        if (name !== "userPreferences") return real;
+        const doc = (uid: string) => {
+          if (uid.startsWith("bad")) throw new Error("unavailable");
+          return real.doc(uid);
+        };
+        return { doc } as unknown as typeof real;
+      });
+      await expect(finishDeletions(broken, now + MINUTE)).rejects.toThrow("20 account(s)");
+      await expect(finishDeletions(broken, now + 61 * MINUTE)).rejects.toThrow("19 account(s)");
+      expect((await db.doc("userPreferences/good").get()).exists).toBe(false);
+      expect((await db.doc(`${DEPARTED}/good`).get()).exists).toBe(false);
+      expect((await db.collection(DEPARTED).get()).size).toBe(20);
+    }, 60_000);
 
     it("erases what another device wrote before its token ran out", async () => {
       const now = Date.now();
-      await db.doc(`${DEPARTED}/gone`).set({ leftAt: Timestamp.fromMillis(now) });
+      await startDeletion(db, gone, now);
       await db.doc("userPreferences/gone").set({ fcmTokens: ["late"] });
       await db.doc("parcours/gone").set({ days: {} });
       await finishDeletions(db, now + TOKEN_LIFE_MS - MINUTE);

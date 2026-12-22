@@ -157,7 +157,17 @@ may hold a name: removing one is up to the admin, on request. A phone still
 signed in when the account is deleted elsewhere can write its preferences
 again for up to an hour, the life of its token: `finishAccountDeletions` goes
 through the same steps a second time once that hour is over, from the uid kept
-until then in `departedAccounts` (no rule opens it). Deleting several accounts at
+until then in `departedAccounts` (no rule opens it).
+
+Only the first pass is told the address, and its event comes back for a day at
+most when it fails. Until it succeeds, `departedAccounts` also holds a salted
+hash of the address: the hourly pass then looks for the address in what would
+be erased (messages, contacts, old bookings), compares, and does the whole
+cleanup again. When nothing matches, nothing is left to erase. An account that
+fails goes to the end of the queue, keeps its mark (`tries` counts), and shows
+as an error in the logs of `finishAccountDeletions` every time.
+
+Deleting several accounts at
 once with the Admin SDK (`deleteUsers`) sends no event: delete them one by
 one. Held by `src/__tests__/accountRemains.test.ts` and
 `functions/test/firestore.emulator.test.ts`.

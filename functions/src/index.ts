@@ -55,6 +55,8 @@ export {
 } from "./studio";
 // Modération : compteur de signalements + masquage auto au 3e signalement.
 export { onSessionReported } from "./moderation";
+// What a deleted account leaves, erased at once then again an hour later.
+export { finishAccountDeletions, onAccountDeleted } from "./accountCleanup";
 // Nous écrire : les fils de messages des utilisateurs et les réponses de
 // l'équipe (backoffice /admin/messages), voir docs/feedback.md.
 export {
