@@ -15,7 +15,6 @@ import type {
   Session,
   TextStudy,
   TextStudyReservation,
-  TextStudiesJson,
   TextStudyJsonEntry,
 } from "../models/models";
 import { EnumTypeTextStudy } from "../models/typeTextStudy";
@@ -31,7 +30,7 @@ import {
   progressOf,
   startToRecord,
 } from "./nichmatChain";
-import textStudiesJson from "../datas/textStudies.json";
+import { catalogTexts } from "./catalog";
 
 /**
  * Avancement d'une chaîne, en places (sections). Une réservation « texte
@@ -83,9 +82,7 @@ export function truncateSlug(slug: string): string {
  * (Edouyot, 442) prend un identifiant neuf et se range pourtant à sa place
  * dans son seder, entre Shevuot et Avodah Zarah.
  */
-const catalogRanks = new Map(
-  (textStudiesJson as TextStudiesJson).textStudies.map((text, rank) => [String(text.id), rank]),
-);
+const catalogRanks = new Map(catalogTexts.map((text, rank) => [String(text.id), rank]));
 const catalogRank = (id: string): number => catalogRanks.get(id) ?? Number.MAX_SAFE_INTEGER;
 
 /**
@@ -132,7 +129,7 @@ class SessionService {
   private getTextStudiesByTypeSync(type: EnumTypeTextStudy): TextStudy[] {
     // Le JSON nomme les types comme l'interface les affiche.
     const label = TextTypeService.formatType(type);
-    const all = (textStudiesJson as TextStudiesJson).textStudies;
+    const all = catalogTexts;
 
     // Nichmat 40: one text, whose forty sections are the forty places.
     const matches = (t: TextStudyJsonEntry) =>

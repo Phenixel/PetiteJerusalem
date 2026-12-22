@@ -16,6 +16,7 @@ import {
   placeDayAfter,
   type ZmanimPlace,
 } from "../../services/zmanimService";
+import { civilDateTimeIn } from "../../services/civilDate";
 
 const props = defineProps<{
   start: Date;
@@ -57,14 +58,8 @@ const days = computed(() => {
 /** The hours of the place on a multiple of six: 00:00, 06:00, 12:00, 18:00. */
 const ticks = computed(() => {
   const out: { x: number; label: string }[] = [];
-  const wall = new Intl.DateTimeFormat("en-GB", {
-    timeZone: props.place.tzid,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
   for (let time = range.value.from; time <= range.value.to; time += HOUR) {
-    const [hour, minute] = wall.format(time).split(":").map(Number);
+    const { hour, minute } = civilDateTimeIn(props.place.tzid, time);
     if (minute === 0 && hour % 6 === 0) {
       out.push({
         x: x(time),

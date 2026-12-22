@@ -1395,7 +1395,9 @@ line being read does not leave its place.
 - **The line being read stays where it is.** A larger text pushes down
   everything under it. The line a third of the way down the screen is held
   there for the time of the change: the page is scrolled by what that line
-  moved, frame after frame (`readingPlace.ts`). Not at the very top of a
+  moved, frame after frame (`readingPlace.ts`). What is held is a box whose
+  top is on the screen, or else a word: the top of a box that starts far
+  above does not say where the line went. Not at the very top of a
   text, which grows downward from its title, and not once a finger or the
   wheel takes the page.
 - **The text far from the screen rests.** An animated size lays the text
@@ -1446,6 +1448,38 @@ prayer can run over several screens; the iOS web view anchors nothing.
 
 Held by `src/__tests__/readingPlaceAcrossWidths.test.ts` and
 `e2e/public/readingPlace.spec.ts`.
+
+### A long text is laid out from the top
+
+A page of guemara with its translation is up to 18,000 elements: laying them
+out in one go froze a phone for more than half a second at each change of
+display. Beyond the first screens, the units of the text (`data-unit`) are
+given an estimated height and `content-visibility`, then released a slice at
+a time, from the top, until none is left (`gradualLayout.ts`). It is over in
+about a second, so what comes later (find in page, printing, selection) meets
+an ordinary page.
+
+- Whatever measures a place in the text or goes to one (an anchor, a resume,
+  the study table, a pinch) calls `layTextNow()` first: an estimated height
+  is never read as a place.
+- The code that lays the text out reads neither `window.scrollY` nor
+  `innerHeight`: they force the whole layout it is there to avoid
+  (`useScrollFrame` keeps both).
+
+### The line stays when the translation comes in
+
+A translation adds a paragraph under each line. When it arrives, or is turned
+off, the line under the header stays there (`useHeldLine.ts`); and a link to
+a line (`?daf=54a`, `?verset=12`) goes to it again once the translation that
+was on is in, unless the reader has moved meanwhile.
+
+### The footer waits below the screen
+
+While a text loads, its page is at least one screen high: the website's
+footer stood under the skeleton, and was thrown off the screen by the text
+(0.42 of layout shift, where 0.1 is good). A new page whose content comes
+from a file follows the same rule (`min-h-screen` on its `main`; the app has
+no footer).
 
 ### A hover is the mouse's
 
@@ -2488,6 +2522,22 @@ of the form, Aa), their full name remaining in the tooltip and for screen
 readers. Abbreviating everything made you lose sight of the mode you were
 reading in. The translation is not offered in the page form (Vilna daf,
 tikoun): neither one shows it.
+
+### The row of previous and next holds at every width
+
+« Précédent », « Tous les passages » and « Suivant » share one row from 20 rem
+of width; under that (a small phone, large text) the link in the middle goes
+under the two buttons. A long name (« Tehilim 148 (קמ״ח) ») goes on a second
+line inside its button. Neither is cut, nor pushes the page sideways.
+
+In Hebrew the arrows turn round (`rtl:rotate-180`): « back » points to the
+right, « next » to the left. Held by `src/__tests__/readerArrows.test.ts`.
+
+### Without a network, the reader says so
+
+« Vous êtes hors connexion, et ce texte n'est pas sur cet appareil. », rather
+than « could not be loaded »: the first one tells what to do. The text opens
+by itself when the network is back.
 
 ### Chnei mikra is checked off aliyah by aliyah
 

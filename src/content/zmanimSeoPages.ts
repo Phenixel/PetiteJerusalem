@@ -53,6 +53,7 @@ import {
   formatZmanTime,
   hebrewDayOf,
   holidayNamesOn,
+  isIsraelPlace,
   nightfallOf,
   placeFromCity,
   restPeriodAt,
@@ -134,9 +135,6 @@ const ZMAN_MESSAGES: Record<
   en: enMessages.zmanim as never,
   he: heMessages.zmanim as never,
 };
-
-/** Israël ou diaspora, pour le cycle des parachiot (même règle que zmanimService). */
-const isIsraelPlace = (place: ZmanimPlace): boolean => place.tzid === "Asia/Jerusalem";
 
 /** hebcal-fr écrit « H̲anoukah » (H + trait souscrit) : on retire la marque. */
 const cleanName = (name: string): string => name.replace(/[̱̲]/g, "");

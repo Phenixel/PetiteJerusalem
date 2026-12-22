@@ -255,6 +255,13 @@ function onKeydown(event: KeyboardEvent, index: number): void {
   white-space: nowrap;
   transition: color var(--motion-mid) ease;
 }
+/* 44 px under the finger, whatever the height of the pill. */
+.segmented-option::before {
+  position: absolute;
+  inset-block: min(0px, calc(50% - 22px));
+  inset-inline: 0;
+  content: "";
+}
 .is-sm .segmented-option {
   padding: 0.375rem 0.75rem;
 }

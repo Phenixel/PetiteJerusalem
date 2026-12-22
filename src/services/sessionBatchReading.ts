@@ -1,11 +1,6 @@
-import textStudiesJson from "../datas/textStudies.json";
-import type {
-  Session,
-  TextStudiesJson,
-  TextStudyJsonEntry,
-  TextStudyReservation,
-} from "../models/models";
+import type { Session, TextStudyJsonEntry, TextStudyReservation } from "../models/models";
 import { EnumTypeTextStudy } from "../models/typeTextStudy";
+import { catalogTexts } from "./catalog";
 import { isPerpetual } from "./perpetualChain";
 import { RANDOM_RESERVATION_TTL_MS, reservationService } from "./reservationService";
 
@@ -66,10 +61,9 @@ export function needsRenewal(
   return Number.isFinite(expiresAt) && expiresAt - now < READ_NOW_TTL_MS / 2;
 }
 
-const entries = (textStudiesJson as TextStudiesJson).textStudies;
-const entryById = new Map<string, TextStudyJsonEntry>(entries.map((e) => [String(e.id), e]));
+const entryById = new Map<string, TextStudyJsonEntry>(catalogTexts.map((e) => [String(e.id), e]));
 /** The catalog order: Tehilim 1, 2, 3... */
-const catalogRank = new Map<string, number>(entries.map((e, i) => [String(e.id), i]));
+const catalogRank = new Map<string, number>(catalogTexts.map((e, i) => [String(e.id), i]));
 
 /** A psalm of the chain, reserved by the reader. */
 export interface BatchReading {

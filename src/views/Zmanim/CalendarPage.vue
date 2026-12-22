@@ -502,7 +502,7 @@ onMounted(() => {
     <div class="mx-auto mt-8 flex max-w-md items-center justify-between gap-3">
       <button
         type="button"
-        class="icon-btn"
+        class="icon-btn tap-area"
         :aria-label="t('calendar.previousYear')"
         @click="yearOffset--"
       >
@@ -511,7 +511,7 @@ onMounted(() => {
       <p class="text-lg font-semibold text-text-primary">{{ t("calendar.year", { year }) }}</p>
       <button
         type="button"
-        class="icon-btn"
+        class="icon-btn tap-area"
         :aria-label="t('calendar.nextYear')"
         @click="yearOffset++"
       >
@@ -594,17 +594,22 @@ onMounted(() => {
         <button
           v-else
           type="button"
-          class="flex w-full items-start gap-2.5 text-start"
-          :aria-label="t('occasions.editAria', { name: row.occasion.name })"
+          class="ph-sensitive flex w-full items-start gap-2.5 text-start"
+          :aria-labelledby="`edit-${row.occasion.id}-${row.date.abs()}`"
           @click="openOccasions('calendar_row')"
         >
+          <span :id="`edit-${row.occasion.id}-${row.date.abs()}`" hidden data-ph-mask>
+            {{ t("occasions.editAria", { name: row.occasion.name }) }}
+          </span>
           <AppIcon
             :name="KIND_ICONS[row.occasion.kind]"
             :size="17"
             class="mt-0.5 shrink-0 text-primary"
           />
           <span class="min-w-0">
-            <span class="block font-semibold text-text-primary">{{ row.occasion.name }}</span>
+            <span class="block font-semibold text-text-primary" data-ph-mask>{{
+              row.occasion.name
+            }}</span>
             <span class="block text-sm text-text-secondary">{{ civilOf(row.date) }}</span>
             <span class="block text-xs text-text-secondary/80">
               {{ formatHebrewDate(row.date, locale) }}

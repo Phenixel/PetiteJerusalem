@@ -282,7 +282,7 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") clearPassage();
+  if (event.key === "Escape" && !event.defaultPrevented) clearPassage();
 }
 
 onMounted(() => {

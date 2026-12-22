@@ -61,10 +61,16 @@ async function ouvre() {
   return { app, host: dialog, ...useConfirmHost() };
 }
 
+/** What a screen reader calls a button named by another element. */
+function labelOf(button: Element): string | undefined {
+  const id = button.getAttribute("aria-labelledby");
+  return id ? document.getElementById(id)?.textContent?.trim() : undefined;
+}
+
 /** Le bouton corbeille d'une date, tel que son étiquette le nomme. */
 function trash(host: HTMLElement, name: string): HTMLButtonElement {
   const button = [...host.querySelectorAll("button")].find(
-    (candidate) => candidate.getAttribute("aria-label") === `Supprimer ${name}`,
+    (candidate) => labelOf(candidate) === `Supprimer ${name}`,
   );
   if (!button) throw new Error(`Corbeille introuvable pour ${name}`);
   return button as HTMLButtonElement;

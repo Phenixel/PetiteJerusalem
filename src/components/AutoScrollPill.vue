@@ -94,7 +94,7 @@ function press() {
 }
 
 const onKeydown = (event: KeyboardEvent) => {
-  if (event.key === "Escape" && open.value) open.value = false;
+  if (event.key === "Escape" && open.value && !event.defaultPrevented) open.value = false;
 };
 
 onMounted(() => window.addEventListener("keydown", onKeydown));

@@ -23,7 +23,12 @@ const props = defineProps<{
 }>();
 const name = defineModel<string>({ required: true });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+/**
+ * The erase key follows the interface, inside letters that run from right to
+ * left in every language: `rtl:` would turn its arrow round in French too.
+ */
+const rtl = computed(() => locale.value === "he");
 
 const nameLetters = computed(() => hebrewLetters(name.value));
 const suffixLetters = computed(() => hebrewLetters(props.suffix));
@@ -83,12 +88,12 @@ function erase() {
       </button>
       <button
         type="button"
-        dir="ltr"
+        :dir="rtl ? 'rtl' : 'ltr'"
         class="inline-flex h-9 items-center gap-1.5 rounded-btn bg-surface px-3 text-sm font-medium text-text-secondary shadow-card hover:text-primary disabled:opacity-50"
         :disabled="name === ''"
         @click="erase"
       >
-        <AppIcon name="arrow-left" :size="14" />
+        <AppIcon name="arrow-left" :size="14" :class="{ 'rotate-180': rtl }" />
         {{ t("tehilimIntentions.nameField.erase") }}
       </button>
     </div>

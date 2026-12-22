@@ -311,10 +311,10 @@ describe("CheckRing, the one round button of what is read", () => {
         }
       }
     }
-    // The two handlers reached through a component of the page.
+    // The two handlers of the reading chains, reached through a component.
     for (const [path, name] of [
       ["src/views/ShareReading/DetailSession.vue", "toggleReservationCompletion"],
-      ["src/views/TextReading/TextReadingPage.vue", "toggleRead"],
+      ["src/composables/useSessionReservation.ts", "toggleRead"],
     ]) {
       const body = bodyOf(source(path), name);
       expect(body).not.toBe("");

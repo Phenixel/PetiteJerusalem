@@ -1,6 +1,6 @@
-import textStudiesJson from "../../datas/textStudies.json";
+import { catalogTexts } from "../catalog";
 import unitsJson from "../../datas/parcoursUnits.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../../models/models";
+import type { TextStudyJsonEntry } from "../../models/models";
 import { corpusOf } from "../../content/etudeTexts";
 import { hebrewName, latinTexteName, texteOf, texteRoute } from "../chiourTexte";
 import type { ProgramCorpus, ProgramObjective, ProgramPart, UnitKind } from "./model";
@@ -13,8 +13,6 @@ import type { ProgramCorpus, ProgramObjective, ProgramPart, UnitKind } from "./m
  * d'ici, à partir de src/datas/parcoursUnits.json, que tient
  * scripts/parcours-units.mjs.
  */
-
-const entries = (textStudiesJson as TextStudiesJson).textStudies;
 
 type UnitsEntry =
   | { unit: "mishna"; sizes: number[] }
@@ -64,7 +62,7 @@ export function programCorpusOf(entry: TextStudyJsonEntry): ProgramCorpus | null
 /** Les textes d'un corpus qu'on peut se donner à finir, dans l'ordre du catalogue. */
 export function programTexts(corpus: ProgramCorpus): TextStudyJsonEntry[] {
   // Le livre des Tehilim figure aussi parmi les Ketouvim : il se finit par ses psaumes.
-  return entries.filter((e) => programCorpusOf(e) === corpus && !isKetuvimTehilim(e));
+  return catalogTexts.filter((e) => programCorpusOf(e) === corpus && !isKetuvimTehilim(e));
 }
 
 const isKetuvimTehilim = (entry: TextStudyJsonEntry): boolean =>

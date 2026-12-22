@@ -639,7 +639,7 @@ const phoneticOf = computed(() => {
           <button
             v-if="block.kotel"
             type="button"
-            class="title-action"
+            class="tap-area title-action"
             @click="openKotelCompass('title')"
           >
             <AppIcon name="compass" :size="15" class="flex-shrink-0" />
@@ -650,7 +650,7 @@ const phoneticOf = computed(() => {
           <button
             v-if="block.naanouim"
             type="button"
-            class="title-action"
+            class="tap-area title-action"
             @click="openNaanouimCompass('title')"
           >
             <AppIcon name="compass" :size="15" class="flex-shrink-0" />
@@ -661,7 +661,7 @@ const phoneticOf = computed(() => {
           <button
             v-if="block.mirror"
             type="button"
-            class="title-action"
+            class="tap-area title-action"
             @click="openTefilinMirror('title')"
           >
             <AppIcon name="mirror" :size="15" class="flex-shrink-0" />
@@ -672,7 +672,7 @@ const phoneticOf = computed(() => {
           <button
             v-if="block.moon"
             type="button"
-            class="title-action"
+            class="tap-area title-action"
             @click="openMoonFinder('title')"
           >
             <AppIcon name="moon" :size="15" class="flex-shrink-0" />
@@ -719,7 +719,7 @@ const phoneticOf = computed(() => {
               v-for="option in options"
               :key="choiceOf(option).id"
               type="button"
-              class="reading-choice-option"
+              class="tap-area reading-choice-option"
               :class="option === text ? 'text-primary' : 'text-text-secondary'"
               :aria-pressed="option === text"
               @click="choose(option)"
@@ -752,7 +752,7 @@ const phoneticOf = computed(() => {
                 <button
                   v-if="paragraph.folded && paragraph.rubric"
                   type="button"
-                  class="reading-rubric reading-fold"
+                  class="tap-area reading-rubric reading-fold"
                   :aria-expanded="unfoldedPassages.has(line)"
                   @click.stop="togglePassage(line)"
                 >
@@ -767,7 +767,7 @@ const phoneticOf = computed(() => {
                 <button
                   v-if="paragraph.klaf"
                   type="button"
-                  class="reading-klaf"
+                  class="tap-area reading-klaf"
                   @click.stop="openKlaf(paragraph.klaf)"
                 >
                   <AppIcon :name="KLAF_ICONS[paragraph.klaf]" :size="14" />
@@ -778,7 +778,7 @@ const phoneticOf = computed(() => {
                 <button
                   v-if="naanouimAbove(paragraph)"
                   type="button"
-                  class="reading-klaf"
+                  class="tap-area reading-klaf"
                   @click.stop="openNaanouimCompass('rubric')"
                 >
                   <AppIcon name="compass" :size="14" />
@@ -814,7 +814,7 @@ const phoneticOf = computed(() => {
                           <button
                             v-if="run.naanouim"
                             type="button"
-                            class="reading-klaf reading-naanouim"
+                            class="tap-area reading-klaf reading-naanouim"
                             dir="ltr"
                             @click.stop="openNaanouimCompass('rubric')"
                           >
@@ -833,7 +833,7 @@ const phoneticOf = computed(() => {
                   <button
                     v-if="paragraph.repeatFolded && paragraph.repeat"
                     type="button"
-                    class="reading-klaf reading-repeats"
+                    class="tap-area reading-klaf reading-repeats"
                     :aria-expanded="unfoldedRepeats.has(line)"
                     @click.stop="toggleRepeats(line)"
                   >
@@ -856,7 +856,11 @@ const phoneticOf = computed(() => {
                jour depuis Cha'harit, le retour à Cha'harit à leur fin) : une
                pastille qui porte son nom, sous le texte qu'elle prolonge. -->
           <RouterLink v-if="linkTarget(text)" v-slot="{ href }" :to="linkTarget(text)!" custom>
-            <a :href="href" class="title-action reading-link" @click="followLink($event, text)">
+            <a
+              :href="href"
+              class="tap-area title-action reading-link"
+              @click="followLink($event, text)"
+            >
               <AppIcon name="book-open" :size="15" class="flex-shrink-0" />
               {{ say(text.link!.label) }}
             </a>
@@ -866,7 +870,7 @@ const phoneticOf = computed(() => {
           <button
             v-if="offersHazara(text, index)"
             type="button"
-            class="title-action reading-link"
+            class="tap-area title-action reading-link"
             :title="t('textReading.hazara.hint')"
             @click="startHazara(index)"
           >

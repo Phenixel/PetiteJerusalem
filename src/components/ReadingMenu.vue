@@ -468,7 +468,7 @@ function goTo(anchor: string) {
 }
 
 const onKeydown = (e: KeyboardEvent) => {
-  if (e.key === "Escape" && open.value) close();
+  if (e.key === "Escape" && open.value && !e.defaultPrevented) close();
 };
 
 /**
@@ -1264,6 +1264,15 @@ onUnmounted(() => {
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+
+/* The rows follow one another: under a finger each one is given 44 px, a
+   mouse keeps them tight. */
+@media (pointer: coarse) {
+  .section-item,
+  .action-item {
+    min-height: 2.75rem;
+  }
 }
 
 /* Le titre traduit prend la place qu'il faut ; l'hébreu garde la sienne au

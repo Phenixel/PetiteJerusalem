@@ -129,6 +129,25 @@ describe("the line being read, while the size changes", () => {
     expect(scrolled).toEqual([10]);
   });
 
+  it("holds the passage, not the whole text, from a point between two passages", () => {
+    // The point falls in the gap: what is found there is the text, whose top
+    // is far above the screen and does not move when the passages grow.
+    const whole = document.querySelector<HTMLElement>(".reading-scaled")!;
+    whole.getBoundingClientRect = () =>
+      ({ top: -7000, bottom: 9000, left: 0, width: 300 }) as DOMRect;
+    document.elementsFromPoint = () => [whole];
+    const doc = document as unknown as { caretPositionFromPoint?: unknown };
+    doc.caretPositionFromPoint = () => ({ offsetNode: line.firstChild, offset: 2 });
+    try {
+      holdReadingPlace(100);
+      top = 345;
+      frame();
+      expect(scrolled).toEqual([45]);
+    } finally {
+      delete doc.caretPositionFromPoint;
+    }
+  });
+
   it("gives the page back as soon as a finger takes it", () => {
     holdReadingPlace(400);
     top = 320;

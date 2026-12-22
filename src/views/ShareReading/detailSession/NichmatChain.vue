@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Session, TextStudiesJson, TextStudyReservation } from "../../../models/models";
+import type { Session, TextStudyReservation } from "../../../models/models";
 import type { User } from "../../../services/authService";
 import { reservationService, ReservationGoneError } from "../../../services/reservationService";
 import { SlotTakenError } from "../../../services/appError";
@@ -23,7 +23,7 @@ import { isOffline } from "../../../services/userPreferencesService";
 import { useToast } from "../../../composables/useToast";
 import { useConfirm } from "../../../composables/useConfirm";
 import { hubPath } from "../../../content/etudeTexts";
-import textStudiesJson from "../../../datas/textStudies.json";
+import { catalogEntry } from "../../../services/catalog";
 import GuestIdentityModal from "../../../components/GuestIdentityModal.vue";
 import ProgressBar from "../../../components/ProgressBar.vue";
 import AppIcon from "../../../components/icons/AppIcon.vue";
@@ -56,9 +56,7 @@ const phase = computed(() => phaseOf(props.session, today));
 const progress = computed(() => progressOf(props.session, today));
 const tickableUntil = computed(() => lastTickableDay(phase.value));
 
-const nichmatEntry = (textStudiesJson as TextStudiesJson).textStudies.find(
-  (entry) => String(entry.id) === NICHMAT_TEXT_ID,
-);
+const nichmatEntry = catalogEntry(NICHMAT_TEXT_ID);
 const readPath = nichmatEntry ? hubPath(nichmatEntry) : "/sidour";
 
 const formatDay = (day: string): string => DateService.formatDate(localDayFrom(day) ?? new Date());

@@ -289,6 +289,10 @@ function close(): void {
 const backToList = computed(() => (view.value === "form" ? () => (view.value = "list") : null));
 </script>
 
+<!-- data-ph-mask, ph-sensitive: the name of a date is often the name of someone
+     departed. It is masked in the session replay, and kept out of what a tap
+     sends: hence labels in hidden elements, not in an attribute, which nothing
+     masks. -->
 <template>
   <AppModal
     :open="show"
@@ -302,7 +306,7 @@ const backToList = computed(() => (view.value === "form" ? () => (view.value = "
       <button
         v-if="view === 'form'"
         type="button"
-        class="icon-btn shrink-0"
+        class="icon-btn tap-area shrink-0"
         :aria-label="t('common.back')"
         @click="view = 'list'"
       >
@@ -328,17 +332,20 @@ const backToList = computed(() => (view.value === "form" ? () => (view.value = "
         >
           <button
             type="button"
-            class="flex min-w-0 flex-1 items-start gap-2.5 text-start"
-            :aria-label="t('occasions.editAria', { name: occasion.name })"
+            class="ph-sensitive flex min-w-0 flex-1 items-start gap-2.5 text-start"
+            :aria-labelledby="`edit-${occasion.id}`"
             @click="openForm(occasion)"
           >
+            <span :id="`edit-${occasion.id}`" hidden data-ph-mask>
+              {{ t("occasions.editAria", { name: occasion.name }) }}
+            </span>
             <AppIcon
               :name="KIND_ICONS[occasion.kind]"
               :size="16"
               class="mt-0.5 shrink-0 text-primary"
             />
             <span class="min-w-0">
-              <span class="block truncate font-medium text-text-primary">
+              <span class="block truncate font-medium text-text-primary" data-ph-mask>
                 {{ occasion.name }}
               </span>
               <span class="block text-sm text-text-secondary">{{ dayAndMonth(occasion) }}</span>
@@ -360,10 +367,13 @@ const backToList = computed(() => (view.value === "form" ? () => (view.value = "
           </button>
           <button
             type="button"
-            class="icon-btn shrink-0"
-            :aria-label="t('occasions.removeAria', { name: occasion.name })"
+            class="ph-sensitive icon-btn tap-area shrink-0"
+            :aria-labelledby="`remove-${occasion.id}`"
             @click="remove(occasion.id)"
           >
+            <span :id="`remove-${occasion.id}`" hidden data-ph-mask>
+              {{ t("occasions.removeAria", { name: occasion.name }) }}
+            </span>
             <AppIcon name="trash" :size="16" />
           </button>
         </li>
@@ -480,7 +490,7 @@ const backToList = computed(() => (view.value === "form" ? () => (view.value = "
         <p>{{ t("occasions.nextOn", { civil: longCivil(draftNext.greg()) }) }}</p>
         <WeekParasha :date="draftNext" :il="inIsrael" class="mt-0.5" />
       </div>
-      <button type="button" class="btn btn-soft btn-sm mt-2" @click="switchDateEntry">
+      <button type="button" class="btn btn-soft btn-sm tap-area mt-2" @click="switchDateEntry">
         <AppIcon name="rotate" :size="14" />
         {{ dateEntry === "hebrew" ? t("occasions.useCivil") : t("occasions.useHebrew") }}
       </button>

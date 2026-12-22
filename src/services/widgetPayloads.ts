@@ -1,5 +1,5 @@
-import textStudiesJson from "../datas/textStudies.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import type { TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "./catalog";
 import { localDayKey } from "./dateService";
 import { getParashaForShabbat, getTehilimOfDay, getWeeklyParasha } from "./dailyCycles";
 import { dateTimeFormat } from "./intlCache";
@@ -364,7 +364,7 @@ export interface DailyReadingWidgetPayload {
   parashaDone: boolean;
 }
 
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
+const allTexts = catalogTexts;
 const textById = new Map<string, TextStudyJsonEntry>(allTexts.map((e) => [String(e.id), e]));
 
 /** Epoch ms du prochain minuit local : l'échéance des coches du jour. */

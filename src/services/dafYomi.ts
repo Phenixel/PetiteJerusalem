@@ -1,7 +1,7 @@
 import { HDate } from "@hebcal/core";
-import textStudiesJson from "../datas/textStudies.json";
+import { catalogTexts } from "./catalog";
 import unitsJson from "../datas/parcoursUnits.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import type { TextStudyJsonEntry } from "../models/models";
 import { hebrewName, latinTexteName, texteRoute } from "./chiourTexte";
 import { toHebrewNumeral } from "./hebrewNumerals";
 
@@ -87,7 +87,7 @@ const slugOf = (entry: TextStudyJsonEntry): string =>
   (entry.link.split("/").pop() ?? "").replace(/ /g, "_");
 
 const talmud = new Map<string, TextStudyJsonEntry>();
-for (const entry of (textStudiesJson as TextStudiesJson).textStudies) {
+for (const entry of catalogTexts) {
   if (String(entry.type) === "Talmud Bavli") talmud.set(slugOf(entry), entry);
 }
 

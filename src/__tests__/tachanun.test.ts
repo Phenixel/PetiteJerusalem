@@ -75,6 +75,19 @@ describe("la fin de Tichri", () => {
     expect(saidTachanun(hd(2026, 10, 9), false)).toEqual(none);
   });
 
+  it("leaves it out on the 24th in Israel too, between two days without it", () => {
+    // Monday 5 October 2026: Isru Chag in the diaspora, the first plain day
+    // after the festival in Israel (Kaf HaChaim on Orach Chaim 131, 98).
+    expect(saidTachanun(hd(2026, 10, 5), true)).toEqual(none);
+    for (const year of [5786, 5787, 5788, 5789, 5790]) {
+      for (let day = 23; day <= 30; day++) {
+        const date = new HDate(day, months.TISHREI, year);
+        expect(saidTachanun(date, true), `${day} Tishri ${year}`).toEqual(none);
+        expect(saidTachanun(date, false), `${day} Tishri ${year}`).toEqual(none);
+      }
+    }
+  });
+
   it("le reprend le 2 'Hechvan", () => {
     // Mardi 13 octobre 2026 : le lendemain de Roch 'Hodech.
     expect(saidTachanun(hd(2026, 10, 13), false)).toEqual(full);

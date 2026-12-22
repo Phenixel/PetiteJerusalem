@@ -50,7 +50,7 @@ const hidden = computed(() => groups.value.reduce((sum, group) => sum + group.hi
       </span>
       <ul class="text-sm font-medium leading-relaxed text-text-primary">
         <li v-for="(name, i) in group.shown" :key="name.id" class="inline">
-          <span class="whitespace-nowrap">{{ formatPrayerName(name) }}</span>
+          <span class="whitespace-nowrap" data-ph-mask>{{ formatPrayerName(name) }}</span>
           <span v-if="i < group.shown.length - 1" class="text-text-secondary/50" aria-hidden="true">
             ·
           </span>
@@ -60,7 +60,7 @@ const hidden = computed(() => groups.value.reduce((sum, group) => sum + group.hi
     <button
       v-if="hidden > 0"
       type="button"
-      class="self-start inline-flex items-center gap-1 text-[13px] font-semibold text-primary"
+      class="tap-area self-start inline-flex items-center gap-1 text-[13px] font-semibold text-primary"
       :aria-expanded="open"
       @click="open = true"
     >

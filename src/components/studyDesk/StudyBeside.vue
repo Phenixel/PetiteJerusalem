@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import textStudiesJson from "../../datas/textStudies.json";
-import type { TextStudiesJson } from "../../models/models";
+import { catalogEntry } from "../../services/catalog";
 import { sectionPath } from "../../content/etudeTexts";
 import {
   linesByDaf,
@@ -49,9 +48,7 @@ const { sectionLabel, blockLabel } = useTextLabels();
 const placeLabel = usePlaceLabel();
 const readingSize = useReadingSize();
 
-const entry =
-  (textStudiesJson as TextStudiesJson).textStudies.find((e) => String(e.id) === props.text.key) ??
-  null;
+const entry = catalogEntry(props.text.key);
 
 const content = shallowRef<TextContent | null>(null);
 const failed = ref(false);
@@ -89,22 +86,22 @@ async function open(): Promise<void> {
 // --- The translation, as chosen for the reading ---
 const translation = shallowRef<TextTranslation | null>(null);
 let gone = false;
+// The answer of a choice left meanwhile (a language, off) is dropped.
+let sequence = 0;
 watch(
   [translationShown, translationLangChoice, content],
   async ([shown]) => {
+    const asked = ++sequence;
     if (!shown || !entry || !content.value) {
       translation.value = null;
       return;
     }
     const available = await translationLangs(entry);
     const lang = pickTranslationLang(available, locale.value, translationLangChoice.value);
-    if (!lang) return;
-    try {
-      const loaded = await loadTranslation(entry, lang);
-      if (!gone && translationShown.value) translation.value = loaded;
-    } catch {
-      // Without the network, the Hebrew is read alone.
-    }
+    if (!lang || asked !== sequence) return;
+    // Without the network, the Hebrew is read alone.
+    const loaded = await loadTranslation(entry, lang).catch(() => null);
+    if (!gone && asked === sequence) translation.value = loaded;
   },
   { immediate: true },
 );

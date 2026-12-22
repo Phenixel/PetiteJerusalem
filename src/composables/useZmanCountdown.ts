@@ -32,13 +32,16 @@ export function useZmanDuration(): (date: Date, now: Date) => string {
   return (date: Date, now: Date): string => {
     const minutes = Math.round((date.getTime() - now.getTime()) / 60_000);
     if (minutes <= 0) return "";
-    return minutes < 60
-      ? t("zmanim.durationM", { m: minutes })
-      : t("zmanim.durationHM", {
-          h: Math.floor(minutes / 60),
-          // « 4 h 02 » et non « 4 h 2 » : les minutes d'une durée se lisent
-          // comme celles d'une heure.
-          m: String(minutes % 60).padStart(2, "0"),
-        });
+    const text =
+      minutes < 60
+        ? t("zmanim.durationM", { m: minutes })
+        : t("zmanim.durationHM", {
+            h: Math.floor(minutes / 60),
+            // « 4 h 02 » et non « 4 h 2 » : les minutes d'une durée se lisent
+            // comme celles d'une heure.
+            m: String(minutes % 60).padStart(2, "0"),
+          });
+    // « 2 h 48 » is one figure: it does not break at the end of a line.
+    return text.replace(/ /g, "\u00a0");
   };
 }
