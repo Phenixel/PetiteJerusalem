@@ -12,75 +12,45 @@ Disallow: /studio/
 # aucun contenu, et un titre d'accueil qui ferait un doublon.
 Disallow: /app
 
-# Crawlers IA et moteurs explicitement autorisés
+# AI crawlers and search engines, explicitly allowed: engines (Bingbot,
+# Applebot), fetchers that open a page at a user's request (assistant search)
+# and crawlers that feed training corpora (Common Crawl feeds most open
+# models).
+#
+# A crawler that finds a group naming it applies ONLY that group and ignores
+# "User-agent: *" (RFC 9309, section 2.2.1). The Disallow lines above must
+# therefore be repeated here, or Bingbot, GPTBot and the others would crawl
+# /profile, /admin, /studio/ and the /app shell. One group with several
+# User-agent lines, so the rules cannot drift from one crawler to another;
+# src/__tests__/robotsTxt.test.ts holds the line.
 User-agent: GPTBot
-Allow: /
-
 User-agent: OAI-SearchBot
-Allow: /
-
 User-agent: ChatGPT-User
-Allow: /
-
 User-agent: ClaudeBot
-Allow: /
-
 User-agent: Claude-SearchBot
-Allow: /
-
 User-agent: anthropic-ai
-Allow: /
-
 User-agent: PerplexityBot
-Allow: /
-
 User-agent: Google-Extended
-Allow: /
-
 User-agent: Applebot
-Allow: /
-
 User-agent: Applebot-Extended
-Allow: /
-
 User-agent: Bingbot
-Allow: /
-
 User-agent: DuckAssistBot
-Allow: /
-
-# Ceux qui vont chercher une page à la demande d'un utilisateur (recherche
-# dans l'assistant), et ceux qui alimentent les corpus d'entraînement
-# (Common Crawl nourrit la plupart des modèles ouverts).
 User-agent: Claude-User
-Allow: /
-
 User-agent: Perplexity-User
-Allow: /
-
 User-agent: MistralAI-User
-Allow: /
-
 User-agent: Meta-ExternalAgent
-Allow: /
-
 User-agent: Meta-ExternalFetcher
-Allow: /
-
 User-agent: Amazonbot
-Allow: /
-
 User-agent: Google-CloudVertexBot
-Allow: /
-
 User-agent: cohere-ai
-Allow: /
-
 User-agent: YouBot
-Allow: /
-
 User-agent: CCBot
 Allow: /
+Disallow: /profile
+Disallow: /session-management/
+Disallow: /admin
+Disallow: /studio/
+Disallow: /app
 
 # Index de sitemaps : un fichier par famille de pages (pages du site,
 # bibliothèque, horaires, calendrier), voir scripts/prerender-seo.mjs.
