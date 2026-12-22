@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, shallowRef, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { chiourService, sortedCategories } from "../../services/chiourService";
-import { serieService, type Serie } from "../../services/serieService";
+import { byEpisode, serieService, type Serie } from "../../services/serieService";
 import type { Chiour } from "../../models/models";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import ChiourCover from "../../components/chiourim/ChiourCover.vue";
@@ -13,6 +13,8 @@ import SerieTile from "../../components/chiourim/SerieTile.vue";
 import BigPlayButton from "../../components/chiourim/BigPlayButton.vue";
 import { formatMinutes, totalDuration } from "../../components/chiourim/duration";
 import { useChiourPlayback } from "../../composables/useChiourPlayback";
+import { useDebouncedValue } from "../../composables/useDebouncedValue";
+import { useLessonDescriptions } from "../../composables/useLessonDescriptions";
 import { seoService } from "../../services/seoService";
 import { analyticsService } from "../../services/analyticsService";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
@@ -30,21 +32,38 @@ const { player, playFrom } = useChiourPlayback();
 
 const auteurName = ref<string | null>(null);
 const auteurSeed = ref("");
-const chiourim = ref<Chiour[]>([]);
-const allSeries = ref<Serie[]>([]);
+const chiourim = shallowRef<Chiour[]>([]);
+const allSeries = shallowRef<Serie[]>([]);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
+/** The network failed: trying again makes sense, unlike for a missing author. */
+const canRetry = ref(false);
 const searchTerm = ref("");
+const searched = useDebouncedValue(searchTerm, 120);
 
-const filteredChiourim = computed(() =>
-  chiourService.filterBySearch(chiourim.value, searchTerm.value),
+/** An author can have more than a thousand lessons: a page of rows at a time. */
+const PAGE = 50;
+const shown = ref(PAGE);
+watch(searched, () => (shown.value = PAGE));
+
+const { read: descriptionsRead, prepare: prepareSearch } = useLessonDescriptions(
+  searchTerm,
+  chiourim,
 );
-const searching = computed(() => searchTerm.value.trim() !== "");
+
+const filteredChiourim = computed(() => {
+  void descriptionsRead.value;
+  return chiourService.filterBySearch(chiourim.value, searched.value, allSeries.value);
+});
+const searching = computed(() => searched.value.trim() !== "");
 
 /** Ses séries, avec leurs épisodes, les plus récentes d'abord. */
 const serieGroups = computed(() =>
   allSeries.value
-    .map((serie) => ({ serie, episodes: serieService.episodesOf(serie.id, chiourim.value) }))
+    .map((serie) => ({
+      serie,
+      episodes: chiourim.value.filter((c) => c.serieId === serie.id).sort(byEpisode),
+    }))
     .filter((group) => group.episodes.length > 0)
     .sort(
       (a, b) =>
@@ -53,11 +72,12 @@ const serieGroups = computed(() =>
     ),
 );
 
-const horsSerie = computed(() =>
-  chiourim.value
-    .filter((c) => !c.serieId || !allSeries.value.some((s) => s.id === c.serieId))
-    .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0)),
-);
+const horsSerie = computed(() => {
+  const known = new Set(allSeries.value.map((s) => s.id));
+  return chiourim.value
+    .filter((c) => !c.serieId || !known.has(c.serieId))
+    .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0));
+});
 
 const categories = computed(() => sortedCategories(chiourim.value));
 const totalLabel = computed(() => formatMinutes(totalDuration(chiourim.value), locale.value));
@@ -78,22 +98,21 @@ function playMain() {
   if (first) playFrom(playOrder.value, first, "auteur", auteurName.value);
 }
 
-// `applyAuteur` passe deux fois sur le même auteur (cache puis catalogue
-// frais) : un seul événement par auteur réellement ouvert.
+// The same author can be applied twice (cache, then fresh catalog): one event
+// per author actually opened.
 let trackedAuteurSlug: string | null = null;
 
-function applyAuteur(all: Chiour[], slug: string): boolean {
-  const name = chiourService.findAuteurBySlug(all, slug);
-  if (!name) return false;
+function applyAuteur(name: string, own: Chiour[], slug: string): void {
   auteurName.value = name;
-  chiourim.value = chiourService.filterByAuteur(all, name);
-  auteurSeed.value = chiourim.value.find((c) => c.auteurId)?.auteurId ?? name;
+  chiourim.value = own;
+  auteurSeed.value = own.find((c) => c.auteurId)?.auteurId ?? name;
   if (trackedAuteurSlug !== slug) {
     trackedAuteurSlug = slug;
+    shown.value = PAGE;
     analyticsService.capture("chiour_auteur_opened", {
       auteur: name,
       auteur_slug: slug,
-      chiourim_count: chiourim.value.length,
+      chiourim_count: own.length,
     });
   }
   serieService
@@ -107,39 +126,35 @@ function applyAuteur(all: Chiour[], slug: string): boolean {
     description: t("auteurPage.seoDescription", { auteur: name }),
     canonical: SITE_URL + `/chiourim/auteur/${slug}`,
   });
-  return true;
 }
 
 const loadAuteur = async () => {
-  const slug = route.params.auteur as string;
+  const slug = String(route.params.auteur ?? "");
+  // The page is being left (its address no longer names an author).
+  if (!slug) return;
   error.value = null;
+  canRetry.value = false;
 
-  // Affichage immédiat depuis le cache
+  // At once from the catalog already read, even an old one.
   const cached = chiourService.getCachedChiourim();
-  if (cached && applyAuteur(cached, slug)) {
-    isLoading.value = false;
-    if (chiourService.isCacheStale()) {
-      chiourService
-        .getAllChiourim()
-        .then((fresh) => {
-          if (route.params.auteur === slug) applyAuteur(fresh, slug);
-        })
-        .catch(() => {});
-    }
-    return;
-  }
+  const known = cached && chiourService.findAuteurBySlug(cached, slug);
+  if (known) applyAuteur(known, chiourService.filterByAuteur(cached, known), slug);
+  isLoading.value = !known;
+  if (known && !chiourService.isCacheStale()) return;
 
   try {
-    isLoading.value = true;
-    const all = await chiourService.getAllChiourim();
-    if (!applyAuteur(all, slug)) {
-      error.value = t("auteurPage.notFound");
-    }
+    const found = await chiourService.getChiourimOfAuteur(slug);
+    // Another author was opened meanwhile: its own load fills the page.
+    if (route.params.auteur !== slug) return;
+    if (found) applyAuteur(found.auteur, found.chiourim, slug);
+    else if (!known) error.value = t("auteurPage.notFound");
   } catch (err) {
-    console.error("Erreur lors du chargement de l'auteur:", err);
-    error.value = err instanceof Error ? err.message : t("chiourim.loadError");
+    if (known || route.params.auteur !== slug) return;
+    console.error("Author not loaded:", err);
+    error.value = t("chiourim.loadError");
+    canRetry.value = true;
   } finally {
-    isLoading.value = false;
+    if (route.params.auteur === slug) isLoading.value = false;
   }
 };
 
@@ -148,7 +163,7 @@ watch(() => route.params.auteur, loadAuteur);
 </script>
 
 <template>
-  <main class="mx-auto px-6 py-12 max-w-5xl">
+  <main class="mx-auto max-w-5xl [:root:not(.native-app)_&]:min-h-screen px-6 py-12">
     <button @click="router.push('/chiourim')" class="back-link mb-8">
       <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
       {{ t("detailChiour.backToList") }}
@@ -169,8 +184,8 @@ watch(() => route.params.auteur, loadAuteur);
     <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
       <p class="text-text-primary font-medium mb-6">{{ error }}</p>
-      <button @click="router.push('/chiourim')" class="btn btn-soft">
-        {{ t("detailChiour.backToList") }}
+      <button v-if="canRetry" class="btn btn-soft" @click="loadAuteur">
+        {{ t("common.retry") }}
       </button>
     </div>
 
@@ -188,7 +203,7 @@ watch(() => route.params.auteur, loadAuteur);
             {{ auteurName }}
           </h1>
           <p class="mt-3 text-text-secondary">
-            {{ t("auteurPage.chiourimCount", { count: chiourim.length }) }}
+            {{ t("chiourim.coursesCount", { count: chiourim.length }, chiourim.length) }}
             <template v-if="totalLabel"> · {{ totalLabel }}</template>
           </p>
           <div
@@ -203,11 +218,14 @@ watch(() => route.params.auteur, loadAuteur);
       </header>
 
       <div class="mt-6 flex items-center gap-3">
+        <!-- A few lessons are read at a glance: nothing to search. -->
         <CatalogSearchField
+          v-if="chiourim.length > 5"
           v-model:term="searchTerm"
           bare
           class="min-w-0 flex-1 sm:max-w-xs"
           :placeholder="t('auteurPage.searchPlaceholder')"
+          @focusin.once="prepareSearch"
         />
         <BigPlayButton
           v-if="playOrder.some((c) => c.mediaUrl)"
@@ -228,19 +246,24 @@ watch(() => route.params.auteur, loadAuteur);
       <section v-if="searching" class="mt-8">
         <div v-if="filteredChiourim.length" class="-mx-2">
           <ChiourTrackRow
-            v-for="chiour in filteredChiourim"
+            v-for="chiour in filteredChiourim.slice(0, shown)"
             :key="chiour.slug"
             :chiour="chiour"
             :list="filteredChiourim"
             source="auteur"
             :context="auteurName"
           />
+          <div v-if="filteredChiourim.length > shown" class="mt-4 flex justify-center">
+            <button class="btn btn-soft" @click="shown += PAGE">
+              {{ t("chiourim.showMore") }}
+            </button>
+          </div>
         </div>
         <div v-else class="flex flex-col items-center justify-center py-16 text-center">
           <AppIcon name="search" :size="32" class="text-text-secondary/40 mb-4" />
           <p class="text-text-secondary text-lg">{{ t("chiourim.noResults") }}</p>
           <button @click="searchTerm = ''" class="mt-4 text-primary font-medium hover:underline">
-            {{ t("chiourim.clearFilters") }}
+            {{ t("common.clearSearch") }}
           </button>
         </div>
       </section>
@@ -254,7 +277,9 @@ watch(() => route.params.auteur, loadAuteur);
             :seed="group.serie.id"
             :name="group.serie.name"
             :cover-sub="auteurName"
-            :sub="t('chiourim.coursesCount', { count: group.episodes.length })"
+            :sub="
+              t('chiourim.coursesCount', { count: group.episodes.length }, group.episodes.length)
+            "
           />
         </ChiourRail>
 
@@ -264,7 +289,7 @@ watch(() => route.params.auteur, loadAuteur);
           </h2>
           <div class="-mx-2">
             <ChiourTrackRow
-              v-for="chiour in horsSerie"
+              v-for="chiour in horsSerie.slice(0, shown)"
               :key="chiour.slug"
               :chiour="chiour"
               :list="horsSerie"
@@ -272,6 +297,11 @@ watch(() => route.params.auteur, loadAuteur);
               :context="auteurName"
               :subtitle="chiour.categories.join(' · ')"
             />
+          </div>
+          <div v-if="horsSerie.length > shown" class="mt-4 flex justify-center">
+            <button class="btn btn-soft" @click="shown += PAGE">
+              {{ t("chiourim.showMore") }}
+            </button>
           </div>
         </section>
       </template>

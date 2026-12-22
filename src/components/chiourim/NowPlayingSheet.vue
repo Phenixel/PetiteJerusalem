@@ -483,7 +483,7 @@ const shareUrl = computed(() =>
               >
                 <span class="sheet-label">{{ t("chiourim.player.earlier") }}</span>
                 <span class="flex items-center gap-1.5 text-xs opacity-60">
-                  {{ t("chiourim.coursesCount", { count: earlier.length }) }}
+                  {{ t("chiourim.coursesCount", { count: earlier.length }, earlier.length) }}
                   <AppIcon
                     name="chevron-down"
                     :size="16"
@@ -531,7 +531,7 @@ const shareUrl = computed(() =>
               <div class="flex items-baseline justify-between px-5 pt-2">
                 <h3 class="sheet-label">{{ t("chiourim.player.upNext") }}</h3>
                 <span class="text-xs opacity-60">{{
-                  t("chiourim.coursesCount", { count: following.length })
+                  t("chiourim.coursesCount", { count: following.length }, following.length)
                 }}</span>
               </div>
               <ol class="sheet-queue mt-2">

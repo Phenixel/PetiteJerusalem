@@ -526,6 +526,24 @@ export function telegramWebhookSecret(botToken) {
   return createHmac("sha256", "petite-jerusalem/telegram-webhook").update(botToken).digest("hex");
 }
 
+/** How long a studio link opens: as in the back office (adminService.ts). */
+const STUDIO_LINK_DAYS = 365;
+
+/** The end of a studio link made or extended now. */
+export function studioLinkExpiry(now = Date.now()) {
+  return new Date(now + STUDIO_LINK_DAYS * 86_400_000);
+}
+
+/**
+ * Whether a link (`studioTokens/{token}`) still opens the studio. Those made
+ * before the expiry existed have no date, and open until they are renewed.
+ *
+ * @param {{ active?: boolean, expiresAt?: { toMillis(): number } }} link
+ */
+export function isWorkingLink(link, now = Date.now()) {
+  return link.active === true && (!link.expiresAt || link.expiresAt.toMillis() > now);
+}
+
 /**
  * L'adresse de téléchargement permanente d'un fichier de Storage.
  *

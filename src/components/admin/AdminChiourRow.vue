@@ -60,7 +60,7 @@ const { t } = useI18n();
       <span
         v-if="chiour.published"
         class="inline-flex items-center gap-1 text-sm tabular-nums text-text-secondary"
-        :title="t('common.viewsCount', { count: chiour.views ?? 0 })"
+        :title="t('common.viewsCount', { count: chiour.views ?? 0 }, chiour.views ?? 0)"
       >
         <AppIcon name="eye" :size="14" />
         {{ formatCount(chiour.views ?? 0) }}

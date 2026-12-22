@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, shallowRef, triggerRef, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc } from "../../models/models";
 import {
   adminService,
+  isWorkingLink,
   type AuteurWithId,
   type SerieWithId,
   type TokenWithId,
 } from "../../services/adminService";
+import { studioLinkExpiry } from "../../services/studioService";
 import { useToast } from "../../composables/useToast";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import { useConfirm } from "../../composables/useConfirm";
 import { refreshAdminSummary } from "../../composables/useAdminSummary";
 import { formatCount } from "../../services/adminFormat";
 import AdminStatus from "../../components/admin/AdminStatus.vue";
+import AdminLoadError from "../../components/admin/AdminLoadError.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import AdminStudioLink from "../../components/admin/AdminStudioLink.vue";
 import AdminChiourRow from "../../components/admin/AdminChiourRow.vue";
@@ -27,17 +30,21 @@ import AdminChiourRow from "../../components/admin/AdminChiourRow.vue";
 
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { confirm } = useConfirm();
 const toast = useToast();
 
 const auteurId = computed(() => String(route.params.auteurId ?? ""));
 
 const isLoading = ref(true);
+const loadFailed = ref(false);
 const auteur = ref<AuteurWithId | null>(null);
 const tokens = ref<TokenWithId[]>([]);
 const series = ref<SerieWithId[]>([]);
-const chiourim = ref<ChiourDoc[]>([]);
+const chiourim = shallowRef<ChiourDoc[]>([]);
+/** An author can have more than a thousand lessons. */
+const PAGE = 50;
+const shown = ref(PAGE);
 
 const editedName = ref("");
 const isRenaming = ref(false);
@@ -47,31 +54,53 @@ const newSerieName = ref("");
 const isCreatingSerie = ref(false);
 const isDeleting = ref(false);
 
-const activeToken = computed(() => tokens.value.find((tok) => tok.active) ?? null);
+const activeToken = computed(() => tokens.value.find(isWorkingLink) ?? null);
+/** Until when the link works; a link made before the expiry existed has no end. */
+const linkEnd = computed(() => {
+  if (!activeToken.value) return "";
+  const at = studioLinkExpiry(activeToken.value);
+  if (at === null) return t("admin.auteurDetail.linkNoEnd");
+  const date = new Intl.DateTimeFormat(locale.value, { dateStyle: "long" }).format(at);
+  return t("admin.auteurDetail.linkUntil", { date });
+});
+const countBySerie = computed(() => {
+  const counts = new Map<string, number>();
+  for (const { serieId } of chiourim.value) {
+    if (serieId) counts.set(serieId, (counts.get(serieId) ?? 0) + 1);
+  }
+  return counts;
+});
 const serieNameById = computed(() => new Map(series.value.map((s) => [s.id, s.name])));
 
 async function refresh() {
   const id = auteurId.value;
-  const [a, toks, ser, allChiourim] = await Promise.all([
+  const [a, toks, ser, own] = await Promise.all([
     adminService.getAuteur(id),
     adminService.listTokens(id),
     adminService.listSeries(id),
-    adminService.listAllChiourim(),
+    adminService.listChiourimOf(id),
   ]);
   auteur.value = a;
   tokens.value = toks;
   series.value = ser;
-  chiourim.value = allChiourim.filter((c) => c.auteurId === id);
+  chiourim.value = own;
   if (a) editedName.value = a.name;
 }
 
-onMounted(async () => {
+async function load() {
+  isLoading.value = true;
+  loadFailed.value = false;
   try {
     await refresh();
+  } catch (error) {
+    console.error("Author not loaded:", error);
+    loadFailed.value = true;
   } finally {
     isLoading.value = false;
   }
-});
+}
+
+onMounted(load);
 
 async function rename() {
   if (!auteur.value || !editedName.value.trim() || editedName.value.trim() === auteur.value.name)
@@ -106,6 +135,21 @@ async function regenerate() {
     await refresh();
   } catch (error) {
     console.error("Erreur lors de la régénération du lien:", error);
+    toast.error(t("admin.error"));
+  } finally {
+    isWorkingToken.value = false;
+  }
+}
+
+async function extend() {
+  if (!activeToken.value) return;
+  isWorkingToken.value = true;
+  try {
+    await adminService.extendToken(activeToken.value.id);
+    toast.success(t("admin.auteurDetail.extended"));
+    await refresh();
+  } catch (error) {
+    console.error("Studio link not extended:", error);
     toast.error(t("admin.error"));
   } finally {
     isWorkingToken.value = false;
@@ -148,6 +192,7 @@ async function publish(chiour: ChiourDoc) {
   try {
     await adminService.setPublished(chiour.slug, true);
     chiour.published = true;
+    triggerRef(chiourim);
     toast.success(t("admin.chiourim.publishedOk"));
     void refreshAdminSummary(true);
   } catch (error) {
@@ -223,10 +268,20 @@ async function removeAuteur() {
 
 <template>
   <AdminSkeleton v-if="isLoading" :rows="3" />
+  <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
-  <p v-else-if="!auteur" class="card p-8 text-center text-text-secondary">
-    {{ t("admin.auteurDetail.notFound") }}
-  </p>
+  <div v-else-if="!auteur">
+    <router-link
+      to="/admin/auteurs"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-primary"
+    >
+      <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
+      {{ t("admin.auteurDetail.back") }}
+    </router-link>
+    <p class="card p-8 text-center text-text-secondary">
+      {{ t("admin.auteurDetail.notFound") }}
+    </p>
+  </div>
 
   <div v-else class="animate-[fadeIn_0.3s_ease]">
     <router-link
@@ -245,8 +300,14 @@ async function removeAuteur() {
             {{ auteur.name }}
           </h2>
           <p class="mt-1 text-sm text-text-secondary">
-            {{ t("admin.auteurs.chiourimCount", { count: chiourim.length - drafts.length }) }}
-            · {{ t("common.viewsCount", { count: totalViews }) }} ·
+            {{
+              t(
+                "admin.auteurs.chiourimCount",
+                { count: chiourim.length - drafts.length },
+                chiourim.length - drafts.length,
+              )
+            }}
+            · {{ t("common.viewsCount", { count: totalViews }, totalViews) }} ·
             {{ t("admin.auteurDetail.serieCountTotal", { n: series.length }, series.length) }}
           </p>
         </div>
@@ -298,6 +359,7 @@ async function removeAuteur() {
           />
         </div>
         <p class="text-sm text-text-secondary">{{ t("admin.auteurDetail.linkHint") }}</p>
+        <p v-if="linkEnd" class="text-sm text-text-primary">{{ linkEnd }}</p>
 
         <AdminStudioLink v-if="freshLink" :url="freshLink" />
 
@@ -311,6 +373,16 @@ async function removeAuteur() {
             <AppIcon v-if="isWorkingToken" name="spinner" :size="13" class="animate-spin" />
             <AppIcon v-else name="rotate" :size="13" />
             {{ activeToken ? t("admin.auteurDetail.regenerate") : t("admin.auteurDetail.create") }}
+          </button>
+          <button
+            v-if="activeToken"
+            type="button"
+            class="btn btn-soft btn-sm"
+            :disabled="isWorkingToken"
+            @click="extend"
+          >
+            <AppIcon name="calendar" :size="13" />
+            {{ t("admin.auteurDetail.extend") }}
           </button>
           <button
             v-if="activeToken"
@@ -335,9 +407,11 @@ async function removeAuteur() {
             }}</span>
             <span class="text-xs text-text-secondary">
               {{
-                t("admin.auteurDetail.serieCount", {
-                  count: chiourim.filter((c) => c.serieId === serie.id).length,
-                })
+                t(
+                  "admin.auteurDetail.serieCount",
+                  { count: countBySerie.get(serie.id) ?? 0 },
+                  countBySerie.get(serie.id) ?? 0,
+                )
               }}
             </span>
             <button
@@ -377,7 +451,7 @@ async function removeAuteur() {
         <span class="font-normal text-text-secondary">({{ formatCount(chiourim.length) }})</span>
       </h3>
       <ul v-if="chiourim.length" class="card divide-y divide-line overflow-hidden">
-        <li v-for="chiour in sortedChiourim" :key="chiour.slug">
+        <li v-for="chiour in sortedChiourim.slice(0, shown)" :key="chiour.slug">
           <AdminChiourRow
             :chiour="chiour"
             :serie-name="chiour.serieId ? serieNameById.get(chiour.serieId) : null"
@@ -389,6 +463,11 @@ async function removeAuteur() {
       <p v-else class="card p-5 text-sm text-text-secondary">
         {{ t("admin.auteurDetail.chiourimEmpty") }}
       </p>
+      <div v-if="chiourim.length > shown" class="mt-4 text-center">
+        <button type="button" class="btn btn-soft" @click="shown += PAGE">
+          {{ t("admin.showMore", { n: Math.min(PAGE, chiourim.length - shown) }) }}
+        </button>
+      </div>
     </section>
 
     <!-- Zone sensible -->

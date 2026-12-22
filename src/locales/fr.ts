@@ -32,7 +32,7 @@ const fr = {
     deleting: "Suppression...",
     edit: "Modifier",
     delete: "Supprimer",
-    viewsCount: "{count} vue(s)",
+    viewsCount: "{count} vue | {count} vues",
     viewed: "Vu",
     share: "Partager",
     or: "ou",
@@ -1640,6 +1640,7 @@ const fr = {
     noChiourim: "Aucun chiour disponible",
     noChiourimDesc: "Les chiourim seront bientôt ajoutés. Revenez vite !",
     listen: "Écouter",
+    noAudio: "L'audio de ce cours n'est pas disponible",
     seeAll: "Tout voir",
     railBack: "Défiler vers le début",
     railForward: "Défiler vers la suite",
@@ -1716,9 +1717,8 @@ const fr = {
   },
   auteurPage: {
     notFound: "Cet auteur n'a pas été trouvé.",
-    chiourimCount: "{count} chiour(im) disponible(s)",
     seoDescription: "Tous les chiourim de {auteur} sur Petite Jerusalem.",
-    searchPlaceholder: "Chercher parmi ses cours…",
+    searchPlaceholder: "Chercher un cours",
   },
   // La table d'étude : les textes mis de côté (voir useReadingTable).
   readingTable: {
@@ -3328,6 +3328,13 @@ const fr = {
     intro: "Ajoutez vos chiourim : ils seront relus puis publiés par l'administrateur.",
     invalidLink: "Ce lien n'est pas valide ou a été désactivé",
     invalidLinkHint: "Contactez l'administrateur de Petite Jérusalem pour obtenir un nouveau lien.",
+    linkMissing: "Ouvrez votre lien personnel",
+    linkMissingHint:
+      "Par sécurité, l'adresse du studio ne garde pas votre lien. Rouvrez le lien que vous avez reçu.",
+    unreachable: "Le studio n'a pas pu se charger",
+    unreachableHint: "Vérifiez votre connexion internet, puis réessayez.",
+    linkExpiresSoon:
+      "Votre lien fonctionne jusqu'au {date}. Demandez à l'administrateur de le prolonger.",
     yourChiourim: "Vos chiourim",
     yourSeries: "Vos séries",
     seriesHint: "Cliquez sur une série pour voir ses épisodes et les réordonner.",
@@ -3389,7 +3396,7 @@ const fr = {
   serie: {
     label: "Série",
     episodeBadge: "Épisode {n}",
-    episodesCount: "{count} épisode(s)",
+    episodesCount: "{count} épisode | {count} épisodes",
     seeAll: "Voir toute la série",
     outOfSerie: "Autres chiourim",
     notFound: "Série introuvable.",

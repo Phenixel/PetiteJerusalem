@@ -1,23 +1,24 @@
 /**
- * Studio auteurs : callables d'ingestion des chiourim déposés via un lien
- * secret (/studio/:token), sans compte Firebase Auth.
+ * Authors' studio: the callables that receive the lessons dropped off through
+ * a secret link (/studio/:token), without a Firebase account.
  *
- * Flux : le client uploade l'audio en direct vers la zone de staging
- * `studioUploads/{token}/{uuid}.{ext}` (autorisée par une règle Storage
- * cross-service qui valide le token dans Firestore), puis appelle
- * `studioSubmitChiour` avec les seules métadonnées. Ici, côté serveur :
- * on revalide le token, on déplace le fichier (move, pas de re-transfert)
- * vers `chiourim/{slug}/audio.{ext}` (chemin public SANS le token), on pose
- * un token de download permanent et on crée le doc Firestore en brouillon
- * (`published: false`) : seul l'admin publie.
+ * The client uploads the audio straight to the staging area
+ * `studioUploads/{token}/{uuid}.{ext}` (opened by a Storage rule that checks
+ * the token in Firestore), then calls `studioSubmitChiour` with the metadata.
+ * Here, the link is checked again, a slug is reserved with the draft
+ * (`chiourimDrafts/{slug}`, lessonStore.js) and the file moves next to it, on
+ * a path without the token. Only the administrator publishes
+ * (lessonPublishing.ts).
  *
- * Un auteur ne peut modifier/supprimer que SES chiourim (auteurId issu du
- * token) et uniquement tant qu'ils sont en brouillon.
+ * An author only changes or deletes THEIR lessons (the author comes from the
+ * link), and deletes them only while they are drafts.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
-import { randomUUID } from "node:crypto";
+import { getSnapshot } from "./chiourimIndexStore";
+import { bucket } from "./bucket";
+import { DRAFTS, LessonError, lessonStore, PUBLISHED } from "./lessonStore";
+import { authorOfLink, type StudioAuthor } from "./studioLink";
 
 // Même logique de slug que src/services/chiourService.ts (et que la migration).
 function generateSlug(name: string): string {
@@ -29,17 +30,13 @@ function generateSlug(name: string): string {
 
 const AUDIO_EXTENSIONS = ["mp3", "m4a", "wav", "ogg", "aac"];
 
-// Bucket explicite (même valeur que le client et que la migration) : le
-// bucket "par défaut" résolu par firebase-admin peut différer (ancien suffixe
-// .appspot.com), notamment sous l'émulateur. Celui de staging vient de
-// functions/.env.petite-jerusalem-staging (docs/staging.md).
-const STORAGE_BUCKET = process.env.STORAGE_BUCKET || "petite-jerusalem-dev.firebasestorage.app";
-
-export function bucket() {
-  return getStorage().bucket(STORAGE_BUCKET);
-}
-
-export type StudioAuthor = { auteurId: string; auteurName: string };
+/** The lessons, drafts and published ones, for the functions. */
+export const lessons = () =>
+  lessonStore({
+    db: getFirestore(),
+    bucket: bucket(),
+    serverTimestamp: () => FieldValue.serverTimestamp(),
+  });
 
 type ChiourMetadata = {
   name: string;
@@ -60,20 +57,18 @@ type ChiourMetadata = {
   hasTexte: boolean;
 };
 
-/** Valide le token de studio et renvoie l'auteur associé. */
+/** Checks a studio token and returns its author. */
 async function requireAuthor(token: unknown): Promise<StudioAuthor> {
   if (typeof token !== "string" || token.length < 16 || token.length > 128) {
     throw new HttpsError("permission-denied", "Lien invalide.");
   }
-  const snap = await getFirestore().collection("studioTokens").doc(token).get();
-  const data = snap.data();
-  if (!snap.exists || data?.active !== true || typeof data.auteurId !== "string" || !data.auteurId) {
-    throw new HttpsError("permission-denied", "Lien invalide ou révoqué.");
-  }
-  return {
-    auteurId: data.auteurId,
-    auteurName: typeof data.auteurName === "string" && data.auteurName ? data.auteurName : data.auteurId,
-  };
+  // A slash would name a document of another collection, or throw.
+  const link = token.includes("/")
+    ? undefined
+    : (await getFirestore().collection("studioTokens").doc(token).get()).data();
+  const author = authorOfLink(link);
+  if (!author) throw new HttpsError("permission-denied", "Lien invalide, révoqué ou expiré.");
+  return author;
 }
 
 function asTrimmedString(value: unknown, field: string, max: number, required = false): string {
@@ -112,7 +107,12 @@ function parseMetadata(data: Record<string, unknown>): ChiourMetadata {
 
   let episode: number | null = null;
   if (data.episode != null) {
-    if (typeof data.episode !== "number" || !Number.isInteger(data.episode) || data.episode < 1 || data.episode > 10000) {
+    if (
+      typeof data.episode !== "number" ||
+      !Number.isInteger(data.episode) ||
+      data.episode < 1 ||
+      data.episode > 10000
+    ) {
       throw new HttpsError("invalid-argument", "Champ invalide : episode.");
     }
     episode = data.episode;
@@ -120,7 +120,11 @@ function parseMetadata(data: Record<string, unknown>): ChiourMetadata {
 
   let duration: number | null = null;
   if (data.duration != null) {
-    if (typeof data.duration !== "number" || !Number.isFinite(data.duration) || data.duration <= 0) {
+    if (
+      typeof data.duration !== "number" ||
+      !Number.isFinite(data.duration) ||
+      data.duration <= 0
+    ) {
       duration = null; // durée calculée côté client : best effort, jamais bloquant
     } else {
       duration = Math.round(data.duration);
@@ -132,7 +136,12 @@ function parseMetadata(data: Record<string, unknown>): ChiourMetadata {
   // ici que la forme, un identifiant inconnu n'y affiche simplement pas de lien.
   let texteId: number | null = null;
   if (data.texteId != null) {
-    if (typeof data.texteId !== "number" || !Number.isInteger(data.texteId) || data.texteId < 1 || data.texteId > 100000) {
+    if (
+      typeof data.texteId !== "number" ||
+      !Number.isInteger(data.texteId) ||
+      data.texteId < 1 ||
+      data.texteId > 100000
+    ) {
       throw new HttpsError("invalid-argument", "Champ invalide : texteId.");
     }
     texteId = data.texteId;
@@ -181,7 +190,12 @@ function parseStagingPath(stagingPath: unknown, token: string): { path: string; 
   }
   const prefix = `studioUploads/${token}/`;
   const fileName = stagingPath.slice(prefix.length);
-  if (!stagingPath.startsWith(prefix) || !fileName || fileName.includes("/") || fileName.includes("..")) {
+  if (
+    !stagingPath.startsWith(prefix) ||
+    !fileName ||
+    fileName.includes("/") ||
+    fileName.includes("..")
+  ) {
     throw new HttpsError("permission-denied", "Chemin de dépôt invalide.");
   }
   const ext = (fileName.split(".").pop() ?? "").toLowerCase();
@@ -242,138 +256,133 @@ export const studioCreateSerie = onCall(async (request) => {
 });
 
 /**
- * Déplace l'audio du staging vers son chemin public `chiourim/{slug}/audio.{ext}`,
- * pose un token de download permanent et renvoie audioPath/mediaUrl/fileSize.
- * Supprime au passage un éventuel ancien fichier audio du chiour (remplacement
- * avec une autre extension).
+ * Moves an upload next to its draft and returns the audio fields. A previous
+ * file under another extension is removed.
  */
 async function promoteAudio(
   stagingPath: string,
   ext: string,
   slug: string,
   previousAudioPath?: string | null,
-): Promise<{ audioPath: string; mediaUrl: string; fileSize: number | null }> {
-  const files = bucket();
-  const source = files.file(stagingPath);
+) {
+  const source = bucket().file(stagingPath);
   const [exists] = await source.exists();
   if (!exists) {
     throw new HttpsError("not-found", "Fichier audio introuvable. Recommencez l'envoi.");
   }
-
-  const audioPath = `chiourim/${slug}/audio.${ext}`;
-  if (previousAudioPath && previousAudioPath !== audioPath) {
-    await files
-      .file(previousAudioPath)
-      .delete()
-      .catch(() => undefined); // ancien fichier déjà absent : sans conséquence
-  }
-
+  const audioPath = `${DRAFTS}/${slug}/audio.${ext}`;
   await source.move(audioPath);
-  return { audioPath, ...(await grantDownloadUrl(audioPath)) };
+  const store = lessons();
+  const fields = await store.audioFields(audioPath);
+  if (previousAudioPath && previousAudioPath !== audioPath) {
+    await store.deleteFile(previousAudioPath);
+  }
+  return fields;
 }
 
-/**
- * Sets a permanent download token on a file already in place and returns its
- * public URL and size. Shared with the Telegram bot (telegram.ts).
- */
-export async function grantDownloadUrl(
-  audioPath: string,
-): Promise<{ mediaUrl: string; fileSize: number | null }> {
-  const files = bucket();
-  const file = files.file(audioPath);
-  const downloadToken = randomUUID();
-  await file.setMetadata({ metadata: { firebaseStorageDownloadTokens: downloadToken } });
-  const [metadata] = await file.getMetadata();
-  const size = Number(metadata.size);
-
-  // En local, les émulateurs servent les fichiers depuis l'hôte de l'émulateur
-  // Storage ; en production, l'URL permanente publique habituelle.
-  const emulatorHost = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
-  const base = emulatorHost
-    ? `http://${emulatorHost}`
-    : "https://firebasestorage.googleapis.com";
-  const mediaUrl = `${base}/v0/b/${files.name}/o/${encodeURIComponent(audioPath)}?alt=media&token=${downloadToken}`;
-
-  return { mediaUrl, fileSize: Number.isFinite(size) ? size : null };
-}
-
-/** Génère un slug de doc chiourim libre (suffixe -2, -3… en cas de collision). */
-export async function availableChiourSlug(name: string): Promise<string> {
-  const db = getFirestore();
+/** The slug a title asks for; the store adds -2, -3... when it is taken. */
+export function chiourSlugOf(name: string): string {
   const base = generateSlug(name);
   if (!base) throw new HttpsError("invalid-argument", "Titre invalide.");
-  let slug = base;
-  for (let i = 2; ; i += 1) {
-    const snap = await db.collection("chiourim").doc(slug).get();
-    if (!snap.exists) return slug;
-    slug = `${base}-${i}`;
-  }
+  return base;
 }
 
-export const studioSubmitChiour = onCall(async (request) => {
+export const studioSubmitChiour = onCall({ timeoutSeconds: 120 }, async (request) => {
   const data = (request.data ?? {}) as Record<string, unknown>;
   const author = await requireAuthor(data.token);
   const meta = parseMetadata(data);
   const staging = parseStagingPath(data.stagingPath, data.token as string);
-
+  const base = chiourSlugOf(meta.name);
   const serieId = await resolveSerie(meta, author);
-  const slug = await availableChiourSlug(meta.name);
-  const audio = await promoteAudio(staging.path, staging.ext, slug);
 
-  await getFirestore()
-    .collection("chiourim")
-    .doc(slug)
-    .set({
-      slug,
-      name: meta.name,
-      description: meta.description,
-      auteur: author.auteurName,
-      auteurId: author.auteurId,
-      categories: meta.categories,
-      niveau: meta.niveau,
-      serieId,
-      episode: meta.episode,
-      texteId: meta.texteId,
-      texteChapitre: meta.texteChapitre,
-      audioPath: audio.audioPath,
-      mediaUrl: audio.mediaUrl,
-      duration: meta.duration,
-      fileSize: audio.fileSize,
-      published: false, // brouillon : publication réservée à l'admin
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-
+  // The slug first, with the draft that holds it: only then does the audio
+  // take its place there.
+  const store = lessons();
+  const slug = await store.reserve(base, () => ({
+    name: meta.name,
+    description: meta.description,
+    auteur: author.auteurName,
+    auteurId: author.auteurId,
+    categories: meta.categories,
+    niveau: meta.niveau,
+    serieId,
+    episode: meta.episode,
+    texteId: meta.texteId,
+    texteChapitre: meta.texteChapitre,
+    audioPath: null,
+    mediaUrl: null,
+    duration: meta.duration,
+    fileSize: null,
+  }));
+  try {
+    const audio = await promoteAudio(staging.path, staging.ext, slug);
+    await getFirestore().collection(DRAFTS).doc(slug).update(audio);
+  } catch (error) {
+    // No audio, no draft: the author sends it again.
+    await store.discard(slug).catch(() => undefined);
+    throw error;
+  }
   return { slug };
 });
 
-/** Charge un chiour et vérifie qu'il appartient bien à cet auteur. */
+/** A lesson of this author, draft or published. */
 async function requireOwnChiour(slug: unknown, author: StudioAuthor) {
-  if (typeof slug !== "string" || !slug || slug.length > 300) {
+  if (typeof slug !== "string" || !slug || slug.length > 300 || slug.includes("/")) {
     throw new HttpsError("invalid-argument", "Chiour invalide.");
   }
-  const ref = getFirestore().collection("chiourim").doc(slug);
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError("not-found", "Chiour introuvable.");
-  const doc = snap.data() as Record<string, unknown>;
-  if (doc.auteurId !== author.auteurId) {
+  const lesson = await lessons().find(slug);
+  if (!lesson) throw new HttpsError("not-found", "Chiour introuvable.");
+  if (lesson.data.auteurId !== author.auteurId) {
     throw new HttpsError("permission-denied", "Ce chiour ne vous appartient pas.");
   }
-  return { ref, doc, published: doc.published === true };
+  return lesson;
 }
 
-export const studioUpdateChiour = onCall(async (request) => {
+/**
+ * What the public cannot read, for the studio: the author's drafts, and how
+ * many times their lessons were opened. The published lessons and the series
+ * are read directly.
+ */
+export const studioListDrafts = onCall(async (request) => {
   const data = (request.data ?? {}) as Record<string, unknown>;
   const author = await requireAuthor(data.token);
-  const { ref, doc, published } = await requireOwnChiour(data.slug, author);
+  const db = getFirestore();
+  const [drafts, views] = await Promise.all([
+    db.collection(DRAFTS).where("auteurId", "==", author.auteurId).get(),
+    // Asked for one by one: the collection has a document for every lesson
+    // ever opened, and this runs after each save of an author with three.
+    getSnapshot().then(({ catalog }) => {
+      const own = catalog.chiourim.filter((c) => c.auteurId === author.auteurId);
+      const refs = own.map((c) => db.collection("chiourViews").doc(c.slug));
+      return refs.length ? db.getAll(...refs) : [];
+    }),
+  ]);
+  return {
+    drafts: drafts.docs.map((d) => {
+      const { createdAt, updatedAt, ...draft } = d.data();
+      return {
+        ...draft,
+        createdAt: createdAt?.toMillis?.() ?? null,
+        updatedAt: updatedAt?.toMillis?.() ?? null,
+      };
+    }),
+    views: Object.fromEntries(
+      views.filter((d) => d.exists).map((d) => [d.id, Number(d.data()?.views) || 0]),
+    ),
+  };
+});
+
+export const studioUpdateChiour = onCall({ timeoutSeconds: 120 }, async (request) => {
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  const author = await requireAuthor(data.token);
+  const lesson = await requireOwnChiour(data.slug, author);
   const meta = parseMetadata(data);
 
-  // Chiour publié : édition restreinte. L'auteur peut retoucher la
-  // description, les catégories, la série (assigner, changer, retirer,
-  // y compris vers une nouvelle série), le numéro d'épisode et le livre
-  // étudié avec son chapitre ; le titre,
-  // le niveau et l'audio sont figés (c'est l'admin qui tranche).
-  if (published) {
+  // A published lesson changes only in part: the description, the categories,
+  // the series (set, changed, removed, or a new one), the episode number and
+  // the book studied with its chapter. The title, the level and the audio are
+  // the administrator's to change.
+  if (!lesson.draft) {
     if (data.stagingPath != null) {
       throw new HttpsError(
         "failed-precondition",
@@ -381,19 +390,21 @@ export const studioUpdateChiour = onCall(async (request) => {
       );
     }
     const serieId = await resolveSerie(meta, author);
-    await ref.set(
-      {
-        description: meta.description,
-        categories: meta.categories,
-        serieId,
-        episode: meta.episode,
-        ...texteUpdate(meta),
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-    return { slug: ref.id };
+    await lesson.ref.update({
+      description: meta.description,
+      categories: meta.categories,
+      serieId,
+      episode: meta.episode,
+      ...texteUpdate(meta),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { slug: lesson.ref.id };
   }
+
+  // A draft from before the drafts' own collection leaves the public one.
+  const slug: string = lesson.ref.id;
+  if (lesson.legacy) await lessons().unpublish(slug);
+  const draft = getFirestore().collection(DRAFTS).doc(slug);
 
   const serieId = await resolveSerie(meta, author);
 
@@ -408,32 +419,28 @@ export const studioUpdateChiour = onCall(async (request) => {
     updatedAt: FieldValue.serverTimestamp(),
   };
 
-  // Remplacement de l'audio : nouveau dépôt en staging à promouvoir.
+  // The audio is replaced: a new upload to move next to the draft.
   if (data.stagingPath != null) {
     const staging = parseStagingPath(data.stagingPath, data.token as string);
     const audio = await promoteAudio(
       staging.path,
       staging.ext,
-      ref.id,
-      (doc.audioPath as string | null) ?? null,
+      slug,
+      ((await draft.get()).data()?.audioPath as string | null) ?? null,
     );
-    update.audioPath = audio.audioPath;
-    update.mediaUrl = audio.mediaUrl;
-    update.fileSize = audio.fileSize;
-    update.duration = meta.duration;
+    Object.assign(update, audio, { duration: meta.duration });
   } else if (meta.duration != null) {
     update.duration = meta.duration;
   }
 
-  await ref.set(update, { merge: true });
-  return { slug: ref.id };
+  await draft.update(update);
+  return { slug };
 });
 
 /**
- * Réordonne les épisodes d'une série de l'auteur : reçoit la liste complète
- * des slugs dans l'ordre voulu et réattribue episode = 1..n. Seul le numéro
- * d'épisode change, c'est pourquoi les chiourim déjà publiés sont acceptés
- * (contrairement à studioUpdateChiour, réservé aux brouillons).
+ * Reorders the episodes of one of the author's series: takes the whole list
+ * of slugs in the order wanted and numbers them from 1. Drafts and published
+ * lessons alike, since only the number changes.
  */
 export const studioReorderSerie = onCall(async (request) => {
   const data = (request.data ?? {}) as Record<string, unknown>;
@@ -457,14 +464,18 @@ export const studioReorderSerie = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "Liste d'épisodes en double.");
   }
 
-  // La liste doit couvrir exactement les chiourim de la série de cet auteur :
-  // pas d'oubli silencieux, pas de slug étranger.
-  const snap = await db
-    .collection("chiourim")
-    .where("serieId", "==", serieId)
-    .where("auteurId", "==", author.auteurId)
-    .get();
-  const existing = new Set(snap.docs.map((d) => d.id));
+  // The list must cover exactly this author's lessons in the series: none
+  // silently forgotten, none of someone else's.
+  const found = await Promise.all(
+    [DRAFTS, PUBLISHED].map((place) =>
+      db
+        .collection(place)
+        .where("serieId", "==", serieId)
+        .where("auteurId", "==", author.auteurId)
+        .get(),
+    ),
+  );
+  const existing = new Map(found.flatMap((snap) => snap.docs).map((d) => [d.id, d]));
   if (existing.size !== slugs.length || slugs.some((s) => !existing.has(s as string))) {
     throw new HttpsError(
       "failed-precondition",
@@ -474,10 +485,11 @@ export const studioReorderSerie = onCall(async (request) => {
 
   const batch = db.batch();
   (slugs as string[]).forEach((slug, index) => {
-    batch.update(db.collection("chiourim").doc(slug), {
-      episode: index + 1,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    const lesson = existing.get(slug)!;
+    // Only the numbers that move: the others would be written, and the
+    // catalog rebuilt, for nothing.
+    if (lesson.data().episode === index + 1) return;
+    batch.update(lesson.ref, { episode: index + 1, updatedAt: FieldValue.serverTimestamp() });
   });
   await batch.commit();
 
@@ -487,23 +499,23 @@ export const studioReorderSerie = onCall(async (request) => {
 export const studioDeleteChiour = onCall(async (request) => {
   const data = (request.data ?? {}) as Record<string, unknown>;
   const author = await requireAuthor(data.token);
-  const { ref, doc, published } = await requireOwnChiour(data.slug, author);
-  // La suppression reste réservée aux brouillons : un chiour publié se
-  // dépublie/supprime côté admin.
-  if (published) {
+  const lesson = await requireOwnChiour(data.slug, author);
+  // Only a draft: a published lesson is taken offline by the administrator.
+  if (!lesson.draft) {
     throw new HttpsError(
       "failed-precondition",
       "Ce chiour est publié : contactez l'administrateur pour le retirer.",
     );
   }
-
-  const audioPath = doc.audioPath as string | undefined;
-  if (audioPath) {
-    await bucket()
-      .file(audioPath)
-      .delete()
-      .catch(() => undefined); // fichier déjà absent : la suppression du doc prime
+  try {
+    await lessons().remove(lesson.ref.id, { draftOnly: true });
+  } catch (error) {
+    if (!(error instanceof LessonError && error.code === "published")) throw error;
+    // Published while the author was deleting it.
+    throw new HttpsError(
+      "failed-precondition",
+      "Ce chiour vient d'être publié : contactez l'administrateur pour le retirer.",
+    );
   }
-  await ref.delete();
-  return { slug: ref.id };
+  return { slug: lesson.ref.id };
 });
