@@ -4,6 +4,7 @@
 import { GeoLocation } from "@hebcal/core";
 import { haversineKm } from "../geo";
 import { displayNames } from "../intlCache";
+import { usableTimeZone } from "./timeZone";
 
 /** Lieu de calcul des horaires. */
 export interface ZmanimPlace {
@@ -108,7 +109,7 @@ export function placeFromCity(city: City): ZmanimPlace {
     source: "city",
     latitude: city.lat,
     longitude: city.lon,
-    tzid: city.tz,
+    tzid: usableTimeZone(city.tz),
     city: city.name,
   };
 }

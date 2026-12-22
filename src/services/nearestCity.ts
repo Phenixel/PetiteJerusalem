@@ -26,6 +26,21 @@ export const distanceKm = haversineKm;
  * répertoriée).
  */
 export function nearestCity(latitude: number, longitude: number): NearbyPlace | null {
+  const { closest, closestKm } = closestTo(latitude, longitude);
+  if (!closest || closestKm > KNOWN_PLACE_KM) return null;
+  return { city: closest.name, country: closest.country, km: Math.round(closestKm) };
+}
+
+/**
+ * The time zone of a city picked in this catalog, found again by where it is
+ * (names repeat, places do not); null when it is no longer in the list.
+ */
+export function zoneOfCityAt(latitude: number, longitude: number): string | null {
+  const { closest, closestKm } = closestTo(latitude, longitude);
+  return closest && closestKm < 5 ? closest.tz : null;
+}
+
+function closestTo(latitude: number, longitude: number) {
   let closest: City | null = null;
   let closestKm = Infinity;
   for (const city of cities) {
@@ -35,6 +50,5 @@ export function nearestCity(latitude: number, longitude: number): NearbyPlace | 
       closest = city;
     }
   }
-  if (!closest || closestKm > KNOWN_PLACE_KM) return null;
-  return { city: closest.name, country: closest.country, km: Math.round(closestKm) };
+  return { closest, closestKm };
 }
