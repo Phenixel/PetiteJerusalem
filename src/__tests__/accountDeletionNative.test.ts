@@ -168,6 +168,10 @@ describe("a Google account, from the app", () => {
     await flush();
     button(fr.security.confirmWithGoogle)!.click();
     await vi.waitFor(() => expect(host.textContent).toContain(fr.security.deleteWrongAccount));
+    // Next to the button just touched, not at the top of the page, out of sight.
+    expect(button(fr.common.cancel)!.parentElement!.previousElementSibling?.textContent).toContain(
+      fr.security.deleteWrongAccount,
+    );
     expect(deleteUser).not.toHaveBeenCalled();
   });
 });

@@ -37,6 +37,11 @@ const showDeleteConfirmation = ref(false);
 const deletePassword = ref("");
 const successMessage = ref("");
 const errorMessage = ref("");
+/**
+ * Said where the deletion button is: the message at the top of the page was
+ * off the screen of a phone, above the whole password form.
+ */
+const deleteError = ref("");
 
 const isGoogleUser = ref(false);
 const isAppleUser = ref(false);
@@ -84,6 +89,7 @@ const isPasswordValid = computed(() => {
 const clearMessages = () => {
   successMessage.value = "";
   errorMessage.value = "";
+  deleteError.value = "";
 };
 
 /**
@@ -154,6 +160,7 @@ const confirmDeleteAccount = () => {
 };
 
 const cancelDelete = () => {
+  clearMessages();
   showDeleteConfirmation.value = false;
   deletePassword.value = "";
 };
@@ -193,20 +200,20 @@ const deleteAccount = async () => {
     const code = authErrorCode(error);
     if (code === "auth/requires-recent-login") {
       trackDeleteFailed("requires_recent_login");
-      errorMessage.value = t("security.deleteRecentLogin");
+      deleteError.value = t("security.deleteRecentLogin");
     } else if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
       trackDeleteFailed("wrong_password");
-      errorMessage.value = t("security.wrongPassword");
+      deleteError.value = t("security.wrongPassword");
     } else if (code === "auth/user-mismatch") {
       // The picker let them choose another account than the one signed in.
       trackDeleteFailed("wrong_account");
-      errorMessage.value = t("security.deleteWrongAccount");
+      deleteError.value = t("security.deleteWrongAccount");
     } else if (isAuthCancellation(error)) {
       trackDeleteFailed("reauth_cancelled");
-      errorMessage.value = t("security.authCancelled");
+      deleteError.value = t("security.authCancelled");
     } else {
       trackDeleteFailed("error");
-      errorMessage.value = t("security.deleteError");
+      deleteError.value = t("security.deleteError");
     }
   } finally {
     isDeletingAccount.value = false;
@@ -225,6 +232,7 @@ const deleteAccount = async () => {
     <!-- Messages de feedback -->
     <p
       v-if="successMessage"
+      role="status"
       class="mb-6 flex items-center gap-2 font-medium text-green-700 dark:text-green-300"
     >
       {{ successMessage }}
@@ -232,6 +240,7 @@ const deleteAccount = async () => {
 
     <p
       v-if="errorMessage"
+      role="alert"
       class="mb-6 flex items-center gap-2 font-medium text-red-700 dark:text-red-300"
     >
       {{ errorMessage }}
@@ -376,6 +385,10 @@ const deleteAccount = async () => {
               @keydown.enter.prevent="deletePassword && deleteAccount()"
             />
           </div>
+
+          <p v-if="deleteError" role="alert" class="font-medium text-red-700 dark:text-red-300">
+            {{ deleteError }}
+          </p>
 
           <div class="flex gap-3">
             <button
