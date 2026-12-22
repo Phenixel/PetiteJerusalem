@@ -15,6 +15,12 @@ const workflows = readdirSync(folder)
   .filter((name) => name.endsWith(".yml"))
   .map((name) => ({ name, text: readFileSync(join(folder, name), "utf8") }));
 
+const actionsFolder = join(root, ".github/actions");
+const localActions = readdirSync(actionsFolder).map((name) => ({
+  name: `actions/${name}`,
+  text: readFileSync(join(actionsFolder, name, "action.yml"), "utf8"),
+}));
+
 /** The jobs of a workflow, each with its own lines, comments left out. */
 function jobsOf(text: string): { name: string; body: string }[] {
   const lines = text.split("\n").filter((line) => !/^\s*#/.test(line));
@@ -48,7 +54,7 @@ describe("GitHub Actions workflows", () => {
   });
 
   it("pins every action to a commit", () => {
-    const loose = deployed.flatMap(({ name, text }) =>
+    const loose = [...deployed, ...localActions].flatMap(({ name, text }) =>
       [...text.matchAll(/uses:\s*(\S+)/g)]
         .map((match) => match[1])
         .filter((used) => !used.startsWith("./") && !/@[0-9a-f]{40}$/.test(used))
@@ -79,6 +85,73 @@ describe("GitHub Actions workflows", () => {
         name,
         late: false,
       });
+    }
+  });
+
+  // What a build job hands over was made by code nobody reviewed: it reaches a
+  // job with credentials through one door, which checks it.
+  it("takes a site from a build job through unpack-site only", () => {
+    for (const { name, text } of deployed) {
+      for (const { name: job, body } of jobsOf(text)) {
+        const other = body.match(
+          /download-artifact|gh run download|\/artifacts\b|\btar +(?!-czf ).*|\bunzip\b|\bbsdtar\b/g,
+        );
+        expect({ name, job, other }).toEqual({ name, job, other: null });
+      }
+    }
+    const takes = authenticated.filter(({ body }) =>
+      body.includes("uses: ./.github/actions/unpack-site"),
+    );
+    expect(takes.map(({ workflow }) => workflow).sort()).toEqual([
+      "deploy-staging.yml",
+      "deploy.yml",
+      "preview.yml",
+      "refresh-seo.yml",
+    ]);
+    for (const { workflow, body } of takes) {
+      const unpacked = body.indexOf("./.github/actions/unpack-site");
+      const installs = Math.max(
+        body.lastIndexOf("npm ci"),
+        body.lastIndexOf("./.github/actions/install-firebase-cli"),
+      );
+      const order = [installs, unpacked, body.indexOf("google-github-actions/auth@")];
+      expect({ workflow, order }).toEqual({ workflow, order: [...order].sort((a, b) => a - b) });
+    }
+  });
+
+  it("hands over the site and nothing else", () => {
+    for (const { name, text } of deployed) {
+      const packs = [...text.matchAll(/\btar -czf .*/g)].map((match) => match[0]);
+      const other = packs.filter((line) => line !== 'tar -czf "$RUNNER_TEMP/site.tgz" dist');
+      expect({ name, other }).toEqual({ name, other: [] });
+    }
+  });
+
+  it("restores no cache beside the credentials", () => {
+    for (const { workflow, name, body } of authenticated) {
+      expect({ workflow, name, cache: /actions\/cache|^\s+cache:/m.test(body) }).toEqual({
+        workflow,
+        name,
+        cache: false,
+      });
+      // From v5 on, setup-node may restore the npm cache without being asked.
+      const major = Number(/actions\/setup-node@\S+ # v(\d+)/.exec(body)?.[1] ?? 0);
+      expect({
+        workflow,
+        name,
+        automatic: major >= 5 && !body.includes("package-manager-cache: false"),
+      }).toEqual({ workflow, name, automatic: false });
+    }
+  });
+
+  it("relies on no value computed by a job that runs the site's npm tree", () => {
+    for (const { workflow, name, body } of authenticated) {
+      const jobs = jobsOf(deployed.find((file) => file.name === workflow)!.text);
+      const used = [...body.matchAll(/needs\.([\w-]+)\.outputs/g)].map((match) => match[1]);
+      const unsafe = used.filter((job) =>
+        /\bnpm |\bnpx /.test(jobs.find((other) => other.name === job)?.body ?? "npm "),
+      );
+      expect({ workflow, name, unsafe }).toEqual({ workflow, name, unsafe: [] });
     }
   });
 

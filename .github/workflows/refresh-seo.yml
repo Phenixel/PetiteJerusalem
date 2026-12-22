@@ -35,16 +35,18 @@ permissions:
 
 # Two jobs on purpose, as in deploy.yml: the one that runs the site's npm tree
 # never sees the credentials, the one that holds them runs only the locked CLI.
+# The tag is found in a job of its own, which runs no npm code: the deploy job
+# relies on it.
 jobs:
-  build:
+  tag:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Tout l'historique : les tags, pour retrouver la version publiée,
-          # et les dates de dernier commit des contenus (lastmod du sitemap).
           fetch-depth: 0
           persist-credentials: false
 
@@ -61,7 +63,20 @@ jobs:
           fi
           echo "Rebuilding $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          git checkout --quiet "$tag"
+
+  build:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ needs.tag.outputs.name }}
+          # The whole history: the sitemap dates each content page by its last
+          # commit (lastmod).
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -75,17 +90,15 @@ jobs:
       - name: Build web app (type-check, build, SEO prerender)
         env:
           # La version applicative reste celle du tag rebâti (analytics).
-          APP_VERSION: ${{ steps.tag.outputs.tag }}
+          APP_VERSION: ${{ needs.tag.outputs.name }}
           IOS_DEVELOPMENT_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
           ANDROID_APP_LINK_SHA256: ${{ secrets.ANDROID_APP_LINK_SHA256 }}
         run: npm run build
 
-      # The hosting configuration of the tag goes with its pages: main may
-      # already carry rewrites to functions that are not deployed yet.
       # A tar, not the folder: upload-artifact leaves out hidden folders
       # (dist/.well-known) unless told otherwise.
       - name: Pack the site
-        run: tar -czf "$RUNNER_TEMP/site.tgz" dist firebase.json
+        run: tar -czf "$RUNNER_TEMP/site.tgz" dist
 
       - name: Hand the site to the deploy job
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -97,7 +110,7 @@ jobs:
           if-no-files-found: error
 
   refresh:
-    needs: build
+    needs: [tag, build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -108,24 +121,32 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # The tags, for the step below.
+          fetch-depth: 0
           persist-credentials: false
+
+      # The pages of a tag go with its hosting configuration: main may already
+      # carry rewrites to functions that are not deployed yet. Read from git,
+      # not from the build: it may hold commands the CLI runs.
+      - name: Take the hosting configuration of the tag
+        env:
+          TAG: ${{ needs.tag.outputs.name }}
+        run: |
+          git show "refs/tags/$TAG:firebase.json" > "$RUNNER_TEMP/firebase.json"
+          mv "$RUNNER_TEMP/firebase.json" firebase.json
 
       - name: Use Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
-      - name: Fetch the site
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: site
-          path: ${{ runner.temp }}
-
-      - name: Unpack the site
-        run: tar -xzf "$RUNNER_TEMP/site.tgz"
-
       - name: Install Firebase CLI
         uses: ./.github/actions/install-firebase-cli
+
+      # After every install, before the credentials: what the build hands over
+      # is not trusted (.github/actions/unpack-site).
+      - name: Fetch and unpack the site
+        uses: ./.github/actions/unpack-site
 
       # The Hosting-only account once the federation is set up
       # (scripts/setup-production-iam.sh), the JSON key until then.

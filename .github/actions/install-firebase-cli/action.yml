@@ -22,7 +22,9 @@ runs:
       run: |
         set -euo pipefail
         dir="$RUNNER_TEMP/firebase-cli"
-        mkdir -p "$dir"
+        # Fails when it exists: a file left there, such as an .npmrc, would
+        # decide of the installation.
+        mkdir "$dir"
         cp "$SOURCE/package.json" "$SOURCE/package-lock.json" "$dir/"
         npm ci --prefix "$dir" --ignore-scripts --no-audit --no-fund
         echo "$dir/node_modules/.bin" >> "$GITHUB_PATH"

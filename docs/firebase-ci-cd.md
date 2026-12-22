@@ -37,15 +37,33 @@ two jobs:
   credentials, and hands over a tar of `dist` as an artifact (a tar because
   `upload-artifact` leaves out hidden folders, and `dist/.well-known` is
   one);
-- the deploy job unpacks it, installs the Firebase CLI from its lockfile
-  and, where functions are deployed, the functions' own dependencies
-  without their install scripts, and authenticates **last**.
+- the deploy job installs the Firebase CLI from its lockfile and, where
+  functions are deployed, the functions' own dependencies without their
+  install scripts; then it takes the site, and authenticates **last**.
 
-What remains exposed: deploying the functions loads their code, so the
-functions' dependencies do run next to the credentials.
+The deploy job does not trust what it is handed. The `unpack-site` action
+downloads the archive in a folder of its own and refuses it, before writing
+anything, unless it holds a `dist` folder of plain files: no other file, no
+link, no path that leaves. Everything else the deploy job uses, `firebase.json`
+first of all since it may hold commands the CLI runs, comes from git. The
+weekly refresh publishes the pages of the last tag: it reads that tag's
+`firebase.json` from git too, and the tag is found by a job that runs no npm
+code. No cache is restored in a deploy job.
 
-`src/__tests__/workflows.test.ts` holds this, along with actions pinned to a
-commit, a time limit and explicit permissions on every job, and no text
+What this does not protect from:
+
+- **The site itself.** A hijacked package can still change the pages it
+  builds; it cannot reach the credentials.
+- **The functions' dependencies and the CLI's**, which do run next to the
+  credentials (deploying the functions loads their code). Their lockfiles
+  decide which versions.
+- **Whoever can push to the repository.** A preview runs the workflow,
+  `firebase.json` and the local actions of the pull request's own checkout,
+  next to the credentials. Forks get none. The federation below narrows what
+  a pull request's credentials can do.
+
+`src/__tests__/workflows.test.ts` holds this (and `unpackSite.test.ts` tries hostile archives), along with actions pinned to a
+commit, the single way in for the site, a time limit and explicit permissions on every job, and no text
 written by a third party pasted into a script.
 
 ### The Firebase CLI

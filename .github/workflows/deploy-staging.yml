@@ -152,20 +152,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Fetch the site
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: site
-          path: ${{ runner.temp }}
-
-      - name: Unpack the site
-        run: tar -xzf "$RUNNER_TEMP/site.tgz"
-
       - name: Install Functions dependencies
         run: npm ci --prefix functions --ignore-scripts
 
       - name: Install Firebase CLI
         uses: ./.github/actions/install-firebase-cli
+
+      # After every install, before the credentials: what the build hands over
+      # is not trusted (.github/actions/unpack-site).
+      - name: Fetch and unpack the site
+        uses: ./.github/actions/unpack-site
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13

@@ -3,9 +3,15 @@ name: Preview Deploy
 # Deploys every PR to a temporary Firebase Hosting preview channel and posts
 # the URL as a PR comment. Channels expire on their own after 7 days.
 #
-# Two jobs on purpose: `build` runs the code of the PR and of its npm tree
-# with no secret and a read-only token; `deploy` holds the credentials and
-# runs nothing of the PR but the files it built (docs/firebase-ci-cd.md).
+# Two jobs on purpose: `build` runs the site's npm tree with no secret and a
+# read-only token; `deploy` holds the credentials and takes from it a dist
+# folder of plain files, checked, nothing else.
+#
+# That protects from a hijacked npm package, not from the PR itself: this
+# file, firebase.json, the local actions and the CLI's lockfile are the ones of
+# the PR's own checkout, and they do run beside the credentials. Whoever can
+# push a branch to this repository is trusted; a fork gets no secrets. See
+# docs/firebase-ci-cd.md, "Where the credentials are".
 on:
   pull_request:
     branches:
@@ -80,17 +86,13 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Fetch the site
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: site
-          path: ${{ runner.temp }}
-
-      - name: Unpack the site
-        run: tar -xzf "$RUNNER_TEMP/site.tgz"
-
       - name: Install Firebase CLI
         uses: ./.github/actions/install-firebase-cli
+
+      # After every install, before the credentials: what the build hands over
+      # is not trusted (.github/actions/unpack-site).
+      - name: Fetch and unpack the site
+        uses: ./.github/actions/unpack-site
 
       # The Hosting-only account once the federation is set up
       # (scripts/setup-production-iam.sh), the JSON key until then.
