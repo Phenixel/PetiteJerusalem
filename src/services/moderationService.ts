@@ -47,23 +47,30 @@ const LEET_MAP: Record<string, string> = {
   "!": "i",
 };
 
+const LETTER = /\p{L}/u;
+
 /**
- * Minuscules, sans accents ni niqqoud, chiffres « leet » convertis.
+ * Lower case, without accents or nikkud, "leet" characters turned back.
  *
- * La substitution ne vaut qu'au contact d'une lettre : un chiffre collé à un
- * mot (« m3rde », « m3rd3 ») en fait partie, un symbole entre deux lettres
- * (« p@te ») aussi. Un « ! » qui ferme la phrase, lui, reste une ponctuation :
- * converti en « i », « pute! » devenait « putei » et passait le filtre.
+ * Only in contact with a letter: a digit stuck to a word ("m3rde", "m3rd3")
+ * belongs to it, and so does a symbol between two letters ("p@te"). A "!"
+ * that ends the sentence stays punctuation: turned into an "i", "pute!"
+ * became "putei" and went through the filter.
+ *
+ * The neighbours are read by hand: a lookbehind is a syntax error before
+ * Safari 16.4, and the whole page would not load.
  */
 function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
-    .replace(
-      /(?<=\p{L})[0134578@$!](?=\p{L})|(?<=\p{L})[0134578]|[0134578](?=\p{L})/gu,
-      (c) => LEET_MAP[c] ?? c,
-    );
+    .replace(/[0134578@$!]/g, (c, at: number, all: string) => {
+      const before = LETTER.test(all.charAt(at - 1));
+      const after = LETTER.test(all.charAt(at + 1));
+      const inWord = /\d/.test(c) ? before || after : before && after;
+      return inWord ? LEET_MAP[c] : c;
+    });
 }
 
 const BANNED_WORD_SET = new Set(BANNED_WORDS.map(normalize));
