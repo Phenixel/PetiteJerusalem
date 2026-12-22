@@ -41,7 +41,7 @@ const emit = defineEmits<{
   <div class="mb-12 text-center max-w-3xl mx-auto">
     <!-- Le nom de la chaîne est le titre de la page : son seul h1. -->
     <h1
-      class="ph-sensitive text-4xl md:text-5xl font-bold text-text-primary mb-4 tracking-tight"
+      class="ph-sensitive break-words text-4xl md:text-5xl font-bold text-text-primary mb-4 tracking-tight"
       data-ph-mask
     >
       {{ session.name }}
