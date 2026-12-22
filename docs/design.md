@@ -4959,8 +4959,8 @@ prerendered pages), and the Hebrew choice to `--font-hebrew`. Neither one
 touches `--font-sans` or `--font-display`.
 
 The Latin options are Manrope (the house font, the default), Lora and
-Nunito. Only the identity fonts block the first render (`index.html`); the
-others are injected on demand by `useFonts.ts`.
+Nunito. Only the identity fonts are preloaded (`index.html`); the browser
+fetches the others, from the site too, once a text is set in them.
 
 ## 5. Text sizes
 

@@ -827,8 +827,10 @@ function buildLegal(path: string, s: LegalStrings): LandingLocaleContent {
 // firestore.rules): Firebase Auth (email/password, Google, Apple) is the only
 // account data; userPreferences/{uid} holds theme/fonts/reading progress/FCM
 // tokens/reminder settings and is deleted on account deletion (deleteAccount());
-// shared reading sessions store a display name (and a guest's email if they
-// reserve without an account) and are publicly readable via their link;
+// shared reading sessions are public, with the display names of their readers;
+// a guest's email is kept apart, read by the creator of the session and the
+// admin only (docs/chaines-reservations.md); the names of the perpetual chain
+// are public, their author is not shown (docs/chaine-perpetuelle.md);
 // audience measurement is PostHog (EU cloud), loaded only after opt-in consent
 // (ConsentBanner / analyticsService), with session replay inputs masked, and
 // reached through PostHog's managed proxy on e.petite-jerusalem.fr (Cloudflare,
@@ -847,7 +849,7 @@ const PRIVACY_FR: LegalStrings = {
   h1: "Politique de confidentialité",
   intro:
     "Cette page explique quelles données Petite Jérusalem collecte, pourquoi, et comment les gérer ou les supprimer.",
-  updated: "Dernière mise à jour : 13 décembre 2026",
+  updated: "Dernière mise à jour : 22 décembre 2026",
   sections: [
     {
       heading: "Qui est responsable de vos données ?",
@@ -864,7 +866,8 @@ const PRIVACY_FR: LegalStrings = {
         <li><strong>Préférences et progression</strong> : thème, polices choisies, liste et progression de vos lectures quotidiennes.</li>
         <li><strong>Notifications</strong> : si vous les acceptez, un identifiant technique (jeton) de votre appareil, pour les informations de l'équipe et les réponses à vos messages. Les rappels (lecture, horaires, Chabbat) sont programmés sur votre téléphone, sans passer par un serveur. Avant la version 4.0 de l'application, le rappel de lecture était envoyé par notre serveur : il enregistrait les heures choisies, la langue et, pour le rappel d'avant-chkia, votre position arrondie au dixième de degré (environ 11 km) et votre fuseau horaire. Cette position est effacée du serveur quand le rappel passe sur votre téléphone, à l'ouverture d'une version récente.</li>
         <li><strong>Messages à l'équipe</strong> : ce que vous nous écrivez depuis le site ou l'application, la page et la version d'où vous écrivez et, si vous le laissez, un email ou un numéro de téléphone pour vous répondre.</li>
-        <li><strong>Partage de lecture</strong> : si vous créez ou rejoignez une session partagée (Talmud, Tehilim…), le nom que vous indiquez (et votre email si vous participez sans créer de compte) est visible par toute personne disposant du lien de la session.</li>
+        <li><strong>Partage de lecture</strong> : si vous créez ou rejoignez une session partagée (Talmud, Tehilim…), le nom que vous indiquez et les passages que vous réservez sont publics : les sessions en cours sont listées sur le site. Si vous participez sans compte et laissez un email, seule la personne qui a créé la session peut le lire, pour vous joindre au sujet de vos lectures (et l'équipe, qui administre le service). Un compte ouvert ensuite avec ce même email, une fois vérifié, retrouve ainsi vos réservations.</li>
+        <li><strong>Chaîne perpétuelle de Tehilim</strong> : le nom que vous confiez (prénom, prénom de la mère, intention et, pour un défunt, la date hébraïque du décès si vous l'indiquez) est public : il s'affiche sur la page de la chaîne et à qui y lit un Tehilim. Le vôtre n'apparaît pas à côté. Vous pouvez le corriger ou le retirer à tout moment ; ne confiez le nom d'un proche qu'avec son accord ou celui de sa famille.</li>
         <li><strong>Horaires (zmanim)</strong> : si vous demandez les horaires de votre position, vos coordonnées sont enregistrées dans le stockage local de votre appareil pour le calcul, qui se fait entièrement hors ligne. Elles ne sont envoyées nulle part ; choisir une ville dans la liste les remplace.</li>
       </ul>
       <p>Nous ne collectons aucune donnée à des fins publicitaires et n'utilisons aucun traceur publicitaire.</p>`,
@@ -889,7 +892,8 @@ const PRIVACY_FR: LegalStrings = {
     },
     {
       heading: "Combien de temps sont-elles conservées ?",
-      html: `<p>Vos préférences et votre progression sont conservées tant que votre compte existe. Si vous supprimez votre compte (Profil → Sécurité), votre compte d'authentification <strong>et</strong> vos préférences (thème, progression, tokens de notification) sont supprimés immédiatement. Les sessions de lecture partagée que vous avez créées restent visibles tant qu'elles ne sont pas supprimées, y compris après la suppression de votre compte.</p>`,
+      html: `<p>Vos préférences et votre progression sont conservées tant que votre compte existe. Si vous supprimez votre compte (Profil → Sécurité), votre compte d'authentification <strong>et</strong> vos préférences (thème, progression, tokens de notification) sont supprimés immédiatement. Les noms que vous avez confiés à la chaîne perpétuelle et vos messages à l'équipe le sont aussi. Les sessions de lecture partagée que vous avez créées, et ce que vous avez lu dans celles des autres, restent visibles, mais sans votre nom ni votre email : d'autres y lisent. Seul l'identifiant technique de votre compte est gardé environ une heure, le temps d'un second passage qui efface ce qu'un appareil encore connecté aurait réécrit.</p>
+      <p>L'email laissé par un invité est supprimé avec la session, ou avec le compte qui en a confirmé l'adresse.</p>`,
     },
     {
       heading: "Vos droits",
@@ -925,7 +929,7 @@ const PRIVACY_EN: LegalStrings = {
   h1: "Privacy Policy",
   intro:
     "This page explains what data Petite Jérusalem collects, why, and how to manage or delete it.",
-  updated: "Last updated: December 13, 2026",
+  updated: "Last updated: December 22, 2026",
   sections: [
     {
       heading: "Who is responsible for your data?",
@@ -942,7 +946,8 @@ const PRIVACY_EN: LegalStrings = {
         <li><strong>Preferences and progress</strong>: theme, chosen fonts, your daily reading list and progress.</li>
         <li><strong>Notifications</strong>: if you accept them, a technical device token, for the team's announcements and the replies to your messages. Reminders (reading, zmanim, Shabbat) are scheduled on your phone, without going through a server. Before version 4.0 of the app, the reading reminder was sent by our server: it stored the times you chose, the language and, for the before-shkia reminder, your location rounded to a tenth of a degree (about 11 km) and your time zone. That location is erased from the server when the reminder moves to your phone, as you open a recent version.</li>
         <li><strong>Messages to the team</strong>: what you write to us from the site or the app, the page and version you write from and, if you leave one, an email or a phone number to reply to you.</li>
-        <li><strong>Shared reading</strong>: if you create or join a shared session (Talmud, Tehilim…), the name you provide (and your email if you take part without an account) is visible to anyone with the session link.</li>
+        <li><strong>Shared reading</strong>: if you create or join a shared session (Talmud, Tehilim…), the name you provide and the passages you reserve are public: ongoing sessions are listed on the site. If you take part without an account and leave an email, only the person who created the session can read it, to reach you about your readings (and the team, which runs the service). An account opened later with that same email, once verified, finds your reservations that way.</li>
+        <li><strong>Perpetual Tehilim chain</strong>: the name you entrust (first name, mother's first name, intention and, for someone who has passed away, the Hebrew date of death if you give it) is public: it shows on the page of the chain and to whoever reads a Tehilim there. Your own name does not appear beside it. You can correct or remove it at any time; only entrust a relative's name with their agreement or their family's.</li>
         <li><strong>Zmanim</strong>: if you ask for the times of your location, your coordinates are saved in your device's local storage for the computation, which happens entirely offline. They are never sent anywhere; picking a city from the list replaces them.</li>
       </ul>
       <p>We do not collect any data for advertising purposes and do not use any ad trackers.</p>`,
@@ -967,7 +972,8 @@ const PRIVACY_EN: LegalStrings = {
     },
     {
       heading: "How long is it kept?",
-      html: `<p>Your preferences and progress are kept for as long as your account exists. If you delete your account (Profile → Security), both your authentication account <strong>and</strong> your preferences (theme, progress, notification tokens) are deleted immediately. Shared reading sessions you created remain visible until deleted, even after your account is deleted.</p>`,
+      html: `<p>Your preferences and progress are kept for as long as your account exists. If you delete your account (Profile → Security), both your authentication account <strong>and</strong> your preferences (theme, progress, notification tokens) are deleted immediately. So are the names you entrusted to the perpetual chain and your messages to the team. Shared reading sessions you created, and what you read in those of others, remain visible, but without your name or your email: others read in them. Only the technical identifier of your account is kept for about an hour, for a second pass that erases what a device still signed in may have written again.</p>
+      <p>The email left by a guest is deleted with the session, or with the account that confirmed the address.</p>`,
     },
     {
       heading: "Your rights",
@@ -1002,7 +1008,7 @@ const PRIVACY_HE: LegalStrings = {
     "אילו נתונים פטיט ירושלים אוספת, מדוע וכיצד למחוק אותם. חשבון אופציונלי, ללא פרסומות, מדידת שימוש רק בהסכמתכם.",
   h1: "מדיניות פרטיות",
   intro: "עמוד זה מסביר אילו נתונים פטיט ירושלים אוספת, מדוע, וכיצד לנהל או למחוק אותם.",
-  updated: "עודכן לאחרונה: 13 בדצמבר 2026",
+  updated: "עודכן לאחרונה: 22 בדצמבר 2026",
   sections: [
     {
       heading: "מי אחראי על הנתונים שלך?",
@@ -1019,7 +1025,8 @@ const PRIVACY_HE: LegalStrings = {
         <li><strong>העדפות והתקדמות</strong>: ערכת נושא, גופנים שנבחרו, רשימת הקריאה היומית וההתקדמות בה.</li>
         <li><strong>התראות</strong>: אם תאשרו אותן, אסימון מכשיר טכני, עבור עדכוני הצוות והתשובות להודעות שלכם. התזכורות (קריאה, זמני היום, שבת) נקבעות בטלפון שלכם, בלי לעבור דרך שרת. לפני גרסה 4.0 של האפליקציה נשלחה תזכורת הקריאה מהשרת שלנו: הוא שמר את השעות שבחרתם, את השפה, ובתזכורת טרום-השקיעה גם את מיקומכם מעוגל לעשירית מעלה (כ-11 ק״מ) ואת אזור הזמן שלכם. מיקום זה נמחק מהשרת כשהתזכורת עוברת לטלפון שלכם, בפתיחת גרסה עדכנית.</li>
         <li><strong>הודעות לצוות</strong>: מה שתכתבו לנו מהאתר או מהאפליקציה, העמוד והגרסה שמהם כתבתם, וגם כתובת אימייל או מספר טלפון לצורך מענה, אם תשאירו אותם.</li>
-        <li><strong>שיתוף קריאה</strong>: אם תיצרו או תצטרפו לפגישת קריאה משותפת (תלמוד, תהילים...), השם שתמסרו (והאימייל שלכם אם אתם משתתפים ללא חשבון) גלוי לכל מי שיש לו את קישור הפגישה.</li>
+        <li><strong>שיתוף קריאה</strong>: אם תיצרו או תצטרפו לפגישת קריאה משותפת (תלמוד, תהילים...), השם שתמסרו והקטעים שתזמינו גלויים לכול: הפגישות הפעילות מופיעות באתר. אם תשתתפו ללא חשבון ותשאירו אימייל, רק מי שיצר את הפגישה יכול לקרוא אותו, כדי ליצור אתכם קשר בנוגע לקריאות שלכם (וכן הצוות, המפעיל את השירות). חשבון שייפתח בהמשך עם אותו אימייל, לאחר אימותו, ימצא כך את ההזמנות שלכם.</li>
+        <li><strong>שרשרת התהילים התמידית</strong>: השם שתמסרו (שם פרטי, שם האם, הכוונה, ולנפטר גם התאריך העברי של הפטירה אם תציינו אותו) גלוי לכול: הוא מופיע בעמוד השרשרת ולמי שקורא בה תהילים. השם שלכם אינו מופיע לצידו. אפשר לתקן או להסיר אותו בכל עת; מסרו שם של קרוב רק בהסכמתו או בהסכמת משפחתו.</li>
         <li><strong>זמני היום</strong>: אם תבקשו את הזמנים למיקומכם, הקואורדינטות נשמרות באחסון המקומי של המכשיר לצורך החישוב, המתבצע כולו ללא חיבור לאינטרנט. הן אינן נשלחות לשום מקום; בחירת עיר מהרשימה מחליפה אותן.</li>
       </ul>
       <p>איננו אוספים נתונים לצרכי פרסום ואיננו משתמשים בעוקבים פרסומיים.</p>`,
@@ -1044,7 +1051,8 @@ const PRIVACY_HE: LegalStrings = {
     },
     {
       heading: "כמה זמן הם נשמרים?",
-      html: `<p>ההעדפות וההתקדמות שלכם נשמרות כל עוד החשבון שלכם קיים. אם תמחקו את חשבונכם (פרופיל ← אבטחה), הן חשבון האימות והן ההעדפות שלכם (ערכת נושא, התקדמות, אסימוני התראה) יימחקו באופן מיידי. פגישות קריאה משותפת שיצרתם יישארו גלויות עד שיימחקו, גם לאחר מחיקת חשבונכם.</p>`,
+      html: `<p>ההעדפות וההתקדמות שלכם נשמרות כל עוד החשבון שלכם קיים. אם תמחקו את חשבונכם (פרופיל ← אבטחה), הן חשבון האימות והן ההעדפות שלכם (ערכת נושא, התקדמות, אסימוני התראה) יימחקו באופן מיידי. כך גם השמות שמסרתם לשרשרת התמידית וההודעות שלכם לצוות. פגישות קריאה משותפת שיצרתם, ומה שקראתם בפגישות של אחרים, יישארו גלויים, אך ללא שמכם וללא האימייל שלכם: אחרים קוראים בהן. רק המזהה הטכני של חשבונכם נשמר כשעה, לצורך מעבר שני המוחק את מה שמכשיר שעדיין מחובר עלול היה לכתוב מחדש.</p>
+      <p>האימייל שהשאיר אורח נמחק יחד עם הפגישה, או יחד עם החשבון שאימת את הכתובת.</p>`,
     },
     {
       heading: "הזכויות שלכם",
