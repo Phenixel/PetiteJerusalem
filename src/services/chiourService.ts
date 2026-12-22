@@ -92,7 +92,8 @@ class ChiourService {
       }
       // Published since: it takes its place in the list already read, which is
       // not read again for one lesson.
-      if (single) this.fresh()?.push(single);
+      const list = this.fresh();
+      if (single && !list?.some((c) => c.slug === slug)) list?.push(single);
       return single;
     } catch (error) {
       if (known) return known;
@@ -179,14 +180,23 @@ class ChiourService {
    * when there was something to add.
    */
   async completeDescriptions(chiourim: Chiour[]): Promise<boolean> {
-    const missing = chiourim.filter((c) => c.description === null);
+    const missing = chiourim.filter((c) => c.description === null && !this.withoutText.has(c));
     if (!missing.length) return false;
     const texts = await chiourimCatalog.descriptions();
     if (!texts) return false;
     await prepareTexts(texts.values());
-    for (const chiour of missing) chiour.description = texts.get(chiour.slug) ?? "";
+    for (const chiour of missing) {
+      const text = texts.get(chiour.slug);
+      // Left unknown: that file can be older than the catalog, and the page of
+      // a lesson published since still has to read it.
+      if (text === undefined) this.withoutText.add(chiour);
+      else chiour.description = text;
+    }
     return true;
   }
+
+  /** The lessons the file of descriptions did not know. */
+  private readonly withoutText = new WeakSet<Chiour>();
 
   private forgetLists(): void {
     this.chiourim.invalidate();

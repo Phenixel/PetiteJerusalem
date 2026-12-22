@@ -95,7 +95,9 @@ class SerieService {
     return created;
   }
 
+  /** After a change made from here: read again from Firestore, not from the light catalog. */
   invalidateCache(): void {
+    chiourimCatalog.changed();
     this.series.invalidate();
   }
 

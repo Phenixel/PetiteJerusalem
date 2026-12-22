@@ -11,7 +11,7 @@ const { service } = vi.hoisted(() => ({
     getCachedChiourim: vi.fn(),
     getChiourBySlug: vi.fn(),
     getAllChiourim: vi.fn(),
-    isCacheStale: () => false,
+    isCacheStale: vi.fn(() => false),
     registerView: vi.fn(),
     generateAuteurSlug: (name: string) => name,
     getRecommendations: () => [],
@@ -92,6 +92,24 @@ describe("the page of a lesson", () => {
     const page = await open();
     expect(page.textContent).toContain(fr.chiourim.noAudio);
     expect(page.querySelector(`[aria-label="${fr.chiourim.listen}"]`)).toBeNull();
+  });
+
+  it("stands without its description when it cannot be read", async () => {
+    service.getCachedChiourim.mockReturnValue([lesson()]);
+    // What the service gives back when the document could not be reached.
+    service.getChiourBySlug.mockResolvedValue(lesson());
+    const page = await open();
+    expect(page.textContent).toContain("Le premier cours");
+    expect(page.querySelector(".skeleton")).toBeNull();
+  });
+
+  it("takes the new audio of a lesson known from an old catalog", async () => {
+    service.getCachedChiourim.mockReturnValue([lesson({ name: "Ancien", description: "Dite." })]);
+    service.isCacheStale.mockReturnValueOnce(true);
+    service.getAllChiourim.mockResolvedValue([lesson({ name: "Nouveau" })]);
+    const page = await open();
+    expect(page.textContent).toContain("Nouveau");
+    expect(page.textContent).toContain("Dite.");
   });
 
   it("offers to listen when there is one", async () => {

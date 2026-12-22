@@ -261,7 +261,9 @@ async function readDescription(slug: string): Promise<void> {
       error.value = t("detailChiour.notFound");
       return;
     }
-    chiour.value = { ...full };
+    // The document could not be read: the page stands without its text, and
+    // the next visit asks again.
+    chiour.value = { ...full, description: full.description ?? "" };
     setChiourMeta(full, serie.value?.name);
   } catch {
     // Offline: everything else on the page still stands.
@@ -277,6 +279,13 @@ function readCatalog(slug: string): void {
       // Another lesson may have been opened meanwhile (next episode).
       if (route.params.slug !== slug) return;
       allChiourim.value = all;
+      // The lesson shown may come from an old catalog: its audio, or its
+      // title, may have been replaced since.
+      const shown = chiour.value;
+      const now = all.find((c) => c.slug === slug);
+      if (shown?.slug === slug && now && now !== shown) {
+        chiour.value = { ...now, description: now.description ?? shown.description };
+      }
     })
     .catch(() => {});
 }

@@ -147,6 +147,27 @@ describe("with the light file", () => {
     expect(await chiourService.completeDescriptions(all)).toBe(false);
   });
 
+  it("a lesson the descriptions do not know yet keeps its page's reading", async () => {
+    const { chiourService } = await services();
+    const all = await chiourService.getAllChiourim();
+    const recent = { ...all[0]!, slug: "récent" };
+    expect(await chiourService.completeDescriptions([recent])).toBe(true);
+    expect(recent.description).toBeNull();
+    // Looked up once, not at every letter.
+    expect(await chiourService.completeDescriptions([recent])).toBe(false);
+  });
+
+  it("a lesson read while the catalog arrives is not in it twice", async () => {
+    const { chiourService } = await services();
+    let answer!: (lesson: ReturnType<typeof read>) => void;
+    fake.repository.fetchBySlug.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const single = chiourService.getChiourBySlug("un");
+    const all = await chiourService.getAllChiourim();
+    answer(read("un"));
+    await single;
+    expect(slugs(all)?.filter((slug) => slug === "un")).toHaveLength(1);
+  });
+
   it("whoever just changed a lesson reads Firestore, not the file", async () => {
     const { chiourService } = await services();
     await chiourService.getAllChiourim();

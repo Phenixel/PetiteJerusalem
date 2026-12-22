@@ -296,13 +296,17 @@ class AdminService {
       .sort((a, b) => french.compare(a.name, b.name));
   }
 
-  /** The lessons of an author or of a series, drafts included. */
+  /**
+   * The lessons of an author or of a series, drafts included. Drafts that may
+   * not be read stop whoever is about to delete or rename from what they see.
+   */
   private async chiourimWhere(field: "auteurId" | "serieId", value: string) {
-    const [open, drafts] = await Promise.all([
-      serverDocs(query(collection(db, PUBLISHED), where(field, "==", value))),
-      orNothingYet(serverDocs(query(collection(db, DRAFTS), where(field, "==", value)))),
-    ]);
-    return [...open.docs, ...(drafts?.docs ?? [])];
+    const [open, drafts] = await Promise.all(
+      [PUBLISHED, DRAFTS].map((place) =>
+        serverDocs(query(collection(db, place), where(field, "==", value))),
+      ),
+    );
+    return [...open.docs, ...drafts.docs];
   }
 
   /** Where a lesson is: among the drafts, else among the published ones. */
@@ -373,8 +377,14 @@ class AdminService {
     const snap = await this.findChiour(chiour.slug);
     if (snap) {
       const { audioPath } = snap.data() as ChiourDoc;
+      // The audio first: if it cannot be deleted, the lesson stays there to try
+      // again, instead of a recording left public that nothing points to.
+      if (audioPath) {
+        await deleteObject(storageRef(storage, audioPath)).catch((error) => {
+          if (error?.code !== "storage/object-not-found") throw error;
+        });
+      }
       await deleteDoc(snap.ref);
-      if (audioPath) await deleteObject(storageRef(storage, audioPath)).catch(() => undefined);
     }
     await orNothingYet(deleteDoc(doc(db, "chiourViews", chiour.slug)));
     chiourService.invalidateCache();

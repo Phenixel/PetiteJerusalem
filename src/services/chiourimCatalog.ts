@@ -23,8 +23,12 @@ const AFTER_CHANGE_MS = 15 * 60 * 1000;
 const INDEX = "/chiourim/index.json";
 const DESCRIPTIONS = "/chiourim/descriptions.json";
 
-/** The app's own origin is its bundle: the file is on its site. */
-const address = (path: string) => (Capacitor.isNativePlatform() ? `${APP_SITE_URL}${path}` : path);
+/**
+ * The app's own origin is its bundle: the file is on its site. Not in
+ * development, where production's lessons would mix with the emulators'.
+ */
+const address = (path: string) =>
+  Capacitor.isNativePlatform() && !import.meta.env.DEV ? `${APP_SITE_URL}${path}` : path;
 
 const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
