@@ -39,7 +39,7 @@ const IGNORED_EXCEPTION_PATTERNS: RegExp[] = [
   /^AbortError: signal is aborted without reason\.?$/,
   // "Script error.": a cross-origin error the browser hides entirely (no
   // real message, no stack, synthetic mechanism). The site loads no
-  // cross-origin script (the Google fonts are CSS): it can only come from an
+  // cross-origin script (the fonts are its own files): it can only come from an
   // injected script, an extension or a third-party webview, over which there
   // is no hold. The exact message, with nothing around it, so a real error
   // quoting it is not dropped.

@@ -75,6 +75,9 @@ const status = computed<{ icon: IconName; tone: string; text: string } | null>((
 });
 </script>
 
+<!-- data-ph-mask, ph-sensitive: the name of a chain is often the name of someone
+     sick or departed, and a reservation says who reads. The session replay
+     masks them, and a tap on the link does not send its text. -->
 <template>
   <section class="reservation" :class="markHere ? 'is-end' : 'is-top card'">
     <!-- Above the text: where the reservation stands, then the session. -->
@@ -83,9 +86,12 @@ const status = computed<{ icon: IconName; tone: string; text: string } | null>((
         <AppIcon :name="status.icon" :size="18" />
       </span>
       <div class="min-w-0 flex-1">
-        <p v-if="status" class="status-text">{{ status.text }}</p>
-        <router-link :to="`/share-reading/session/${sessionSlug}`" class="session-link">
-          <span class="truncate">{{ sessionName }}</span>
+        <p v-if="status" class="status-text" data-ph-mask>{{ status.text }}</p>
+        <router-link
+          :to="`/share-reading/session/${sessionSlug}`"
+          class="ph-sensitive session-link"
+        >
+          <span class="truncate" data-ph-mask>{{ sessionName }}</span>
           <AppIcon name="chevron-right" :size="14" class="flex-shrink-0 rtl:rotate-180" />
         </router-link>
       </div>
@@ -95,9 +101,9 @@ const status = computed<{ icon: IconName; tone: string; text: string } | null>((
     <router-link
       v-else
       :to="`/share-reading/session/${sessionSlug}`"
-      class="session-link justify-center"
+      class="ph-sensitive session-link justify-center"
     >
-      <span class="truncate">{{ sessionName }}</span>
+      <span class="truncate" data-ph-mask>{{ sessionName }}</span>
       <AppIcon name="chevron-right" :size="14" class="flex-shrink-0 rtl:rotate-180" />
     </router-link>
 
@@ -142,7 +148,11 @@ const status = computed<{ icon: IconName; tone: string; text: string } | null>((
     </template>
 
     <!-- Reserved by someone else: under the text, the same line, centered. -->
-    <p v-else-if="isReserved && markHere" class="mt-2 text-center text-sm text-text-secondary">
+    <p
+      v-else-if="isReserved && markHere"
+      class="mt-2 text-center text-sm text-text-secondary"
+      data-ph-mask
+    >
       {{ status?.text }}
     </p>
 
