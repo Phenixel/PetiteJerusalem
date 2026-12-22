@@ -208,7 +208,7 @@ function goToLogin() {
             @click="trackProfileOpened('navbar')"
           >
             <AppIcon name="user" :size="16" />
-            <span>{{ username }}</span>
+            <span data-ph-mask>{{ username }}</span>
           </RouterLink>
           <button
             @click="logout"
@@ -312,7 +312,7 @@ function goToLogin() {
                   class="btn btn-soft w-full !justify-start"
                 >
                   <AppIcon name="user" :size="16" />
-                  <span class="truncate">{{ username }}</span>
+                  <span class="truncate" data-ph-mask>{{ username }}</span>
                 </RouterLink>
                 <button
                   @click="logout"

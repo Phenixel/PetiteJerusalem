@@ -73,6 +73,7 @@ function when(inDays: number, date: Parameters<typeof formatHebrewDate>[0]): str
       <span class="min-w-0">
         <span
           class="block truncate font-medium leading-snug text-text-primary transition-colors group-hover:text-primary"
+          data-ph-mask
         >
           {{ entry.occasion.name }}
         </span>

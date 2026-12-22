@@ -328,7 +328,7 @@ onUnmounted(() => {
             >
               <template v-if="user">
                 {{ greeting }},
-                <span class="text-primary">{{ firstName }}</span>
+                <span class="text-primary" data-ph-mask>{{ firstName }}</span>
               </template>
               <template v-else>{{ greeting }}</template>
             </h1>
