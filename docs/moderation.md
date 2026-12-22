@@ -146,14 +146,18 @@ halfway, or from the Firebase console:
 | Preferences, Mon parcours, messages to the team, prayer names, reminder schedule, connected assistants | Erased |
 | Emails left when booking as a guest, messages sent signed out with that address as the contact | Erased, only if the account had verified that address |
 | Chains they created | **Kept**: others read in them. The creator becomes « Anonyme », and the chain has no owner any more: only the admin can edit or delete it |
-| What they read in a chain, theirs or not | Kept as read, without name or account |
+| The emails other guests left in those chains | Kept: that is how each finds their own bookings. They no longer name the owner |
+| What they read in a chain, theirs or not | Kept as read, without name or account: in the list, in the document of each booking, in the copies of the perpetual chain |
+| What they booked as a guest | The same, only if the account had verified the address they left |
 | What they had booked and not read | Freed, for someone else to take |
 | Reports they sent | Kept, without the account |
 
 The title and description of a chain they created are kept as written, and
 may hold a name: removing one is up to the admin, on request. A phone still
 signed in when the account is deleted elsewhere can write its preferences
-again for up to an hour, the life of its token. Deleting several accounts at
+again for up to an hour, the life of its token: `finishAccountDeletions` goes
+through the same steps a second time once that hour is over, from the uid kept
+until then in `departedAccounts` (no rule opens it). Deleting several accounts at
 once with the Admin SDK (`deleteUsers`) sends no event: delete them one by
 one. Held by `src/__tests__/accountRemains.test.ts` and
 `functions/test/firestore.emulator.test.ts`.

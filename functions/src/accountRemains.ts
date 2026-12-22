@@ -7,6 +7,8 @@
 export interface DepartedAccount {
   uid: string;
   email: string | null;
+  /** The guest identifiers they booked under in this chain, found by their email. */
+  guestIds?: ReadonlySet<string>;
 }
 
 interface Booking {
@@ -17,16 +19,14 @@ interface Booking {
 }
 
 /**
- * A booking of theirs carries their uid, or, made as a guest with an older
- * version of the app, their email in place of a guest identifier.
+ * A booking of theirs carries their uid; or, made as a guest, one of their
+ * guest identifiers, which was their email itself in the older versions.
  */
-function isTheirs(booking: Booking, { uid, email }: DepartedAccount): boolean {
-  if (booking.chosenById === uid) return true;
-  return (
-    !!email &&
-    typeof booking.chosenByGuestId === "string" &&
-    booking.chosenByGuestId.trim().toLowerCase() === email
-  );
+export function isTheirs(booking: Booking, { uid, email, guestIds }: DepartedAccount): boolean {
+  if (booking.chosenById) return booking.chosenById === uid;
+  const guest = booking.chosenByGuestId;
+  if (typeof guest !== "string") return false;
+  return (!!email && guest.trim().toLowerCase() === email) || !!guestIds?.has(guest);
 }
 
 /**
@@ -60,4 +60,20 @@ export function withoutAccount(
     next.push(kept);
   }
   return changed ? next : null;
+}
+
+/**
+ * What the perpetual chain's guard remembers of the rewrites it undid
+ * (`from`: a booking as it was), without that person's bookings, or null when
+ * there were none: undoing a later rewrite would bring their name back.
+ */
+export function rewritesWithoutAccount(
+  rewrites: unknown,
+  account: DepartedAccount,
+): unknown[] | null {
+  if (!Array.isArray(rewrites)) return null;
+  const kept = rewrites.filter((rewrite: { from?: Booking | null } | null) => {
+    return !rewrite?.from || !isTheirs(rewrite.from, account);
+  });
+  return kept.length < rewrites.length ? kept : null;
 }

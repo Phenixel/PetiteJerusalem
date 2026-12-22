@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withoutAccount } from "../../functions/src/accountRemains";
+import { rewritesWithoutAccount, withoutAccount } from "../../functions/src/accountRemains";
 
 /**
  * What a deleted account leaves in the chains (functions/src/accountRemains.ts):
@@ -35,6 +35,27 @@ describe("the bookings of a deleted account", () => {
     ]);
     // An address the account never proved to be its own finds nothing.
     expect(withoutAccount([old], { uid: "gone", email: null }, "deleted-1")).toBeNull();
+  });
+
+  it("finds what they booked as a guest, under a random identifier", () => {
+    const mine = booking("r1", { chosenByGuestId: "guest-1", chosenByName: "Sarah" });
+    const known = { ...account, guestIds: new Set(["guest-1"]) };
+    expect(withoutAccount([mine], known, "deleted-1")).toEqual([]);
+    expect(withoutAccount([mine], account, "deleted-1")).toBeNull();
+    // Moved to someone else's account since: it is theirs.
+    const moved = { ...mine, chosenById: "someone" };
+    expect(withoutAccount([moved], known, "deleted-1")).toBeNull();
+  });
+
+  it("forgets the rewrites that hold one of theirs", () => {
+    const rewrites = [
+      { id: "r1", from: booking("r1", { chosenById: "gone" }), to: null, at: 1 },
+      { id: "r2", from: booking("r2", { chosenById: "someone" }), to: null, at: 1 },
+      { id: "r3", from: null, to: "x", at: 1 },
+    ];
+    expect(rewritesWithoutAccount(rewrites, account)).toEqual(rewrites.slice(1));
+    expect(rewritesWithoutAccount(rewrites.slice(1), account)).toBeNull();
+    expect(rewritesWithoutAccount(undefined, account)).toBeNull();
   });
 
   it("leaves everyone else's as they are, whatever their shape", () => {

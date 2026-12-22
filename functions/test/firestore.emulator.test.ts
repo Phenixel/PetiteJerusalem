@@ -11,7 +11,13 @@ import { deleteApp, initializeApp, type App } from "firebase-admin/app";
 import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { BatchResponse, MulticastMessage } from "firebase-admin/messaging";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { cleanUpAccount, DEPARTED_NAME } from "../src/accountCleanup";
+import {
+  cleanUpAccount,
+  DEPARTED,
+  DEPARTED_NAME,
+  finishDeletions,
+  TOKEN_LIFE_MS,
+} from "../src/accountCleanup";
 import { runReminders, SCHEDULE } from "../src/dailyReminder";
 import { firestoreStore } from "../src/mcp/store";
 import { firestoreRateLimiter, RATE_COLLECTION } from "../src/rateLimit";
@@ -392,6 +398,98 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("on the Firestore emulator
       await cleanUpAccount(db, { uid: "gone", email: null });
       expect((await db.doc("sessions/others/guestContacts/g1").get()).exists).toBe(true);
       expect((await db.doc("support/t3").get()).exists).toBe(true);
+    });
+
+    // Newer sessions: one document per booking beside the list, and random
+    // guest identifiers, tied to an address by `guestContacts` alone.
+    describe("in a session with one document per booking", () => {
+      const theirs = { chosenById: "gone", chosenByName: "Sarah Levi" };
+      const asGuest = { chosenByGuestId: "guest-s", chosenByName: "Sarah" };
+      const dan = { chosenByGuestId: "guest-d", chosenByName: "Dan" };
+      const bookings = [
+        { ...read, ...theirs, id: "read" },
+        { ...read, ...theirs, id: "pending", isCompleted: false },
+        { ...read, ...asGuest, id: "guest" },
+        { ...read, ...dan, id: "dan" },
+      ];
+      const documents = () => db.collection("sessions/s/reservations");
+
+      async function seedDocuments() {
+        const contact = { ownerId: "gone", createdAt: Timestamp.now() };
+        const docs: Record<string, object> = {
+          "sessions/s": { personId: "gone", creatorName: "Sarah Levi", reservations: bookings },
+          "sessions/s/guestContacts/guest-s": { ...contact, email: "sarah@mail.fr" },
+          "sessions/s/guestContacts/guest-d": { ...contact, email: "dan@mail.fr" },
+          // Taken out of the list by an older version: the document stayed.
+          "sessions/s/reservations/orphan": { ...read, ...theirs, id: "orphan" },
+          "sessions/s/reservations/orphan2": { ...read, ...asGuest, id: "orphan2" },
+          "perpetualRounds/s-copy": { sessionId: "s", reservations: bookings },
+          "perpetualRounds/s-rewrites": {
+            sessionId: "s",
+            rewrites: bookings.map((from) => ({ id: from.id, from, to: null, at: 1 })),
+          },
+        };
+        for (const b of bookings) docs[`sessions/s/reservations/${b.id}`] = b;
+        for (const [path, data] of Object.entries(docs)) await db.doc(path).set(data);
+      }
+
+      it("cleans the documents as the list, and what they booked as a guest", async () => {
+        await seedDocuments();
+        await cleanUpAccount(db, gone);
+        const after = await everything();
+        const text = JSON.stringify(after);
+        for (const trace of ["Sarah", "sarah@", '"gone"', "guest-s"]) {
+          expect(text).not.toContain(trace);
+        }
+        const list = (await db.doc("sessions/s").get()).get("reservations") as { id: string }[];
+        expect(list.map((r) => r.id)).toEqual(["read", "guest", "dan"]);
+        const docs = (await documents().get()).docs.map((d) => d.data());
+        // Field for field: what the guard of the bookings compares.
+        expect(docs).toEqual(expect.arrayContaining(list));
+        expect(docs).toHaveLength(list.length);
+        expect(after["sessions/s/reservations/dan"]).toEqual(bookings[3]);
+        const rewrites = (after["perpetualRounds/s-rewrites"] as { rewrites: unknown[] }).rewrites;
+        expect(rewrites).toHaveLength(1);
+      });
+
+      it("keeps the contact of another guest, under the owner the chain now names", async () => {
+        await seedDocuments();
+        await cleanUpAccount(db, gone);
+        const contact = await db.doc("sessions/s/guestContacts/guest-d").get();
+        expect(contact.get("email")).toBe("dan@mail.fr");
+        expect(contact.get("ownerId")).toBe((await db.doc("sessions/s").get()).get("personId"));
+      });
+
+      it("keeps the contact while a step has failed: the next try needs it", async () => {
+        await seedDocuments();
+        const failing = new Proxy(db, {
+          get(target, key) {
+            if (key === "collection") {
+              return (name: string) => {
+                if (name === "perpetualRounds") throw new Error("unavailable");
+                return target.collection(name);
+              };
+            }
+            const value = Reflect.get(target, key);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+        await expect(cleanUpAccount(failing, gone)).rejects.toThrow("bookingCopies");
+        expect((await db.doc("sessions/s/guestContacts/guest-s").get()).exists).toBe(true);
+        await cleanUpAccount(db, gone);
+        expect(JSON.stringify(await everything())).not.toContain("Sarah");
+      });
+    });
+
+    it("erases what another device wrote before its token ran out", async () => {
+      const now = Date.now();
+      await db.doc(`${DEPARTED}/gone`).set({ leftAt: Timestamp.fromMillis(now) });
+      await db.doc("userPreferences/gone").set({ fcmTokens: ["late"] });
+      await db.doc("parcours/gone").set({ days: {} });
+      await finishDeletions(db, now + TOKEN_LIFE_MS - MINUTE);
+      expect((await db.doc("userPreferences/gone").get()).exists).toBe(true);
+      await finishDeletions(db, now + TOKEN_LIFE_MS);
+      expect(await everything()).toEqual({});
     });
   });
 });
