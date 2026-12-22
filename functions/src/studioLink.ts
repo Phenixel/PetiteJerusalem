@@ -15,6 +15,18 @@ function millis(value: unknown): number | null {
 }
 
 /**
+ * An address without the key of a studio link. The app removes it itself
+ * (src/services/secretLinks.ts), but the versions released before still send
+ * it whole. The word left by the app (`/studio/session`) is not a key.
+ */
+export function withoutStudioKey(address: string): string {
+  return address.replace(
+    /((?:\/|%2F)studio(?:\/|%2F))(?!session(?:$|[/?#&%]))[^/?#&%]+/gi,
+    "$1[private]",
+  );
+}
+
+/**
  * The author of a link, or null when it is unknown, revoked, incomplete or
  * past its date. The links made before the expiry existed carry no date and
  * keep working until they are renewed.

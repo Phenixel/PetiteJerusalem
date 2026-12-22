@@ -7,6 +7,7 @@
  *
  * Voir docs/feedback.md.
  */
+import { withoutStudioKey } from "./studioLink";
 
 /** Les valeurs acceptées du client, et leur libellé (journaux, backoffice). */
 export const KINDS = {
@@ -141,7 +142,8 @@ function asLocale(value: unknown): SupportLocale {
  * backslash is refused with the double slash: browsers read `/\host` as
  * `//host`, and the back office turns this field into a link the admin
  * clicks. Control characters too, which browsers drop before reading the URL
- * (`/<tab>/host`).
+ * (`/<tab>/host`). A studio link loses its key: the message is read by more
+ * than one tool, and whoever has the key acts for its author.
  */
 export function asPage(value: unknown): string {
   if (typeof value !== "string") return "";
@@ -151,7 +153,7 @@ export function asPage(value: unknown): string {
     const code = char.charCodeAt(0);
     return char === "\\" || code < 0x20 || code === 0x7f;
   });
-  return unsafe ? "" : page;
+  return unsafe ? "" : withoutStudioKey(page);
 }
 
 /**
