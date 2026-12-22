@@ -66,12 +66,8 @@ vi.mock("firebase/auth", () => ({
   },
 }));
 vi.mock("@capacitor-firebase/authentication", () => ({ FirebaseAuthentication: plugin }));
-vi.mock("../services/userPreferencesService", () => ({
-  userPreferencesService: { deletePreferences: vi.fn(() => Promise.resolve()) },
-  clearPreferencesCache: vi.fn(),
-}));
-vi.mock("../services/parcours/cloud", () => ({ deleteAccountParcours: vi.fn() }));
-vi.mock("../services/feedbackService", () => ({ forgetSupportThreads: vi.fn() }));
+vi.mock("../services/userPreferencesService", () => ({ clearPreferencesCache: vi.fn() }));
+vi.mock("../services/accountData", () => ({ eraseAccountData: vi.fn() }));
 vi.mock("../services/pushService", () => ({
   pushService: { detachDevice: vi.fn(() => Promise.resolve()) },
 }));
@@ -88,8 +84,8 @@ function account(...providers: string[]) {
     uid: "u1",
     email: "sarah@mail.fr",
     providerData: providers.map((providerId) => ({ providerId })),
-    getIdToken: () => Promise.resolve("firebase-id-token"),
-    getIdTokenResult: () => Promise.resolve({ authTime: now, issuedAtTime: now }),
+    getIdTokenResult: () =>
+      Promise.resolve({ authTime: now, issuedAtTime: now, token: "firebase-id-token" }),
   };
 }
 

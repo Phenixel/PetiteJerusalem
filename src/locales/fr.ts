@@ -1153,6 +1153,8 @@ const fr = {
     authCancelled: "Authentification annulée",
     deleteRecentLogin: "Veuillez vous reconnecter avant de supprimer votre compte",
     deleteWrongAccount: "Le compte choisi n'est pas celui avec lequel vous êtes connecté",
+    deleteNoAnswer:
+      "Le serveur n'a pas répondu : la suppression n'est pas confirmée. Vérifiez votre connexion, puis réessayez.",
     deleteError: "Erreur lors de la suppression du compte",
   },
   notFound: {

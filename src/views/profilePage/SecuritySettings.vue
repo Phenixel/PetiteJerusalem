@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { authService } from "../../services/authService";
-import { authErrorCode, isAuthCancellation } from "../../services/authErrors";
+import { authErrorCode, isAuthCancellation, isUnanswered } from "../../services/authErrors";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import BusyIcon from "../../components/icons/BusyIcon.vue";
@@ -171,6 +171,7 @@ const trackDeleteFailed = (
     | "reauth_cancelled"
     | "wrong_password"
     | "wrong_account"
+    | "no_answer"
     | "error",
 ) => {
   analyticsService.capture("account_delete_failed", { reason });
@@ -185,6 +186,13 @@ const deleteAccount = async () => {
 
   try {
     isDeletingAccount.value = true;
+
+    // A first try whose answer was lost may have gone through.
+    if (await authService.finishUnansweredDeletion()) {
+      deletePassword.value = "";
+      void router.push("/");
+      return;
+    }
 
     if (needsGoogleReauth.value) {
       await authService.reauthenticateWithGoogle();
@@ -211,6 +219,9 @@ const deleteAccount = async () => {
     } else if (isAuthCancellation(error)) {
       trackDeleteFailed("reauth_cancelled");
       deleteError.value = t("security.authCancelled");
+    } else if (isUnanswered(error)) {
+      trackDeleteFailed("no_answer");
+      deleteError.value = t("security.deleteNoAnswer");
     } else {
       trackDeleteFailed("error");
       deleteError.value = t("security.deleteError");

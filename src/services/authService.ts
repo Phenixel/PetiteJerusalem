@@ -17,6 +17,7 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   deleteUser,
+  type AuthCredential,
   type OAuthCredential,
 } from "firebase/auth";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
@@ -27,12 +28,14 @@ import {
   authErrorCode,
   isAuthCancellation,
   isPasswordResetSilent,
+  isUnanswered,
 } from "./authErrors";
 import { appPlatform, isNativeApp } from "../config/platform";
 import type { User } from "../models/models";
-import { clearPreferencesCache, userPreferencesService } from "./userPreferencesService";
+import { clearPreferencesCache } from "./userPreferencesService";
 import { analyticsService } from "./analyticsService";
 import { moderationService } from "./moderationService";
+import { eraseAccountData } from "./accountData";
 import { withTimeout } from "./withTimeout";
 import { authMethodOfProvider, lastAuthMethod, rememberAuthMethod } from "./lastAuthMethod";
 
@@ -43,6 +46,9 @@ const RECENT_LOGIN_MS = 5 * 60 * 1000;
 
 /** The native layer has this long to sign out; the web layer does not wait. */
 const NATIVE_SIGN_OUT_TIMEOUT_MS = 3000;
+
+/** How long each request of the deletion of an account may stay unanswered. */
+const ACCOUNT_TIMEOUT_MS = 15_000;
 
 // Sans nom ni email, le nom reste vide : c'est à la vue de dire
 // « Utilisateur » dans sa langue (common.anonymousUser), pas au service de
@@ -121,6 +127,9 @@ class AuthService {
 
   /** What the last Apple confirmation gave, to withdraw the access with it. */
   private appleAuthorizationCode: string | null = null;
+
+  /** The deletion under way, or the one whose answer never came. */
+  private deletionAsked: { uid: string; idToken: string } | null = null;
 
   constructor() {
     onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
@@ -395,6 +404,16 @@ class AuthService {
     await updatePassword(user, newPassword);
   }
 
+  /**
+   * Deletes the account, then what it leaves on the server.
+   *
+   * In that order: until Firebase has deleted the account, nothing is erased,
+   * so a network lost on the way leaves everything in place, and one can try
+   * again. Every wait is bounded. When the answer does not come, the request
+   * may have been received all the same: Firebase is asked whether the account
+   * is still there, and without an answer to that either, the error says so
+   * (isUnanswered), never that it is done or that it is not.
+   */
   async deleteAccount(password?: string): Promise<void> {
     const user = auth.currentUser;
 
@@ -404,61 +423,85 @@ class AuthService {
 
     if (password && user.email) {
       const credential = EmailAuthProvider.credential(user.email, password);
-      await reauthenticateWithCredential(user, credential);
+      await this.confirmWith(user, credential);
     }
 
-    // Firebase refuse deleteUser sans connexion récente (cinq minutes). On le
-    // vérifie AVANT la purge : sinon les préférences, la progression et les
-    // marque-pages partaient, puis le compte restait, vidé. Le même code
-    // d'erreur que Firebase, pour que l'écran propose de se reconnecter.
+    // Firebase refuses deleteUser without a recent sign-in (five minutes).
+    // Checked before anything leaves, with the same error code, so that the
+    // screen offers to sign in again.
     //
-    // Les deux instants viennent du serveur (le jeton est rafraîchi à
-    // l'instant) : l'horloge de l'appareil n'y entre pas. En retard, elle
-    // laissait passer une connexion trop ancienne, la purge partait, et
-    // Firebase refusait ensuite la suppression du compte, resté vide.
-    const { authTime, issuedAtTime } = await user.getIdTokenResult(true);
+    // Both instants come from the server (the token has just been renewed):
+    // the clock of the device plays no part.
+    const { authTime, issuedAtTime, token } = await withTimeout(
+      user.getIdTokenResult(true),
+      ACCOUNT_TIMEOUT_MS,
+      "token",
+    );
     if (new Date(issuedAtTime).getTime() - new Date(authTime).getTime() > RECENT_LOGIN_MS) {
       throw new RecentLoginRequiredError();
     }
 
-    // Purge des données Firestore associées (préférences, progression de
-    // lecture, tokens de notification) tant que l'utilisateur est encore
-    // authentifié, les règles Firestore exigent request.auth.uid == userId.
-    // Best-effort : un échec ne doit pas empêcher la suppression du compte
-    // lui-même (sinon l'utilisateur resterait bloqué).
-    try {
-      await userPreferencesService.deletePreferences(user.uid);
-    } catch (error) {
-      console.error("Erreur lors de la suppression des préférences utilisateur:", error);
-    }
-    // Mon parcours : objectifs et journées, dans leur propre document.
-    try {
-      const { deleteAccountParcours } = await import("./parcours/cloud");
-      await deleteAccountParcours(user.uid);
-    } catch (error) {
-      console.error("Erreur lors de la suppression du parcours:", error);
-    }
-    // Nous écrire : les messages envoyés depuis le compte et les réponses.
-    try {
-      const { forgetSupportThreads } = await import("./feedbackService");
-      await forgetSupportThreads();
-    } catch (error) {
-      console.error("Erreur lors de la suppression des messages:", error);
-    }
+    // Before the account goes: Firebase only takes it from an existing one.
+    await this.revokeAppleAccess(token);
 
-    await this.revokeAppleAccess(user);
+    this.deletionAsked = { uid: user.uid, idToken: token };
+    const deletion = deleteUser(user);
+    try {
+      await withTimeout(deletion, ACCOUNT_TIMEOUT_MS, "account deletion");
+    } catch (error) {
+      if (!isUnanswered(error)) {
+        this.deletionAsked = null;
+        throw error;
+      }
+      // The answer may still come, once the screen has stopped waiting.
+      void deletion.then(
+        () => this.leaveDeletedAccount(),
+        () => {},
+      );
+      if (await this.finishUnansweredDeletion()) return;
+      throw error;
+    }
+    await this.leaveDeletedAccount();
+  }
 
-    await deleteUser(user);
-    // Le compte n'existe plus : rien à servir au prochain lancement.
+  /**
+   * A deletion was asked for and its answer never came: did it go through? To
+   * be asked before confirming again, since Firebase would answer that the
+   * password is wrong, or the account another one, for an account that is gone.
+   * Rejects when Firebase stays out of reach.
+   */
+  async finishUnansweredDeletion(): Promise<boolean> {
+    const user = auth.currentUser;
+    if (!user || this.deletionAsked?.uid !== user.uid) return false;
+    try {
+      await withTimeout(reload(user), ACCOUNT_TIMEOUT_MS, "account check");
+      return false;
+    } catch (error) {
+      // What the SDK makes of USER_NOT_FOUND here. It has signed out by itself.
+      if (authErrorCode(error) !== "auth/user-token-expired") throw error;
+    }
+    await this.leaveDeletedAccount();
+    return true;
+  }
+
+  /** The account no longer exists: once per deletion, whoever learns it first. */
+  private async leaveDeletedAccount(): Promise<void> {
+    const gone = this.deletionAsked;
+    if (!gone) return;
+    this.deletionAsked = null;
+    // Nothing to serve at the next launch.
     writeLastKnownUser(null);
-    // Après le deleteUser (une suppression qui échoue ne doit pas compter),
-    // mais avant tout reset : l'événement reste rattaché au compte supprimé.
+    clearPreferencesCache(gone.uid);
+    // Before the reset: the event stays attached to the deleted account. Then,
+    // as on signing out, the next ones are anonymous, and the native layer
+    // forgets the account (the next Google sign-in would skip the picker, for
+    // an account that no longer exists).
     analyticsService.capture("account_deleted");
-    // Comme à la déconnexion : les événements suivants repartent anonymes, et
-    // la couche native oublie le compte (sinon le prochain login Google
-    // resauterait le sélecteur de compte vers un compte qui n'existe plus).
     analyticsService.reset();
-    if (isNativeApp) await this.signOutNative();
+    await Promise.all([
+      eraseAccountData(gone.uid, gone.idToken),
+      isNativeApp ? this.signOutNative() : undefined,
+    ]);
   }
 
   /**
@@ -470,13 +513,13 @@ class AuthService {
    * Best effort, bounded: an unreachable server must not keep an account the
    * person asked to delete.
    */
-  private async revokeAppleAccess(user: FirebaseUser): Promise<void> {
+  private async revokeAppleAccess(idToken: string): Promise<void> {
     const authorizationCode = this.appleAuthorizationCode;
     this.appleAuthorizationCode = null;
     if (!authorizationCode) return;
     try {
       const { revokeAppleAuthorization } = await import("./appleRevocation");
-      await revokeAppleAuthorization(authorizationCode, await user.getIdToken());
+      await revokeAppleAuthorization(authorizationCode, idToken);
     } catch (error) {
       console.error("Apple token revocation failed:", error);
       analyticsService.captureException(error, { flow: "apple_token_revocation" });
@@ -496,6 +539,15 @@ class AuthService {
     ).catch(() => {});
   }
 
+  /** Who they are, confirmed with Firebase before a deletion. */
+  private async confirmWith(user: FirebaseUser, credential: AuthCredential): Promise<void> {
+    await withTimeout(
+      reauthenticateWithCredential(user, credential),
+      ACCOUNT_TIMEOUT_MS,
+      "reauthentication",
+    );
+  }
+
   async reauthenticateWithGoogle(): Promise<void> {
     const user = auth.currentUser;
 
@@ -509,7 +561,7 @@ class AuthService {
     if (isNativeApp) {
       // No popup in the webview: the account picker of the system, as when
       // signing in.
-      await reauthenticateWithCredential(user, await this.googleCredentialNative());
+      await this.confirmWith(user, await this.googleCredentialNative());
       return;
     }
     await reauthenticateWithPopup(user, googleAuthProvider);
@@ -537,7 +589,7 @@ class AuthService {
         idToken,
         rawNonce: result.credential?.nonce ?? undefined,
       });
-      await reauthenticateWithCredential(user, credential);
+      await this.confirmWith(user, credential);
       // Kept for the deletion that follows (see revokeAppleAccess).
       this.appleAuthorizationCode = result.credential?.authorizationCode ?? null;
       return;

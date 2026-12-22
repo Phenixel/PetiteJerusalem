@@ -17,21 +17,17 @@ import fr from "../locales/fr";
  *   compte restait, vide. Le contrôle compare deux instants du serveur.
  */
 
-const {
-  authMock,
-  reauthenticateWithCredential,
-  deleteUser,
-  deletePreferences,
-  deleteAccountParcours,
-  forgetSupportThreads,
-} = vi.hoisted(() => ({
-  authMock: { currentUser: null as unknown },
-  reauthenticateWithCredential: vi.fn(() => Promise.resolve()),
-  deleteUser: vi.fn(() => Promise.resolve()),
-  deletePreferences: vi.fn(() => Promise.resolve()),
-  deleteAccountParcours: vi.fn(() => Promise.resolve()),
-  forgetSupportThreads: vi.fn(() => Promise.resolve()),
-}));
+const { authMock, reauthenticateWithCredential, deleteUser, reload, fetchMock } = vi.hoisted(
+  () => ({
+    authMock: { currentUser: null as unknown },
+    reauthenticateWithCredential: vi.fn(() => Promise.resolve()),
+    deleteUser: vi.fn((): Promise<unknown> => Promise.resolve()),
+    reload: vi.fn((): Promise<unknown> => Promise.resolve()),
+    fetchMock: vi.fn((_url: string, _init: RequestInit): Promise<unknown> => {
+      return Promise.resolve({ ok: true });
+    }),
+  }),
+);
 
 vi.mock("../firebase/core", () => ({ app: {}, auth: authMock, googleAuthProvider: {} }));
 vi.mock("../firebase/firestore", () => ({ db: {} }));
@@ -54,6 +50,7 @@ vi.mock("firebase/auth", () => ({
   updatePassword: vi.fn(),
   reauthenticateWithCredential,
   deleteUser,
+  reload,
   EmailAuthProvider: { credential: (email: string, password: string) => ({ email, password }) },
   GoogleAuthProvider: { credential: vi.fn() },
   OAuthProvider: class {},
@@ -61,12 +58,7 @@ vi.mock("firebase/auth", () => ({
 vi.mock("@capacitor-firebase/authentication", () => ({
   FirebaseAuthentication: { signInWithGoogle: vi.fn(), signInWithApple: vi.fn(), signOut: vi.fn() },
 }));
-vi.mock("../services/userPreferencesService", () => ({
-  userPreferencesService: { deletePreferences },
-  clearPreferencesCache: vi.fn(),
-}));
-vi.mock("../services/parcours/cloud", () => ({ deleteAccountParcours }));
-vi.mock("../services/feedbackService", () => ({ forgetSupportThreads }));
+vi.mock("../services/userPreferencesService", () => ({ clearPreferencesCache: vi.fn() }));
 vi.mock("../services/analyticsService", () => ({
   analyticsService: { capture: vi.fn(), captureException: vi.fn(), reset: vi.fn() },
 }));
@@ -87,18 +79,20 @@ function userSignedIn(ageMs: number, providers = ["password"]) {
       Promise.resolve({
         authTime: new Date(issued - ageMs).toUTCString(),
         issuedAtTime: new Date(issued).toUTCString(),
+        token: "id-token",
       }),
   };
 }
 
 beforeEach(() => {
-  reauthenticateWithCredential.mockClear();
-  deleteUser.mockClear();
-  deletePreferences.mockClear();
-  deleteAccountParcours.mockClear();
-  forgetSupportThreads.mockClear();
+  vi.clearAllMocks();
+  vi.stubGlobal("fetch", fetchMock);
   vi.useRealTimers();
 });
+
+/** What was asked of the server for the data of the account. */
+const erased = () =>
+  fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url.split("/").slice(-2).join("/")}`);
 
 describe("authService.deleteAccount et l'horloge de l'appareil", () => {
   it("refuse une connexion ancienne même si l'appareil retarde, sans rien purger", async () => {
@@ -110,8 +104,7 @@ describe("authService.deleteAccount et l'horloge de l'appareil", () => {
     await expect(authService.deleteAccount()).rejects.toMatchObject({
       code: "auth/requires-recent-login",
     });
-    expect(deletePreferences).not.toHaveBeenCalled();
-    expect(deleteAccountParcours).not.toHaveBeenCalled();
+    expect(erased()).toEqual([]);
     expect(deleteUser).not.toHaveBeenCalled();
   });
 
@@ -122,10 +115,19 @@ describe("authService.deleteAccount et l'horloge de l'appareil", () => {
 
     await authService.deleteAccount();
     expect(deleteUser).toHaveBeenCalledTimes(1);
-    // Mon parcours vit dans son propre document : il part avec le compte.
-    expect(deleteAccountParcours).toHaveBeenCalledWith("u1");
-    // Les messages de Nous écrire aussi (docs/feedback.md).
-    expect(forgetSupportThreads).toHaveBeenCalledTimes(1);
+    // Then what it leaves: its settings, Mon parcours, the messages to the
+    // team, with the identity of the account that has just gone.
+    expect(erased()).toEqual([
+      "DELETE userPreferences/u1",
+      "DELETE parcours/u1",
+      expect.stringMatching(/^POST .*\/forgetSupportThreads$/),
+    ]);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.headers).toMatchObject({ Authorization: "Bearer id-token" });
+    }
+    expect(deleteUser.mock.invocationCallOrder[0]).toBeLessThan(
+      fetchMock.mock.invocationCallOrder[0],
+    );
   });
 
   it("repart anonyme dans le suivi, comme à la déconnexion", async () => {
@@ -214,5 +216,116 @@ describe("supprimer un compte à mot de passe", () => {
 
     expect(host.textContent).toContain(fr.security.wrongPassword);
     expect(deleteUser).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Without a network, Firestore never settles a deletion and sends it later:
+ * the screen stayed busy, and an account whose own deletion had failed could
+ * still be emptied, hours after.
+ */
+describe("the network leaves during the deletion", () => {
+  const silence = () => new Promise<never>(() => {});
+  const refusal = (code: string) => Object.assign(new Error("Firebase"), { code });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  /** From the button to the answer of the screen, a minute at most. */
+  async function deleteFromScreen() {
+    authMock.currentUser = userSignedIn(0);
+    const { host, button } = await mountSecurity();
+    button(fr.security.deleteMyAccount)!.click();
+    await flush();
+    const field = host.querySelector<HTMLInputElement>("#delete-account-password")!;
+    field.value = "secret";
+    field.dispatchEvent(new Event("input"));
+    await flush();
+    const confirm = async () => {
+      button(fr.security.confirmDeletion)!.click();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await flush();
+    };
+    await confirm();
+    return { host, button, confirm };
+  }
+
+  const steps: [string, () => void][] = [
+    ["the confirmation", () => reauthenticateWithCredential.mockImplementationOnce(silence)],
+    [
+      "the deletion",
+      () => {
+        deleteUser.mockImplementationOnce(silence);
+        reload.mockImplementationOnce(silence);
+      },
+    ],
+    [
+      "the deletion, refused at once",
+      () => {
+        deleteUser.mockRejectedValueOnce(refusal("auth/network-request-failed"));
+        reload.mockRejectedValueOnce(refusal("auth/network-request-failed"));
+      },
+    ],
+  ];
+  it.each(steps)("on %s: says so, erases nothing, and can be tried again", async (_step, lose) => {
+    lose();
+    const { host, button, confirm } = await deleteFromScreen();
+    expect(host.textContent).toContain(fr.security.deleteNoAnswer);
+    expect(button(fr.security.confirmDeletion)!.disabled).toBe(false);
+    expect(erased()).toEqual([]);
+
+    // The network is back, and the account still there.
+    await confirm();
+    expect(host.textContent).not.toContain(fr.security.deleteNoAnswer);
+    expect(erased()).toHaveLength(3);
+  });
+
+  it("an answer lost for a deletion that went through is not a failure", async () => {
+    deleteUser.mockImplementationOnce(silence);
+    reload.mockRejectedValueOnce(refusal("auth/user-token-expired"));
+    const { host } = await deleteFromScreen();
+    expect(host.textContent).not.toContain(fr.security.deleteNoAnswer);
+    expect(erased()).toHaveLength(3);
+  });
+
+  it("the next try learns that the account had gone, instead of a wrong password", async () => {
+    deleteUser.mockImplementationOnce(silence);
+    reload.mockImplementationOnce(silence);
+    const { host, confirm } = await deleteFromScreen();
+    reload.mockRejectedValueOnce(refusal("auth/user-token-expired"));
+    await confirm();
+    expect(reauthenticateWithCredential).toHaveBeenCalledTimes(1);
+    expect(host.textContent).not.toContain(fr.security.wrongPassword);
+    expect(erased()).toHaveLength(3);
+  });
+
+  it("an answer that comes late finishes the deletion, once", async () => {
+    let answer = (_: unknown) => {};
+    deleteUser.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    reload.mockImplementationOnce(silence);
+    await deleteFromScreen();
+    expect(erased()).toEqual([]);
+    answer(undefined);
+    await flush();
+    expect(erased()).toHaveLength(3);
+    expect(await authService.finishUnansweredDeletion()).toBe(false);
+    expect(erased()).toHaveLength(3);
+  });
+
+  it("an account that Firebase refuses to delete keeps its data", async () => {
+    deleteUser.mockRejectedValueOnce(refusal("auth/internal-error"));
+    const { host } = await deleteFromScreen();
+    expect(host.textContent).toContain(fr.security.deleteError);
+    expect(erased()).toEqual([]);
+  });
+
+  it("a server that stays silent on the data does not hold the screen", async () => {
+    fetchMock.mockImplementation(silence);
+    const { button } = await deleteFromScreen();
+    expect(deleteUser).toHaveBeenCalledTimes(1);
+    expect(button(fr.security.confirmDeletion)!.disabled).toBe(true); // the field is empty again
+    expect(button(fr.common.cancel)!.disabled).toBe(false);
   });
 });

@@ -1092,6 +1092,7 @@ const he: LocaleMessages = {
     authCancelled: "ההזדהות בוטלה",
     deleteRecentLogin: "אנא התחבר שוב לפני מחיקת החשבון",
     deleteWrongAccount: "החשבון שנבחר אינו החשבון שאליו התחברת",
+    deleteNoAnswer: "השרת לא ענה: המחיקה לא אושרה. בדקו את החיבור ונסו שוב.",
     deleteError: "שגיאה במחיקת החשבון",
   },
   notFound: {

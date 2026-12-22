@@ -208,9 +208,3 @@ export async function replyToSupportThread(
   const { data } = await call({ threadId, text, guestKey: guestKey ?? "", pushToken: token });
   return data.thread;
 }
-
-/** Suppression du compte : ses fils partent avec lui. */
-export async function forgetSupportThreads(): Promise<void> {
-  const call = await callable<Record<string, never>, { deleted: number }>("forgetSupportThreads");
-  await call({});
-}

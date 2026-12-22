@@ -1112,6 +1112,8 @@ const en: LocaleMessages = {
     authCancelled: "Authentication cancelled",
     deleteRecentLogin: "Please log in again before deleting your account",
     deleteWrongAccount: "The account you picked is not the one you are signed in with",
+    deleteNoAnswer:
+      "The server did not answer: the deletion is not confirmed. Check your connection, then try again.",
     deleteError: "Error deleting account",
   },
   notFound: {

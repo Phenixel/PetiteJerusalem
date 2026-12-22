@@ -348,6 +348,15 @@ account is deleted all the same, and PostHog receives an exception with
 website keeps that access: revoking it there would take an Apple refresh
 token stored on a server.
 
+The account goes first, its data after (`src/services/accountData.ts`), with
+the ID token of the confirmation: until Firebase has deleted the account,
+nothing is erased, and a network lost on the way leaves everything in place.
+It does not go through the Firestore SDK, which keeps a deletion on the device
+without a network and sends it later. Every wait is bounded. When the answer
+does not come, the app asks Firebase whether the account is still there; if
+that fails too, it says the deletion is not confirmed, and asks again at the
+next try. Whatever is left is erased by `accountCleanup.ts` on the server.
+
 On the website, the Google popup code (an iframe and a script, about 130 KB)
 only loads on the pages that open one: sign-in and account
 (`src/firebase/authPieces.ts`). Loading it on the click would make Safari block
