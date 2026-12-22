@@ -37,7 +37,7 @@ import { isNichmat } from "../../services/nichmatChain";
 const PrayerNameModal = defineAsyncComponent(() => import("../../components/PrayerNameModal.vue"));
 import { usePrayerNames } from "./detailSession/usePrayerNames";
 import { useNextRound } from "./detailSession/useNextRound";
-import { useRandomDraw } from "./detailSession/useRandomDraw";
+import { useDrawCard } from "./detailSession/useDrawCard";
 import { isPerpetual as isPerpetualSession } from "../../services/perpetualChain";
 import { useToast } from "../../composables/useToast";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
@@ -735,7 +735,7 @@ watch([session, currentUser], async ([current, user]) => {
   }
 });
 
-const randomDraw = useRandomDraw({ session, textStudies, currentUser, isSlotReserved });
+const randomDraw = useDrawCard({ session, textStudies, currentUser, isSlotReserved });
 
 function openInstructions(): void {
   instructionsMounted.value = true;
