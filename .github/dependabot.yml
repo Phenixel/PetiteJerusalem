@@ -1,0 +1,90 @@
+# Dependency updates, grouped so that they stay quiet: one PR a month per
+# group for routine updates, majors apart, and security fixes as soon as an
+# advisory has one (they ignore the schedule and the limits, and must be
+# turned on in the repository settings, docs/firebase-ci-cd.md).
+#
+# `cooldown`: a version waits before it is proposed. Most hijacked npm
+# releases are found and pulled within days; security fixes do not wait.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: build(deps)
+    groups:
+      app-minor:
+        update-types: [minor, patch]
+      app-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # Pinned to the exact version its patch targets (patches/).
+      - dependency-name: "@hebcal/core"
+      # Majors are migrations, decided and done by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /functions
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: build(deps)
+    groups:
+      functions-minor:
+        update-types: [minor, patch]
+      functions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # The CLI that deploys, and the hundreds of packages under it.
+  - package-ecosystem: npm
+    directory: /.github/firebase-cli
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: build(deps)
+    groups:
+      firebase-cli:
+        patterns: ["*"]
+
+  # Actions are pinned to a commit: without this they would never move.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]

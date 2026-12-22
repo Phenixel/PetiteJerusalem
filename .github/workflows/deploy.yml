@@ -19,27 +19,29 @@ concurrency:
   group: hosting-deploy
   cancel-in-progress: false
 
-env:
-  # Pinned: an unpinned install took whatever the CLI published that day.
-  # Bump it here, in one place per workflow.
-  FIREBASE_TOOLS_VERSION: 15.36.0
+permissions:
+  contents: read
 
+# Two jobs on purpose. `build` runs the site's whole npm tree, with a
+# read-only token and no Google credentials; `deploy` holds the production
+# credentials and installs only the locked CLI and the functions' own
+# dependencies, which the functions deployment has to load.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 20
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Tout l'historique : le sitemap date chaque page de contenu de son
           # dernier commit (scripts/lib/lastmod.mjs) ; un clone superficiel
           # ne connaît qu'une date, celle du build, et le prérendu s'y replie.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: "npm"
@@ -57,40 +59,92 @@ jobs:
           ANDROID_APP_LINK_SHA256: ${{ secrets.ANDROID_APP_LINK_SHA256 }}
         run: npm run build
 
-      - name: Install Functions dependencies
-        run: npm ci --prefix functions
+      # A tar, not the folder: upload-artifact leaves out hidden folders
+      # (dist/.well-known) unless told otherwise.
+      - name: Pack the site
+        run: tar -czf "$RUNNER_TEMP/site.tgz" dist
 
+      - name: Hand the site to the deploy job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tgz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # No rule until the owner adds one (docs/firebase-ci-cd.md, "Who can
+    # release"): a required approval then holds this job, not the build.
+    environment: production
+    permissions:
+      contents: read
+      # Workload Identity Federation, once PROD_WIF_PROVIDER is set.
+      id-token: write
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # No install script: the deployment only loads the code to list the
+      # functions, Cloud Build installs the dependencies again on its side.
+      - name: Install Functions dependencies
+        run: npm ci --prefix functions --ignore-scripts
+
+      - name: Install Firebase CLI
+        uses: ./.github/actions/install-firebase-cli
+
+      # After every install, before the credentials: what the build hands over
+      # is not trusted (.github/actions/unpack-site).
+      - name: Fetch and unpack the site
+        uses: ./.github/actions/unpack-site
+
+      # Last, once everything that comes from npm is in place. Federation when
+      # the PROD_WIF_PROVIDER variable is set, the JSON key until then.
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
-          credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"
+          workload_identity_provider: ${{ vars.PROD_WIF_PROVIDER }}
+          service_account: ${{ vars.PROD_WIF_PROVIDER && 'github-action-769913390@petite-jerusalem-dev.iam.gserviceaccount.com' || '' }}
+          credentials_json: ${{ !vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
 
-      - name: Install Firebase CLI
-        run: npm install -g "firebase-tools@$FIREBASE_TOOLS_VERSION"
+      # BEFORE hosting, unlike everything else. This step used to come after,
+      # so that its failure never held the site back; but a site released
+      # ahead of its rules has its new writes refused until they follow (a
+      # booking that carries a guest's contact, for one), and for good when
+      # they fail. The other way round is safe: rules always accept what the
+      # published apps write, so the site still online works under the new ones.
+      #
+      # A transient failure is tried again, three times in all, and the site
+      # follows. If it lasts, the run stops here and the previous site stays
+      # online, whichever rules are in place.
+      #
+      # Indexes: the command returns once they are asked for, and Firestore
+      # builds them in the background, minutes most of the time. Meanwhile
+      # only the queries that need a new one fail; whoever adds one gives its
+      # query a way to wait (docs/firebase-ci-cd.md, "New indexes").
+      - name: Deploy Firestore rules and indexes
+        run: bash scripts/firebase-deploy.sh firestore:rules,firestore:indexes petite-jerusalem-dev
 
       # Hosting and functions are deployed in SEPARATE steps. They are
       # independent: a functions failure must never block the hosting release
       # (the previous combined "--only hosting,functions" let a transient 409 on
       # a function abort the deploy before hosting was ever released).
+      #
+      # The name of this step is read by scripts/deployed-tag.mjs, which takes
+      # it as the proof that a release put its site online.
       - name: Deploy hosting
         id: hosting
-        run: |
-          set +e
-          out=$(firebase deploy --only hosting --project petite-jerusalem-dev --non-interactive 2>&1)
-          code=$?
-          echo "$out"
-          # A rewrite to a function this run is about to create: see the
-          # "Re-release hosting" step at the end.
-          if echo "$out" | grep -q "Unable to find a valid endpoint for function"; then
-            echo "rerelease=true" >> "$GITHUB_OUTPUT"
-          fi
-          # firebase-tools occasionally exits 1 on the final release with
-          # "is the current active version" even though the content is live.
-          # Swallow ONLY that exact benign case; ANY other error fails the job.
-          # The verification step below still proves the new bundle is served.
-          if [ "$code" -ne 0 ] && ! echo "$out" | grep -q "is the current active version"; then
-            exit "$code"
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-dev
 
       # Proves the release was actually ACTIVATED, not just uploaded. Compares
       # the entry bundle hash just built (dist/index.html) with the one served
@@ -124,19 +178,6 @@ jobs:
         continue-on-error: true
         run: node scripts/indexnow.mjs
 
-      # Security rules were the one thing this workflow never shipped: every
-      # rules change (moderation, #142) had to be pushed by hand, and a rule
-      # left behind silently breaks reads and writes the new front-end expects.
-      # Deployed AFTER hosting for the same reason as functions, a rules
-      # failure must not hold the site release hostage. Indexes ship with them:
-      # they are declared in the same firebase.json and a missing index fails
-      # queries exactly like a missing rule.
-      - name: Deploy Firestore rules and indexes
-        run: |
-          firebase deploy \
-            --only firestore:rules,firestore:indexes \
-            --project petite-jerusalem-dev --non-interactive
-
       # Déployé à part de Firestore : firebase-tools commence par lire le bucket
       # par défaut, et tant que ce droit manquait, le 403 emportait aussi les
       # règles Firestore de la même commande. Les droits nécessaires au service
@@ -146,24 +187,11 @@ jobs:
           firebase deploy --only storage \
             --project petite-jerusalem-dev --non-interactive
 
-      # Deployed AFTER hosting so a transient functions error can never block the
-      # front release. Retries once to absorb a transient 409 "unable to queue
-      # the operation" (concurrent operation on the function).
+      # After hosting: a functions error never blocks the front release. Tried
+      # again for a transient 409 "unable to queue the operation" (concurrent
+      # operation on the function).
       - name: Deploy functions
-        run: |
-          set +e
-          for attempt in 1 2 3; do
-            out=$(firebase deploy --only functions --project petite-jerusalem-dev --non-interactive 2>&1)
-            code=$?
-            echo "$out"
-            if [ "$code" -eq 0 ]; then
-              exit 0
-            fi
-            echo "Functions deploy attempt $attempt failed (exit $code); retrying in 30s…"
-            sleep 30
-          done
-          echo "::error::Functions deploy failed after 3 attempts."
-          exit "$code"
+        run: bash scripts/firebase-deploy.sh functions petite-jerusalem-dev
 
       # Hosting saves a rewrite to a function that does not exist yet in a
       # form that cannot reach a 2nd gen function (firebase-tools warns
@@ -175,15 +203,4 @@ jobs:
       # The files are already uploaded: only the configuration changes.
       - name: Re-release hosting for new functions
         if: steps.hosting.outputs.rerelease == 'true'
-        run: |
-          set +e
-          out=$(firebase deploy --only hosting --project petite-jerusalem-dev --non-interactive 2>&1)
-          code=$?
-          echo "$out"
-          if [ "$code" -ne 0 ] && ! echo "$out" | grep -q "is the current active version"; then
-            exit "$code"
-          fi
-          if echo "$out" | grep -q "Unable to find a valid endpoint for function"; then
-            echo "::error::A hosting rewrite still points at a function that does not exist."
-            exit 1
-          fi
+        run: bash scripts/deploy-hosting.sh petite-jerusalem-dev --functions-deployed
