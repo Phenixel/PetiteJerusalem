@@ -15,7 +15,7 @@ them. Its bookings are the `reservations` array, one entry per place:
 | `textStudyId`, `section` | The text, and the chapter; no `section` means the whole text |
 | `chosenByName` | The name shown |
 | `chosenById` | The account, when there is one |
-| `chosenByGuestId` | The guest, a random identifier (`guest-` and a uuid) |
+| `chosenByGuestId` | The guest: `guest-` and the hash of a secret, or a uuid for the older ones |
 | `isCompleted` | Read |
 | `createdAt`, `expiresAt` | ISO dates; the second for a place held for a while |
 
@@ -30,7 +30,8 @@ as the booking (`src/services/guestContactService.ts`). The rules hold it:
 
 - created only with a booking by that guest, in the same commit, so that
   nobody fills a session with contacts; one per guest, whose email never
-  changes;
+  changes; and by that guest (the proof described below) or the owner of the
+  session, since the contact gives its account the bookings;
 - read and deleted by the owner of the session, named in the contact itself,
   and by the admin, never by anyone else. A session deleted, then created
   again under the same identifier, does not open the contacts of the first;
@@ -73,6 +74,86 @@ address has been confirmed. A guest who typed no email loses nothing.
 A booking that still carries an email is no longer looked for from another
 device: finding it took a read of every session at each sign-in. The command
 gives it a contact, and the next sign-in finds it.
+
+## One document per booking
+
+The rules cannot protect an entry of the list: a reader reads it, changes it
+and writes it whole. So each booking also has a document,
+`sessions/{id}/reservations/{bookingId}`, with the same fields, that the rules
+only let its holder write. Both go in one transaction
+(`src/services/bookingDocuments.ts`). The list stays what every screen reads.
+
+| Who | How the rules know them |
+| --- | --- |
+| An account | `chosenById` is the caller |
+| A guest | Their identifier is the SHA-256 of a secret kept on the device. The app writes the secret to `guestProofs/{guestId}`, which nobody reads, in the same commit; the rules hash it and compare |
+| An account created later | A `guestContacts` entry carries its verified email |
+| The owner of the session, the admin | As for the session |
+
+A document is only accepted when it equals an entry of the list written in the
+same commit. When the rules refuse it, the app writes the list alone, as the
+older versions do, and says so in the console.
+
+Without a document: the bookings of the versions up to v4.2.0, those of a
+guest whose identifier has no secret (drawn before, or by the owner of the
+session for somebody else; the owner's changes do write one), and the day
+reads of a Nichmat chain, which carry nobody and go with their place.
+
+An identifier drawn before the secret stays recognised on its device
+(`pj_guest_retired_ids`); the next booking draws a new one. Clearing the data
+of the site loses the secret, and with it the bookings, as it always did.
+
+### The guard
+
+`onSessionBookingsChanged` (`functions/src/bookingGuard.ts`) fires on every
+change of a list and compares the changed bookings with their documents
+(`judge`, `functions/src/bookingRecords.ts`):
+
+| Verdict | When | What it does |
+| --- | --- | --- |
+| `agreed` | The document says the same | Nothing |
+| `followed` | The server, the holder or the owner wrote it, or an abandoned draw was removed | The document follows the list |
+| `refused` | Only the holder could have written it, and they did not | The list goes back to the document |
+| `unclear` | Nothing says who wrote it | Nothing |
+| `unbacked` | There is no document to compare with | Nothing |
+
+A write that changes another field than `reservations` comes from the server
+or the owner: the rules hold the readers to that field. **Every function or
+command that rewrites a list therefore stamps `updatedAt` as well**, or the
+guard takes it for a reader.
+
+`BOOKING_GUARD` sets its mode, in `functions/.env.petite-jerusalem-dev` (and
+`.env.petite-jerusalem-staging`), read at the next deploy of the functions:
+
+- `log`, the default: the documents are kept up to date, and a `refused`
+  verdict is only logged (`[bookings] changed by someone else`);
+- `repair`: the list is put back.
+
+The logs carry the session, counts, `authType`, `namesAnAccount` and
+`namesTheHolder`: never a name nor an identifier.
+
+### Towards closing the list
+
+1. **This version.** Documents written and followed, guard on `log`.
+2. **`repair`**, once the logs of two weeks show that every `refused` is a
+   real one. A web page left open since an earlier version writes the list
+   alone under the new identifier: its changes count as refused until it is
+   reloaded. First look at `namesAnAccount`: Google does not document whether
+   Firestore names the account behind a write. If it does, the bookings made
+   by an account on an older version get their document too. **If it never
+   does, stay on `log` until v5.0.0**: the owner of a session who removes a
+   guest's booking from an older version would see it come back.
+3. **v5.0.0, a required update** (`AppUpdateRequired.vue`,
+   `src/services/updatePrompt.ts`): the app reads and writes the documents
+   only, a function builds the list from them for the counts, and the round of
+   the perpetual chain is counted from them. The day reads of Nichmat move to
+   the document of their place.
+4. **The rules close the list** to readers, when the statistics show no app
+   below v5.0.0 any more. Not before: those versions could not book.
+
+Held by `e2e/firebase/bookingRules.spec.ts`,
+`src/__tests__/bookingDocuments.test.ts` and
+`src/__tests__/bookingRecords.test.ts`.
 
 ## Reading the sessions
 

@@ -10,6 +10,7 @@ import {
   type Transaction,
 } from "firebase/firestore";
 import { db } from "../firebase/firestore";
+import { proveGuest } from "./bookingDocuments";
 import { normalizeEmail } from "./guestService";
 
 /**
@@ -56,6 +57,9 @@ class GuestContactService {
       email: normalizeEmail(contact.email),
       createdAt: serverTimestamp(),
     });
+    // Whoever holds the contact may claim the bookings: only their guest
+    // leaves one, or the owner of the chain for a guest they sign up.
+    proveGuest(transaction, contact.guestId);
   }
 
   /** The contacts of a chain, for its owner: the rules demand the filter. */
