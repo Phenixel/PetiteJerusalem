@@ -10,7 +10,7 @@ import { globSync, readFileSync } from "node:fs";
 const LOOKBEHIND = /\(\?<[=!]/;
 
 /** Rewritten in the pull request on the shared chains (#489): remove it then. */
-const KNOWN = ["src/services/moderationService.ts"];
+const KNOWN: string[] = [];
 
 describe("the patterns sent to the browser", () => {
   it("hold no lookbehind", () => {

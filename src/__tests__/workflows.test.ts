@@ -33,10 +33,7 @@ function jobsOf(text: string): { name: string; body: string }[] {
   return jobs;
 }
 
-// Built and signed by their own chain, with other credentials.
-const NATIVE = ["deploy-android.yml", "deploy-ios.yml"];
-const deployed = workflows.filter(({ name }) => !NATIVE.includes(name));
-const authenticated = deployed.flatMap(({ name, text }) =>
+const authenticated = workflows.flatMap(({ name, text }) =>
   jobsOf(text)
     .filter(({ body }) => body.includes("google-github-actions/auth@"))
     .map((job) => ({ ...job, workflow: name })),
@@ -55,7 +52,7 @@ describe("GitHub Actions workflows", () => {
   });
 
   it("pins every action to a commit", () => {
-    const loose = [...deployed, ...localActions].flatMap(({ name, text }) =>
+    const loose = [...workflows, ...localActions].flatMap(({ name, text }) =>
       [...text.matchAll(/uses:\s*(\S+)/g)]
         .map((match) => match[1])
         .filter((used) => !used.startsWith("./") && !/@[0-9a-f]{40}$/.test(used))
@@ -92,7 +89,7 @@ describe("GitHub Actions workflows", () => {
   // What a build job hands over was made by code nobody reviewed: it reaches a
   // job with credentials through one door, which checks it.
   it("takes a site from a build job through unpack-site only", () => {
-    for (const { name, text } of deployed) {
+    for (const { name, text } of workflows) {
       for (const { name: job, body } of jobsOf(text)) {
         const other = body.match(
           /download-artifact|gh run download|\/artifacts\b|\btar +(?!-czf ).*|\bunzip\b|\bbsdtar\b/g,
@@ -172,7 +169,7 @@ describe("GitHub Actions workflows", () => {
   });
 
   it("hands over the site and nothing else", () => {
-    for (const { name, text } of deployed) {
+    for (const { name, text } of workflows) {
       const packs = [...text.matchAll(/\btar -czf .*/g)].map((match) => match[0]);
       const other = packs.filter((line) => line !== 'tar -czf "$RUNNER_TEMP/site.tgz" dist');
       expect({ name, other }).toEqual({ name, other: [] });
@@ -198,7 +195,7 @@ describe("GitHub Actions workflows", () => {
 
   it("relies on no value computed by a job that runs the site's npm tree", () => {
     for (const { workflow, name, body } of authenticated) {
-      const jobs = jobsOf(deployed.find((file) => file.name === workflow)!.text);
+      const jobs = jobsOf(workflows.find((file) => file.name === workflow)!.text);
       const used = [...body.matchAll(/needs\.([\w-]+)\.outputs/g)].map((match) => match[1]);
       const unsafe = used.filter((job) =>
         /\bnpm |\bnpx /.test(jobs.find((other) => other.name === job)?.body ?? "npm "),
@@ -224,7 +221,7 @@ describe("GitHub Actions workflows", () => {
   });
 
   it("bounds every job in time and in rights", () => {
-    for (const { name, text } of deployed) {
+    for (const { name, text } of workflows) {
       for (const job of jobsOf(text)) {
         // A called workflow sets its own limits.
         if (/^ {4}uses:/m.test(job.body)) continue;
@@ -247,7 +244,7 @@ describe("GitHub Actions workflows", () => {
     // reads the line: a branch named `$(command)` would run it.
     const untrusted =
       /\$\{\{[^}]*(?:head_ref|head\.ref|event\.(?:issue|comment|review|release|pull_request\.(?:title|body))|inputs\.|ref_name)[^}]*\}\}/;
-    for (const { name, text } of deployed) {
+    for (const { name, text } of workflows) {
       const scripts = [...text.matchAll(/run: \|\n((?: {10,}.*\n|\n)+)|run: (?!\|)(.+)/g)].map(
         (match) => match[1] ?? match[2],
       );
