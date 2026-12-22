@@ -892,8 +892,9 @@ const PRIVACY_FR: LegalStrings = {
     },
     {
       heading: "Combien de temps sont-elles conservées ?",
-      html: `<p>Vos préférences et votre progression sont conservées tant que votre compte existe. Si vous supprimez votre compte (Profil → Sécurité), votre compte d'authentification <strong>et</strong> vos préférences (thème, progression, tokens de notification) sont supprimés immédiatement. Les noms que vous avez confiés à la chaîne perpétuelle et vos messages à l'équipe le sont aussi. Les sessions de lecture partagée que vous avez créées, et ce que vous avez lu dans celles des autres, restent visibles, mais sans votre nom ni votre email : d'autres y lisent. Seul l'identifiant technique de votre compte est gardé environ une heure, le temps d'un second passage qui efface ce qu'un appareil encore connecté aurait réécrit.</p>
-      <p>L'email laissé par un invité est supprimé avec la session, ou avec le compte qui en a confirmé l'adresse.</p>`,
+      html: `<p>Vos préférences et votre progression sont conservées tant que votre compte existe. Si vous supprimez votre compte (Profil → Sécurité), votre compte d'authentification <strong>et</strong> vos préférences (thème, progression, tokens de notification) sont supprimés immédiatement. Les noms que vous avez confiés à la chaîne perpétuelle et vos messages à l'équipe le sont aussi. Les sessions de lecture partagée que vous avez créées, et ce que vous avez lu dans celles des autres, restent visibles, car d'autres y lisent : notre serveur en retire ensuite votre nom et votre email.</p>
+      <p>Pour finir ce nettoyage, le serveur garde l'identifiant technique de votre compte, en général deux à trois heures, le temps d'un second passage qui efface ce qu'un appareil encore connecté aurait réécrit. Il garde aussi une empreinte de votre adresse email, si vous l'aviez confirmée : un code qui permet de la reconnaître sans l'écrire, effacé dès que le premier passage est allé au bout. Si un passage échoue, il est refait, et ce dont il a besoin est gardé jusqu'à ce qu'il réussisse.</p>
+      <p>L'email laissé par un invité est supprimé au plus tard avec la session, ou avec le compte qui en a confirmé l'adresse.</p>`,
     },
     {
       heading: "Vos droits",
@@ -972,8 +973,9 @@ const PRIVACY_EN: LegalStrings = {
     },
     {
       heading: "How long is it kept?",
-      html: `<p>Your preferences and progress are kept for as long as your account exists. If you delete your account (Profile → Security), both your authentication account <strong>and</strong> your preferences (theme, progress, notification tokens) are deleted immediately. So are the names you entrusted to the perpetual chain and your messages to the team. Shared reading sessions you created, and what you read in those of others, remain visible, but without your name or your email: others read in them. Only the technical identifier of your account is kept for about an hour, for a second pass that erases what a device still signed in may have written again.</p>
-      <p>The email left by a guest is deleted with the session, or with the account that confirmed the address.</p>`,
+      html: `<p>Your preferences and progress are kept for as long as your account exists. If you delete your account (Profile → Security), both your authentication account <strong>and</strong> your preferences (theme, progress, notification tokens) are deleted immediately. So are the names you entrusted to the perpetual chain and your messages to the team. Shared reading sessions you created, and what you read in those of others, remain visible, because others read in them: our server then takes your name and your email out of them.</p>
+      <p>To finish this cleanup, the server keeps the technical identifier of your account, usually for two to three hours, for a second pass that erases what a device still signed in may have written again. It also keeps a fingerprint of your email address, if you had confirmed it: a code that lets it recognise the address without writing it down, erased as soon as the first pass is complete. If a pass fails, it is done again, and what it needs is kept until it succeeds.</p>
+      <p>The email left by a guest is deleted with the session at the latest, or with the account that confirmed the address.</p>`,
     },
     {
       heading: "Your rights",
@@ -1051,8 +1053,9 @@ const PRIVACY_HE: LegalStrings = {
     },
     {
       heading: "כמה זמן הם נשמרים?",
-      html: `<p>ההעדפות וההתקדמות שלכם נשמרות כל עוד החשבון שלכם קיים. אם תמחקו את חשבונכם (פרופיל ← אבטחה), הן חשבון האימות והן ההעדפות שלכם (ערכת נושא, התקדמות, אסימוני התראה) יימחקו באופן מיידי. כך גם השמות שמסרתם לשרשרת התמידית וההודעות שלכם לצוות. פגישות קריאה משותפת שיצרתם, ומה שקראתם בפגישות של אחרים, יישארו גלויים, אך ללא שמכם וללא האימייל שלכם: אחרים קוראים בהן. רק המזהה הטכני של חשבונכם נשמר כשעה, לצורך מעבר שני המוחק את מה שמכשיר שעדיין מחובר עלול היה לכתוב מחדש.</p>
-      <p>האימייל שהשאיר אורח נמחק יחד עם הפגישה, או יחד עם החשבון שאימת את הכתובת.</p>`,
+      html: `<p>ההעדפות וההתקדמות שלכם נשמרות כל עוד החשבון שלכם קיים. אם תמחקו את חשבונכם (פרופיל ← אבטחה), הן חשבון האימות והן ההעדפות שלכם (ערכת נושא, התקדמות, אסימוני התראה) יימחקו באופן מיידי. כך גם השמות שמסרתם לשרשרת התמידית וההודעות שלכם לצוות. פגישות קריאה משותפת שיצרתם, ומה שקראתם בפגישות של אחרים, יישארו גלויים, כי אחרים קוראים בהן: השרת שלנו מסיר מהם לאחר מכן את שמכם ואת האימייל שלכם.</p>
+      <p>כדי להשלים את הניקוי, השרת שומר את המזהה הטכני של חשבונכם, בדרך כלל שעתיים עד שלוש, לצורך מעבר שני המוחק את מה שמכשיר שעדיין מחובר עלול היה לכתוב מחדש. הוא שומר גם טביעת אצבע דיגיטלית של כתובת האימייל שלכם, אם אימתתם אותה: קוד המאפשר לזהות את הכתובת בלי לרשום אותה, הנמחק ברגע שהמעבר הראשון הושלם. אם מעבר נכשל, הוא מתבצע שוב, ומה שדרוש לו נשמר עד שיצליח.</p>
+      <p>האימייל שהשאיר אורח נמחק לכל המאוחר יחד עם הפגישה, או יחד עם החשבון שאימת את הכתובת.</p>`,
     },
     {
       heading: "הזכויות שלכם",
