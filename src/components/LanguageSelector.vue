@@ -14,6 +14,7 @@ const { currentLocaleOption, availableLocales, setLocale } = useLocale();
 const { t } = useI18n();
 
 const isOpen = ref(false);
+const button = ref<HTMLButtonElement | null>(null);
 
 function toggleDropdown() {
   isOpen.value = !isOpen.value;
@@ -32,9 +33,12 @@ function handleClickOutside(event: MouseEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    isOpen.value = false;
-  }
+  // The key is spent on the list: a window around it stays (useFocusTrap). The
+  // keyboard goes back to the button, the option it was on leaves.
+  if (event.key !== "Escape" || !isOpen.value) return;
+  event.preventDefault();
+  isOpen.value = false;
+  button.value?.focus();
 }
 </script>
 
@@ -45,6 +49,7 @@ function handleKeydown(event: KeyboardEvent) {
     v-click-outside="handleClickOutside"
   >
     <button
+      ref="button"
       @click="toggleDropdown"
       class="flex items-center gap-2 px-3 py-2 rounded-btn bg-black/5 hover:bg-black/10 transition-colors cursor-pointer dark:bg-white/10 dark:hover:bg-white/15"
       :aria-expanded="isOpen"

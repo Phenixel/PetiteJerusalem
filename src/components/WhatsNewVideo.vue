@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { useFocusTrap } from "../composables/useFocusTrap";
 import { pushOverlay } from "../composables/useOverlayStack";
 import { lockPageScroll } from "../composables/usePageScrollLock";
 import { useToast } from "../composables/useToast";
@@ -261,10 +262,6 @@ function waitForTheVideo(): void {
   }, GIVE_UP_MS);
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") close("back");
-}
-
 /**
  * The app behind is held still only once the video is on screen.
  *
@@ -281,14 +278,12 @@ let releaseScroll: (() => void) | null = null;
 function holdTheApp(): void {
   if (removeOverlay) return;
   releaseScroll = lockPageScroll();
-  document.addEventListener("keydown", onKeydown);
   removeOverlay = pushOverlay(() => close("back"));
 }
 function releaseTheApp(): void {
   if (!removeOverlay) return;
   releaseScroll?.();
   releaseScroll = null;
-  document.removeEventListener("keydown", onKeydown);
   removeOverlay();
   removeOverlay = null;
 }
@@ -299,6 +294,17 @@ watch(
   },
   { immediate: true },
 );
+
+// The keyboard comes in with the video, not before: while it loads at launch
+// the screen is invisible and the app behind it is in use. It lands on the
+// window, not on « Passer », which a touch of Enter would press.
+const screen = ref<HTMLElement | null>(null);
+const { keepFocus } = useFocusTrap(visible, screen, {
+  onEscape: () => close("back"),
+  initial: "root",
+});
+// The buttons at the foot change with the end of the video and the sound.
+watch([ended, muted], () => void keepFocus());
 
 onMounted(() => {
   waitStartedAt = Date.now();
@@ -313,7 +319,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="fixed inset-0 edge-pad z-[95] flex flex-col bg-bg-beige transition-opacity duration-300 dark:bg-gray-900"
+    ref="screen"
+    tabindex="-1"
+    class="fixed inset-0 edge-pad z-[95] flex flex-col bg-bg-beige outline-none transition-opacity duration-300 dark:bg-gray-900"
     :class="visible ? 'opacity-100' : 'pointer-events-none opacity-0'"
     role="dialog"
     aria-modal="true"

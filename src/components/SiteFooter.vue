@@ -5,39 +5,32 @@
       <HolidayOrnaments :theme="activeHolidayTheme.id" class="text-[2.5rem]" />
     </p>
     <nav
-      class="mx-auto mb-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
+      class="mx-auto mb-4 flex flex-wrap items-center justify-center gap-x-5 text-sm"
       :aria-label="t('footer.discover')"
     >
-      <RouterLink class="hover:text-primary transition-colors" to="/share-reading">{{
-        t("common.shareReading")
-      }}</RouterLink>
-      <RouterLink class="hover:text-primary transition-colors" to="/bibliotheque">{{
-        t("study.title")
-      }}</RouterLink>
-      <RouterLink class="hover:text-primary transition-colors" to="/chiourim">{{
-        t("common.chiourim")
-      }}</RouterLink>
-      <RouterLink class="hover:text-primary transition-colors" :to="localePath('horaires')">{{
+      <RouterLink class="foot-link" to="/share-reading">{{ t("common.shareReading") }}</RouterLink>
+      <RouterLink class="foot-link" to="/bibliotheque">{{ t("study.title") }}</RouterLink>
+      <RouterLink class="foot-link" to="/chiourim">{{ t("common.chiourim") }}</RouterLink>
+      <RouterLink class="foot-link" :to="localePath('horaires')">{{
         t("zmanim.navTitle")
       }}</RouterLink>
       <!-- Le pied de page a la place d'écrire « Calendrier des fêtes » en
            entier, là où le bandeau et l'onglet de l'app disent « Calendrier ». -->
-      <RouterLink class="hover:text-primary transition-colors" :to="localePath('calendrier')">{{
+      <RouterLink class="foot-link" :to="localePath('calendrier')">{{
         t("calendar.link")
       }}</RouterLink>
-      <RouterLink class="hover:text-primary transition-colors" :to="localePath('finirLeChass')">{{
+      <RouterLink class="foot-link" :to="localePath('finirLeChass')">{{
         t("footer.finishChass")
       }}</RouterLink>
-      <RouterLink class="hover:text-primary transition-colors" :to="localePath('partageTehilim')">{{
+      <RouterLink class="foot-link" :to="localePath('partageTehilim')">{{
         t("footer.shareTehilim")
       }}</RouterLink>
-      <RouterLink class="hover:text-primary transition-colors" to="/tehilim">{{
-        t("footer.tehilimIntentions")
-      }}</RouterLink>
+      <RouterLink class="foot-link" to="/tehilim">{{ t("footer.tehilimIntentions") }}</RouterLink>
     </nav>
 
-    <!-- Le téléchargement de l'app : proposé sur le site web seulement. -->
-    <AppDownloadButton class="mb-8" />
+    <!-- The app, offered on the site only. The visitor's home page ends on it
+         already, one line above: not twice in the same screen. -->
+    <AppDownloadButton v-if="!appOfferedAbove" class="mb-6" />
 
     <div
       class="mx-auto grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 items-center text-center md:text-left"
@@ -54,52 +47,45 @@
         </a>
       </div>
 
-      <!-- From md up the links stand in a row between the signature and the
-           languages; they wrap rather than run past the edge of a tablet
-           (eight links are wider than its middle column). -->
+      <!-- The links stand in rows and wrap, on a phone as on a tablet: one
+           per line made half a screen of them, too close for a finger. -->
       <nav
-        class="flex flex-col md:flex-row md:flex-wrap gap-2 md:gap-x-4 md:gap-y-1 items-center justify-center"
+        class="flex flex-wrap items-center justify-center gap-x-5 md:gap-x-4"
         :aria-label="t('footer.about')"
       >
-        <RouterLink class="hover:text-primary transition-colors" to="/informations">
+        <RouterLink class="foot-link" to="/informations">
           {{ t("announcements.title") }}
         </RouterLink>
-        <RouterLink class="hover:text-primary transition-colors" to="/aide">
+        <RouterLink class="foot-link" to="/aide">
           {{ t("help.title") }}
         </RouterLink>
-        <RouterLink class="hover:text-primary transition-colors" :to="localePath('aPropos')">
+        <RouterLink class="foot-link" :to="localePath('aPropos')">
           {{ t("footer.about") }}
         </RouterLink>
-        <RouterLink
-          class="hover:text-primary transition-colors"
-          :to="localePath('mentionsLegales')"
-        >
+        <RouterLink class="foot-link" :to="localePath('mentionsLegales')">
           {{ t("footer.legal") }}
         </RouterLink>
-        <RouterLink class="hover:text-primary transition-colors" :to="localePath('conditions')">
+        <RouterLink class="foot-link" :to="localePath('conditions')">
           {{ t("footer.terms") }}
         </RouterLink>
-        <RouterLink
-          class="hover:text-primary transition-colors"
-          :to="localePath('confidentialite')"
-        >
+        <RouterLink class="foot-link" :to="localePath('confidentialite')">
           {{ t("footer.privacy") }}
         </RouterLink>
-        <button class="hover:text-primary transition-colors" type="button" @click="openFeedback()">
+        <button class="foot-link" type="button" @click="openFeedback()">
           {{ t("footer.reportIssue") }}
         </button>
-        <button class="hover:text-primary transition-colors" type="button" @click="reopen">
+        <button class="foot-link" type="button" @click="reopen">
           {{ t("footer.manageCookies") }}
         </button>
       </nav>
 
       <div
-        class="justify-self-center md:justify-self-end flex gap-4 items-center"
+        class="justify-self-center md:justify-self-end flex gap-1 items-center"
         :aria-label="t('footer.social')"
       >
         <LanguageSelector variant="compact" dropup />
         <a
-          class="flex items-center justify-center w-6 h-6 opacity-80 hover:opacity-100 transition-opacity text-text-secondary hover:text-text-primary"
+          class="flex items-center justify-center w-11 h-11 opacity-80 hover:opacity-100 transition-opacity text-text-secondary hover:text-text-primary"
           href="https://github.com/Phenixel/PetiteJerusalem"
           target="_blank"
           rel="noopener noreferrer"
@@ -109,7 +95,7 @@
           <AppIcon name="github" :size="20" />
         </a>
         <a
-          class="flex items-center justify-center w-6 h-6 opacity-80 hover:opacity-100 transition-opacity text-text-secondary hover:text-text-primary"
+          class="flex items-center justify-center w-11 h-11 opacity-80 hover:opacity-100 transition-opacity text-text-secondary hover:text-text-primary"
           href="https://x.com/Real_Phenixel"
           target="_blank"
           rel="noopener noreferrer"
@@ -134,6 +120,9 @@ import { openFeedback } from "../composables/useFeedback";
 import { useHolidayTheme } from "../composables/useHolidayTheme";
 import HolidayOrnaments from "./holiday/HolidayOrnaments.vue";
 
+/** The page already ends on the app and its two stores (the visitor's home). */
+defineProps<{ appOfferedAbove?: boolean }>();
+
 const { t } = useI18n();
 const { activeHolidayTheme } = useHolidayTheme();
 // Les pages traduites suivent l'espace de langue de l'URL ouverte.
@@ -141,3 +130,21 @@ const { localePath } = useLocalePath();
 // Réouvre la bannière de consentement (retrait du consentement possible à tout moment).
 const { reopen } = useConsent();
 </script>
+
+<style scoped>
+/* A quiet link, with 44 px under the finger. */
+.foot-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  transition: color var(--motion-mid) ease;
+}
+.foot-link:hover {
+  color: var(--color-primary);
+}
+@media (pointer: fine) {
+  .foot-link {
+    min-height: 32px;
+  }
+}
+</style>

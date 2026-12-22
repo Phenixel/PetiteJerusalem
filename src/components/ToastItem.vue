@@ -87,7 +87,7 @@ const style = computed(() => ({
     <button
       type="button"
       :aria-label="t('common.close')"
-      class="w-6 h-6 shrink-0 flex items-center justify-center rounded-full text-text-secondary hover:bg-black/5 hover:text-text-primary transition-colors dark:hover:bg-white/10"
+      class="tap-area w-6 h-6 shrink-0 flex items-center justify-center rounded-full text-text-secondary hover:bg-black/5 hover:text-text-primary transition-colors dark:hover:bg-white/10"
       @click="emit('dismiss', toast.id)"
     >
       <AppIcon name="x" :size="14" />

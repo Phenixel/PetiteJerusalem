@@ -5,6 +5,8 @@ import { useRouter } from "vue-router";
 import { useOnboarding } from "../../composables/useOnboarding";
 import { useConsent, type ConsentChoice } from "../../composables/useConsent";
 import { prefersReducedMotion } from "../../composables/useMotion";
+import { useCoverBar } from "../../composables/useBottomChrome";
+import { useFocusTrap } from "../../composables/useFocusTrap";
 import { pushOverlay } from "../../composables/useOverlayStack";
 import { lockPageScroll } from "../../composables/usePageScrollLock";
 import { authService } from "../../services/authService";
@@ -105,32 +107,33 @@ function onConsent(newChoice: ConsentChoice): void {
   goTo(index.value + 1);
 }
 
-// Escape is worth « Passer », which every page offers.
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") finish("escape");
-}
-
 let releaseScroll: (() => void) | null = null;
 onMounted(() => {
   analyticsService.capture("onboarding_started", { steps: steps.length });
   // The page behind must not scroll under the introduction, which has its
   // own scrolling (the shared lock, see usePageScrollLock).
   releaseScroll = lockPageScroll();
-  document.addEventListener("keydown", onKeydown);
 });
 
 onBeforeUnmount(() => {
   releaseScroll?.();
   releaseScroll = null;
-  document.removeEventListener("keydown", onKeydown);
   stopAuth();
   removeOverlay();
 });
 
 /** The scrolling surface of the introduction, back to the top on each page. */
 const scroller = ref<HTMLElement | null>(null);
+// Escape is worth « Passer », which every page offers. The keyboard lands on
+// the introduction itself: its first control is « Passer ».
+const { keepFocus } = useFocusTrap(ref(true), scroller, {
+  onEscape: () => finish("escape"),
+  initial: "root",
+});
 /** The pinned bar of « Continuer », measured so a scroll does not hide under it. */
 const footer = ref<HTMLElement | null>(null);
+// The messages (ToastContainer) stand above it, not on « Continuer ».
+useCoverBar(footer);
 
 /** Slack, in pixels, under which the page counts as scrolled to its end. */
 const END_SLACK = 4;
@@ -165,6 +168,8 @@ watch(
   current,
   (step) => {
     if (scroller.value) scroller.value.scrollTop = 0;
+    // The buttons of the consent page leave with it.
+    void keepFocus();
     analyticsService.capture("onboarding_step_viewed", { step, index: index.value });
   },
   { immediate: true },
@@ -174,7 +179,8 @@ watch(
 <template>
   <div
     ref="scroller"
-    class="fixed inset-0 edge-pad z-[90] overflow-y-auto bg-bg-beige dark:bg-gray-900"
+    tabindex="-1"
+    class="fixed inset-0 edge-pad z-[90] overflow-y-auto outline-none bg-bg-beige dark:bg-gray-900"
     role="dialog"
     aria-modal="true"
     :aria-label="t('onboarding.ariaLabel')"
@@ -201,7 +207,7 @@ watch(
         </div>
         <button
           type="button"
-          class="shrink-0 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+          class="tap-area shrink-0 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
           @click="finish('skip')"
         >
           {{ t("onboarding.skip") }}
@@ -225,7 +231,7 @@ watch(
         ref="footer"
         class="sticky bottom-0 z-10 -mx-6 mt-8 flex items-center justify-between gap-4 border-t border-black/5 bg-bg-beige px-6 pb-[calc(1.25rem+var(--safe-bottom))] pt-4 dark:border-white/10 dark:bg-gray-900"
       >
-        <button v-if="index > 0" type="button" class="back-link" @click="goTo(index - 1)">
+        <button v-if="index > 0" type="button" class="back-link tap-area" @click="goTo(index - 1)">
           <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
           {{ t("onboarding.back") }}
         </button>

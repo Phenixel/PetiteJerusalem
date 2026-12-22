@@ -152,7 +152,7 @@ async function downloadSelection(): Promise<void> {
             class="w-6 h-6 shrink-0 rounded-md flex items-center justify-center"
             :class="
               row.missing === 0
-                ? 'bg-green-600/10 text-green-600 dark:text-green-400'
+                ? 'bg-success/10 text-success'
                 : selected.has(row.corpus.key)
                   ? 'bg-brand text-on-brand'
                   : 'bg-black/5 dark:bg-white/10 text-transparent'

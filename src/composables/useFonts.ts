@@ -26,7 +26,8 @@ export const LATIN_FONT_OPTIONS: FontOption[] = [
   {
     id: "manrope",
     label: "Manrope",
-    stack: '"Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    // The interface's own stack, its fallbacks included (main.css).
+    stack: "var(--font-sans)",
   },
   {
     id: "lora",
@@ -46,7 +47,7 @@ export const LATIN_FONT_OPTIONS: FontOption[] = [
  * Each stack starts with the Hebrew of its font served from /fonts ("… PJ",
  * where the qamats qatan has a longer stem, see main.css), then its teamim
  * fallback, Taamey Frank brought to the size of the main font ("Teamim …"),
- * then the Google family itself, which still writes the Latin letters.
+ * then the family itself, for the Latin letters (latin-fonts.css).
  */
 export const HEBREW_FONT_OPTIONS: FontOption[] = [
   {
@@ -83,42 +84,7 @@ export const QATAN_COLOR_FAMILIES = [
 const DEFAULT_LATIN = LATIN_FONT_OPTIONS[0];
 const DEFAULT_HEBREW = HEBREW_FONT_OPTIONS[0];
 
-/**
- * On-demand loading of the NON-default families.
- *
- * index.html blocks the first render only on the identity fonts, Manrope +
- * Playfair Display + Frank Ruhl Libre (the Hebrew of the reading fonts and
- * the teamim fallback come from /fonts, see main.css): downloading every
- * family for every visitor delayed the first render of each page. The
- * alternatives only concern the users who chose them (and the preferences
- * screen, which shows each option in its own font).
- */
-const FONT_STYLESHEETS: Record<string, string> = {
-  lora: "family=Lora:wght@400;500;600;700",
-  nunito: "family=Nunito:wght@400;600;700",
-  david: "family=David+Libre:wght@400;500;700",
-  heebo: "family=Heebo:wght@400;500;700",
-};
-
-const injectedFonts = new Set<string>();
-
-function ensureFontLoaded(fontId: string): void {
-  const spec = FONT_STYLESHEETS[fontId];
-  if (!spec || injectedFonts.has(fontId) || typeof document === "undefined") return;
-  injectedFonts.add(fontId);
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?${spec}&display=swap`;
-  document.head.appendChild(link);
-}
-
-/** Pour l'écran de préférences : chaque option du sélecteur s'affiche dans sa police. */
-export function ensureAllFontsLoaded(): void {
-  Object.keys(FONT_STYLESHEETS).forEach(ensureFontLoaded);
-}
-
 function applyFont(cssVar: "--font-reading" | "--font-hebrew", options: FontOption[], id: string) {
-  ensureFontLoaded(id);
   if (typeof document === "undefined") return;
   const font = options.find((f) => f.id === id) ?? options[0];
   document.documentElement.style.setProperty(cssVar, font.stack);

@@ -254,10 +254,7 @@ async function save(): Promise<void> {
       <p class="mt-1.5 text-[14px] leading-normal text-text-secondary">
         {{ t("parcours.reminders.intro", { place: placeLabel }) }}
       </p>
-      <p
-        v-if="blocked"
-        class="mt-3 flex items-start gap-2 text-sm text-amber-600 dark:text-amber-400"
-      >
+      <p v-if="blocked" class="mt-3 flex items-start gap-2 text-sm text-warning">
         {{ t("notifications.permissionDenied") }}
       </p>
 

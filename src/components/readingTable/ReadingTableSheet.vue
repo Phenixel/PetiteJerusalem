@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import AppIcon from "../icons/AppIcon.vue";
 import { LIBRARY_PATH, useTableActions } from "../../composables/useTableActions";
+import { useFocusTrap } from "../../composables/useFocusTrap";
 import { useOverlay } from "../../composables/useOverlayStack";
-import { lockPageScroll } from "../../composables/usePageScrollLock";
+import { usePageScrollLock } from "../../composables/usePageScrollLock";
 import {
   closeTableSheet,
   placeOnTable,
@@ -89,16 +90,9 @@ function leaveForLibrary() {
 }
 
 // --- Fermeture : Échap, retour Android, navigation ---
+// (A window over it, the confirmation of « Tout ranger », has the keyboard
+// to itself: useFocusTrap.)
 useOverlay(sheetOpen, close);
-function onKeydown(event: KeyboardEvent) {
-  // Une fenêtre posée par-dessus (la confirmation de « Tout ranger ») a déjà
-  // pris Échap pour elle : la table reste ouverte.
-  if (event.defaultPrevented) return;
-  if (event.key === "Escape" && sheetOpen.value) {
-    event.preventDefault();
-    close();
-  }
-}
 watch(
   () => route.fullPath,
   () => {
@@ -110,31 +104,14 @@ watch(
 // usePageScrollLock: a confirmation opened over the sheet no longer leaves
 // the page locked), and the keyboard goes into it.
 const panel = ref<HTMLElement | null>(null);
-let releaseScroll: (() => void) | null = null;
-let focusedBefore: HTMLElement | null = null;
-watch(
-  sheetOpen,
-  async (open) => {
-    if (open && !releaseScroll) {
-      releaseScroll = lockPageScroll();
-      focusedBefore = document.activeElement as HTMLElement | null;
-      await nextTick();
-      panel.value?.focus();
-    } else if (!open && releaseScroll) {
-      releaseScroll();
-      releaseScroll = null;
-      focusedBefore?.focus?.();
-      focusedBefore = null;
-    }
-  },
-  { immediate: true },
-);
-onMounted(() => window.addEventListener("keydown", onKeydown));
-onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown);
-  releaseScroll?.();
-  releaseScroll = null;
+const { keepFocus } = useFocusTrap(sheetOpen, panel, {
+  onEscape: close,
+  initial: "root",
+  preventScroll: () => true,
 });
+// A text put away leaves with the button that had the keyboard.
+watch([() => texts.value.length, unplaced], () => void keepFocus());
+usePageScrollLock(sheetOpen);
 
 // --- Téléphone : tirer le panneau vers le bas le referme ---
 const CLOSE_DRAG = 90;

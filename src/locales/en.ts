@@ -3492,6 +3492,9 @@ const en: LocaleMessages = {
       readMore: "Read more",
       othersUnread: "and 1 more new post | and {n} more new posts",
       incident: "Ongoing incident: we're on it.",
+      resolved: "Incident resolved, thanks for waiting.",
+      closed: "Poll closed, thank you for your answers.",
+      withdrawn: "This announcement was withdrawn.",
     },
     settings: {
       option: "News from the team",

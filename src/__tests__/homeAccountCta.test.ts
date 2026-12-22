@@ -17,7 +17,10 @@ import HomeView from "../views/HomeView.vue";
 // Aucun compte : c'est la version « visiteur » de l'accueil qu'on regarde, et
 // Firebase n'est pas joignable dans les tests.
 vi.mock("../services/authService", () => ({
-  authService: { onAuthChanged: (fn: (user: null) => void) => (fn(null), () => {}) },
+  authService: {
+    isAuthResolved: () => true,
+    onAuthChanged: (fn: (user: null) => void) => (fn(null), () => {}),
+  },
 }));
 
 function mount() {

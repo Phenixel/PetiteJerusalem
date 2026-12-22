@@ -134,7 +134,13 @@ function pinPrayers(): void {
 </template>
 
 <style scoped>
+.pinned-chip::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
 .pinned-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -3,7 +3,7 @@ import { useRouter } from "vue-router";
 import { onMounted, onUnmounted, ref, computed, defineAsyncComponent, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { localeMessagesReady } from "../i18n";
+import { localeMessagesReady, withMessages } from "../i18n";
 import { seoService } from "../services/seoService";
 import { SITE_URL } from "../config/site";
 import { localeOfPath, sectionPath } from "../content/seoLocales";
@@ -28,50 +28,32 @@ import HolidayGreeting from "../components/holiday/HolidayGreeting.vue";
 import { activeHolidayTheme } from "../composables/useHolidayTheme";
 import { useNow } from "../composables/useNow";
 import { dayGreetingFor } from "../services/dayGreeting";
+// The parts of the page that are chunks of their own, loaded by the route
+// before the page is drawn (see homeParts).
+import {
+  AnnouncementsBanner,
+  HomeHebrewDate,
+  HomeLamp,
+  HomeListeningResume,
+  HomeMomentCard,
+  HomeOngoing,
+  HomePinnedBooks,
+  HomeShelf,
+  HomeShowcase,
+  OccasionsBanner,
+  ParcoursHub,
+  SidourNowCard,
+  ZmanimCard,
+  accountExpected,
+} from "../components/home/homeParts";
 
-// Chargée à la demande : la carte tire le moteur de calcul des horaires
-// (@hebcal/core), qui pèse plus lourd que tout le bundle initial réuni. Elle
-// apparaît juste après le rendu de l'accueil, sans le retarder.
-const ZmanimCard = defineAsyncComponent(() => import("../components/ZmanimCard.vue"));
 // The home tips only show in the app or once a parcours has begun: most
 // visitors of the site never render them, so they do not load them either.
-const FeatureTour = defineAsyncComponent(() => import("../components/FeatureTour.vue"));
-// What the calendar opens now (the moon, the 'Hanouka lighting, the 'Omer),
-// above the times of the day: same calendar engine, same lazy loading.
-const HomeOngoing = defineAsyncComponent(() => import("../components/HomeOngoing.vue"));
-// Les dates qu'on a inscrites au calendrier, la semaine où elles arrivent.
-// Même moteur de calendrier hébraïque, même chargement à la demande.
-const OccasionsBanner = defineAsyncComponent(() => import("../components/OccasionsBanner.vue"));
-// Le raccourci du sidour : pendant la plage horaire d'un office, l'accueil
-// mène au texte. Même moteur d'horaires, même chargement à la demande.
-const SidourNowCard = defineAsyncComponent(() => import("../components/SidourNowCard.vue"));
-// The site's showcase, for a visitor without an account: loaded on demand, it
-// pulls the times engine and the library's shelf.
-const HomeMomentCard = defineAsyncComponent(() => import("../components/home/HomeMomentCard.vue"));
-const HomeShowcase = defineAsyncComponent(() => import("../components/home/HomeShowcase.vue"));
-// Les informations de l'équipe : un incident en cours ou une nouveauté pas
-// encore vue. Elles tirent Firestore, d'où le chargement à la demande.
-const AnnouncementsBanner = defineAsyncComponent(
-  () => import("../components/announcements/AnnouncementsBanner.vue"),
+const FeatureTour = defineAsyncComponent(
+  withMessages(() => import("../components/FeatureTour.vue")),
 );
-// Mon parcours : le paquet du jour, la lampe et l'étagère. Ils tirent le
-// calendrier hébraïque (les jours de repos), même chargement à la demande.
-const ParcoursHub = defineAsyncComponent(
-  () => import("../components/parcours/home/ParcoursHub.vue"),
-);
-const HomeLamp = defineAsyncComponent(() => import("../components/parcours/home/HomeLamp.vue"));
-const HomeShelf = defineAsyncComponent(() => import("../components/parcours/home/HomeShelf.vue"));
-// The books pinned to the home page, and how they are chosen: they read the
-// catalog of texts, loaded on demand.
-const HomePinnedBooks = defineAsyncComponent(() => import("../components/HomePinnedBooks.vue"));
+// How the pinned books are chosen, in edit mode only.
 const HomePinnedEditor = defineAsyncComponent(() => import("../components/HomePinnedEditor.vue"));
-// The audio courses to resume: they read the catalog of courses (Firestore).
-const HomeListeningResume = defineAsyncComponent(
-  () => import("../components/chiourim/HomeListeningResume.vue"),
-);
-const HomeHebrewDate = defineAsyncComponent(
-  () => import("../components/parcours/home/HomeHebrewDate.vue"),
-);
 
 const router = useRouter();
 const { t, locale } = useI18n();
@@ -96,7 +78,11 @@ function applyHomeMeta(): void {
 }
 
 const user = ref<User | null>(null);
-let unsubscribeAuth: (() => void) | null = null;
+/**
+ * An account is about to be served (see accountExpected): the page opens on
+ * the dashboard at once, rather than on the visitor's page for a frame.
+ */
+const awaitingAccount = ref(accountExpected());
 
 // L'invitation à créer un compte : l'accueil la propose une fois, puis plus du
 // tout (voir useHomeAccountCta). Elle reste entière ailleurs.
@@ -150,7 +136,7 @@ function dismissAccountCta() {
 // --- Tableau de bord : Mon parcours et les horaires du jour. Dans l'app, avec
 // ou sans compte (le parcours se tient sur le téléphone) ; sur le site, pour
 // un compte, le visiteur a la page d'accueil du site. ---
-const dashboard = computed(() => user.value !== null || isNativeApp);
+const dashboard = computed(() => user.value !== null || awaitingAccount.value || isNativeApp);
 
 /**
  * The parcours has begun: the service whose time it is is a card of the
@@ -254,7 +240,8 @@ function startEditing(): void {
 }
 
 function onEditKey(event: KeyboardEvent): void {
-  if (event.key === "Escape" && editing.value) editing.value = false;
+  // A list or a window open over the page takes the key first.
+  if (event.key === "Escape" && !event.defaultPrevented) editing.value = false;
 }
 
 // The old address (/accueil/modifier) lands here with `?modifier`: edit
@@ -300,14 +287,18 @@ const trackCard = (card: string) => {
   });
 };
 
+// Subscribed before the first render, not on mount: the last known account is
+// served on the spot, and the page is drawn once, in its right state.
+const unsubscribeAuth = authService.onAuthChanged((u) => {
+  user.value = u;
+  awaitingAccount.value = false;
+  if (!hasTrackedHomeView) {
+    hasTrackedHomeView = true;
+    analyticsService.capture("home_viewed", { variant: u ? "dashboard" : "landing" });
+  }
+});
+
 onMounted(() => {
-  unsubscribeAuth = authService.onAuthChanged((u) => {
-    user.value = u;
-    if (!hasTrackedHomeView) {
-      hasTrackedHomeView = true;
-      analyticsService.capture("home_viewed", { variant: u ? "dashboard" : "landing" });
-    }
-  });
   applyHomeMeta();
   window.addEventListener("keydown", onEditKey);
 });
@@ -315,7 +306,7 @@ onMounted(() => {
 watch([locale, localeMessagesReady, () => route.path], applyHomeMeta);
 
 onUnmounted(() => {
-  unsubscribeAuth?.();
+  unsubscribeAuth();
   window.removeEventListener("keydown", onEditKey);
 });
 </script>
@@ -338,7 +329,7 @@ onUnmounted(() => {
             >
               <template v-if="user">
                 {{ greeting }},
-                <span class="text-primary">{{ firstName }}</span>
+                <span class="text-primary" data-ph-mask>{{ firstName }}</span>
               </template>
               <template v-else>{{ greeting }}</template>
             </h1>
@@ -366,7 +357,7 @@ onUnmounted(() => {
           </RouterLink>
           <button
             type="button"
-            class="px-2 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+            class="tap-area px-2 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
             @click="dismissAccountCta"
           >
             {{ t("accountCta.dismiss") }}
@@ -525,7 +516,7 @@ onUnmounted(() => {
         <button
           v-if="!editing"
           type="button"
-          class="text-[13px] font-semibold text-text-secondary underline underline-offset-4"
+          class="tap-area text-[13px] font-semibold text-text-secondary underline underline-offset-4"
           @click="startEditing"
         >
           {{ t("home.edit.link") }}
@@ -617,7 +608,7 @@ onUnmounted(() => {
         {{ t("feedback.homePrompt") }}
         <button
           type="button"
-          class="font-medium text-text-primary underline decoration-line underline-offset-4 hover:text-primary transition-colors"
+          class="tap-area font-medium text-text-primary underline decoration-line underline-offset-4 hover:text-primary transition-colors"
           @click="openFeedback()"
         >
           {{ t("feedback.homeLink") }}
@@ -639,7 +630,7 @@ onUnmounted(() => {
   </main>
 
   <!-- App native : pas de footer de site (l'essentiel vit dans le profil). -->
-  <SiteFooter v-if="!isNativeApp" />
+  <SiteFooter v-if="!isNativeApp" :app-offered-above="!dashboard" />
 
   <!-- « Tout se passe bien ? » : la relance du formulaire de support, sur
        l'accueil seulement (jamais pendant une lecture), après quelques jours
@@ -744,6 +735,12 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 700;
   box-shadow: var(--shadow-card);
+}
+/* 44 px under the finger, the pill itself stays small. */
+.tile-pill::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
 }
 .is-hidden .tile-pill {
   background: var(--color-primary);

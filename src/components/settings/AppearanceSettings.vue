@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useLocale } from "../../composables/useLocale";
 import { useTheme, type ThemeOption } from "../../composables/useTheme";
 import { useColorScheme, type ColorSchemeOption } from "../../composables/useColorScheme";
-import { ensureAllFontsLoaded, useFonts, type FontOption } from "../../composables/useFonts";
+import { useFonts, type FontOption } from "../../composables/useFonts";
 import { useHolidayTheme } from "../../composables/useHolidayTheme";
 import { useContrast } from "../../composables/useContrast";
 import AppIcon from "../icons/AppIcon.vue";
@@ -64,11 +64,6 @@ const { holidayThemesEnabled, setHolidayThemesEnabled } = useHolidayTheme();
 // Higher contrast: a switch under the themes, here and in the introduction,
 // so that whoever needs it finds it from the first launch (see useContrast).
 const { isContrastMore, setContrastMore } = useContrast();
-
-// Chaque option s'affiche dans sa propre police : les familles non embarquées
-// dans index.html n'arrivent qu'ici (voir useFonts). Sans les polices à
-// l'écran, rien à charger.
-if (!props.essentials) ensureAllFontsLoaded();
 
 const saving = ref(false);
 const previewingId = ref<string | null>(null);

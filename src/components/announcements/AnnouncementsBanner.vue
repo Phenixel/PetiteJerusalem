@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { onMounted, onUnmounted } from "vue";
 import { useAnnouncements } from "../../composables/useAnnouncements";
 import { analyticsService } from "../../services/analyticsService";
 import type { HomeHighlight } from "../../services/announcements";
@@ -14,10 +14,16 @@ import AnnouncementHomeCard from "./AnnouncementHomeCard.vue";
  * que l'appareil n'y a pas répondu. Le reste du temps, rien : la liste
  * complète est au pied de page du site et dans le profil de l'app.
  */
-const { highlights, loadHome } = useAnnouncements();
+const { highlights, homeOutcomes, loadHome, setHomeOnScreen } = useAnnouncements();
 
-// Only what the home page can show, not the whole list (see getHome).
-onMounted(() => void loadHome());
+// Only what the home page can show, not the whole list (see getHome). From
+// here on what is shown is settled: a card that came later would push the
+// page down under the reader's eyes (see setHomeOnScreen).
+onMounted(() => {
+  setHomeOnScreen(true);
+  void loadHome();
+});
+onUnmounted(() => setHomeOnScreen(false));
 
 function opened(h: HomeHighlight): void {
   analyticsService.capture("announcement_opened", {
@@ -35,6 +41,7 @@ function opened(h: HomeHighlight): void {
     :announcement="h.announcement"
     :mode="h.mode"
     :unread-count="h.unreadCount"
+    :outcome="homeOutcomes.get(h.announcement.id)"
     @open="opened(h)"
   />
 </template>

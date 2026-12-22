@@ -144,6 +144,16 @@ export function fixedOnDevice(
   return !isOutdated(installed, a.fixedIn);
 }
 
+/**
+ * Does the version installed decide whether the device is concerned? Until it
+ * has been read, the home page of the app holds these back (useAnnouncements):
+ * `appliesToInstalled` and `fixedOnDevice` would let them all through.
+ */
+export function dependsOnVersion(a: Announcement): boolean {
+  if (a.kind === "release") return !!a.version;
+  return a.kind === "incident" && !!a.fixedIn && FIX_VERSION_PATTERN.test(a.fixedIn);
+}
+
 /** Un incident encore en cours pour cet appareil : ni réglé pour tous, ni corrigé ici. */
 export function isOngoingIncident(a: Announcement, installed: string | null): boolean {
   return a.kind === "incident" && !a.resolved && !fixedOnDevice(a, installed);
@@ -226,6 +236,33 @@ function belongsOnHome(
   if (a.kind === "incident") return isOngoingIncident(a, installed);
   if (a.poll) return isPollOpen(a) && !answered.has(a.id);
   return true;
+}
+
+/** What became of an announcement while the home page was showing it. */
+export type HomeOutcome = "resolved" | "closed" | "withdrawn";
+
+/** An announcement this close to its last day on the home page may have left by age. */
+const AGE_SLACK_MS = 60 * 60 * 1000;
+
+/**
+ * What the last answer (`fresh`) says of an announcement still on screen, when
+ * what is written there is no longer true: the incident is over, the poll no
+ * longer takes votes, the team took it back. Null when it still stands, and
+ * when it is only missing because its month is over (see getHome).
+ */
+export function homeOutcome(
+  shown: Announcement,
+  fresh: Announcement | undefined,
+  installed: string | null,
+  now = Date.now(),
+): HomeOutcome | null {
+  if (!fresh) {
+    const age = now - (shown.publishedAt?.getTime() ?? 0);
+    const tooOld = shown.kind !== "incident" && age > HOME_PREVIEW_MAX_AGE_MS - AGE_SLACK_MS;
+    return tooOld ? null : "withdrawn";
+  }
+  if (shown.kind === "incident") return isOngoingIncident(fresh, installed) ? null : "resolved";
+  return isPollOpen(shown) && !isPollOpen(fresh) ? "closed" : null;
 }
 
 /** Ce que l'accueil montre des informations, et sous quelle forme. */
