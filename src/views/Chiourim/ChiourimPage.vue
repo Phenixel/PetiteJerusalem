@@ -21,6 +21,7 @@ import { isNativeApp } from "../../composables/useNativeApp";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
 import { useDebouncedValue } from "../../composables/useDebouncedValue";
 import { useSearchMode } from "../../composables/useSearchMode";
+import { useLessonDescriptions } from "../../composables/useLessonDescriptions";
 import { analyticsService } from "../../services/analyticsService";
 import { SITE_URL } from "../../config/site";
 
@@ -103,11 +104,10 @@ const browsing = computed(
   () => !searched.value.trim() && selectedCategory.value === "all" && !selectedRav.value,
 );
 
-/** Moves when the descriptions join the lessons: a search then reads them too. */
-const descriptionsRead = ref(0);
-watch([searching, chiourim], async ([open, list]) => {
-  if (open && (await chiourService.completeDescriptions(list))) descriptionsRead.value += 1;
-});
+const { read: descriptionsRead, prepare: prepareSearch } = useLessonDescriptions(
+  searchTerm,
+  chiourim,
+);
 
 const filteredChiourim = computed(() => {
   void descriptionsRead.value;
@@ -330,6 +330,7 @@ onMounted(() => {
         bare
         class="min-w-0 flex-1"
         :placeholder="t('chiourim.searchPlaceholder')"
+        @focusin.once="prepareSearch"
       />
       <button
         type="button"

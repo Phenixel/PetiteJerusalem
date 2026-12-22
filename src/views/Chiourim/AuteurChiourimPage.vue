@@ -14,6 +14,7 @@ import BigPlayButton from "../../components/chiourim/BigPlayButton.vue";
 import { formatMinutes, totalDuration } from "../../components/chiourim/duration";
 import { useChiourPlayback } from "../../composables/useChiourPlayback";
 import { useDebouncedValue } from "../../composables/useDebouncedValue";
+import { useLessonDescriptions } from "../../composables/useLessonDescriptions";
 import { seoService } from "../../services/seoService";
 import { analyticsService } from "../../services/analyticsService";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
@@ -45,11 +46,10 @@ const PAGE = 50;
 const shown = ref(PAGE);
 watch(searched, () => (shown.value = PAGE));
 
-/** Moves when the descriptions join the lessons: a search then reads them too. */
-const descriptionsRead = ref(0);
-watch([searched, chiourim], async ([term, list]) => {
-  if (term.trim() && (await chiourService.completeDescriptions(list))) descriptionsRead.value += 1;
-});
+const { read: descriptionsRead, prepare: prepareSearch } = useLessonDescriptions(
+  searchTerm,
+  chiourim,
+);
 
 const filteredChiourim = computed(() => {
   void descriptionsRead.value;
@@ -225,6 +225,7 @@ watch(() => route.params.auteur, loadAuteur);
           bare
           class="min-w-0 flex-1 sm:max-w-xs"
           :placeholder="t('auteurPage.searchPlaceholder')"
+          @focusin.once="prepareSearch"
         />
         <BigPlayButton
           v-if="playOrder.some((c) => c.mediaUrl)"
