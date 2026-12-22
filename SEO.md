@@ -267,11 +267,20 @@ engine started on a class page, while the catalog drew 1,082 list views
 and 308 plays in the app.
 
 What serves them now (`functions/src/chiourimSeo.ts`, pure and tested from
-`src/__tests__/chiourimSeo.test.ts`; the Firestore reads stay in
-`functions/src/index.ts`, with the published catalog cached ten minutes):
+`src/__tests__/chiourimSeo.test.ts`). The published catalog comes from one
+snapshot kept in Storage and rebuilt when a class, a series or an author
+changes (`functions/src/chiourimIndexStore.ts`): no page reads the
+collection. The same snapshot gives the app its light catalog,
+`/chiourim/index.json` and `/chiourim/descriptions.json`
+(`functions/src/chiourimIndex.ts`, read by `src/services/chiourimCatalog.ts`).
+Everything is served compressed.
 
-- **`/chiourim`** is served by `socialPreview` with every author, series
-  and class as a link (newest first per author) and an `ItemList`. Its entry
+- **`/chiourim`** is served by `socialPreview` with every author, every
+  series and the 50 latest classes as links, and an `ItemList`. It used to
+  name every class: 291 kB for 2,104 of them. The others are one link
+  further, on the page of their author or series, 100 per page (`?page=2`,
+  each page canonical to itself); the test checks that with 2,500 classes
+  every one is within three links of the hub, and in the sitemap. Its entry
   in `seoPages.ts` carries `servedByFunction: true`: the build writes no
   `chiourim.html` (a static file would win over the rewrite), the page stays
   in `sitemap-pages.xml`, and its title and description are the ones the
@@ -300,8 +309,8 @@ What serves them now (`functions/src/chiourimSeo.ts`, pure and tested from
   not in `dist/`.
 - **IndexNow on publish**: `onChiourPublished`
   (`functions/src/chiourIndexNow.ts`) submits the class, its author, its
-  series and the hub as soon as a class becomes visible (created published,
-  or a draft published), production only. Bing learns of it without
+  series and the hub as soon as a class becomes visible (its document appears
+  in `chiourim`: a draft lives elsewhere), production only. Bing learns of it without
   waiting for a deployment; Google reads the sitemap.
 - **A podcast feed**, `/chiourim/podcast.xml` (RSS 2.0 with the iTunes
   tags: artwork `public/podcast/chiourim.jpg` at 1400 px, category Religion
@@ -386,7 +395,7 @@ Google does not use it.
 - The ownership key is hosted in `public/<clé>.txt` (served at the domain
   root).
 - Submit the indexable URLs after a deployment with **`npm run
-  indexnow`** (`scripts/indexnow.mjs`, URL list read from the sitemaps the
+indexnow`** (`scripts/indexnow.mjs`, URL list read from the sitemaps the
   build wrote into `dist/`, reading pages included). `deploy.yml` and
   `refresh-seo.yml` run it after each hosting go-live.
 

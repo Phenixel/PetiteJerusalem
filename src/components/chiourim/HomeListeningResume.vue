@@ -6,10 +6,10 @@
  * left. A home page block, hidden until one shows it (useHomeLayout);
  * nothing to resume, it disappears.
  *
- * Loaded on demand (see HomeView): it reads the catalog of courses, and only
- * when there is something to resume.
+ * Loaded on demand (see HomeView): it reads the light catalog of courses, or
+ * just those begun, and only when there is something to resume.
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Chiour } from "../../models/models";
 import { chiourService } from "../../services/chiourService";
@@ -19,16 +19,18 @@ import ChiourRail from "./ChiourRail.vue";
 import ResumeTile from "./ResumeTile.vue";
 
 const MAX_TILES = 8;
+/** A few more than shown: some may have been taken offline since. */
+const READ_AHEAD = 20;
 
 const { t } = useI18n();
 
 const slugs = inProgressSlugs();
-const chiourim = ref<Chiour[]>(chiourService.getCachedChiourim() ?? []);
+const chiourim = shallowRef<Chiour[]>(chiourService.getCachedChiourim() ?? []);
 
 onMounted(() => {
   if (!slugs.length || (chiourim.value.length && !chiourService.isCacheStale())) return;
   chiourService
-    .getAllChiourim()
+    .getChiourimToResume(slugs.slice(0, READ_AHEAD))
     .then((list) => (chiourim.value = list))
     .catch(() => {
       // Offline, with nothing in the cache: the block stays silent.

@@ -352,6 +352,20 @@ describe("la page d'où part un message", () => {
     expect(asPage(42)).toBe("");
   });
 
+  it("loses the key of a studio link, sent by the apps released before", () => {
+    const key = "0a".repeat(32);
+    for (const [page, kept] of [
+      [`/studio/${key}`, "/studio/[private]"],
+      [`/en/studio/${key}?serie=s#top`, "/en/studio/[private]?serie=s#top"],
+      [`/connexion?redirect=%2Fstudio%2F${key}`, "/connexion?redirect=%2Fstudio%2F[private]"],
+      // What the app of today sends: nothing to remove.
+      ["/studio/session", "/studio/session"],
+      ["/studio/[private]", "/studio/[private]"],
+      ["/bibliotheque/studio", "/bibliotheque/studio"],
+    ])
+      expect(asPage(page)).toBe(kept);
+  });
+
   it("ne devient un lien que vers ce site, même pour un fil déjà enregistré", () => {
     const origin = "https://petite-jerusalem.fr";
     expect(appPageHref("/horaires?ville=paris", origin)).toBe(

@@ -31,11 +31,17 @@
  *   déclaré dans settings.gradle, ses icônes reprises de l'app et les Tehilim
  *   embarqués dans ses assets (voir docs/app-watch.md)
  *
- * Usage : node scripts/setup-android.mjs
- * Icônes/splash : npx @capacitor/assets generate --android (logo dans assets/logo.png)
+ * - Backup rules: what Android keeps for the next phone
+ *   (native/android/app/src/main/res/xml/pj_backup_rules.xml)
+ *
+ * Every edit goes through `mustReplace`: the day the Capacitor template no
+ * longer has the line it looks for, the script stops, rather than letting an
+ * app without its permission or its plugin go to the store.
+ *
+ * Usage: node scripts/setup-android.mjs [android folder]
+ * Icons and splash screens: @capacitor/assets, from assets/logo.png
  * Icône thématique Android 13+ : couche monochrome copiée depuis assets/themed/
  */
-import { execSync } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
@@ -49,11 +55,19 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { buildAndroidIntentFilter, APP_LINK_DOMAIN } from "./lib/app-links.mjs";
 import { ENV } from "./lib/environments.mjs";
+import { replacer } from "./lib/must-replace.mjs";
+import { generateIcons } from "./lib/native-icons.mjs";
 import { buildTehilimAsset, TEHILIM_ASSET } from "./lib/watch-tehilim.mjs";
 import { ANDROID_DENSITIES, ANDROID_MONOCHROME, withMonochromeLayer } from "./lib/app-icon.mjs";
 
 const root = join(import.meta.dirname, "..");
-const androidDir = join(root, "android");
+// The folder can be given: src/__tests__/androidSetup.test.ts runs this script
+// on a copy of the Capacitor template.
+const androidDir = process.argv[2] ?? join(root, "android");
+const mustReplace = replacer(
+  "setup-android",
+  "node_modules/@capacitor/cli/assets/android-template.tar.gz",
+);
 
 if (!existsSync(androidDir)) {
   console.error("setup-android: dossier android/ absent, lancer `npx cap add android` d'abord.");
@@ -125,9 +139,11 @@ for (const { name, comment, attributes } of [...PERMISSIONS].reverse()) {
   if (manifest.includes(name)) continue;
   const extra = attributes ? ` ${attributes}` : "";
   const line = `${comment ? `\n    <!-- ${comment} -->` : ""}\n    <uses-permission android:name="${name}"${extra} />`;
-  manifest = manifest.replace(
+  manifest = mustReplace(
+    manifest,
     /(<uses-permission android:name="android\.permission\.INTERNET"\s*\/>)/,
     `$1${line}`,
+    `permission ${name}`,
   );
   console.log(`setup-android: permission ${name.split(".").pop()} ajoutée au manifest`);
 }
@@ -137,9 +153,11 @@ for (const { name, comment, attributes } of [...PERMISSIONS].reverse()) {
 const CAMERA_FEATURE =
   '<uses-feature android:name="android.hardware.camera" android:required="false" />';
 if (!manifest.includes('android:name="android.hardware.camera"')) {
-  manifest = manifest.replace(
+  manifest = mustReplace(
+    manifest,
     /(<uses-permission android:name="android\.permission\.INTERNET"\s*\/>)/,
     `$1\n\n    ${CAMERA_FEATURE}`,
+    "optional camera",
   );
   console.log("setup-android: caméra déclarée facultative (uses-feature)");
 }
@@ -161,16 +179,50 @@ if (missingNotificationMeta.length > 0) {
   const lines = missingNotificationMeta
     .map(({ name, resource }) => `        <meta-data\n            android:name="${name}"\n            android:resource="${resource}" />`)
     .join("\n");
-  const patched = manifest.replace(
+  manifest = mustReplace(
+    manifest,
     /(<application\b[^>]*>)/,
-    `$1\n\n        <!-- Petite icône des notifications push (voir docs/app-native.md) -->\n${lines}\n`,
+    `$1\n\n        <!-- Small icon of the push notifications (see docs/app-native.md) -->\n${lines}\n`,
+    "icon of the push notifications",
   );
-  if (patched === manifest) {
-    console.error("setup-android: balise <application> introuvable, icône des notifications non déclarée.");
-    process.exit(1);
-  }
-  manifest = patched;
   console.log("setup-android: icône des notifications push déclarée dans le manifest");
+}
+
+// What Android backs up: the settings, not the texts, the session or the push
+// token (the files say why). Two attributes, one per generation of Android.
+if (!manifest.includes("android:dataExtractionRules")) {
+  manifest = mustReplace(
+    manifest,
+    /(\n\s*)android:allowBackup="true"/,
+    `$&$1android:fullBackupContent="@xml/pj_backup_rules"$1android:dataExtractionRules="@xml/pj_data_extraction_rules"`,
+    "backup rules",
+  );
+  console.log("setup-android: backup rules declared in the manifest");
+}
+
+// The service behind the player of the chiourim. Its own manifest exports it,
+// so any app of the phone could start it; only the app itself does (the plugin,
+// and the receiver of the headset buttons, which looks for it in its package).
+if (!manifest.includes("MediaSessionService")) {
+  manifest = mustReplace(
+    manifest,
+    /(<manifest )/,
+    `$1xmlns:tools="http://schemas.android.com/tools" `,
+    "tools namespace",
+  );
+  manifest = mustReplace(
+    manifest,
+    /(\n\s*<\/application>)/,
+    `
+
+        <!-- Started and bound by the app alone: exported by the plugin, not here. -->
+        <service
+            android:name="com.capgo.mediasession.MediaSessionService"
+            android:exported="false"
+            tools:replace="android:exported" />$1`,
+    "MediaSessionService not exported",
+  );
+  console.log("setup-android: MediaSessionService closed to the other apps");
 }
 
 writeFileSync(manifestPath, manifest);
@@ -194,10 +246,10 @@ if (existsSync(gsSource) && !existsSync(gsDest)) {
 const appBuildGradlePath = join(androidDir, "app/build.gradle");
 const appBuildGradle = readFileSync(appBuildGradlePath, "utf8");
 if (!appBuildGradle.includes("keystorePropertiesFile")) {
-  const patched = appBuildGradle
-    .replace(
-      "apply plugin: 'com.android.application'\n",
-      `apply plugin: 'com.android.application'
+  let patched = mustReplace(
+    appBuildGradle,
+    "apply plugin: 'com.android.application'\n",
+    `apply plugin: 'com.android.application'
 
 // Clé de signature release (android/keystore.properties, git-ignoré, voir
 // docs/android-ci-cd.md). Absente sur les autres machines/CI :
@@ -210,11 +262,13 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 `,
-    )
-    .replace('versionName "1.0"', 'versionName "3.0.0"')
-    .replace(
-      /(\s*)(buildTypes \{\s*\n\s*release \{\s*\n)/,
-      `$1signingConfigs {
+    "reading keystore.properties",
+  );
+  patched = mustReplace(patched, 'versionName "1.0"', 'versionName "3.0.0"', "versionName");
+  patched = mustReplace(
+    patched,
+    /(\s*)(buildTypes \{\s*\n\s*release \{\s*\n)/,
+    `$1signingConfigs {
         release {
             if (keystorePropertiesFile.exists()) {
                 storeFile file(keystoreProperties['storeFile'])
@@ -226,7 +280,8 @@ if (keystorePropertiesFile.exists()) {
     }
 $1$2            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
 `,
-    );
+    "release signature",
+  );
   writeFileSync(appBuildGradlePath, patched);
   console.log("setup-android: signingConfigs.release + versionName ajoutés à build.gradle");
 }
@@ -239,8 +294,13 @@ $1$2            signingConfig keystorePropertiesFile.exists() ? signingConfigs.r
 //    native/android/ restent dans fr.petitejerusalem.app.
 {
   const gradle = readFileSync(appBuildGradlePath, "utf8");
-  const withId = gradle.replace(/applicationId "[^"]+"/, `applicationId "${ENV.appId}"`);
-  if (withId !== gradle) {
+  if (!gradle.includes(`applicationId "${ENV.appId}"`)) {
+    const withId = mustReplace(
+      gradle,
+      /applicationId "[^"]+"/,
+      `applicationId "${ENV.appId}"`,
+      "applicationId",
+    );
     writeFileSync(appBuildGradlePath, withId);
     console.log(`setup-android: applicationId ${ENV.appId}`);
   }
@@ -251,6 +311,10 @@ $1$2            signingConfig keystorePropertiesFile.exists() ? signingConfigs.r
       /(<string name="(?:app_name|title_activity_main)">)[^<]*(<\/string>)/g,
       `$1${ENV.appName}$2`,
     );
+    if (!named.includes(`<string name="app_name">${ENV.appName}</string>`)) {
+      console.error("setup-android: app_name is missing from strings.xml, the Capacitor template has changed.");
+      process.exit(1);
+    }
     if (named !== strings) {
       writeFileSync(stringsPath, named);
       console.log(`setup-android: nom de l'app « ${ENV.appName} »`);
@@ -275,18 +339,7 @@ if (!existsSync(keystorePropertiesExample)) {
 //    Marqueur d'idempotence : le splash-dark n'existe pas dans le scaffold nu.
 const generatedMarker = join(androidDir, "app/src/main/res/drawable-port-night-xxxhdpi/splash.png");
 if (!existsSync(generatedMarker)) {
-  try {
-    execSync("npx @capacitor/assets generate --android --assetPath assets --iconBackgroundColor '#fff9f3' --iconBackgroundColorDark '#fff9f3'", {
-      cwd: root,
-      stdio: "inherit",
-    });
-    console.log("setup-android: icônes et splash générés depuis assets/logo.png");
-  } catch {
-    console.warn(
-      "setup-android: ⚠️ génération des icônes échouée, lancer à la main :\n" +
-        "  npx @capacitor/assets generate --android --assetPath assets --iconBackgroundColor '#fff9f3' --iconBackgroundColorDark '#fff9f3'",
-    );
-  }
+  generateIcons("android", root);
 }
 
 // 7. Icône adaptative : @capacitor/assets insère la couche de fond avec un
@@ -333,10 +386,10 @@ if (existsSync(anydpiDir)) {
     const iconXmlPath = join(anydpiDir, name);
     if (!existsSync(iconXmlPath)) continue;
     const iconXml = readFileSync(iconXmlPath, "utf8");
-    const solidBackground = iconXml.replace(
-      /<background>[\s\S]*?<\/background>/,
-      `<background android:drawable="@color/ic_launcher_background" />`,
-    );
+    const SOLID = `<background android:drawable="@color/ic_launcher_background" />`;
+    const solidBackground = /<background android:drawable="@color\/ic_launcher_background"\s*\/>/.test(iconXml)
+      ? iconXml
+      : mustReplace(iconXml, /<background>[\s\S]*?<\/background>/, SOLID, `solid background of ${name}`);
     const patched = monochromeCopied ? withMonochromeLayer(solidBackground) : solidBackground;
     if (patched !== iconXml) {
       writeFileSync(iconXmlPath, patched);
@@ -354,10 +407,11 @@ const stylesPath = join(androidDir, "app/src/main/res/values/styles.xml");
 const styles = readFileSync(stylesPath, "utf8");
 const noActionBarMarker =
   '<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">';
-if (styles.includes(noActionBarMarker) && !styles.includes("android:windowBackground")) {
+if (!styles.includes("android:windowBackground")) {
   writeFileSync(
     stylesPath,
-    styles.replace(
+    mustReplace(
+      styles,
       noActionBarMarker,
       `${noActionBarMarker}
         <item name="android:statusBarColor">#FFF9F3</item>
@@ -365,6 +419,7 @@ if (styles.includes(noActionBarMarker) && !styles.includes("android:windowBackgr
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowBackground">#FFF9F3</item>`,
+      "colors of the system bars",
     ),
   );
   console.log("setup-android: couleurs de barre système ajoutées à styles.xml");
@@ -414,7 +469,13 @@ const mainActivityPath = join(
   androidDir,
   "app/src/main/java/fr/petitejerusalem/app/MainActivity.java",
 );
-if (existsSync(mainActivityPath)) {
+if (!existsSync(mainActivityPath)) {
+  // Without this file the app would open, but without its widgets, its watch,
+  // its compass and its quiet modes.
+  console.error(`setup-android: ${mainActivityPath} is missing, the Capacitor template has changed.`);
+  process.exit(1);
+}
+{
   let mainActivity = readFileSync(mainActivityPath, "utf8");
   // Scaffold nu (pas de onCreate) : on pose le squelette complet.
   if (!mainActivity.includes("onCreate")) {
@@ -433,18 +494,22 @@ public class MainActivity extends BridgeActivity {
   }
   if (!mainActivity.includes("PjWidgetsPlugin")) {
     // Le plugin doit être connu du bridge avant sa création (avant super.onCreate).
-    mainActivity = mainActivity.replace(
+    mainActivity = mustReplace(
+      mainActivity,
       /(\n\s*)(super\.onCreate\(savedInstanceState\);)/,
       `$1// Widgets d'écran d'accueil (voir native/android/ et docs/app-widgets.md).$1registerPlugin(PjWidgetsPlugin.class);$1$2`,
+      "PjWidgets plugin in MainActivity",
     );
     console.log("setup-android: plugin PjWidgets enregistré dans MainActivity");
   }
   if (!mainActivity.includes("PjWatchPlugin")) {
     // Pont vers la montre (voir native/wear/ et docs/app-watch.md), même
     // règle que ci-dessus : connu du bridge avant sa création.
-    mainActivity = mainActivity.replace(
+    mainActivity = mustReplace(
+      mainActivity,
       /(\n\s*)(super\.onCreate\(savedInstanceState\);)/,
       `$1// Montre Wear OS (voir native/wear/ et docs/app-watch.md).$1registerPlugin(PjWatchPlugin.class);$1$2`,
+      "PjWatch plugin in MainActivity",
     );
     console.log("setup-android: plugin PjWatch enregistré dans MainActivity");
   }
@@ -452,30 +517,38 @@ public class MainActivity extends BridgeActivity {
     // L'étalonnage du magnétomètre, pour la précision de la boussole du
     // Kotel (src/services/nativeCompassAccuracy.ts), même règle que
     // ci-dessus.
-    mainActivity = mainActivity.replace(
+    mainActivity = mustReplace(
+      mainActivity,
       /(\n\s*)(super\.onCreate\(savedInstanceState\);)/,
       `$1// Précision de la boussole du Kotel (voir docs/app-native.md).$1registerPlugin(PjCompassPlugin.class);$1$2`,
+      "PjCompass plugin in MainActivity",
     );
     console.log("setup-android: plugin PjCompass enregistré dans MainActivity");
   }
   if (!mainActivity.includes("PjQuietPlugin")) {
     // The quiet modes offered when a tefila opens
     // (src/services/prayerQuiet.ts), same rule as above.
-    mainActivity = mainActivity.replace(
+    mainActivity = mustReplace(
+      mainActivity,
       /(\n\s*)(super\.onCreate\(savedInstanceState\);)/,
       `$1// Quiet modes when a tefila opens (see docs/app-native.md).$1registerPlugin(PjQuietPlugin.class);$1$2`,
+      "PjQuiet plugin in MainActivity",
     );
     console.log("setup-android: plugin PjQuiet enregistré dans MainActivity");
   }
   if (!mainActivity.includes("setOverScrollMode")) {
-    mainActivity = mainActivity.replace(
+    mainActivity = mustReplace(
+      mainActivity,
       /(\n\s*)(super\.onCreate\(savedInstanceState\);)/,
       `$1$2$1// L'étirement d'overscroll d'Android (stretch) déforme toute la$1// WebView, bottom bar comprise ; le CSS overscroll-behavior ne le$1// désactive pas, seul le mode natif de la vue le fait.$1this.bridge.getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);`,
+      "overscroll in MainActivity",
     );
     if (!mainActivity.includes("import android.view.View;")) {
-      mainActivity = mainActivity.replace(
+      mainActivity = mustReplace(
+        mainActivity,
         "import com.getcapacitor.BridgeActivity;",
         "import android.view.View;\nimport com.getcapacitor.BridgeActivity;",
+        "import of View in MainActivity",
       );
     }
     console.log("setup-android: overscroll désactivé dans MainActivity");
@@ -527,12 +600,14 @@ if (missingReceivers.length > 0) {
         </receiver>`,
     )
     .join("\n");
-  widgetManifest = widgetManifest.replace(
+  widgetManifest = mustReplace(
+    widgetManifest,
     /(\n\s*<\/application>)/,
     `
 
         <!-- Widgets d'écran d'accueil (voir native/android/ et docs/app-widgets.md) -->
 ${receivers}$1`,
+    "widget receivers",
   );
   writeFileSync(manifestPath, widgetManifest);
   console.log(
@@ -550,7 +625,8 @@ const variablesGradle = readFileSync(variablesGradlePath, "utf8");
 if (!variablesGradle.includes("androidxCredentialsVersion")) {
   writeFileSync(
     variablesGradlePath,
-    variablesGradle.replace(
+    mustReplace(
+      variablesGradle,
       /\n\}/,
       `
 
@@ -567,6 +643,7 @@ if (!variablesGradle.includes("androidxCredentialsVersion")) {
     playServicesAuthVersion = '21.3.0'
     librariesIdentityGoogleidVersion = '1.1.1'
 }`,
+      "versions of androidx.credentials",
     ),
   );
   console.log("setup-android: versions androidx.credentials épinglées dans variables.gradle");
@@ -581,21 +658,16 @@ if (!variablesGradle.includes("androidxCredentialsVersion")) {
 //     Les chemins couverts viennent de scripts/lib/app-links.mjs : la liste est
 //     volontairement positive, `/__/auth/` (redirection Firebase Auth) ne doit
 //     surtout pas être capturé.
-let linksManifest = readFileSync(manifestPath, "utf8");
+const linksManifest = readFileSync(manifestPath, "utf8");
 if (linksManifest.includes("android:autoVerify")) {
   console.log("setup-android: App Links déjà déclarés dans le manifest");
 } else {
-  const patched = linksManifest.replace(
+  const patched = mustReplace(
+    linksManifest,
     /(<category android:name="android\.intent\.category\.LAUNCHER"\s*\/>\s*<\/intent-filter>)/,
     `$1\n\n${buildAndroidIntentFilter()}`,
+    "App Links (docs/app-links.md)",
   );
-  if (patched === linksManifest) {
-    console.error(
-      "setup-android: intent-filter LAUNCHER introuvable dans le manifest, App Links non déclarés.\n" +
-        "  Le template Capacitor a changé : mettre ce script à jour (voir docs/app-links.md).",
-    );
-    process.exit(1);
-  }
   writeFileSync(manifestPath, patched);
   console.log(`setup-android: App Links déclarés pour ${APP_LINK_DOMAIN}`);
 }
@@ -608,11 +680,13 @@ const appGradle = readFileSync(appBuildGradlePath, "utf8");
 if (!appGradle.includes("play-services-wearable")) {
   writeFileSync(
     appBuildGradlePath,
-    appGradle.replace(
+    mustReplace(
+      appGradle,
       /(\n\s*implementation project\(':capacitor-android'\))/,
       `$1
     // Data Layer : le pont vers la montre (PjWatchPlugin, docs/app-watch.md).
     implementation "com.google.android.gms:play-services-wearable:19.0.0"`,
+      "play-services-wearable",
     ),
   );
   console.log("setup-android: play-services-wearable ajouté aux dépendances de l'app");
@@ -629,7 +703,12 @@ console.log("setup-android: module Wear OS copié depuis native/wear/");
 {
   const wearGradlePath = join(wearDir, "build.gradle");
   const wearGradle = readFileSync(wearGradlePath, "utf8");
-  writeFileSync(wearGradlePath, wearGradle.replace(/applicationId "[^"]+"/, `applicationId "${ENV.appId}"`));
+  if (!wearGradle.includes(`applicationId "${ENV.appId}"`)) {
+    writeFileSync(
+      wearGradlePath,
+      mustReplace(wearGradle, /applicationId "[^"]+"/, `applicationId "${ENV.appId}"`, "applicationId of the watch"),
+    );
+  }
 }
 
 const settingsGradlePath = join(androidDir, "settings.gradle");
@@ -681,15 +760,15 @@ copyFileSync(
   join(androidDir, "app/proguard-rules.pro"),
 );
 const releaseGradle = readFileSync(appBuildGradlePath, "utf8");
-if (releaseGradle.includes("minifyEnabled false")) {
+if (!releaseGradle.includes("minifyEnabled true")) {
   writeFileSync(
     appBuildGradlePath,
-    releaseGradle
-      .replace("minifyEnabled false", "minifyEnabled true")
-      .replace(
-        "getDefaultProguardFile('proguard-android.txt')",
-        "getDefaultProguardFile('proguard-android-optimize.txt')",
-      ),
+    mustReplace(
+      mustReplace(releaseGradle, "minifyEnabled false", "minifyEnabled true", "R8 minification"),
+      "getDefaultProguardFile('proguard-android.txt')",
+      "getDefaultProguardFile('proguard-android-optimize.txt')",
+      "R8 optimization",
+    ),
   );
   console.log("setup-android: minification R8 activée pour la release");
 }

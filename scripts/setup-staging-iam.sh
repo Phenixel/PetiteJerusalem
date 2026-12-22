@@ -13,8 +13,8 @@
 #      échoue (« missing permission on the build service account ») et les
 #      triggers Firestore aussi (Eventarc), la politique de l'organisation
 #      n'accordant rien d'office ;
-#   3. la clé du compte de la CI, versée dans le secret GitHub
-#      FIREBASE_SERVICE_ACCOUNT_STAGING puis effacée du disque ;
+#   3. the GitHub identity federation that lets the workflows of this
+#      repository act as the CI account, without any key ;
 #   4. la politique de nettoyage des images des functions.
 set -euo pipefail
 
@@ -65,19 +65,27 @@ bind "$COMPUTE_SA" roles/datastore.user
 bind "$COMPUTE_SA" roles/run.invoker
 bind "$COMPUTE_SA" roles/eventarc.eventReceiver
 bind "$COMPUTE_SA" roles/firebasecloudmessaging.admin
+# The MCP server looks the owner's account up at each token refresh
+# (functions/src/mcp/owner.ts).
+bind "$COMPUTE_SA" roles/firebaseauth.viewer
 bind "$PUBSUB_SA" roles/iam.serviceAccountTokenCreator
 bind "$EVENTARC_SA" roles/eventarc.serviceAgent
 
-echo "3. Clé de la CI → secret GitHub FIREBASE_SERVICE_ACCOUNT_STAGING"
-if gh secret list --repo "$REPO" | grep -q '^FIREBASE_SERVICE_ACCOUNT_STAGING\b'; then
-  echo "  secret déjà présent, aucune nouvelle clé créée"
-else
-  key="$(mktemp)"
-  trap 'rm -f "$key"' EXIT
-  gc iam service-accounts keys create "$key" --iam-account="$CI_SA" >/dev/null
-  gh secret set FIREBASE_SERVICE_ACCOUNT_STAGING --repo "$REPO" < "$key"
-  echo "  clé créée et versée dans le secret, copie locale effacée"
-fi
+echo "3. GitHub identity federation (the organization forbids service account keys)"
+POOL_PATH="projects/$NUMBER/locations/global/workloadIdentityPools/github"
+gc iam workload-identity-pools describe github --location=global >/dev/null 2>&1 \
+  || gc iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
+gc iam workload-identity-pools providers describe github --location=global \
+  --workload-identity-pool=github >/dev/null 2>&1 \
+  || gc iam workload-identity-pools providers create-oidc github --location=global \
+    --workload-identity-pool=github \
+    --issuer-uri=https://token.actions.githubusercontent.com \
+    --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+    --attribute-condition="assertion.repository == '$REPO'"
+gc iam service-accounts add-iam-policy-binding "$CI_SA" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/$POOL_PATH/attribute.repository/$REPO" >/dev/null
+echo "  $REPO may act as $CI_SA"
 
 echo "4. Nettoyage des images des functions (au-delà d'un jour)"
 firebase functions:artifacts:setpolicy --project "$PROJECT" --days 1 --force --non-interactive >/dev/null

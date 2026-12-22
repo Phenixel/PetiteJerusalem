@@ -5,6 +5,7 @@
  * context and a scope the owner approves, never handing it the database.
  */
 import type { z } from "zod";
+import type { RateLimiter } from "../../rateLimit";
 import type { Scope } from "../scopes";
 import type { SupportReplies, SupportSource } from "../supportSource";
 import type { TopicFiling, TopicSource } from "../topicSource";
@@ -16,6 +17,8 @@ export interface ToolContext {
   /** Only the tools of scope support:sort use these two. */
   topics: TopicSource;
   filing: TopicFiling;
+  /** Counts what a tool sends out, so that a runaway assistant stops. */
+  limiter: RateLimiter;
 }
 
 export interface ToolDefinition<Shape extends z.ZodRawShape = z.ZodRawShape> {

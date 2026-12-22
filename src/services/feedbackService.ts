@@ -1,6 +1,7 @@
 import { httpsCallable } from "firebase/functions";
 import { appPlatform, isNativeApp } from "../config/platform";
 import { i18n } from "../i18n";
+import { withoutSecrets } from "./secretLinks";
 import type { SupportThreadView } from "./support";
 
 /**
@@ -153,7 +154,8 @@ async function callable<In, Out>(name: string) {
 
 function currentPage(): string {
   try {
-    return window.location.pathname;
+    // A studio address opens an author's space: the team does not need it.
+    return withoutSecrets(window.location.pathname);
   } catch {
     return "";
   }
@@ -207,10 +209,4 @@ export async function replyToSupportThread(
   ]);
   const { data } = await call({ threadId, text, guestKey: guestKey ?? "", pushToken: token });
   return data.thread;
-}
-
-/** Suppression du compte : ses fils partent avec lui. */
-export async function forgetSupportThreads(): Promise<void> {
-  const call = await callable<Record<string, never>, { deleted: number }>("forgetSupportThreads");
-  await call({});
 }

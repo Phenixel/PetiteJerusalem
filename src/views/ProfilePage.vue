@@ -223,7 +223,7 @@ onUnmounted(() => {
               <button
                 @click="setActiveTab(tab.id)"
                 :class="[
-                  'w-full text-left px-4 py-3 rounded-btn font-medium transition-colors',
+                  'w-full text-start px-4 py-3 rounded-btn font-medium transition-colors',
                   activeTab === tab.id
                     ? 'bg-primary/10 text-primary font-semibold'
                     : 'text-text-secondary hover:bg-black/5 hover:text-text-primary dark:hover:bg-white/10',

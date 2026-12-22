@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, shallowRef, onMounted, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { chiourService } from "../../services/chiourService";
-import { serieService, type Serie } from "../../services/serieService";
+import { byEpisode, serieService, type Serie } from "../../services/serieService";
 import type { Chiour } from "../../models/models";
 import { useSearchTracking } from "../../composables/useSearchTracking";
 import PageTabs from "../../components/PageTabs.vue";
@@ -19,7 +19,9 @@ import { inProgressSlugs } from "../../services/listeningProgress";
 import { seoService } from "../../services/seoService";
 import { isNativeApp } from "../../composables/useNativeApp";
 import CatalogSearchField from "../../components/CatalogSearchField.vue";
+import { useDebouncedValue } from "../../composables/useDebouncedValue";
 import { useSearchMode } from "../../composables/useSearchMode";
+import { useLessonDescriptions } from "../../composables/useLessonDescriptions";
 import { analyticsService } from "../../services/analyticsService";
 import { SITE_URL } from "../../config/site";
 
@@ -32,12 +34,16 @@ import { SITE_URL } from "../../config/site";
 
 const { t } = useI18n();
 
-const chiourim = ref<Chiour[]>([]);
-const series = ref<Serie[]>([]);
-const dynamicCategories = ref<string[]>([]);
+// Shallow: thousands of lessons that never change in place have no need of a
+// reactive proxy each.
+const chiourim = shallowRef<Chiour[]>([]);
+const series = shallowRef<Serie[]>([]);
+const dynamicCategories = shallowRef<string[]>([]);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
 const searchTerm = ref("");
+/** What the lists follow: the field stays immediate, the search waits for a pause. */
+const searched = useDebouncedValue(searchTerm, 120);
 const { searching } = useSearchMode(searchTerm);
 const selectedCategory = ref<string>("all");
 /** Le rav choisi dans les filtres, null pour tous. */
@@ -86,7 +92,7 @@ const loadChiourim = async () => {
   } catch (err) {
     if (!cached) {
       console.error("Erreur lors du chargement des chiourim:", err);
-      error.value = err instanceof Error ? err.message : t("chiourim.loadError");
+      error.value = t("chiourim.loadError");
     }
   } finally {
     isLoading.value = false;
@@ -95,14 +101,20 @@ const loadChiourim = async () => {
 
 /** On parcourt le catalogue (rangées) tant qu'on ne cherche ni ne filtre. */
 const browsing = computed(
-  () => !searchTerm.value.trim() && selectedCategory.value === "all" && !selectedRav.value,
+  () => !searched.value.trim() && selectedCategory.value === "all" && !selectedRav.value,
+);
+
+const { read: descriptionsRead, prepare: prepareSearch } = useLessonDescriptions(
+  searchTerm,
+  chiourim,
 );
 
 const filteredChiourim = computed(() => {
+  void descriptionsRead.value;
   let result = chiourim.value;
   result = chiourService.filterByCategory(result, selectedCategory.value);
   if (selectedRav.value) result = chiourService.filterByAuteur(result, selectedRav.value);
-  result = chiourService.filterBySearch(result, searchTerm.value);
+  result = chiourService.filterBySearch(result, searched.value, series.value);
   return result;
 });
 
@@ -153,9 +165,22 @@ const chiourimCount = computed(() => filteredChiourim.value.length);
 
 const bySlug = computed(() => new Map(chiourim.value.map((c) => [c.slug, c])));
 
-/** Les épisodes d'une série, dans l'ordre : la file d'un cours repris. */
+/** The episodes of each series, in order: read once for all the rows. */
+const bySerie = computed(() => {
+  const groups = new Map<string, Chiour[]>();
+  for (const c of chiourim.value) {
+    if (!c.serieId) continue;
+    const episodes = groups.get(c.serieId);
+    if (episodes) episodes.push(c);
+    else groups.set(c.serieId, [c]);
+  }
+  for (const episodes of groups.values()) episodes.sort(byEpisode);
+  return groups;
+});
+
+/** The queue of a lesson taken up again: its series. */
 function serieQueue(chiour: Chiour): Chiour[] {
-  return chiour.serieId ? serieService.episodesOf(chiour.serieId, chiourim.value) : [chiour];
+  return bySerie.value.get(chiour.serieId ?? "") ?? [chiour];
 }
 
 const resumeItems = computed(() =>
@@ -169,7 +194,7 @@ const resumeItems = computed(() =>
 const serieTiles = computed(() =>
   series.value
     .map((serie) => {
-      const episodes = chiourim.value.filter((c) => c.serieId === serie.id);
+      const episodes = bySerie.value.get(serie.id) ?? [];
       const auteur = episodes.find((c) => c.auteur)?.auteur ?? null;
       const latest = Math.max(0, ...episodes.map((c) => c.addedAt ?? 0));
       return { serie, count: episodes.length, auteur, latest };
@@ -203,7 +228,7 @@ const latest = computed(() =>
 
 const allVisible = computed(() => filteredChiourim.value.slice(0, shown.value));
 
-watch([searchTerm, selectedCategory, selectedRav], () => {
+watch([searched, selectedCategory, selectedRav], () => {
   shown.value = PAGE;
 });
 
@@ -259,7 +284,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-12">
+  <!-- A screen high at least, here and on the three other pages of the lessons:
+       the footer, seen while they load, was thrown down once they had. -->
+  <main class="mx-auto max-w-6xl [:root:not(.native-app)_&]:min-h-screen px-6 py-12">
     <!-- En-tête (le sous-titre ne sert que le site : SEO et découverte).
          Replié pendant une recherche : la barre glisse en haut de l'écran et
          les résultats occupent la place laissée par le clavier. -->
@@ -303,6 +330,7 @@ onMounted(() => {
         bare
         class="min-w-0 flex-1"
         :placeholder="t('chiourim.searchPlaceholder')"
+        @focusin.once="prepareSearch"
       />
       <button
         type="button"
@@ -417,7 +445,7 @@ onMounted(() => {
         </div>
       </div>
       <div class="space-y-3">
-        <div v-for="n in 6" :key="n" class="flex items-center gap-3">
+        <div v-for="n in 10" :key="n" class="flex items-center gap-3">
           <div class="h-10 w-10 rounded-md bg-black/10 dark:bg-white/10"></div>
           <div class="flex-1 space-y-2">
             <div class="h-4 w-2/3 rounded bg-black/10 dark:bg-white/10"></div>
@@ -428,7 +456,10 @@ onMounted(() => {
     </div>
 
     <!-- Erreur -->
-    <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
+    <div
+      v-else-if="error"
+      class="flex min-h-[60vh] flex-col items-center justify-center py-16 text-center"
+    >
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
       <p class="text-text-primary font-medium mb-6">{{ error }}</p>
       <button @click="loadChiourim" class="btn btn-soft">
@@ -470,7 +501,8 @@ onMounted(() => {
           :name="tile.serie.name"
           :cover-sub="tile.auteur"
           :sub="
-            [tile.auteur, t('chiourim.coursesCount', { count: tile.count })]
+            // The number first: it was what a long name cut off.
+            [t('chiourim.coursesCount', { count: tile.count }, tile.count), tile.auteur]
               .filter(Boolean)
               .join(' · ')
           "
@@ -484,7 +516,7 @@ onMounted(() => {
           :to="auteurPath(rav.name)"
           :seed="rav.seed"
           :name="rav.name"
-          :sub="t('chiourim.coursesCount', { count: rav.count })"
+          :sub="t('chiourim.coursesCount', { count: rav.count }, rav.count)"
           round
         />
       </ChiourRail>
@@ -533,8 +565,11 @@ onMounted(() => {
     </div>
 
     <!-- Rechercher, filtrer : une seule liste -->
-    <section v-else class="animate-[fadeIn_0.3s_ease]">
-      <h2 class="mb-3 flex items-baseline gap-3 text-xl font-bold text-text-primary">
+    <section v-else class="min-h-[60vh] animate-[fadeIn_0.3s_ease]">
+      <h2
+        v-if="chiourimCount"
+        class="mb-3 flex items-baseline gap-3 text-xl font-bold text-text-primary"
+      >
         {{ t("chiourim.availableChiourim") }}
         <span class="text-sm font-normal text-text-secondary">{{ chiourimCount }}</span>
       </h2>
@@ -565,7 +600,7 @@ onMounted(() => {
           "
           class="mt-4 text-primary font-medium hover:underline"
         >
-          {{ t("chiourim.clearFilters") }}
+          {{ activeFilters.length ? t("chiourim.clearFilters") : t("common.clearSearch") }}
         </button>
       </div>
     </section>

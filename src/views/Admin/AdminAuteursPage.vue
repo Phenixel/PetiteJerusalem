@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, shallowRef, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ChiourDoc } from "../../models/models";
-import { adminService, type AuteurWithId, type TokenWithId } from "../../services/adminService";
+import {
+  adminService,
+  isWorkingLink,
+  type AuteurWithId,
+  type TokenWithId,
+} from "../../services/adminService";
 import { useToast } from "../../composables/useToast";
 import { refreshAdminSummary } from "../../composables/useAdminSummary";
 import AppIcon from "../../components/icons/AppIcon.vue";
 import AdminSectionHeader from "../../components/admin/AdminSectionHeader.vue";
 import AdminStatus from "../../components/admin/AdminStatus.vue";
 import AdminEmpty from "../../components/admin/AdminEmpty.vue";
+import AdminLoadError from "../../components/admin/AdminLoadError.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import AdminStudioLink from "../../components/admin/AdminStudioLink.vue";
 import { liveValue } from "../../composables/liveInput";
@@ -23,8 +29,9 @@ const { t } = useI18n();
 const toast = useToast();
 
 const isLoading = ref(true);
+const loadFailed = ref(false);
 const auteurs = ref<AuteurWithId[]>([]);
-const chiourim = ref<ChiourDoc[]>([]);
+const chiourim = shallowRef<ChiourDoc[]>([]);
 const tokens = ref<TokenWithId[]>([]);
 const search = ref("");
 
@@ -47,7 +54,7 @@ const statsByAuteur = computed(() => {
 });
 
 const linked = computed(
-  () => new Set(tokens.value.filter((tok) => tok.active).map((tok) => tok.auteurId)),
+  () => new Set(tokens.value.filter(isWorkingLink).map((tok) => tok.auteurId)),
 );
 
 const filtered = computed(() =>
@@ -70,16 +77,20 @@ async function refresh() {
   ]);
 }
 
-onMounted(async () => {
+async function load() {
+  isLoading.value = true;
+  loadFailed.value = false;
   try {
     await refresh();
   } catch (error) {
-    console.error("Erreur lors du chargement des auteurs:", error);
-    toast.error(t("admin.error"));
+    console.error("Authors not loaded:", error);
+    loadFailed.value = true;
   } finally {
     isLoading.value = false;
   }
-});
+}
+
+onMounted(load);
 
 async function create() {
   const name = newName.value.trim();
@@ -107,6 +118,7 @@ async function create() {
 
 <template>
   <AdminSkeleton v-if="isLoading" />
+  <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
   <div v-else class="animate-[fadeIn_0.3s_ease]">
     <AdminSectionHeader
@@ -181,9 +193,11 @@ async function create() {
             </span>
             <span class="block text-sm text-text-secondary">
               {{
-                t("admin.auteurs.chiourimCount", {
-                  count: statsByAuteur.get(auteur.id)?.published ?? 0,
-                })
+                t(
+                  "admin.auteurs.chiourimCount",
+                  { count: statsByAuteur.get(auteur.id)?.published ?? 0 },
+                  statsByAuteur.get(auteur.id)?.published ?? 0,
+                )
               }}
             </span>
             <span class="mt-2 flex flex-wrap gap-1.5">

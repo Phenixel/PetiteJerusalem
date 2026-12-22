@@ -1,5 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 import { ENV } from './scripts/lib/environments.mjs'
+import { MIN_WEBVIEW_VERSION, WEBVIEW_PAGE } from './scripts/lib/webview.mjs'
 
 /**
  * Capacitor emballe l'app Vue existante dans un shell natif iOS/Android.
@@ -24,12 +25,18 @@ const config: CapacitorConfig = {
   // lecture (useReadingPinch). C'est déjà le défaut de Capacitor, on l'écrit
   // pour que la règle reste explicite au prochain passage.
   zoomEnabled: false,
+  // An Android WebView too old for the app gets a page that says so and leads
+  // to the update, instead of an unreadable screen (scripts/lib/webview.mjs).
+  // `errorPath` is that page, also shown when index.html does not load. iOS
+  // has no use for it, and leaves it out (native/ios/App/PjViewController.swift).
+  android: { minWebViewVersion: MIN_WEBVIEW_VERSION },
   // CAP_SERVER_URL : charge l'app depuis un serveur de dev au lieu du bundle
   // (itération rapide, voir docs/app-native.md).
-  ...(process.env.CAP_SERVER_URL
-    ? { server: { url: process.env.CAP_SERVER_URL, cleartext: true } }
-    : {}),
-  // iOS (Capacitor 8 = Swift Package Manager, plus de CocoaPods) : les deux
+  server: {
+    errorPath: WEBVIEW_PAGE,
+    ...(process.env.CAP_SERVER_URL ? { url: process.env.CAP_SERVER_URL, cleartext: true } : {}),
+  },
+  // iOS (Capacitor 8 = Swift Package Manager, plus de CocoaPods) : les
   // plugins @capacitor-firebase déclarent le même identifiant SwiftPM que les
   // paquets Firebase qu'ils embarquent. Sans `symlink`, la résolution échoue
   // sur « package identity collision » (capawesome-team/capacitor-firebase#959).
@@ -37,6 +44,7 @@ const config: CapacitorConfig = {
     ios: {
       spm: {
         packageOptions: {
+          "@capacitor-firebase/app-check": { symlink: true },
           "@capacitor-firebase/authentication": { symlink: true },
           "@capacitor-firebase/messaging": { symlink: true },
         },

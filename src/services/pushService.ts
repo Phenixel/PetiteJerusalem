@@ -12,6 +12,7 @@ import { analyticsService } from "./analyticsService";
 import { syncAnnouncementTopic } from "./announcementTopics";
 import { markReadingEntry } from "./readingEntry";
 import { isOffline, userPreferencesService } from "./userPreferencesService";
+import { withTimeout } from "./withTimeout";
 import type { ReminderPlace } from "./zmanimService";
 
 /**
@@ -57,6 +58,9 @@ export function deviceTimeZonePlace(): { tzid: string } | null {
 
 /** Ce que la déconnexion attend, au plus, pour retirer le jeton du compte. */
 const DETACH_TIMEOUT_MS = 3000;
+
+/** How long a new token waits for the deletion of the previous one. */
+const DROP_BEFORE_TOKEN_MS = 5000;
 
 /** Dernier jeton FCM connu de cet appareil, pour le retirer à la rotation. */
 const LAST_TOKEN_KEY = "pj_fcm_token";
@@ -109,6 +113,9 @@ function rememberToken(token: string): void {
 class PushService {
   /** Les push ne sont proposés que dans l'app native. */
   readonly isAvailable = isNativeApp;
+
+  /** The deletion of a stale token under way, if any (see dropStaleToken). */
+  private droppingToken: Promise<void> | null = null;
 
   /**
    * Turns the reminders on: system permission (Android 13+ and iOS show the
@@ -222,7 +229,12 @@ class PushService {
     if (removed) return;
     writeLocal(LAST_TOKEN_KEY, null);
     writeLocal(STALE_TOKEN_KEY, "1");
-    await this.dropStaleToken();
+    // Bounded like the write above: Play Services and APNs can stay silent,
+    // and the person is waiting to be signed out. The deletion goes on in the
+    // background, and the mark kept on the device replays it if it fails.
+    await withTimeout(this.dropStaleToken(), DETACH_TIMEOUT_MS, "push token deletion").catch(
+      () => {},
+    );
   }
 
   /**
@@ -232,7 +244,16 @@ class PushService {
    * et l'appareil recevait toujours les rappels de ce compte. Les
    * informations de l'équipe, abonnées à l'ancien jeton, se réabonnent.
    */
-  async dropStaleToken(): Promise<void> {
+  dropStaleToken(): Promise<void> {
+    // One deletion at a time: a second one, started while the first is still
+    // on its way, would delete the token that has just been renewed.
+    this.droppingToken ??= this.deleteStaleToken().finally(() => {
+      this.droppingToken = null;
+    });
+    return this.droppingToken;
+  }
+
+  private async deleteStaleToken(): Promise<void> {
     if (!this.isAvailable || readLocal(STALE_TOKEN_KEY) === null || isOffline()) return;
     try {
       await FirebaseMessaging.deleteToken();
@@ -287,6 +308,13 @@ class PushService {
    * refus, que l'écran affichait à tort comme une erreur.
    */
   private async obtainToken(): Promise<string> {
+    // A deletion still on its way (a sign-out on a slow network) would take
+    // the token asked for here with it: it goes first.
+    if (this.droppingToken) {
+      await withTimeout(this.droppingToken, DROP_BEFORE_TOKEN_MS, "push token deletion").catch(
+        () => {},
+      );
+    }
     try {
       return (await FirebaseMessaging.getToken()).token;
     } catch (error) {

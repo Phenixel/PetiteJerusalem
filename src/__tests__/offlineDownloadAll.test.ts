@@ -240,4 +240,24 @@ describe("« Tout télécharger »", () => {
     expect(bulkDownload.done).toBe(3);
     expect(bulkDownload.bytesDone).toBe(3000);
   });
+
+  it("fetches three books at once, once the first has gone through", async () => {
+    const many = Array.from(
+      { length: 10 },
+      (_, i) => ({ path: `/texts/talmud/traite-${i}.json`, corpus: "Talmud Bavli" }) as OfflineBook,
+    );
+    let underway = 0;
+    const seen: number[] = [];
+    downloadBook.mockImplementation(async (book: { path: string }) => {
+      seen.push(++underway);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      underway--;
+      downloaded.add(book.path);
+    });
+    const { downloadAll } = setup();
+    await downloadAll(many, "Talmud Bavli");
+    expect(downloaded.size).toBe(10);
+    expect(seen.slice(0, 4)).toEqual([1, 1, 2, 3]);
+    expect(Math.max(...seen)).toBe(3);
+  });
 });

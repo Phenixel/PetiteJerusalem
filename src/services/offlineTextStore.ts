@@ -1,11 +1,12 @@
 import { ref } from "vue";
-import { Capacitor, CapacitorHttp } from "@capacitor/core";
-import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Capacitor, CapacitorHttp, type HttpResponse } from "@capacitor/core";
 import { FileTransfer } from "@capacitor/file-transfer";
 import { Preferences } from "@capacitor/preferences";
 import bundledTexts from "../datas/bundledTexts.json";
 import { BUNDLED_TEXT_PATHS } from "./bundledTextPaths";
 import { APP_SITE_URL } from "../config/environment";
+import { deleteTextFile, readTextFile, receiveTextFile, textsAreGone } from "./offlineTextFiles";
+import { withTimeout } from "./withTimeout";
 
 /**
  * Stockage local des fichiers de textes (`/texts/**`).
@@ -17,9 +18,9 @@ import { APP_SITE_URL } from "../config/environment";
  * `src/datas/bundledTexts.json`, en deux familles (voir `fetchTextResponse`).
  *
  * Deux backends selon la plateforme :
- * - natif : fichiers dans `Directory.Data` (téléchargés via FileTransfer,
- *   relus par la webview via `convertFileSrc`, jamais en base64, les
- *   fichiers font jusqu'à ~2 Mo) ;
+ * - natif : fichiers sur le disque du téléphone (voir offlineTextFiles.ts :
+ *   téléchargés via FileTransfer, relus par la webview via `convertFileSrc`,
+ *   jamais en base64, les fichiers font jusqu'à ~2 Mo) ;
  * - web : Cache Storage API (accélère la lecture, et prépare un futur
  *   service worker pour l'offline navigateur).
  *
@@ -95,6 +96,30 @@ interface DownloadManifest {
 }
 
 const isNative = Capacitor.isNativePlatform();
+
+/**
+ * How long the site may stay silent. Unbounded, the native HTTP layer waits
+ * ten minutes on iOS (the default of CapacitorHttp): in a basement with one
+ * bar of signal, a book stayed on its skeleton.
+ */
+const HASHES_TIMEOUT_MS = 10_000;
+const TEXT_TIMEOUT_MS = 20_000;
+
+/** A slow transfer that still moves forward has more time than a silent one. */
+const SLOW_TRANSFER_FACTOR = 4;
+
+/**
+ * With an older copy on the device, the network has this long to do better:
+ * past it, the copy opens.
+ */
+const PATIENCE_WITH_A_COPY_MS = 2_500;
+
+/**
+ * On the site, how long a text waits for the fingerprints before being asked
+ * for without its own (the HTTP cache may then serve a version up to a week
+ * old, better than nothing at all).
+ */
+const HASHES_PATIENCE_MS = 3_000;
 
 /**
  * Le code du refus de la permission de stockage par `@capacitor/file-transfer`.
@@ -195,14 +220,24 @@ let manifestLoaded: Promise<void> | null = null;
 export function ensureManifestLoaded(): Promise<void> {
   if (!manifestLoaded) {
     manifestLoaded = Preferences.get({ key: MANIFEST_KEY })
-      .then(({ value }) => {
+      .then(async ({ value }) => {
         if (!value) return;
+        let index: DownloadManifest;
         try {
-          downloadManifest.value = JSON.parse(value) as DownloadManifest;
+          index = JSON.parse(value) as DownloadManifest;
         } catch {
           // Manifest corrompu : on repart d'un index vide, les fichiers
           // seront simplement re-téléchargeables.
+          return;
         }
+        // A phone restored from a backup: the index came back, not the texts
+        // (kept out of it, they download again). Listed all the same, they
+        // passed for readable offline and opened on nothing.
+        if (isNative && Object.keys(index.files).length > 0 && (await textsAreGone())) {
+          await saveManifest();
+          return;
+        }
+        downloadManifest.value = index;
       })
       .catch(() => {
         // Stockage inaccessible (sur le web, données de site bloquées : le
@@ -214,13 +249,39 @@ export function ensureManifestLoaded(): Promise<void> {
   return manifestLoaded;
 }
 
+/** Batches under way (see batchIndexWrites). */
+let batches = 0;
+let filesSinceSave = 0;
+
+/** In a batch, the index is written once every this many files. */
+const FILES_PER_SAVE = 20;
+
 async function saveManifest(): Promise<void> {
+  filesSinceSave = 0;
   await Preferences.set({ key: MANIFEST_KEY, value: JSON.stringify(downloadManifest.value) });
 }
 
-/** "/texts/talmud/berakhot.json" → "texts/talmud/berakhot.json" (chemin Filesystem). */
-function localPath(webPath: string): string {
-  return webPath.replace(/^\//, "");
+/** After a file has arrived: at once, or every FILES_PER_SAVE files in a batch. */
+async function saveArrival(): Promise<void> {
+  filesSinceSave++;
+  if (batches === 0 || filesSinceSave >= FILES_PER_SAVE) await saveManifest();
+}
+
+/**
+ * Several downloads in a row: the index is written every few files, and at
+ * the end. It lists every downloaded file: rewritten whole after each one,
+ * « Tout télécharger » wrote tens of megabytes to say what fits in ninety
+ * kilobytes. Closed halfway, the app forgets a few files at most, which the
+ * next batch downloads again.
+ */
+export async function batchIndexWrites<T>(work: () => Promise<T>): Promise<T> {
+  batches++;
+  try {
+    return await work();
+  } finally {
+    batches--;
+    if (filesSinceSave > 0) await saveManifest();
+  }
 }
 
 function remoteUrl(webPath: string): string {
@@ -248,16 +309,30 @@ const HASHES_PATH = "/texts/manifest.json";
 let remoteHashes: Record<string, string> | null = null;
 let remoteHashesLoading: Promise<void> | null = null;
 
+/**
+ * A GET through the native layer, bounded on both sides: by the layer itself,
+ * which gives the connection back, and here, whatever it does.
+ */
+function httpGetText(url: string, timeoutMs: number): Promise<HttpResponse> {
+  return withTimeout(
+    CapacitorHttp.get({
+      url,
+      responseType: "text",
+      headers: { Accept: "application/json" },
+      connectTimeout: timeoutMs,
+      readTimeout: timeoutMs,
+    }),
+    timeoutMs * SLOW_TRANSFER_FACTOR,
+    new URL(url).pathname,
+  );
+}
+
 async function fetchRemoteHashes(): Promise<Record<string, string>> {
   const url = remoteUrl(HASHES_PATH);
   if (isNative) {
     // Même raison qu'ailleurs : l'origine de l'app n'est pas la nôtre, une
     // fetch de la webview serait refusée par CORS.
-    const res = await CapacitorHttp.get({
-      url,
-      responseType: "text",
-      headers: { Accept: "application/json" },
-    });
+    const res = await httpGetText(url, HASHES_TIMEOUT_MS);
     if (res.status < 200 || res.status >= 300)
       throw new Error(`Manifeste indisponible (${res.status})`);
     const data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
@@ -265,7 +340,11 @@ async function fetchRemoteHashes(): Promise<Record<string, string>> {
   }
   // `no-cache` : le manifeste dit ce que le site sert maintenant, une réponse
   // gardée en cache dirait ce qu'il servait.
-  const res = await fetch(HASHES_PATH, { cache: "no-cache" });
+  const res = await withTimeout(
+    fetch(HASHES_PATH, { cache: "no-cache" }),
+    HASHES_TIMEOUT_MS,
+    HASHES_PATH,
+  );
   if (!res.ok) throw new Error(`Manifeste indisponible (${res.status})`);
   return ((await res.json())?.files ?? {}) as Record<string, string>;
 }
@@ -397,14 +476,7 @@ async function webCache(): Promise<Cache | null> {
 /** Copie locale téléchargée (disque natif / Cache API), null si illisible. */
 async function readLocalCopy(webPath: string): Promise<Response | null> {
   try {
-    if (isNative) {
-      const { uri } = await Filesystem.getUri({
-        directory: Directory.Data,
-        path: localPath(webPath),
-      });
-      const res = await fetch(Capacitor.convertFileSrc(uri));
-      return res.ok ? res : null;
-    }
+    if (isNative) return await readTextFile(webPath);
     const cache = await webCache();
     return (await cache?.match(webPath)) ?? null;
   } catch {
@@ -463,7 +535,7 @@ async function revalidateBundled(webPath: string, bundledText: Promise<string>):
   }
 }
 
-/** La copie téléchargée même périmée (ancien format, dégradé mais lisible) vaut mieux qu'une erreur. */
+/** An older copy, even in an older format (degraded but readable), beats an error. */
 async function staleCopy(webPath: string): Promise<Response | null> {
   return isDownloaded(webPath) ? await readLocalCopy(webPath) : null;
 }
@@ -478,140 +550,133 @@ export async function fetchTextResponse(webPath: string): Promise<Response> {
     if (local) return local;
   }
 
-  try {
-    if (isNative) {
-      // Les petits fichiers et le Sidour voyagent dans le binaire : on tente
-      // d'abord l'asset local, puis le site. Le Sidour se vérifie ensuite
-      // auprès du site, sans faire attendre la lecture.
-      const bundled = await readBundledCopy(webPath);
-      if (bundled) {
-        if (BUNDLED_REVALIDATED.has(webPath)) {
-          void revalidateBundled(webPath, bundled.clone().text());
-        }
-        return bundled;
+  if (isNative) {
+    // Les petits fichiers et le Sidour voyagent dans le binaire : on tente
+    // d'abord l'asset local, puis le site. Le Sidour se vérifie ensuite
+    // auprès du site, sans faire attendre la lecture.
+    const bundled = await readBundledCopy(webPath);
+    if (bundled) {
+      if (BUNDLED_REVALIDATED.has(webPath)) {
+        void revalidateBundled(webPath, bundled.clone().text());
       }
-      // HTTP natif (pas la fetch de la webview) : l'origine de l'app
-      // (https://localhost) n'est pas autorisée par CORS sur le site, une
-      // fetch JS serait bloquée alors que l'appareil est bien en ligne.
-      const res = await CapacitorHttp.get({
-        url: versionedUrl(remoteUrl(webPath), remoteHashes?.[webPath]),
-        responseType: "text",
-        headers: { Accept: "application/json" },
-      });
-      const body = typeof res.data === "string" ? res.data : JSON.stringify(res.data);
-      if (res.status >= 200 && res.status < 300) {
-        return new Response(body, {
-          status: res.status,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      // Réseau en échec : la copie périmée vaut mieux que rien.
-      return (
-        (await staleCopy(webPath)) ??
-        new Response(body, { status: res.status, headers: { "Content-Type": "application/json" } })
-      );
+      return bundled;
     }
+  }
 
-    // Le site sert /texts/** avec sept jours de cache : sans l'empreinte dans
-    // l'URL, un texte corrigé restait faux une semaine chez tout lecteur web.
-    // Le manifeste (no-cache, 12 Ko) se charge une fois par session.
-    if (!remoteHashes) await loadRemoteHashes();
-    const res = await fetch(versionedUrl(webPath, remoteHashes?.[webPath]));
-    if (res.ok) return res;
-    return (await staleCopy(webPath)) ?? res;
-  } catch (error) {
-    // Hors ligne : une copie périmée vaut mieux qu'une erreur.
-    const stale = await staleCopy(webPath);
-    if (stale) return stale;
-    throw error;
+  // An older copy is only read when the network does not do better in time:
+  // refused, silent, or dragging.
+  const online = fetchFromSite(webPath);
+  if (!isDownloaded(webPath)) return online;
+  try {
+    const res = await withTimeout(online, PATIENCE_WITH_A_COPY_MS, webPath);
+    return res.ok ? res : ((await staleCopy(webPath)) ?? res);
+  } catch {
+    // The copy may be gone from the disk: what the site says then stands.
+    return (await staleCopy(webPath)) ?? online;
   }
 }
 
-/** Télécharge un fichier et l'enregistre localement (natif : disque, web : Cache API). */
+/** The text as the site serves it now. */
+async function fetchFromSite(webPath: string): Promise<Response> {
+  if (isNative) {
+    // HTTP natif (pas la fetch de la webview) : l'origine de l'app
+    // (https://localhost) n'est pas autorisée par CORS sur le site, une
+    // fetch JS serait bloquée alors que l'appareil est bien en ligne.
+    const res = await httpGetText(
+      versionedUrl(remoteUrl(webPath), remoteHashes?.[webPath]),
+      TEXT_TIMEOUT_MS,
+    );
+    const body = typeof res.data === "string" ? res.data : JSON.stringify(res.data);
+    return new Response(body, {
+      status: res.status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  // Le site sert /texts/** avec sept jours de cache : sans l'empreinte dans
+  // l'URL, un texte corrigé restait faux une semaine chez tout lecteur web.
+  // Le manifeste (no-cache, 12 Ko) se charge une fois par session.
+  if (!remoteHashes) {
+    await withTimeout(loadRemoteHashes(), HASHES_PATIENCE_MS, HASHES_PATH).catch(() => {});
+  }
+  return fetch(versionedUrl(webPath, remoteHashes?.[webPath]));
+}
+
+/**
+ * What arrived is the text the site publishes?
+ *
+ * A captive portal (hotel, train) answers 200 with its sign-in page, and a
+ * file missing from the site answers with the shell of the app, 200 too: kept,
+ * the book passed for readable offline, and reading failed the day it was
+ * needed. So a text must read as JSON, and carry the fingerprint the site
+ * announces for it.
+ *
+ * Returns the fingerprint to write in the index. Without Web Crypto nothing
+ * can be checked: the site's is written then, or the file would never be
+ * compared again and its corrections would never reach it.
+ */
+async function checkedHash(webPath: string, text: string | null): Promise<string | undefined> {
+  if (text === null || (webPath.endsWith(".json") && !isJson(text))) {
+    throw new Error(`Téléchargement illisible : ${webPath}`);
+  }
+  const received = await hashOf(text);
+  if (received === null) return remoteHashes?.[webPath];
+  if (remoteHashes?.[webPath] && remoteHashes[webPath] !== received) {
+    // The fingerprints are those of the launch, days ago perhaps: the site
+    // may have been published since. Asked again before refusing.
+    await loadRemoteHashes(true);
+    if (remoteHashes[webPath] && remoteHashes[webPath] !== received) {
+      throw new Error(`Téléchargement inattendu : ${webPath}`);
+    }
+  }
+  return received;
+}
+
+/**
+ * Télécharge un fichier et l'enregistre localement (natif : disque, web :
+ * Cache API). The previous copy stays readable until the new one has been
+ * checked, and stays for good when it is refused.
+ */
 export async function downloadFile(webPath: string): Promise<void> {
   const removalsAtStart = removals.get(webPath) ?? 0;
+  const removed = () => (removals.get(webPath) ?? 0) !== removalsAtStart;
   await ensureManifestLoaded();
   // L'empreinte sert deux fois : dans l'URL, pour qu'aucun cache HTTP ne
   // rende l'ancien fichier, et dans l'index, pour reconnaître plus tard que
   // le site en sert un autre.
   await loadRemoteHashes();
-  const attendue = remoteHashes?.[webPath];
-  let size = 0;
-  /** Ce qui a réellement été écrit, pour n'inscrire que l'empreinte du vrai. */
-  let ecrit: string | null = null;
+  const url = versionedUrl(remoteUrl(webPath), remoteHashes?.[webPath]);
+  let size: number;
+  let hash: string | undefined;
 
   if (isNative) {
-    const path = localPath(webPath);
-    const dir = path.split("/").slice(0, -1).join("/");
-    if (dir) {
-      await Filesystem.mkdir({ directory: Directory.Data, path: dir, recursive: true }).catch(
-        () => {
-          // Dossier déjà présent.
-        },
-      );
+    const file = await receiveTextFile(webPath, url);
+    try {
+      hash = await checkedHash(webPath, file.text);
+      size = file.size;
+      if (removed()) return await file.drop();
+      await file.keep();
+    } catch (error) {
+      await file.drop();
+      throw error;
     }
-    const { uri } = await Filesystem.getUri({ directory: Directory.Data, path });
-    await FileTransfer.downloadFile({ url: versionedUrl(remoteUrl(webPath), attendue), path: uri });
-    const stat = await Filesystem.stat({ directory: Directory.Data, path });
-    size = stat.size;
-    const local = await readLocalCopy(webPath);
-    ecrit = local ? await local.text().catch(() => null) : null;
   } else {
     const cache = await webCache();
     if (!cache) throw new Error("Cache Storage indisponible dans ce navigateur");
-    const res = await fetch(versionedUrl(webPath, attendue));
+    const res = await fetch(url);
     if (!res.ok) throw new Error(`Téléchargement échoué (${res.status})`);
-    ecrit = await res.clone().text();
-    size = new TextEncoder().encode(ecrit).length;
-    // Une page à la place d'un texte (voir plus bas) ne remplace pas la copie
-    // en place.
-    if (webPath.endsWith(".json") && !isJson(ecrit)) {
-      throw new Error(`Téléchargement illisible : ${webPath}`);
-    }
+    const text = await res.clone().text();
+    hash = await checkedHash(webPath, text);
+    size = new TextEncoder().encode(text).length;
+    if (removed()) return;
     await cache.put(webPath, res);
   }
-
-  // Un texte est du JSON. Un portail captif (hôtel, train) répond 200 avec
-  // sa page de connexion, et un fichier absent du site renvoie la coquille
-  // de l'app, en 200 aussi : inscrit, le livre passait pour lisible hors
-  // ligne, et la lecture échouait au moment d'en avoir besoin. Ce qui ne se
-  // lit pas comme un texte n'est donc ni gardé ni inscrit.
-  //
-  // Sur l'appareil, le transfert a déjà écrit par-dessus l'ancienne copie :
-  // elle est perdue, le fichier et son entrée de l'index s'en vont avec.
-  if (isNative && webPath.endsWith(".json") && ecrit !== null && !isJson(ecrit)) {
-    await Filesystem.deleteFile({ directory: Directory.Data, path: localPath(webPath) }).catch(
-      () => {
-        // Rien à retirer.
-      },
-    );
-    if (isDownloaded(webPath)) {
-      const files = { ...downloadManifest.value.files };
-      delete files[webPath];
-      downloadManifest.value = { files };
-      await saveManifest();
-    }
-    throw new Error(`Téléchargement illisible : ${webPath}`);
-  }
-
-  // L'empreinte inscrite est celle de ce qui a été écrit, et non celle qu'on
-  // attendait : un portail captif répond 200 avec sa page de connexion, et
-  // inscrire l'empreinte espérée figerait cette page-là dans l'index, à jamais
-  // « à jour ». Une empreinte inattendue se corrige d'elle-même à la
-  // synchronisation suivante.
-  //
-  // Sans Web Crypto (contexte non sécurisé), rien ne peut être vérifié : on
-  // inscrit alors celle du site, faute de mieux. C'est le seul cas où l'on
-  // fait crédit au téléchargement, et c'est le moindre mal : sans empreinte,
-  // le fichier ne serait plus jamais comparé, et les corrections du site ne
-  // l'atteindraient pas.
-  const hash = ecrit === null ? undefined : ((await hashOf(ecrit)) ?? attendue);
 
   // Retiré pendant le téléchargement (la mise à jour de fond reprend un livre
   // que l'on supprime au même moment) : la suppression est la dernière
   // volonté, la copie qui vient d'arriver s'en va et n'est pas inscrite.
   // Sans cela, le livre réapparaissait comme téléchargé.
-  if ((removals.get(webPath) ?? 0) !== removalsAtStart) {
+  if (removed()) {
     await discardLocalCopy(webPath);
     return;
   }
@@ -622,7 +687,7 @@ export async function downloadFile(webPath: string): Promise<void> {
       [webPath]: { size, downloadedAt: new Date().toISOString(), version: TEXTS_VERSION, hash },
     },
   };
-  await saveManifest();
+  await saveArrival();
 }
 
 /**
@@ -654,11 +719,7 @@ export async function removeFile(webPath: string): Promise<void> {
 
 async function discardLocalCopy(webPath: string): Promise<void> {
   if (isNative) {
-    await Filesystem.deleteFile({ directory: Directory.Data, path: localPath(webPath) }).catch(
-      () => {
-        // Déjà supprimé du disque : on nettoie quand même le manifest.
-      },
-    );
+    await deleteTextFile(webPath);
   } else {
     const cache = await webCache();
     await cache?.delete(webPath);

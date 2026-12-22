@@ -123,4 +123,10 @@ describe("prune-native-bundle", () => {
     }
     expect(existsSync(join(root, "texts/tefila/slihot.json"))).toBe(false);
   });
+
+  it("adds the page shown when the WebView of the phone is too old", async () => {
+    const page = readFileSync(join(root, "webview.html"), "utf-8");
+    const { MIN_WEBVIEW_VERSION } = await import("../../scripts/lib/webview.mjs");
+    expect(page).toContain(`var minimum = ${MIN_WEBVIEW_VERSION};`);
+  });
 });

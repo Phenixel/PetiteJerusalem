@@ -110,12 +110,15 @@ Consequences:
 
 ## What lands in the back office
 
-A draft chiour (`published: false`), the same document as the studio
-(`studioSubmitChiour`), plus `updatedVia: "telegram"`. A new series is
+A draft chiour (`chiourimDrafts/{slug}`, which only the administrator
+reads), the same document as the studio (`studioSubmitChiour`), plus
+`updatedVia: "telegram"`. Two lessons with the same title get two slugs
+(`-2`, `-3`...), even sent at the same moment. A new series is
 created as the studio does (`<auteurId>--<slug>`).
 
-The audio is stored under `chiourim/{slug}/audio.{ext}`, in the project's
-bucket (`STORAGE_BUCKET` on staging, like the studio):
+The audio is stored under `chiourimDrafts/{slug}/audio.{ext}`, in the
+project's bucket (`STORAGE_BUCKET` on staging, like the studio), and moves to
+`chiourim/{slug}/` when the lesson is published:
 
 - mp3, m4a and aac are kept as they are;
 - the rest is converted to **mono mp3 at 64 kb/s** (enough for a voice,
@@ -253,15 +256,22 @@ the error), and, with the token, what Telegram says about the webhook:
 pending updates, last error. The details are in the functions' logs
 (`telegramWebhook`, `onTelegramSubmission`).
 
+A function takes one lesson at a time, and claims it in a transaction, so
+that no lesson is created twice. If it is cut in the middle (memory, the nine
+minutes, a deployment), `retryTelegramSubmissions` takes the lesson up again
+within twenty minutes or so, three times at most, for a day
+(`functions/src/telegramQueue.ts`).
+
 A failed submission has told the author (« Renvoyez-moi l'audio pour
-réessayer »); there is nothing to clean up.
+réessayer »); there is nothing to clean up. `admin.mjs etat` lists the ones
+still unfinished after a day.
 
 ## Data
 
 | Collection                 | What it holds                                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `telegramChats/{chatId}`   | The linked author (studio token, `auteurId`), who writes (`telegramUser`), the conversation (`state`: lesson in progress, queue), the last update read. |
-| `telegramSubmissions/{id}` | A sent lesson: the draft, the status, the slug of the created chiour or the error.                                                                      |
+| `telegramSubmissions/{id}` | A sent lesson: the draft, the status, the tries, the slug of the created chiour or the error.                                                           |
 | `config/telegram`          | The bot's username, the webhook address and, once it goes through our own server, that server's address `apiBase` (`telegram:installer`).               |
 
 ## The code, and trying it locally

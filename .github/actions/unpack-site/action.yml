@@ -1,0 +1,26 @@
+name: Unpack the site
+description: >-
+  Fetches the site handed over by the build job and puts it in dist/, and
+  nothing anywhere else.
+
+# The build job runs the site's whole npm tree: what it hands over is not
+# trusted. unpack.py refuses the archive unless it holds a dist folder of plain
+# files. Called AFTER everything npm installs and BEFORE the authentication, so
+# that nothing from the build is on the disk while npm runs.
+#
+# This action comes from the checkout, and is read before the archive is.
+
+runs:
+  using: composite
+  steps:
+    # A folder of its own: an artifact may hold more files than expected, and
+    # RUNNER_TEMP is where the CLI is installed and the runner keeps its own.
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: site
+        path: ${{ runner.temp }}/site-artifact
+
+    - shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/unpack.py
+      run: python3 -I "$SCRIPT" "$RUNNER_TEMP/site-artifact/site.tgz" "$GITHUB_WORKSPACE"

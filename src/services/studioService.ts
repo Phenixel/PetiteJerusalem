@@ -1,19 +1,21 @@
-import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, collection, query, where } from "firebase/firestore";
 import { ref as storageRef, uploadBytesResumable } from "firebase/storage";
 import { httpsCallable } from "firebase/functions";
 import { db } from "../firebase/firestore";
+import { serverDocs } from "../firebase/serverDocs";
 import { storage } from "../firebase/storage";
 import { functions } from "../firebase/functions";
 import type { ChiourDoc, SerieDoc, StudioTokenDoc } from "../models/models";
 
 /**
- * Studio auteurs (/studio/:token) : accès par lien secret, sans compte.
+ * Authors' studio (/studio/:token): opened by a secret link, without an
+ * account.
  *
- * L'audio part en direct vers la zone de staging Storage
- * `studioUploads/{token}/{uuid}.{ext}` (autorisée par une règle cross-service
- * qui valide le token), puis la callable `studioSubmitChiour` déplace le
- * fichier vers son chemin public et crée le doc en brouillon. Le token ne
- * transite jamais dans une URL publique.
+ * The audio goes straight to the staging area of Storage,
+ * `studioUploads/{token}/{uuid}.{ext}` (opened by a rule that checks the
+ * token), then the callable `studioSubmitChiour` creates the draft and moves
+ * the file next to it. Nothing public holds the token, nor a draft: the author
+ * reads theirs through `studioListDrafts`.
  */
 
 const MAX_AUDIO_BYTES = 200 * 1024 * 1024; // aligné sur storage.rules
@@ -45,6 +47,8 @@ export interface StudioChiourPayload {
 export interface StudioAuthor {
   auteurId: string;
   auteurName: string;
+  /** When the link stops working (milliseconds); null for a link without an end. */
+  expiresAt: number | null;
 }
 
 function audioExt(file: File): string | null {
@@ -52,29 +56,83 @@ function audioExt(file: File): string | null {
   return ext in AUDIO_MIME_BY_EXT ? ext : null;
 }
 
+/** A Firestore date (Timestamp or Date) in milliseconds, null without one. */
+function millis(value: unknown): number | null {
+  if (value instanceof Date) return value.getTime();
+  const maybe = value as { toMillis?: () => number } | null | undefined;
+  return typeof maybe?.toMillis === "function" ? maybe.toMillis() : null;
+}
+
+/** When a studio link stops working; null for the links made before the expiry existed. */
+export function studioLinkExpiry(link: { expiresAt?: unknown }): number | null {
+  return millis(link.expiresAt);
+}
+
+export function studioLinkExpired(link: { expiresAt?: unknown }, now = Date.now()): boolean {
+  const at = studioLinkExpiry(link);
+  return at !== null && at <= now;
+}
+
+/** Dates cross a callable as milliseconds. */
+type Dates = { createdAt?: number | null; updatedAt?: number | null };
+
 class StudioService {
-  /** Résout un token de lien studio. Renvoie null si inconnu ou révoqué. */
+  /**
+   * The author behind a studio link; null when the link is unknown, revoked
+   * or expired. A network failure is thrown: it says nothing about the link,
+   * and an author offline must not read that theirs no longer works.
+   */
   async resolveToken(token: string): Promise<StudioAuthor | null> {
-    if (!token || token.length > 128) return null;
+    // A slash would name a document of another collection, or throw.
+    if (!token || token.length > 128 || token.includes("/")) return null;
+    let data: StudioTokenDoc | undefined;
     try {
-      const snap = await getDoc(doc(db, "studioTokens", token));
-      const data = snap.data() as StudioTokenDoc | undefined;
-      if (!snap.exists() || data?.active !== true) return null;
-      // Doc token incomplet (ne devrait pas arriver) : traité comme invalide
-      // plutôt que de laisser des requêtes partir avec un auteurId undefined.
-      if (typeof data.auteurId !== "string" || !data.auteurId) return null;
-      return { auteurId: data.auteurId, auteurName: data.auteurName ?? data.auteurId };
-    } catch {
-      return null;
+      data = (await getDoc(doc(db, "studioTokens", token))).data() as StudioTokenDoc | undefined;
+    } catch (error) {
+      if ((error as { code?: string }).code === "permission-denied") return null;
+      throw error;
     }
+    if (data?.active !== true || studioLinkExpired(data)) return null;
+    // An incomplete link document (should not happen) is refused rather than
+    // letting queries leave with an undefined author.
+    if (typeof data.auteurId !== "string" || !data.auteurId) return null;
+    return {
+      auteurId: data.auteurId,
+      auteurName: data.auteurName ?? data.auteurId,
+      expiresAt: studioLinkExpiry(data),
+    };
   }
 
-  /** Tous les chiourim de l'auteur, brouillons inclus (lecture publique). */
-  async listMyChiourim(auteurId: string): Promise<ChiourDoc[]> {
-    const snap = await getDocs(
-      query(collection(db, "chiourim"), where("auteurId", "==", auteurId)),
-    );
-    const docs = snap.docs.map((d) => d.data() as ChiourDoc);
+  /**
+   * Every lesson of the author. The published ones are public; the drafts and
+   * the counts of views come from a callable, which checks the link.
+   */
+  async listMyChiourim(token: string, auteurId: string): Promise<ChiourDoc[]> {
+    const listDrafts = httpsCallable<
+      { token: string },
+      { drafts: (Omit<ChiourDoc, keyof Dates> & Dates)[]; views: Record<string, number> }
+    >(functions, "studioListDrafts");
+    const [snap, own] = await Promise.all([
+      serverDocs(query(collection(db, "chiourim"), where("auteurId", "==", auteurId))),
+      listDrafts({ token }),
+    ]);
+    const { drafts, views } = own.data;
+    const published = snap.docs.map((d) => {
+      const chiour = d.data() as ChiourDoc;
+      return { ...chiour, views: (chiour.views ?? 0) + (views[d.id] ?? 0) };
+    });
+    // Published between the two readings: listed once.
+    const slugs = new Set(published.map((c) => c.slug));
+    const docs: ChiourDoc[] = [
+      ...published,
+      ...drafts
+        .filter((d) => !slugs.has(d.slug))
+        .map(({ createdAt, updatedAt, ...draft }) => ({
+          ...draft,
+          createdAt: createdAt ? new Date(createdAt) : undefined,
+          updatedAt: updatedAt ? new Date(updatedAt) : undefined,
+        })),
+    ];
     // Brouillons d'abord (ce sont eux que l'auteur retouche), puis par nom.
     docs.sort((a, b) => {
       if (a.published !== b.published) return a.published ? 1 : -1;
@@ -85,7 +143,9 @@ class StudioService {
 
   /** Les séries de l'auteur (pour le choix dans le formulaire). */
   async listMySeries(auteurId: string): Promise<(SerieDoc & { id: string })[]> {
-    const snap = await getDocs(query(collection(db, "series"), where("auteurId", "==", auteurId)));
+    const snap = await serverDocs(
+      query(collection(db, "series"), where("auteurId", "==", auteurId)),
+    );
     const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
     series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return series;

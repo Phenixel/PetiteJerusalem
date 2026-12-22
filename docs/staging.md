@@ -94,13 +94,10 @@ Production is not affected: it always ships, and only, on `vX.Y.Z` and
    service account keys: the CI does not need one). Then
    `firebase deploy --only functions --project petite-jerusalem-staging`.
 
-   Done on October 14, 2026. The script still stops at its step 3 (it
-   tries a key, which the organization refuses): identity federation was
-   set up by hand, with `gcloud iam workload-identity-pools create github`,
-   `providers create-oidc github` (condition
-   `assertion.repository == 'Phenixel/PetiteJerusalem'`) and the
-   `roles/iam.workloadIdentityUser` role of the `github-staging@` account
-   for this repository. The HTTP and callable functions also received
+   Done on October 14, 2026, the identity federation by hand; the script
+   has set it up itself since (it used to try a key, which the organization
+   refuses). To replay for `roles/firebaseauth.viewer`, added since for the
+   MCP server (docs/mcp.md). The HTTP and callable functions also received
    `roles/run.invoker` for `allUsers` (a first failed deployment had
    created them without it): to be replayed if they are ever recreated,
    like `socialPreview` in production.

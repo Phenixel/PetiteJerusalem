@@ -32,7 +32,7 @@ const fr = {
     deleting: "Suppression...",
     edit: "Modifier",
     delete: "Supprimer",
-    viewsCount: "{count} vue(s)",
+    viewsCount: "{count} vue | {count} vues",
     viewed: "Vu",
     share: "Partager",
     or: "ou",
@@ -647,6 +647,20 @@ const fr = {
     nameUpdated: "Nom d'affichage mis à jour.",
     nameUpdateError: "La mise à jour du nom d'affichage a échoué. Réessayez.",
     emailReadOnly: "Adresse de connexion du compte : elle ne se modifie pas depuis cette page.",
+    verifyEmail: {
+      hint: "Adresse pas encore vérifiée. Vérifiez-la pour retrouver ici les réservations faites sans compte depuis un autre appareil.",
+      action: "Vérifier mon adresse",
+      sending: "Envoi en cours...",
+      sent: "Email envoyé. Ouvrez le lien qu'il contient, puis revenez ici. Pensez à regarder aussi dans les indésirables.",
+      check: "J'ai ouvert le lien",
+      checking: "Vérification...",
+      notYet: "L'adresse n'est pas encore vérifiée. Ouvrez le lien reçu par email, puis réessayez.",
+      resend: "Renvoyer l'email",
+      done: "Adresse vérifiée.",
+      tooMany: "Trop de demandes. Réessayez dans quelques minutes.",
+      sendError: "L'email n'a pas pu partir. Réessayez dans un instant.",
+      checkError: "La vérification n'a pas abouti. Réessayez dans un instant.",
+    },
     userId: "ID utilisateur",
     languageTitle: "Langue",
     languageDescription: "Choisissez la langue de l'interface.",
@@ -693,9 +707,10 @@ const fr = {
       groups: {
         reading: "Mes lectures",
         settings: "Réglages",
+        device: "Sur cet appareil",
         account: "Mon compte",
         help: "Aide",
-        info: "Informations",
+        info: "L'application",
       },
       editProfile: "Modifier mon profil",
       schemeTitle: "Clair ou sombre",
@@ -1108,7 +1123,7 @@ const fr = {
   },
   security: {
     title: "Sécurité",
-    changePassword: "Changer le mot de passe",
+    changePassword: "Mot de passe",
     currentPassword: "Mot de passe actuel",
     newPassword: "Nouveau mot de passe",
     confirmNewPassword: "Confirmer le nouveau mot de passe",
@@ -1140,6 +1155,9 @@ const fr = {
     deleteMyAccount: "Supprimer mon compte",
     authCancelled: "Authentification annulée",
     deleteRecentLogin: "Veuillez vous reconnecter avant de supprimer votre compte",
+    deleteWrongAccount: "Le compte choisi n'est pas celui avec lequel vous êtes connecté",
+    deleteNoAnswer:
+      "Le serveur n'a pas répondu : la suppression n'est pas confirmée. Vérifiez votre connexion, puis réessayez.",
     deleteError: "Erreur lors de la suppression du compte",
   },
   notFound: {
@@ -1640,6 +1658,7 @@ const fr = {
     noChiourim: "Aucun chiour disponible",
     noChiourimDesc: "Les chiourim seront bientôt ajoutés. Revenez vite !",
     listen: "Écouter",
+    noAudio: "L'audio de ce cours n'est pas disponible",
     seeAll: "Tout voir",
     railBack: "Défiler vers le début",
     railForward: "Défiler vers la suite",
@@ -1716,9 +1735,8 @@ const fr = {
   },
   auteurPage: {
     notFound: "Cet auteur n'a pas été trouvé.",
-    chiourimCount: "{count} chiour(im) disponible(s)",
     seoDescription: "Tous les chiourim de {auteur} sur Petite Jerusalem.",
-    searchPlaceholder: "Chercher parmi ses cours…",
+    searchPlaceholder: "Chercher un cours",
   },
   // La table d'étude : les textes mis de côté (voir useReadingTable).
   readingTable: {
@@ -3328,6 +3346,13 @@ const fr = {
     intro: "Ajoutez vos chiourim : ils seront relus puis publiés par l'administrateur.",
     invalidLink: "Ce lien n'est pas valide ou a été désactivé",
     invalidLinkHint: "Contactez l'administrateur de Petite Jérusalem pour obtenir un nouveau lien.",
+    linkMissing: "Ouvrez votre lien personnel",
+    linkMissingHint:
+      "Par sécurité, l'adresse du studio ne garde pas votre lien. Rouvrez le lien que vous avez reçu.",
+    unreachable: "Le studio n'a pas pu se charger",
+    unreachableHint: "Vérifiez votre connexion internet, puis réessayez.",
+    linkExpiresSoon:
+      "Votre lien fonctionne jusqu'au {date}. Demandez à l'administrateur de le prolonger.",
     yourChiourim: "Vos chiourim",
     yourSeries: "Vos séries",
     seriesHint: "Cliquez sur une série pour voir ses épisodes et les réordonner.",
@@ -3389,7 +3414,7 @@ const fr = {
   serie: {
     label: "Série",
     episodeBadge: "Épisode {n}",
-    episodesCount: "{count} épisode(s)",
+    episodesCount: "{count} épisode | {count} épisodes",
     seeAll: "Voir toute la série",
     outOfSerie: "Autres chiourim",
     notFound: "Série introuvable.",

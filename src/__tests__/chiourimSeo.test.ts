@@ -3,6 +3,8 @@ import {
   auteurPage,
   chiourimSitemap,
   chiourPage,
+  changesCatalog,
+  CLASSES_PER_PAGE,
   findAuteurName,
   HUB_DESCRIPTION,
   HUB_TITLE,
@@ -126,7 +128,7 @@ describe("the /chiourim hub", () => {
     expect(HUB_DESCRIPTION).toBe(entry?.description);
   });
 
-  it("links every class, author and series", () => {
+  it("links every author and series, and the latest classes", () => {
     const links = hrefs(page.body);
     for (const c of catalog.chiourim)
       expect(links).toContain(`/chiourim/${encodeURIComponent(c.slug)}`);
@@ -234,6 +236,98 @@ describe("author and series pages", () => {
     const page = seriePage(catalog.series.get("rav-levy--bitahon")!, catalog, SITE);
     const episodes = hrefs(page.body).filter((h) => h.startsWith("/chiourim/Chapitre"));
     expect(episodes).toEqual(["/chiourim/Chapitre-1", "/chiourim/Chapitre-2"]);
+  });
+});
+
+describe("a catalog of 2,500 classes", () => {
+  const big: Catalog = {
+    chiourim: Array.from({ length: 2500 }, (_, i) =>
+      chiour({
+        slug: `cours-${i}`,
+        name: `Cours ${i}`,
+        // A few without an author: only the hub can link them.
+        auteur: i % 500 === 7 ? null : `Rav ${i % 3}`,
+        serieId: i < 250 ? "longue" : null,
+        episode: i < 250 ? i + 1 : null,
+        createdAt: new Date(Date.UTC(2026, 0, 1) + i * 3_600_000),
+      }),
+    ),
+    series: new Map([
+      ["longue", { id: "longue", name: "Longue", description: "", updatedAt: null }],
+    ]),
+    auteurs: new Map(),
+  };
+
+  /** What `socialPreview` answers for an address of the chiourim pages. */
+  const pageAt = (href: string) => {
+    const { pathname, searchParams } = new URL(href, SITE);
+    const asked = Number(searchParams.get("page") ?? 1);
+    const [, , kind, id] = pathname.split("/").map(decodeURIComponent);
+    if (kind === undefined) return hubPage(big, SITE);
+    if (kind === "auteur") return auteurPage(findAuteurName(big, id)!, big, SITE, asked);
+    if (kind === "serie") return seriePage(big.series.get(id)!, big, SITE, asked);
+    return null;
+  };
+
+  it("keeps the hub light", () => {
+    expect(hubPage(big, SITE).body.length).toBeLessThan(20_000);
+  });
+
+  it("reaches every class by following the links from the hub", () => {
+    const seen = new Set(["/chiourim"]);
+    const depth = new Map([["/chiourim", 0]]);
+    const queue = ["/chiourim"];
+    while (queue.length) {
+      const href = queue.shift()!;
+      for (const next of hrefs(pageAt(href)?.body ?? "")) {
+        if (!next.startsWith("/chiourim") || seen.has(next)) continue;
+        seen.add(next);
+        depth.set(next, depth.get(href)! + 1);
+        queue.push(next);
+      }
+    }
+    const missing = big.chiourim.filter((c) => !seen.has(`/chiourim/${c.slug}`));
+    expect(missing).toEqual([]);
+    expect(Math.max(...depth.values())).toBeLessThanOrEqual(3);
+  });
+
+  it("gives each page of an author its own address, title and list", () => {
+    const first = auteurPage("Rav 0", big, SITE);
+    const second = auteurPage("Rav 0", big, SITE, 2);
+    expect(second.url).toBe(`${SITE}/chiourim/auteur/Rav-0?page=2`);
+    expect(second.title).not.toBe(first.title);
+    const list = second.jsonLd.find((o) => o["@type"] === "ItemList") as {
+      numberOfItems: number;
+      itemListElement: { position: number }[];
+    };
+    expect(list.itemListElement).toHaveLength(CLASSES_PER_PAGE);
+    expect(list.itemListElement[0].position).toBe(CLASSES_PER_PAGE + 1);
+    expect(list.numberOfItems).toBe(big.chiourim.filter((c) => c.auteur === "Rav 0").length);
+  });
+
+  it("answers a page that does not exist with the nearest one", () => {
+    const base = `${SITE}/chiourim/serie/longue`;
+    const serie = big.series.get("longue")!;
+    expect(seriePage(serie, big, SITE, 99).url).toBe(`${base}?page=3`);
+    for (const asked of [0, -4, 1.5, NaN]) {
+      expect(seriePage(serie, big, SITE, asked).url).toBe(base);
+    }
+  });
+
+  it("lists every class in the sitemap", () => {
+    const xml = chiourimSitemap(big, SITE, new Date("2026-12-22T00:00:00Z"));
+    const missing = big.chiourim.filter((c) => !xml.includes(`/chiourim/${c.slug}</loc>`));
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("what rebuilds the catalog", () => {
+  it("is a change the public sees, not a listen", () => {
+    const seen = chiour({ name: "A", createdAt: new Date(5) });
+    expect(changesCatalog(seen, { ...seen, createdAt: new Date(5) })).toBe(false);
+    expect(changesCatalog(seen, { ...seen, name: "B" })).toBe(true);
+    expect(changesCatalog(null, seen)).toBe(true);
+    expect(changesCatalog(null, null)).toBe(false);
   });
 });
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What leaves the phone from Android 12 on: into the cloud backup, and
+     straight to another phone. The reasons are in pj_backup_rules.xml, which
+     says the same thing to the older systems. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="texts/" />
+        <exclude domain="file" path="texts-incoming/" />
+        <exclude domain="root" path="app_webview/Default/IndexedDB/" />
+        <exclude domain="root" path="app_webview/IndexedDB/" />
+        <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="texts/" />
+        <exclude domain="file" path="texts-incoming/" />
+        <exclude domain="root" path="app_webview/Default/IndexedDB/" />
+        <exclude domain="root" path="app_webview/IndexedDB/" />
+        <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+    </device-transfer>
+</data-extraction-rules>

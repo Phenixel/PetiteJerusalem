@@ -54,6 +54,35 @@ export default defineConfigWithVueTs(
     },
   },
 
+  // Dependencies go downwards (docs/architecture.md): a service that needs a
+  // piece of shared state takes it from below, not from a composable. The
+  // files listed read a setting whose state still lives in one; the list only
+  // gets shorter.
+  {
+    name: "app/services-below-composables",
+    files: ["src/services/**/*.ts", "src/firebase/**/*.ts", "src/config/**/*.ts"],
+    ignores: [
+      "src/services/analyticsService.ts",
+      "src/services/offlineLibraryService.ts",
+      "src/services/parcoursReminderService.ts",
+      "src/services/widgetService.ts",
+      "src/services/zmanReminderService.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/composables/*"],
+              message: "A service does not import a composable, see docs/architecture.md.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // Node scripts (build, release, back office): plain ES modules, outside
   // the TypeScript projects, so they get the core recommended rules only.
   {

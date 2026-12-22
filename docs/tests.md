@@ -23,9 +23,19 @@ The Cloud Functions have a small suite of their own, for what needs their
 dependencies: `functions/test/mcp.test.ts` drives the MCP server over HTTP
 (client registration, consent and its scopes, PKCE, tokens, reading and
 replying; `docs/mcp.md`), with
-memory stand-ins for Firestore and Firebase Auth. It runs with
-`npm test --prefix functions`, after `npm ci --prefix functions`; the CI
+memory stand-ins for Firestore and Firebase Auth, and
+`functions/test/rateLimit.test.ts` checks who a call is counted for. It runs
+with `npm test --prefix functions`, after `npm ci --prefix functions`; the CI
 runs it after building the functions.
+
+`functions/test/firestore.emulator.test.ts` needs a real Firestore (the
+transactions of the rate limits and of the reminders, the cleanup of a
+deleted account) and is skipped without the emulator. The CI's `e2e` job runs
+it; locally, with JDK 21 or later:
+
+```bash
+firebase emulators:exec --only firestore --project demo-pj "npm test --prefix functions"
+```
 
 ### The guard tests
 

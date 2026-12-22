@@ -8,6 +8,7 @@ import { resolveFilePath, translationPath } from "./textService";
 import { BUNDLED_TEXT_PATHS } from "./bundledTextPaths";
 import {
   backgroundDownloadAllowed,
+  batchIndexWrites,
   downloadFile,
   downloadManifest,
   ensureManifestLoaded,
@@ -293,13 +294,23 @@ export function isBookOnDevice(book: OfflineBook): boolean {
   return isDownloaded(book.path) || allCompanionPathsOf(book).some((path) => isDownloaded(path));
 }
 
+/** The chapters of the Talmud on their way: several guemarot ask at once. */
+let chaptersComing: Promise<void> | null = null;
+
+function downloadTalmudChapters(): Promise<void> {
+  chaptersComing ??= downloadFile(TALMUD_CHAPTERS_PATH).finally(() => {
+    chaptersComing = null;
+  });
+  return chaptersComing;
+}
+
 export async function downloadBook(book: OfflineBook): Promise<void> {
   if (downloadingPaths.has(book.path)) return;
   downloadingPaths.add(book.path);
   try {
     // Le lecteur du Talmud a besoin du découpage en chapitres.
     if (book.corpus === "Talmud Bavli" && !isDownloaded(TALMUD_CHAPTERS_PATH)) {
-      await downloadFile(TALMUD_CHAPTERS_PATH);
+      await downloadTalmudChapters();
     }
     // A book downloaded before its companions keeps its text: completing it
     // only fetches what is missing (the sync refreshes what is outdated).
@@ -388,15 +399,17 @@ export async function downloadBooks(
   onError?: (error: unknown) => void,
 ): Promise<OfflineBook[]> {
   const failed: OfflineBook[] = [];
-  for (const book of books) {
-    try {
-      await downloadBook(book);
-    } catch (error) {
-      console.warn(`Téléchargement de ${book.path} impossible:`, error);
-      failed.push(book);
-      onError?.(error);
+  await batchIndexWrites(async () => {
+    for (const book of books) {
+      try {
+        await downloadBook(book);
+      } catch (error) {
+        console.warn(`Téléchargement de ${book.path} impossible:`, error);
+        failed.push(book);
+        onError?.(error);
+      }
     }
-  }
+  });
   return failed;
 }
 
@@ -444,20 +457,23 @@ async function syncDownloads(): Promise<void> {
 
     // Par chemin, et non par livre du catalogue : le découpage en chapitres du
     // Talmud n'est le livre de personne, et se corrige comme les autres.
-    for (const path of await outdatedDownloads()) {
-      // La liste date du départ : un livre retiré depuis (« Tout supprimer »
-      // pendant la reprise du précédent) n'est plus à reprendre, sans quoi il
-      // revenait sur l'appareil.
-      if (!isDownloaded(path) || downloadingPaths.has(path)) continue;
-      downloadingPaths.add(path);
-      try {
-        await downloadFile(path);
-      } catch (error) {
-        console.warn(`Mise à jour de ${path} impossible:`, error);
-      } finally {
-        downloadingPaths.delete(path);
+    const outdated = await outdatedDownloads();
+    await batchIndexWrites(async () => {
+      for (const path of outdated) {
+        // La liste date du départ : un livre retiré depuis (« Tout supprimer »
+        // pendant la reprise du précédent) n'est plus à reprendre, sans quoi il
+        // revenait sur l'appareil.
+        if (!isDownloaded(path) || downloadingPaths.has(path)) continue;
+        downloadingPaths.add(path);
+        try {
+          await downloadFile(path);
+        } catch (error) {
+          console.warn(`Mise à jour de ${path} impossible:`, error);
+        } finally {
+          downloadingPaths.delete(path);
+        }
       }
-    }
+    });
   } catch (error) {
     console.warn("Mise à jour des textes impossible:", error);
   }
