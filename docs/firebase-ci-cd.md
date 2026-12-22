@@ -6,16 +6,41 @@ publishes **on each `vX.Y.Z` tag** (full release, with the mobile apps)
 without a mobile release; the `v*` pattern does not match `web-v*`, so the
 mobile workflows do not run), in this order:
 
-1. the site (hosting), then a check that the new version is indeed the one
+1. the Firestore rules **and** indexes;
+2. the site (hosting), then a check that the new version is indeed the one
    served in production;
-2. an IndexNow ping (`scripts/indexnow.mjs`), non-blocking
+3. an IndexNow ping (`scripts/indexnow.mjs`), non-blocking
    (`continue-on-error`): a refusal from IndexNow must not fail a
    deployment whose site is already live;
-3. the Firestore rules **and** indexes;
 4. the Storage rules;
 5. the Cloud Functions;
-6. only when step 1 had to save a rewrite to a function that did not exist
+6. only when step 2 had to save a rewrite to a function that did not exist
    yet: the site once more (see below).
+
+The Firestore rules come first because the new site may write what the old
+rules refuse, while the new rules always accept what the published apps and
+the site still online write. They are tried three times
+(`scripts/firebase-deploy.sh`), so that a transient failure does not cost the
+release of the site. If they still fail, the run stops there and the previous
+site stays online, whichever rules are in place.
+
+### New indexes
+
+`firebase deploy` asks for the indexes and returns; Firestore builds them in
+the background, from a few minutes to longer on a large collection (state in
+the console, Firestore, Indexes). Until one is ready, the queries that need it
+fail with `failed-precondition`, and those only. So the site can be live before
+its new indexes: a query that needs a new one falls back on another, or is run
+again later (the triggers with `retry: true` do that on their own). To avoid
+the gap, deploy them a while before the tag:
+
+```bash
+firebase deploy --only firestore:indexes --project petite-jerusalem-dev
+```
+
+An index already there costs nothing: nothing is rebuilt.
+
+### Rewrites to new functions
 
 A Hosting rewrite to a function is resolved when the site is released. If
 the function does not exist yet (a new function added with its rewrite,
@@ -241,8 +266,10 @@ firebase deploy --only functions --project petite-jerusalem-dev
 ## If a run fails
 
 The rules and functions steps are **blocking**: a red run signals a real
-problem, not a tolerated lack of permissions. They all run after the site
-goes live, which is therefore never held back by their failure.
+problem, not a tolerated lack of permissions. The Firestore rules and indexes
+run before the site, which is not released without them; the Storage rules and
+the functions run after it, and never hold it back. Running the failed jobs
+again from the Actions tab is safe: every step can run twice.
 
 A 403 that reappears means one of the bindings above was dropped (account
 recreated, role removed): replay the matching `gcloud` block. The

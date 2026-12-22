@@ -117,6 +117,24 @@ jobs:
           service_account: ${{ vars.PROD_WIF_PROVIDER && 'github-action-769913390@petite-jerusalem-dev.iam.gserviceaccount.com' || '' }}
           credentials_json: ${{ !vars.PROD_WIF_PROVIDER && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
 
+      # BEFORE hosting, unlike everything else. This step used to come after,
+      # so that its failure never held the site back; but a site released
+      # ahead of its rules has its new writes refused until they follow (a
+      # booking that carries a guest's contact, for one), and for good when
+      # they fail. The other way round is safe: rules always accept what the
+      # published apps write, so the site still online works under the new ones.
+      #
+      # A transient failure is tried again, three times in all, and the site
+      # follows. If it lasts, the run stops here and the previous site stays
+      # online, whichever rules are in place.
+      #
+      # Indexes: the command returns once they are asked for, and Firestore
+      # builds them in the background, minutes most of the time. Meanwhile
+      # only the queries that need a new one fail; whoever adds one gives its
+      # query a way to wait (docs/firebase-ci-cd.md, "New indexes").
+      - name: Deploy Firestore rules and indexes
+        run: bash scripts/firebase-deploy.sh firestore:rules,firestore:indexes petite-jerusalem-dev
+
       # Hosting and functions are deployed in SEPARATE steps. They are
       # independent: a functions failure must never block the hosting release
       # (the previous combined "--only hosting,functions" let a transient 409 on
@@ -173,19 +191,6 @@ jobs:
         continue-on-error: true
         run: node scripts/indexnow.mjs
 
-      # Security rules were the one thing this workflow never shipped: every
-      # rules change (moderation, #142) had to be pushed by hand, and a rule
-      # left behind silently breaks reads and writes the new front-end expects.
-      # Deployed AFTER hosting for the same reason as functions, a rules
-      # failure must not hold the site release hostage. Indexes ship with them:
-      # they are declared in the same firebase.json and a missing index fails
-      # queries exactly like a missing rule.
-      - name: Deploy Firestore rules and indexes
-        run: |
-          firebase deploy \
-            --only firestore:rules,firestore:indexes \
-            --project petite-jerusalem-dev --non-interactive
-
       # Déployé à part de Firestore : firebase-tools commence par lire le bucket
       # par défaut, et tant que ce droit manquait, le 403 emportait aussi les
       # règles Firestore de la même commande. Les droits nécessaires au service
@@ -195,24 +200,11 @@ jobs:
           firebase deploy --only storage \
             --project petite-jerusalem-dev --non-interactive
 
-      # Deployed AFTER hosting so a transient functions error can never block the
-      # front release. Retries once to absorb a transient 409 "unable to queue
-      # the operation" (concurrent operation on the function).
+      # After hosting: a functions error never blocks the front release. Tried
+      # again for a transient 409 "unable to queue the operation" (concurrent
+      # operation on the function).
       - name: Deploy functions
-        run: |
-          set +e
-          for attempt in 1 2 3; do
-            out=$(firebase deploy --only functions --project petite-jerusalem-dev --non-interactive 2>&1)
-            code=$?
-            echo "$out"
-            if [ "$code" -eq 0 ]; then
-              exit 0
-            fi
-            echo "Functions deploy attempt $attempt failed (exit $code); retrying in 30s…"
-            sleep 30
-          done
-          echo "::error::Functions deploy failed after 3 attempts."
-          exit "$code"
+        run: bash scripts/firebase-deploy.sh functions petite-jerusalem-dev
 
       # Hosting saves a rewrite to a function that does not exist yet in a
       # form that cannot reach a 2nd gen function (firebase-tools warns

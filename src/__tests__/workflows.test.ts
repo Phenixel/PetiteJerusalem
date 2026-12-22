@@ -120,6 +120,25 @@ describe("GitHub Actions workflows", () => {
     }
   });
 
+  // The new site may write what the old rules refuse.
+  it("releases the site after its Firestore rules, and never without them", () => {
+    const full = authenticated.filter(({ body }) => body.includes("firestore:rules"));
+    expect(full.map(({ workflow }) => workflow).sort()).toEqual([
+      "deploy-staging.yml",
+      "deploy.yml",
+    ]);
+    for (const { workflow, body } of full) {
+      const steps = body.split(/^ {6}- /m);
+      const rules = steps.findIndex((step) =>
+        step.includes("scripts/firebase-deploy.sh firestore:rules,firestore:indexes"),
+      );
+      const site = steps.findIndex((step) => step.includes("--only hosting"));
+      expect({ workflow, first: rules > 0 && rules < site }).toEqual({ workflow, first: true });
+      expect(steps[rules]).not.toMatch(/continue-on-error|\|\|/);
+      expect(steps[site]).not.toMatch(/^ {8}if:/m);
+    }
+  });
+
   it("hands over the site and nothing else", () => {
     for (const { name, text } of deployed) {
       const packs = [...text.matchAll(/\btar -czf .*/g)].map((match) => match[0]);

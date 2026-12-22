@@ -169,6 +169,10 @@ jobs:
           workload_identity_provider: projects/388713166885/locations/global/workloadIdentityPools/github/providers/github
           service_account: github-staging@petite-jerusalem-staging.iam.gserviceaccount.com
 
+      # Before hosting, as in deploy.yml, which says why.
+      - name: Deploy Firestore rules and indexes
+        run: bash scripts/firebase-deploy.sh firestore:rules,firestore:indexes petite-jerusalem-staging
+
       - name: Deploy hosting
         id: hosting
         run: |
@@ -180,24 +184,13 @@ jobs:
             echo "rerelease=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy Firestore rules, indexes and Storage rules
-        run: |
-          firebase deploy --only firestore:rules,firestore:indexes,storage \
-            --project petite-jerusalem-staging --non-interactive
+      - name: Deploy Storage rules
+        run: bash scripts/firebase-deploy.sh storage petite-jerusalem-staging
 
       # functions/.env.petite-jerusalem-staging donne aux functions l'adresse
       # du site et le bucket de staging.
       - name: Deploy functions
-        run: |
-          set +e
-          for attempt in 1 2 3; do
-            firebase deploy --only functions --project petite-jerusalem-staging --non-interactive
-            code=$?
-            [ "$code" -eq 0 ] && exit 0
-            echo "Functions deploy attempt $attempt failed (exit $code); retrying in 30s…"
-            sleep 30
-          done
-          exit "$code"
+        run: bash scripts/firebase-deploy.sh functions petite-jerusalem-staging
 
       # Same as in deploy.yml: a rewrite saved before its 2nd gen function
       # existed cannot reach it until hosting is released again.
