@@ -1288,7 +1288,8 @@ test.describe("rules: poll votes", () => {
       "no choice": () => vote(votePath(id), []),
       "choices that are not a list": () => vote(votePath(id), "a"),
       "a field of its own": () => vote(votePath(id), ["a"], { note: "x".repeat(1000) }),
-      "a date from the device": () => vote(votePath(id), ["a"], { votedAt: new Date() }, {}),
+      "a date from the device": () =>
+        vote(votePath(id), ["a"], { votedAt: new Date(Date.now() - 60_000) }, {}),
       "no date": () => vote(votePath(id), ["a"], {}, {}),
       "an identifier of 7 characters": () => vote(votePath(id, "abcdefg"), ["a"]),
       "an identifier of 65 characters": () => vote(votePath(id, "v".repeat(65)), ["a"]),

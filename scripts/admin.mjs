@@ -1576,7 +1576,11 @@ commands["session:emails-invites"] = async () => {
             const known = await guestContactsOf(ref, transaction);
             const plan = cleanGuestEmails(snap.data().reservations, known, newGuestId);
             if (!plan) return;
-            transaction.update(ref, { reservations: plan.reservations });
+            // `updatedAt` tells the guards of the functions this is no reader.
+            transaction.update(ref, {
+              reservations: plan.reservations,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
             for (const contact of plan.contacts) {
               transaction.set(ref.collection("guestContacts").doc(contact.guestId), {
                 ...contact,
