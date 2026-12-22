@@ -94,6 +94,13 @@ const loadSessions = async () => {
   }
 };
 
+/** The public list stands; the reader is told theirs is not all there. */
+watch(feed.readerError, (err) => {
+  if (!err) return;
+  console.error("Reader's sessions not loaded:", err);
+  toast.errorFromException(err, t("shareReading.loadError"));
+});
+
 /** More of the list, or all of it for a search. */
 const loadMore = async (everything = false) => {
   try {

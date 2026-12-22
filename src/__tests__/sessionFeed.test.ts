@@ -16,9 +16,16 @@ const store = vi.hoisted(() => ({
   reads: [] as string[],
   missingIndex: false,
   failure: null as Error | null,
+  failOn: "",
 }));
 
 vi.mock("../firebase/firestore", () => ({ db: {} }));
+/** An error as the SDK makes it: its class matters, its constructor is private. */
+const { refusal } = vi.hoisted(() => ({
+  refusal: (sdk: { FirestoreError: unknown }, code: string): Error =>
+    new (sdk.FirestoreError as new (code: string, message: string) => Error)(code, "refused"),
+}));
+
 vi.mock("firebase/firestore", async (original) => {
   const real = await original<typeof import("firebase/firestore")>();
   type Step = Record<string, unknown>;
@@ -36,8 +43,9 @@ vi.mock("firebase/firestore", async (original) => {
       const paged = steps.some((s) => "max" in s);
       store.reads.push(paged ? "page" : steps.length ? String(steps[0].where) : "all");
       if (store.failure) throw store.failure;
+      if (store.failOn && steps[0]?.where === store.failOn) throw new Error("unavailable");
       if (paged && store.missingIndex) {
-        throw new real.FirestoreError("failed-precondition", "the query requires an index");
+        throw refusal(real, "failed-precondition");
       }
       let docs = [...store.docs];
       for (const s of steps) {
@@ -82,6 +90,7 @@ beforeEach(async () => {
   store.reads = [];
   store.missingIndex = false;
   store.failure = null;
+  store.failOn = "";
   vi.spyOn(console, "error").mockImplementation(() => {});
   const { firestoreService } = await import("../services/firestoreService");
   firestoreService.invalidateSessionsCache();
@@ -159,10 +168,26 @@ describe("the sessions of the sharing home", () => {
     expect(store.reads).toContain("all");
   });
 
+  it("keeps the public list when the reader's own sessions cannot be read", async () => {
+    store.docs = [doc("s1", 1)];
+    store.failOn = "personId";
+    const feed = await newFeed();
+    feed.setReader("me");
+    await feed.load();
+    expect(feed.error.value).toBeNull();
+    expect(feed.readerError.value).not.toBeNull();
+    expect(feed.sessions.value).toHaveLength(1);
+    expect(feed.isLoading.value).toBe(false);
+
+    store.failOn = "";
+    await feed.load();
+    expect(feed.readerError.value).toBeNull();
+    expect(feed.readerReady.value).toBe(true);
+  });
+
   it("keeps the code of a refused read, which words the message", async () => {
-    const { FirestoreError } = await import("firebase/firestore");
     const { firestoreService } = await import("../services/firestoreService");
-    store.failure = new FirestoreError("permission-denied", "refused");
+    store.failure = refusal(await import("firebase/firestore"), "permission-denied");
     await expect(firestoreService.getSessions()).rejects.toMatchObject({
       code: "permission-denied",
     });

@@ -25,7 +25,10 @@ export function useSessionFeed(options: {
   const next = ref<SessionPage["next"]>(null);
   const isLoading = ref(true);
   const isLoadingMore = ref(false);
+  /** The public list could not be read. */
   const error = ref<unknown>(null);
+  /** The reader's own sessions could not be read. */
+  const readerError = ref<unknown>(null);
   const readerId = ref<string | null>(null);
   /** Everything about the reader is there: what they created and take part in. */
   const readerReady = ref(false);
@@ -79,12 +82,28 @@ export function useSessionFeed(options: {
       if (perpetual) add([perpetual]);
       // A page may hold nothing but sessions closed early or hidden.
       while (next.value && options.listed(sessions.value) < FIRST_CARDS) await readPage();
-      // The visitor may change while this one's sessions are read.
-      while (readerId.value && !readerReady.value) await readForReader(readerId.value);
     } catch (err) {
       error.value = err;
-    } finally {
       isLoading.value = false;
+      return;
+    }
+    // The public list is there: what fails from here on does not hide it.
+    // The visitor may change while this one's sessions are read.
+    while (readerId.value && !readerReady.value) {
+      if (!(await tryReader(readerId.value))) break;
+    }
+    isLoading.value = false;
+  }
+
+  /** The reader's sessions, or `readerError`: retried by load(). */
+  async function tryReader(uid: string): Promise<boolean> {
+    readerError.value = null;
+    try {
+      await readForReader(uid);
+      return true;
+    } catch (err) {
+      readerError.value = err;
+      return false;
     }
   }
 
@@ -108,10 +127,7 @@ export function useSessionFeed(options: {
 
   // Signed in after the first read: the rest comes without the skeleton.
   watch(readerId, (uid) => {
-    if (!uid || isLoading.value || error.value) return;
-    readForReader(uid).catch((err: unknown) => {
-      console.error("Reader's sessions not loaded:", err);
-    });
+    if (uid && !isLoading.value && !error.value) void tryReader(uid);
   });
 
   return {
@@ -119,6 +135,7 @@ export function useSessionFeed(options: {
     isLoading,
     isLoadingMore,
     error,
+    readerError,
     hasMore,
     readerReady,
     load,
