@@ -41,6 +41,9 @@ const DAY = 24 * HOUR;
 const without = (fields: Fields, ...keys: string[]): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([key]) => !keys.includes(key)));
 
+/** A date from the device: now would at times be the server's very millisecond. */
+const aMinuteAgo = () => new Date(Date.now() - 60_000);
+
 /** The refusals of a block, each under the name that says what was tried. */
 async function expectAll(
   expected: number,
@@ -443,24 +446,29 @@ test.describe("rules: sessions", () => {
       "with an email that is not one": () => withSecond({ email: "sarah" }),
       "with an endless email": () => withSecond({ email: `a@${"b".repeat(300)}` }),
       backdated: () => withSecond({ createdAt: new Date(0) }, {}),
-      "over the email of that guest": () =>
-        together(GUEST, [
-          booking(2),
-          change(
-            written,
-            { ...contact, email: "x@example.com" },
-            ["ownerId", "guestId", "email"],
-            stamped,
-          ),
-        ]),
     });
-    expect(
-      await together(GUEST, [
-        booking(2),
-        change(written, contact, ["ownerId", "guestId", "email"], stamped),
-      ]),
-      "the same guest, who books again",
-    ).toBe(ALLOWED);
+    // Refused alike for the right email and for a wrong one: the answer says
+    // nothing of what is stored. The guest books again without the contact.
+    for (const caller of [GUEST, account("other"), owner]) {
+      for (const email of [contact.email, "x@example.com"]) {
+        const over = { ...contact, email };
+        await expectAll(DENIED, {
+          "with every field": () =>
+            together(caller, [
+              booking(2),
+              change(written, over, ["ownerId", "guestId", "email"], stamped),
+            ]),
+          "with the email alone": () =>
+            together(caller, [booking(2), change(written, over, ["email"], stamped)]),
+          "as the app writes it": () =>
+            together(caller, [
+              booking(2),
+              { ...creation(written, over, stamped), currentDocument: undefined },
+            ]),
+        });
+      }
+    }
+    expect(await together(GUEST, [booking(2)]), "the same guest, who books again").toBe(ALLOWED);
 
     const stranger = { uid: account("other"), email: "other@example.com", emailVerified: true };
     for (const caller of [GUEST, account("other"), stranger]) {
@@ -674,7 +682,7 @@ test.describe("rules: names of the perpetual chain", () => {
     const uid = account();
     await expectAll(DENIED, {
       "a creation date from the device": () =>
-        create(uid, newNamePath(chain.id), nameFields(uid, { createdAt: new Date() }), {
+        create(uid, newNamePath(chain.id), nameFields(uid, { createdAt: aMinuteAgo() }), {
           serverTime: ["updatedAt"],
         }),
       "a creation date in the past": () =>
@@ -685,7 +693,7 @@ test.describe("rules: names of the perpetual chain", () => {
           { serverTime: ["updatedAt"] },
         ),
       "an update date from the device": () =>
-        create(uid, newNamePath(chain.id), nameFields(uid, { updatedAt: new Date() }), {
+        create(uid, newNamePath(chain.id), nameFields(uid, { updatedAt: aMinuteAgo() }), {
           serverTime: ["createdAt"],
         }),
       "no date": () => create(uid, newNamePath(chain.id), nameFields(uid)),
@@ -735,7 +743,7 @@ test.describe("rules: names of the perpetual chain", () => {
       "its owner, giving it away": () =>
         update(uid, path, { ownerId: account("other") }, ["ownerId"], touched),
       "its owner, moving its creation date": () =>
-        update(uid, path, { createdAt: new Date() }, ["createdAt"], touched),
+        update(uid, path, { createdAt: aMinuteAgo() }, ["createdAt"], touched),
       "its owner, without the time of the server": () => update(uid, path, later, ["expiresAt"]),
       "its owner, past 31 days": () =>
         update(uid, path, { expiresAt: new Date(Date.now() + 60 * DAY) }, ["expiresAt"], touched),
@@ -1288,7 +1296,8 @@ test.describe("rules: poll votes", () => {
       "no choice": () => vote(votePath(id), []),
       "choices that are not a list": () => vote(votePath(id), "a"),
       "a field of its own": () => vote(votePath(id), ["a"], { note: "x".repeat(1000) }),
-      "a date from the device": () => vote(votePath(id), ["a"], { votedAt: new Date() }, {}),
+      "a date from the device": () =>
+        vote(votePath(id), ["a"], { votedAt: new Date(Date.now() - 60_000) }, {}),
       "no date": () => vote(votePath(id), ["a"], {}, {}),
       "an identifier of 7 characters": () => vote(votePath(id, "abcdefg"), ["a"]),
       "an identifier of 65 characters": () => vote(votePath(id, "v".repeat(65)), ["a"]),

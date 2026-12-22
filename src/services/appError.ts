@@ -53,6 +53,18 @@ export class GuestEmailInvalidError extends AppError {
   }
 }
 
+/**
+ * The rules refused the email a guest left, and the booking with it. Going on
+ * without the email would lose it unseen, on a chain whose owner may count on
+ * it: nothing is booked, and the guest is told.
+ */
+export class GuestEmailNotKeptError extends AppError {
+  constructor() {
+    super("guestEmailNotKept", "The guest's email was refused, nothing was booked");
+    this.name = "GuestEmailNotKeptError";
+  }
+}
+
 /** Le document de la session n'existe pas (ou plus). */
 export class SessionMissingError extends AppError {
   constructor() {

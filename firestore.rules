@@ -221,9 +221,10 @@ service cloud.firestore {
       // the same identifier, does not open what the first one left behind.
       match /guestContacts/{guestId} {
         allow create: if validGuestContact(guestId) && writtenWithABooking(sessionId);
-        // Someone who had cancelled everything books again.
-        allow update: if validGuestContact(guestId) && writtenWithABooking(sessionId)
-          && request.resource.data.email == resource.data.email;
+        // Never updated, not even with the same email: the answer would tell
+        // whether a guess was right. The app knows on its own that the email
+        // is already there (bookWithGuestEmail, reservationService.ts).
+        allow update: if false;
         allow read, delete: if isAdmin()
           || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
       }

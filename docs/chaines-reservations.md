@@ -29,13 +29,21 @@ A guest who books may leave an email, and a session may require one
 as the booking (`src/services/guestContactService.ts`). The rules hold it:
 
 - created only with a booking by that guest, in the same commit, so that
-  nobody fills a session with contacts; one per guest, whose email never
-  changes;
+  nobody fills a session with contacts; one per guest, never written over,
+  not even with the same email: accepting that one and refusing the others
+  would confirm a guess. The device remembers where it left an email
+  (`pj_guest_left_emails`): a guest who cancelled everything and books again
+  books without writing it a second time;
 - read and deleted by the owner of the session, named in the contact itself,
   and by the admin, never by anyone else. A session deleted, then created
   again under the same identifier, does not open the contacts of the first;
 - read and deleted by an account whose **verified** email is the one it
   carries: that is how an account created later finds its bookings.
+
+When the rules refuse the email for any other reason (rules older than the
+app), nothing is booked and the guest is told (`GuestEmailNotKeptError`): the
+email is neither lost unseen nor written in the session. The rules therefore
+go out before the site and the app that need them.
 
 The management page shows the email under the guest's name, to the owner. It
 also drops the contacts whose guest has no booking left. Contacts go when the

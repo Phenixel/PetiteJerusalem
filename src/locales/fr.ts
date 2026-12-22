@@ -67,6 +67,8 @@ const fr = {
     guestNameRequired: "Veuillez renseigner votre nom.",
     guestEmailRequired: "Veuillez renseigner votre nom et votre email.",
     guestEmailInvalid: "Cette adresse email semble incorrecte.",
+    guestEmailNotKept:
+      "Votre email n'a pas pu être enregistré, donc rien n'a été réservé. Réessayez dans quelques minutes.",
     sessionMissing: "Cette session n'existe plus.",
     reservationGone: "Cette réservation n'existe plus : la place a été reprise.",
     reservationOwnerRequired: "Une réservation doit être rattachée à un compte ou à un invité.",
@@ -1168,6 +1170,8 @@ const fr = {
     myParticipated: "Je participe",
     myCreated: "Créées par moi",
     allSessions: "Toutes les sessions",
+    mySessionsLoadError:
+      "Vos sessions n'ont pas pu être chargées. La liste ci-dessous reste disponible.",
     readCount: "{done}/{total} lues",
     allRead: "Tout lu",
     daysLeftChip: "Jour J | J-1 | J-{count}",
@@ -1249,6 +1253,8 @@ const fr = {
     confirmAsGuest: "Finaliser en tant qu'invité",
     reserving: "Réservation...",
     cancelReservationConfirm: "Voulez-vous annuler cette réservation ?",
+    cancelReservationYes: "Annuler la réservation",
+    cancelReservationNo: "La garder",
     canOnlyCancelOwn: "Vous ne pouvez annuler que vos propres réservations.",
     cancelError: "Erreur lors de l'annulation. Veuillez réessayer.",
     reservationError: "Erreur lors de la réservation. Veuillez réessayer.",
@@ -1543,6 +1549,7 @@ const fr = {
     dayLabel: "Jour {day}",
     leave: "Libérer ma place",
     leaveConfirm: "Libérer votre place ?",
+    leaveNo: "La garder",
     takeTitle: "Prendre une place",
     takeText:
       "Il reste une place sur 40. Qui la prend s'engage à dire Nichmat chaque jour, pendant les 40 jours. | Il reste {count} places sur 40. Qui en prend une s'engage à dire Nichmat chaque jour, pendant les 40 jours.",
