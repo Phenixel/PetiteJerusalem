@@ -9,10 +9,18 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createMcpApp } from "../src/mcp/app";
-import { PjOAuthProvider } from "../src/mcp/oauthProvider";
+import {
+  AUTHORIZE_LIMIT,
+  CLIENT_TTL_S,
+  PjOAuthProvider,
+  REGISTER_LIMIT,
+  tokenKey,
+} from "../src/mcp/oauthProvider";
 import { memoryStore } from "../src/mcp/store";
+import { REPLY_LIMIT } from "../src/mcp/tools/reply";
+import type { RateLimiter } from "../src/rateLimit";
 import { memorySupportReplies, memorySupportSource } from "../src/mcp/supportSource";
 import { toolsFor } from "../src/mcp/server";
 import { memoryTopics } from "../src/mcp/topicSource";
@@ -21,8 +29,24 @@ const SITE = "https://pj.test";
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
 
 const stillOwner = new Set(["owner-uid"]);
+const store = memoryStore();
+/** The scope of the limit that is used up, for the tests that need one. */
+let usedUp: string | null = null;
+const limiter: RateLimiter = {
+  async consume(rules) {
+    return rules.find((rule) => rule.scope === usedUp) ?? null;
+  },
+};
+/** Moves the provider's clock. */
+let ahead = 0;
+afterEach(() => {
+  usedUp = null;
+  ahead = 0;
+});
 const provider = new PjOAuthProvider({
-  store: memoryStore(),
+  store,
+  limiter,
+  now: () => Date.now() + ahead,
   resource: new URL(`${SITE}/mcp`),
   owner: {
     async verifyOwnerIdToken(idToken) {
@@ -92,7 +116,7 @@ let base: string;
 beforeAll(async () => {
   const app = createMcpApp({
     provider,
-    context: { support, replies, topics, filing: topics },
+    context: { support, replies, topics, filing: topics, limiter },
     siteUrl: SITE,
     rateLimit: false,
   });
@@ -121,11 +145,16 @@ async function register(redirectUris = [REDIRECT]) {
   });
 }
 
-async function openConsent(clientId: string, challenge: string, state = "st4te") {
+async function openConsent(
+  clientId: string,
+  challenge: string,
+  state = "st4te",
+  redirectUri = REDIRECT,
+) {
   const params = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
-    redirect_uri: REDIRECT,
+    redirect_uri: redirectUri,
     code_challenge: challenge,
     code_challenge_method: "S256",
     state,
@@ -239,16 +268,91 @@ describe("discovery", () => {
 });
 
 describe("client registration", () => {
-  it("registers a client with an https redirect", async () => {
-    const response = await register();
-    expect(response.status).toBe(201);
-    expect(((await response.json()) as { client_id?: string }).client_id).toBeTruthy();
+  it("registers Claude, on its site or on the owner's machine", async () => {
+    for (const uris of [
+      [REDIRECT],
+      ["https://claude.com/api/mcp/auth_callback", REDIRECT],
+      ["http://localhost:53682/callback"],
+      ["http://127.0.0.1:6274/oauth/callback"],
+      ["http://[::1]:8080/callback"],
+    ]) {
+      const response = await register(uris);
+      expect({ uris, status: response.status }).toEqual({ uris, status: 201 });
+      const client = (await response.json()) as { client_id?: string; expiresAt?: number };
+      expect(client.client_id).toBeTruthy();
+      // The server's own bookkeeping stays with the server.
+      expect(client.expiresAt).toBeUndefined();
+    }
   });
 
-  it("refuses a redirect the consent page could not safely follow", async () => {
-    for (const uri of ["javascript:alert(1)", "http://evil.example/cb", "data:text/html,hi"]) {
-      expect((await register([uri])).status).toBe(400);
+  it("refuses to hand an access to any other address", async () => {
+    for (const uri of [
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "http://evil.example/cb",
+      "https://evil.example/api/mcp/auth_callback",
+      "https://claude.ai.evil.example/api/mcp/auth_callback",
+      "https://claude.ai@evil.example/api/mcp/auth_callback",
+      "https://user:pass@claude.ai/api/mcp/auth_callback",
+      "https://claude.ai/elsewhere",
+      "http://claude.ai/api/mcp/auth_callback",
+      "http://localhost.evil.example/callback",
+      "https://claude.ai:8443/api/mcp/auth_callback",
+    ]) {
+      expect({ uri, status: (await register([uri])).status }).toEqual({ uri, status: 400 });
+      // One allowed address does not let another in.
+      expect((await register([REDIRECT, uri])).status).toBe(400);
     }
+  });
+
+  it("does not send the browser to an address registered before the list", async () => {
+    const redirect = "https://elsewhere.example/callback";
+    await store.set("mcpClients", "old-client", {
+      client_id: "old-client",
+      redirect_uris: [redirect],
+    });
+    const { response, request } = await openConsent(
+      "old-client",
+      pkce().challenge,
+      undefined,
+      redirect,
+    );
+    expect(response.status).toBe(400);
+    expect(response.headers.get("location")).toBeNull();
+    expect(request).toBe("");
+  });
+
+  it("forgets a client nobody approved, and keeps an approved one", async () => {
+    const forgotten = (await (await register()).json()) as { client_id: string };
+    const { clientId, refresh_token } = await connect();
+    ahead = (CLIENT_TTL_S + 60) * 1000;
+    expect((await openConsent(forgotten.client_id, pkce().challenge)).response.status).toBe(400);
+    expect((await openConsent(clientId, pkce().challenge)).response.status).toBe(200);
+    const refreshed = await token({
+      grant_type: "refresh_token",
+      refresh_token,
+      client_id: clientId,
+    });
+    expect(refreshed.status).toBe(200);
+  });
+
+  it("stops writing clients and consents once the hour's count is used up", async () => {
+    const connected = await connect();
+    usedUp = REGISTER_LIMIT.scope;
+    const refused = await register();
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: "too_many_requests" });
+    usedUp = AUTHORIZE_LIMIT.scope;
+    const consent = await openConsent(connected.clientId, pkce().challenge);
+    expect(consent.request).toBe("");
+    expect(consent.response.headers.get("location")).toContain("error=too_many_requests");
+    // Neither is on the path of a connector already there.
+    const refreshed = await token({
+      grant_type: "refresh_token",
+      refresh_token: connected.refresh_token,
+      client_id: connected.clientId,
+    });
+    expect(refreshed.status).toBe(200);
   });
 });
 
@@ -262,6 +366,18 @@ describe("consent", () => {
     expect(html).toContain("claude.ai");
     expect(html).toContain("Nous écrire");
     expect(request).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    expect(html).not.toContain("programme de cet ordinateur");
+    // Never inside another site's frame.
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+  });
+
+  it("warns when the access goes to a program on the machine", async () => {
+    const local = "http://localhost:53682/callback";
+    const client = (await (await register([local])).json()) as { client_id: string };
+    const { html } = await openConsent(client.client_id, pkce().challenge, undefined, local);
+    expect(html).toContain("localhost:53682");
+    expect(html).toContain("programme de cet ordinateur");
   });
 
   it("refuses an account that is not the owner's, and keeps the request for the right one", async () => {
@@ -381,16 +497,61 @@ describe("tokens", () => {
     }
   });
 
-  it("stops answering a revoked access token", async () => {
-    const { access_token, clientId } = await connect();
-    expect((await rpc(access_token, "tools/list")).status).toBe(200);
+  async function revoke(value: string, clientId: string) {
     const revoked = await fetch(`${base}/mcp/oauth/revoke`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ token: access_token, client_id: clientId }),
+      body: new URLSearchParams({ token: value, client_id: clientId }),
     });
     expect(revoked.status).toBe(200);
-    expect((await rpc(access_token, "tools/list")).status).toBe(401);
+  }
+  const renew = (clientId: string, refresh_token: string) =>
+    token({ grant_type: "refresh_token", refresh_token, client_id: clientId });
+
+  it.each(["access_token", "refresh_token"] as const)(
+    "cuts the whole connection when its %s is revoked, and no other",
+    async (which) => {
+      const cut = await connect();
+      const other = await connect();
+      await revoke(cut[which], cut.clientId);
+      expect((await rpc(cut.access_token, "tools/list")).status).toBe(401);
+      expect((await renew(cut.clientId, cut.refresh_token)).status).toBe(400);
+      expect((await rpc(other.access_token, "tools/list")).status).toBe(200);
+      expect((await renew(other.clientId, other.refresh_token)).status).toBe(200);
+    },
+  );
+
+  it("cuts the tokens of every refresh, and ignores another client's request", async () => {
+    const first = await connect();
+    const second = (await (await renew(first.clientId, first.refresh_token)).json()) as {
+      access_token: string;
+      refresh_token: string;
+    };
+    await revoke(second.refresh_token, (await connect()).clientId);
+    expect((await rpc(second.access_token, "tools/list")).status).toBe(200);
+    await revoke(second.refresh_token, first.clientId);
+    expect((await rpc(first.access_token, "tools/list")).status).toBe(401);
+    expect((await rpc(second.access_token, "tools/list")).status).toBe(401);
+  });
+
+  it("still honours and cuts tokens issued before connections had an id", async () => {
+    const { clientId } = await connect();
+    const legacy = async (kind: "access" | "refresh", value: string) =>
+      store.set("mcpTokens", tokenKey(value), {
+        kind,
+        clientId,
+        scopes: ["support:read"],
+        uid: "owner-uid",
+        expiresAt: Date.now() + 60_000,
+      });
+    await legacy("access", "legacy-access");
+    await legacy("refresh", "legacy-refresh");
+    expect((await rpc("legacy-access", "tools/list")).status).toBe(200);
+    await revoke("legacy-access", clientId);
+    expect((await rpc("legacy-access", "tools/list")).status).toBe(401);
+    expect((await renew(clientId, "legacy-refresh")).status).toBe(400);
+    await legacy("refresh", "legacy-refresh-2");
+    expect((await renew(clientId, "legacy-refresh-2")).status).toBe(200);
   });
 });
 
@@ -627,6 +788,19 @@ describe("replying, a scope the owner grants apart", () => {
       close: true,
     });
     expect(JSON.parse(closed.content[0]?.text ?? "{}")).toMatchObject({ status: "done" });
+  });
+
+  it("stops after the hour's count of replies, without sending", async () => {
+    const { access_token } = await connect(["support:reply"]);
+    const before = JSON.stringify(rows[0]?.data);
+    usedUp = REPLY_LIMIT.scope;
+    const refused = await callTool(access_token, "reply_to_feedback", {
+      id: "threadNew000000000001",
+      text: "One too many.",
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain("Not sent");
+    expect(JSON.stringify(rows[0]?.data)).toBe(before);
   });
 
   it("refuses a thread the person could not read, or that does not exist", async () => {

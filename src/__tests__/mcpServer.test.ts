@@ -224,16 +224,27 @@ describe("who may connect an assistant", () => {
     expect(ownerVerdict(owner, now)).toEqual({ uid: "u1" });
     expect(ownerVerdict({ ...owner, email: "someone@gmail.com" }, now)).toEqual({
       refused: expect.stringContaining("Connecté avec someone@gmail.com"),
+      reason: "other_account",
     });
     expect(ownerVerdict({ ...owner, email: undefined }, now)).toEqual({
       refused: expect.stringContaining("pas d'adresse"),
+      reason: "no_email",
     });
     expect(ownerVerdict({ ...owner, email_verified: false }, now)).toEqual({
       refused: expect.stringContaining("n'est pas marquée comme vérifiée"),
+      reason: "unverified",
     });
     expect(ownerVerdict({ ...owner, iat: now - 3600 }, now)).toEqual({
       refused: expect.stringContaining("trop longtemps"),
+      reason: "stale_token",
     });
+  });
+
+  it("logs a reason, never the address of the account it refused", () => {
+    const source = readFileSync("functions/src/mcp/index.ts", "utf8");
+    const logged = [...source.matchAll(/console\.\w+\(([\s\S]*?)\);/g)].map((match) => match[1]);
+    expect(logged.length).toBeGreaterThan(2);
+    for (const call of logged) expect(call).not.toMatch(/\.refused|email|idToken|decoded/);
   });
 
   it("keeps a refresh when the account lookup fails, not when the account is gone", () => {
@@ -241,6 +252,7 @@ describe("who may connect an assistant", () => {
     expect(refreshSurvivesLookupError("auth/internal-error")).toBe(true);
     expect(refreshSurvivesLookupError("unknown")).toBe(true);
     expect(refreshSurvivesLookupError("auth/user-not-found")).toBe(false);
+    expect(refreshSurvivesLookupError("auth/user-disabled")).toBe(false);
     expect(refreshSurvivesLookupError("auth/invalid-uid")).toBe(false);
   });
 
@@ -257,6 +269,7 @@ describe("the consent page", () => {
     requestId: "request_id_0123456789",
     clientName: `<script>alert("x")</script>`,
     redirectHost: "claude.ai",
+    local: false,
     scopes: ALL_SCOPES.map((scope) => ({
       scope,
       label: SCOPES[scope].label,
@@ -286,6 +299,7 @@ describe("the consent page", () => {
       requestId: "r",
       clientName: "</script><script>alert(1)</script>",
       redirectHost: "x",
+      local: false,
       scopes: [],
     });
     expect(tricky.match(/<\/script>/g)?.length).toBe(page.match(/<\/script>/g)?.length);

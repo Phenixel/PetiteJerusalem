@@ -52,7 +52,8 @@ It is refused when the person wrote without an account or a device key (an
 older app, the site signed out): the reply would show nowhere. It is also
 refused when the same text is already the team's last message, so a
 repeated call does not send it twice. One call answers one thread: there is
-no sending in bulk. The tool's description, and the server's instructions,
+no sending in bulk, and past 20 replies in an hour, all connections together,
+the tool refuses the next ones (`REPLY_LIMIT` in `tools/reply.ts`). The tool's description, and the server's instructions,
 tell the assistant to send only a text the owner approved word for word,
 in the person's language. It is marked as not read only, not destructive,
 and reaching outside (`openWorldHint`), so a client asks before each call.
@@ -65,7 +66,8 @@ same one `isAdmin()` names in `firestore.rules`
 else who reaches the consent page is refused, and the request stays open
 for the right account. The page says why (another address, an address
 Firebase Auth does not mark as verified, a sign-in too old), and the
-function logs the refusal.
+function logs a reason code (`other_account`, `no_email`, `unverified`,
+`stale_token`), never the address.
 
 The approval checks the ID token locally (signature, project, expiry) and
 wants it minted in the last five minutes: the page forces a fresh one, and
@@ -74,14 +76,15 @@ to the Auth API, so no IAM permission is needed for that step. Refreshing a
 token looks the account up (`auth.getUser`) and refuses it when the account
 is gone, disabled, or no longer `admin@phenixel.fr` with a verified email.
 The function's runtime service account may hold no Firebase Authentication
-role (`scripts/setup-staging-iam.sh` grants none), so that call can be
-refused: the refresh then goes on with the access the owner granted, and
+role (production has none; `scripts/setup-staging-iam.sh` grants it on
+staging), so that call can be refused: the refresh then goes on with the access the owner granted, and
 the function logs `mcp owner check: account lookup failed, refresh kept`
 with the error code. Refusing it instead cut the
 connector an hour after each sign-in, when the first access token expired.
 To get the full check back, grant the runtime service account
-`roles/firebaseauth.viewer`; disconnecting the connector in Claude (or
-deleting its documents in `mcpTokens`) cuts the access either way.
+`roles/firebaseauth.viewer`. Whatever the role, deleting the account cuts its
+connections on the spot (`functions/src/accountCleanup.ts`), and "Seeing and
+cutting connections" below does it by hand.
 
 ## How a client connects
 
@@ -92,18 +95,25 @@ expects of a remote connector:
    `WWW-Authenticate` points to `/.well-known/oauth-protected-resource/mcp`,
    which names the authorization server (`/.well-known/oauth-authorization-server/mcp`).
 2. It registers itself (`/mcp/oauth/register`, dynamic client
-   registration). Redirect addresses must be `https`, or `http` on the
-   machine itself (`localhost`, `127.0.0.1`, `[::1]`).
+   registration), under any name it likes. What is checked is where the
+   access will be sent: Claude's own callback
+   (`https://claude.ai/api/mcp/auth_callback`, or the same on `claude.com`),
+   or `http` on the machine itself (`localhost`, `127.0.0.1`, `[::1]`: Claude
+   Code, the MCP inspector). Another assistant means adding its address to
+   `CLAUDE_CALLBACKS` in `oauthProvider.ts`. A client nobody approves is
+   forgotten after a day.
 3. It sends the owner to `/mcp/oauth/authorize` (PKCE `S256` required, and
    a `resource`, when given, must be this server). That page, on the site's
    own domain, says which client asks, where it will send the access, and
    what the access allows, then signs in with Google through Firebase Auth
    (the site's own configuration, `/__/firebase/init.json`). Each scope is a
-   box to tick: reading starts ticked, replying does not.
+   box to tick: reading starts ticked, replying does not. When the access
+   goes to a program on the machine, the page says so in a frame: approve
+   only a connection you have just started yourself.
 4. « Autoriser » posts the request, the ticked scopes and the account's
    Firebase ID token to `/mcp/oauth/approve`; only offered scopes the owner
-   ticked are granted, and nothing ticked grants nothing. The function checks the token (revocation
-   included) and the account, then sends the client back with a code
+   ticked are granted, and nothing ticked grants nothing. The function checks
+   the token and the account, then sends the client back with a code
    valid five minutes, once. « Refuser » sends it back with
    `access_denied`.
 5. The client trades the code and its PKCE verifier at `/mcp/oauth/token`
@@ -112,8 +122,26 @@ expects of a remote connector:
    no longer the owner's (deleted, disabled, email changed), when the Auth
    API can be asked (see "Who can connect").
 
-Tokens are opaque and random; Firestore keeps only their SHA-256 hash.
-`/mcp/oauth/revoke` revokes one.
+Tokens are opaque and random; Firestore keeps only their SHA-256 hash. The
+tokens of one approval carry the same `connection` id, through every refresh:
+revoking any of them (`/mcp/oauth/revoke`) cuts them all.
+
+Registering and opening the consent page write a document and are open to
+anyone: 20 and 60 an hour at most, everyone together (`REGISTER_LIMIT`,
+`AUTHORIZE_LIMIT`), since behind Hosting one caller cannot be told from
+another (`docs/feedback.md`, "How sending is limited"). Someone using them up
+delays a new connection by an hour, never an existing one: the token endpoint
+counts per client.
+
+## Seeing and cutting connections
+
+`functions/src/mcp/connections.ts` cuts a connection by deleting its tokens:
+the assistant gets a 401 at its next call and has to ask for consent again.
+It runs when an assistant revokes its token and when an account is deleted.
+There is no command to list or cut them: it is done by hand, in the Firestore
+console. The documents of `mcpTokens` with the same `connection` (or, on the
+older ones, the same `clientId`) are one connection; delete them, or all of
+them to cut everyone.
 
 ## Where it lives
 
@@ -128,8 +156,10 @@ Tokens are opaque and random; Firestore keeps only their SHA-256 hash.
 - Its data: four collections only the function reads and writes (the
   Firestore rules deny every client by default): `mcpClients` (registered
   clients), `mcpAuthRequests` (consents in progress, ten minutes),
-  `mcpCodes` (codes) and `mcpTokens` (hashed tokens). Every short-lived
-  document carries an `expireAt` date for a Firestore TTL policy.
+  `mcpCodes` (codes) and `mcpTokens` (hashed tokens), plus the shared
+  `rateLimits`. Every short-lived document carries an `expiresAt` date for a
+  Firestore TTL policy. Those written before December 2026 hold a number
+  there, which is still read.
 - It needs no secret and no key: it uses Firebase Auth and Firestore with
   the functions' service account. `SITE_URL` (in `functions/.env.*`) gives
   the public address, `https://petite-jerusalem.fr` by default.
@@ -167,9 +197,9 @@ Nothing to create: no key, no secret.
    rewrites to reach it: by hand, deploy the functions first; the workflows
    release the site again when a rewrite was saved before its function
    existed (docs/firebase-ci-cd.md).
-2. Optional: in the Firestore console, a TTL policy on the `expireAt` field
-   of `mcpAuthRequests`, `mcpCodes` and `mcpTokens`, so expired documents
-   are deleted (they are refused anyway).
+2. Nothing for the TTL policies: they are declared on `expiresAt` in
+   `firestore.indexes.json` and deployed with the indexes. Expired documents
+   are refused whether or not they have been swept.
 3. In claude.ai, Settings, Connectors, « Add custom connector »:
    `https://petite-jerusalem.fr/mcp`, no client id or secret (the
    connector registers itself). On connecting, sign in with
@@ -178,5 +208,5 @@ Nothing to create: no key, no secret.
    topic, and approve. To add or remove that right later,
    disconnect and connect again.
 
-To cut access: remove the connector in claude.ai, or delete the documents
-of `mcpTokens` (every connected client then has to ask again).
+To cut access: remove the connector in claude.ai, or cut the connection from
+this side ("Seeing and cutting connections").

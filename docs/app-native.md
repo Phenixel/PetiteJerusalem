@@ -296,11 +296,32 @@ Implemented client-side (`src/services/pushService.ts`,
 be uploaded to the Firebase console and the Push Notifications capability
 added in Xcode.
 
-The function rereads the subscribed profiles every five minutes; it only
-requests the fields it reads (`REMINDER_FIELDS`, `select` projection), not
-the bookmarks or reading positions. A field that is read must be listed
-there, otherwise it would be `undefined`: `dailyReminderFields.test.ts`
-watches for this.
+Every five minutes, the function reads only the profiles whose time has come.
+It keeps the next time of each in a collection of its own,
+`reminderSchedule/{uid}`, closed to the apps:
+
+- `dueAt` is an instant, computed on the reader's clock
+  (`functions/src/reminderSchedule.ts`): a time the clocks jump over in spring
+  leaves right after the jump, one they show twice in autumn leaves once.
+- It moves to the next time in the same transaction that decides to send, and
+  before sending. If the function dies in between, that reminder is lost; it
+  is never sent twice.
+- After an outage, a fixed-time reminder still leaves up to an hour late, the
+  one before chkia up to a quarter of an hour late, then not at all.
+
+The apps that use these reminders do not know that collection. Every half
+hour the function goes through the subscribed profiles, schedules the new
+ones and those whose settings changed, and catches up a time that fell in
+between. So the first reminder after a change may ring up to half an hour
+late, or be skipped when it is the one before chkia and more than a quarter of
+an hour has passed; someone choosing 18:00 at 18:10 may hear from it the same
+evening. The pass starts on its own after a deployment, there is nothing to run.
+When the time comes the profile is read again, so a reminder turned off, or a
+list already read, sends nothing.
+
+It only requests the fields it reads (`REMINDER_FIELDS`), not the bookmarks or
+reading positions. A field that is read must be listed there, otherwise it
+would be `undefined`: `dailyReminderFields.test.ts` watches for this.
 
 On iOS, `scripts/setup-ios.mjs` sets the `aps-environment` entitlement
 (sandbox in Debug, production in Release), the `remote-notification`

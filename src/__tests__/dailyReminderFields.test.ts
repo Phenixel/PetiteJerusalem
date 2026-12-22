@@ -3,17 +3,19 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Le rappel quotidien (functions/src/dailyReminder.ts) relit toutes les cinq
- * minutes le profil de chaque abonné : il n'en demande que les champs dont il
- * a besoin (REMINDER_FIELDS), et non le document entier avec ses marque-pages
- * et positions de lecture.
+ * The daily reminder asks a profile only for the fields it needs
+ * (REMINDER_FIELDS in functions/src/dailyReminder.ts), not the whole document
+ * with its bookmarks and reading positions.
  *
- * Le revers d'une projection : un champ lu sans y figurer vaut `undefined`,
- * sans erreur, et le rappel se tait ou part à la mauvaise heure. Ce test
- * relie les deux listes : tout `prefs.<champ>` lu est demandé.
+ * The other side of a projection: a field read without being listed is
+ * `undefined`, without an error, and the reminder stays silent or leaves at
+ * the wrong time. This test ties the two lists: every `prefs.<field>` read, by
+ * the function or by the settings it computes the due time from, is asked for.
  */
 
-const source = readFileSync(resolve(__dirname, "../../functions/src/dailyReminder.ts"), "utf8");
+const read = (file: string) =>
+  readFileSync(resolve(__dirname, `../../functions/src/${file}`), "utf8");
+const source = read("dailyReminder.ts");
 
 function projectedFields(): string[] {
   const block = /const REMINDER_FIELDS = \[([^\]]*)\]/.exec(source);
@@ -21,14 +23,16 @@ function projectedFields(): string[] {
   return [...block[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
 }
 
-describe("champs du profil lus par le rappel quotidien", () => {
-  it("ne demande que des champs projetés", () => {
+describe("the profile fields the daily reminder reads", () => {
+  it("are the only ones it asks for", () => {
     expect(source).toContain(".select(...REMINDER_FIELDS)");
+    expect(source).toMatch(/fieldMask: \[[^\]]*\.\.\.REMINDER_FIELDS\]/);
   });
 
-  it("projette tout champ que le rappel lit", () => {
-    const read = new Set([...source.matchAll(/\bprefs\.(\w+)/g)].map((m) => m[1]));
-    expect(read.size).toBeGreaterThan(0);
-    expect([...read].filter((field) => !projectedFields().includes(field))).toEqual([]);
+  it("are all asked for", () => {
+    const both = source + read("reminderSchedule.ts");
+    const fields = new Set([...both.matchAll(/\bprefs\.(\w+)/g)].map((m) => m[1]));
+    expect(fields.size).toBeGreaterThan(9);
+    expect([...fields].filter((field) => !projectedFields().includes(field))).toEqual([]);
   });
 });
