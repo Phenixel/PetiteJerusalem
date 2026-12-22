@@ -68,6 +68,26 @@ describe("the menu of the site on a phone", () => {
     expect(button().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("closes its list of languages first, and stays", async () => {
+    await openMenu();
+    const languages = panel()!.querySelector<HTMLButtonElement>(".language-selector button")!;
+    languages.click();
+    await nextTick();
+    const escape = () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    panel()!.querySelectorAll<HTMLElement>(".language-selector button")[1].focus();
+    escape();
+    await nextTick();
+    expect(languages.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(languages);
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    escape();
+    await nextTick();
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("opens on the side where the line starts", async () => {
     await openMenu();
     expect(panel()!.classList).toContain("start-0");

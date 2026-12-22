@@ -240,7 +240,8 @@ function startEditing(): void {
 }
 
 function onEditKey(event: KeyboardEvent): void {
-  if (event.key === "Escape" && editing.value) editing.value = false;
+  // A list or a window open over the page takes the key first.
+  if (event.key === "Escape" && !event.defaultPrevented) editing.value = false;
 }
 
 // The old address (/accueil/modifier) lands here with `?modifier`: edit

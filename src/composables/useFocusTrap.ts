@@ -59,7 +59,9 @@ export function useFocusTrap(
   function onKeydown(event: KeyboardEvent): void {
     if (!onTop()) return;
     if (event.key === "Escape") {
-      if (!options.onEscape) return;
+      // A list open inside the window has taken the key to close itself: one
+      // Escape closes one thing.
+      if (event.defaultPrevented || !options.onEscape) return;
       event.preventDefault();
       options.onEscape();
       return;

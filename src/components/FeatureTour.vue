@@ -307,7 +307,7 @@ function onDocumentTouch(event: Event): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") finish("escape");
+  if (event.key === "Escape" && !event.defaultPrevented) finish("escape");
 }
 
 /** Le délai de pose, puis l'astuce si rien d'autre ne réclame l'attention. */
