@@ -1574,8 +1574,9 @@ commands["session:emails-invites"] = async () => {
             if (!plan) return;
             transaction.update(ref, { reservations: plan.reservations });
             for (const contact of plan.contacts) {
-              transaction.set(ref.collection("guestContacts").doc(), {
+              transaction.set(ref.collection("guestContacts").doc(contact.guestId), {
                 ...contact,
+                ownerId: String(snap.data().personId ?? ""),
                 createdAt: FieldValue.serverTimestamp(),
               });
             }
@@ -1858,6 +1859,72 @@ commands["chaine:restaurer"] = async ([copyId]) => {
   }
 };
 
+// ---- Connexions MCP (docs/mcp.md) ----------------------------------------------
+
+/**
+ * The live connections of the MCP server: the tokens of one approval share a
+ * `connection`, the older ones only their client. A token's document id is
+ * never shown: it is the hash of the token.
+ */
+async function mcpConnections() {
+  const { db } = firebase();
+  const { docs } = await db.collection("mcpTokens").get();
+  const byId = new Map();
+  for (const doc of docs) {
+    const token = doc.data();
+    const expiresAt =
+      typeof token.expiresAt === "number" ? token.expiresAt : millis(token.expiresAt);
+    if (expiresAt < Date.now()) continue;
+    const id = token.connection ?? token.clientId;
+    const known = byId.get(id);
+    if (known) {
+      known.expiresAt = Math.max(known.expiresAt, expiresAt);
+      known.refs.push(doc.ref);
+      continue;
+    }
+    const client = await db.collection("mcpClients").doc(token.clientId).get();
+    byId.set(id, {
+      id,
+      // The name the client gave itself: anything, control characters included.
+      client: String(client.get("client_name") ?? "")
+        .replace(/\p{C}+/gu, " ")
+        .slice(0, 80),
+      scopes: Array.isArray(token.scopes) ? token.scopes : [],
+      approvedAt: token.approvedAt ?? null,
+      expiresAt,
+      refs: [doc.ref],
+    });
+  }
+  return [...byId.values()].sort((a, b) => b.expiresAt - a.expiresAt);
+}
+
+commands["mcp:connexions"] = async () => {
+  const at = (ms) => (ms ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") : "?");
+  const list = await mcpConnections();
+  out(
+    list.length
+      ? list.map(
+          (c) =>
+            `${c.id}  ${c.client}  ${c.scopes.join(" ")}  accordée ${at(c.approvedAt)}, expire ${at(c.expiresAt)}`,
+        )
+      : ["Aucune connexion."],
+    list.map(({ refs, ...c }) => ({ ...c, tokens: refs.length })),
+  );
+};
+
+commands["mcp:couper"] = async ([id]) => {
+  if (!id) fail("usage : mcp:couper <id>   (les identifiants : mcp:connexions)");
+  const found = (await mcpConnections()).find((c) => c.id === id);
+  if (!found) fail(`connexion introuvable : ${id}`);
+  if (
+    await write(`Couper la connexion de ${found.client || id}.`, () =>
+      Promise.all(found.refs.map((ref) => ref.delete())),
+    )
+  ) {
+    out([`Connexion coupée : ${id}`], { id, cut: true });
+  }
+};
+
 // ---- État ----------------------------------------------------------------------
 
 /** Ce que la vue d'ensemble du backoffice met dans « À traiter ». */
@@ -1977,7 +2044,11 @@ Chaîne perpétuelle
   chaine:noms
   chaine:retirer-nom <id>
   chaine:tours [<id>]        (les copies des tours, ou les lecteurs de l'une)
-  chaine:restaurer <id> [--sans <lecteur>]…`);
+  chaine:restaurer <id> [--sans <lecteur>]…
+
+Assistants connectés (docs/mcp.md)
+  mcp:connexions
+  mcp:couper <id>`);
 };
 
 // ---- Lancement -----------------------------------------------------------------
