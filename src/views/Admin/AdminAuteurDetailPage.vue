@@ -270,9 +270,18 @@ async function removeAuteur() {
   <AdminSkeleton v-if="isLoading" :rows="3" />
   <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
-  <p v-else-if="!auteur" class="card p-8 text-center text-text-secondary">
-    {{ t("admin.auteurDetail.notFound") }}
-  </p>
+  <div v-else-if="!auteur">
+    <router-link
+      to="/admin/auteurs"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-primary"
+    >
+      <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
+      {{ t("admin.auteurDetail.back") }}
+    </router-link>
+    <p class="card p-8 text-center text-text-secondary">
+      {{ t("admin.auteurDetail.notFound") }}
+    </p>
+  </div>
 
   <div v-else class="animate-[fadeIn_0.3s_ease]">
     <router-link
@@ -291,8 +300,14 @@ async function removeAuteur() {
             {{ auteur.name }}
           </h2>
           <p class="mt-1 text-sm text-text-secondary">
-            {{ t("admin.auteurs.chiourimCount", { count: chiourim.length - drafts.length }) }}
-            · {{ t("common.viewsCount", { count: totalViews }) }} ·
+            {{
+              t(
+                "admin.auteurs.chiourimCount",
+                { count: chiourim.length - drafts.length },
+                chiourim.length - drafts.length,
+              )
+            }}
+            · {{ t("common.viewsCount", { count: totalViews }, totalViews) }} ·
             {{ t("admin.auteurDetail.serieCountTotal", { n: series.length }, series.length) }}
           </p>
         </div>
@@ -392,9 +407,11 @@ async function removeAuteur() {
             }}</span>
             <span class="text-xs text-text-secondary">
               {{
-                t("admin.auteurDetail.serieCount", {
-                  count: countBySerie.get(serie.id) ?? 0,
-                })
+                t(
+                  "admin.auteurDetail.serieCount",
+                  { count: countBySerie.get(serie.id) ?? 0 },
+                  countBySerie.get(serie.id) ?? 0,
+                )
               }}
             </span>
             <button

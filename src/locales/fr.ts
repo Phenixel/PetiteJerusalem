@@ -32,7 +32,7 @@ const fr = {
     deleting: "Suppression...",
     edit: "Modifier",
     delete: "Supprimer",
-    viewsCount: "{count} vue(s)",
+    viewsCount: "{count} vue | {count} vues",
     viewed: "Vu",
     share: "Partager",
     or: "ou",
@@ -1627,6 +1627,7 @@ const fr = {
     noChiourim: "Aucun chiour disponible",
     noChiourimDesc: "Les chiourim seront bientôt ajoutés. Revenez vite !",
     listen: "Écouter",
+    noAudio: "L'audio de ce cours n'est pas disponible",
     seeAll: "Tout voir",
     railBack: "Défiler vers le début",
     railForward: "Défiler vers la suite",
@@ -1703,9 +1704,8 @@ const fr = {
   },
   auteurPage: {
     notFound: "Cet auteur n'a pas été trouvé.",
-    chiourimCount: "{count} chiour(im) disponible(s)",
     seoDescription: "Tous les chiourim de {auteur} sur Petite Jerusalem.",
-    searchPlaceholder: "Chercher parmi ses cours…",
+    searchPlaceholder: "Chercher un cours",
   },
   // La table d'étude : les textes mis de côté (voir useReadingTable).
   readingTable: {
@@ -3383,7 +3383,7 @@ const fr = {
   serie: {
     label: "Série",
     episodeBadge: "Épisode {n}",
-    episodesCount: "{count} épisode(s)",
+    episodesCount: "{count} épisode | {count} épisodes",
     seeAll: "Voir toute la série",
     outOfSerie: "Autres chiourim",
     notFound: "Série introuvable.",

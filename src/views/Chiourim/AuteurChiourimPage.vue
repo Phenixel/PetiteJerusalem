@@ -163,7 +163,7 @@ watch(() => route.params.auteur, loadAuteur);
 </script>
 
 <template>
-  <main class="mx-auto px-6 py-12 max-w-5xl">
+  <main class="mx-auto max-w-5xl [:root:not(.native-app)_&]:min-h-screen px-6 py-12">
     <button @click="router.push('/chiourim')" class="back-link mb-8">
       <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
       {{ t("detailChiour.backToList") }}
@@ -203,7 +203,7 @@ watch(() => route.params.auteur, loadAuteur);
             {{ auteurName }}
           </h1>
           <p class="mt-3 text-text-secondary">
-            {{ t("auteurPage.chiourimCount", { count: chiourim.length }) }}
+            {{ t("chiourim.coursesCount", { count: chiourim.length }, chiourim.length) }}
             <template v-if="totalLabel"> · {{ totalLabel }}</template>
           </p>
           <div
@@ -218,7 +218,9 @@ watch(() => route.params.auteur, loadAuteur);
       </header>
 
       <div class="mt-6 flex items-center gap-3">
+        <!-- A few lessons are read at a glance: nothing to search. -->
         <CatalogSearchField
+          v-if="chiourim.length > 5"
           v-model:term="searchTerm"
           bare
           class="min-w-0 flex-1 sm:max-w-xs"
@@ -260,7 +262,7 @@ watch(() => route.params.auteur, loadAuteur);
           <AppIcon name="search" :size="32" class="text-text-secondary/40 mb-4" />
           <p class="text-text-secondary text-lg">{{ t("chiourim.noResults") }}</p>
           <button @click="searchTerm = ''" class="mt-4 text-primary font-medium hover:underline">
-            {{ t("chiourim.clearFilters") }}
+            {{ t("common.clearSearch") }}
           </button>
         </div>
       </section>
@@ -274,7 +276,9 @@ watch(() => route.params.auteur, loadAuteur);
             :seed="group.serie.id"
             :name="group.serie.name"
             :cover-sub="auteurName"
-            :sub="t('chiourim.coursesCount', { count: group.episodes.length })"
+            :sub="
+              t('chiourim.coursesCount', { count: group.episodes.length }, group.episodes.length)
+            "
           />
         </ChiourRail>
 

@@ -193,9 +193,11 @@ async function create() {
             </span>
             <span class="block text-sm text-text-secondary">
               {{
-                t("admin.auteurs.chiourimCount", {
-                  count: statsByAuteur.get(auteur.id)?.published ?? 0,
-                })
+                t(
+                  "admin.auteurs.chiourimCount",
+                  { count: statsByAuteur.get(auteur.id)?.published ?? 0 },
+                  statsByAuteur.get(auteur.id)?.published ?? 0,
+                )
               }}
             </span>
             <span class="mt-2 flex flex-wrap gap-1.5">

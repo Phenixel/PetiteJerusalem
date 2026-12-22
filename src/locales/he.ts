@@ -1542,6 +1542,7 @@ const he: LocaleMessages = {
     noChiourim: "אין שיעורים זמינים",
     noChiourimDesc: "שיעורים יתווספו בקרוב. חזרו מאוחר יותר!",
     listen: "האזנה",
+    noAudio: "ההקלטה של שיעור זה אינה זמינה",
     seeAll: "הצגת הכל",
     railBack: "גלילה אחורה",
     railForward: "גלילה קדימה",
@@ -1551,7 +1552,7 @@ const he: LocaleMessages = {
     resumeEpisode: "המשך פרק {n}",
     series: "סדרות",
     rabbanim: "רבנים",
-    coursesCount: "{count} שיעורים",
+    coursesCount: "שיעור אחד | {count} שיעורים",
     latest: "חדשים",
     allCourses: "כל השיעורים",
     showMore: "הצגת עוד",
@@ -1618,7 +1619,6 @@ const he: LocaleMessages = {
   },
   auteurPage: {
     notFound: "מחבר זה לא נמצא.",
-    chiourimCount: "{count} שיעור(ים) זמין(ים)",
     seoDescription: "כל השיעורים של {auteur} בפטיט ירושלים.",
     searchPlaceholder: "חיפוש בשיעורים…",
   },
@@ -3207,7 +3207,7 @@ const he: LocaleMessages = {
   serie: {
     label: "סדרה",
     episodeBadge: "פרק {n}",
-    episodesCount: "{count} פרקים",
+    episodesCount: "פרק אחד | {count} פרקים",
     seeAll: "לכל הסדרה",
     outOfSerie: "שיעורים נוספים",
     notFound: "הסדרה לא נמצאה.",
@@ -3789,7 +3789,8 @@ const he: LocaleMessages = {
       extend: "הארכה בשנה",
       extended: "הקישור הוארך בשנה.",
       linkUntil: "פועל עד {date}.",
-      linkNoEnd: "לקישור הזה אין תאריך סיום. צרו קישור חדש אם ייתכן שמישהו ראה אותו, או האריכו אותו כדי לקבוע תאריך.",
+      linkNoEnd:
+        "לקישור הזה אין תאריך סיום. צרו קישור חדש אם ייתכן שמישהו ראה אותו, או האריכו אותו כדי לקבוע תאריך.",
       revoke: "ביטול",
       revokeConfirm: "לבטל את הקישור? המרצה לא יוכל להוסיף עוד שיעורים.",
       revoked: "הקישור בוטל.",

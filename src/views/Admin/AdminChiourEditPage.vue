@@ -88,7 +88,7 @@ const facts = computed(() => {
     c.fileSize ? formatSize(c.fileSize) : null,
     c.createdAt ? t("admin.chiourEdit.addedOn", { date: formatDay(c.createdAt) }) : null,
     c.updatedAt ? t("admin.chiourEdit.updatedAgo", { ago: formatAgo(c.updatedAt, t) }) : null,
-    c.published ? t("common.viewsCount", { count: c.views ?? 0 }) : null,
+    c.published ? t("common.viewsCount", { count: c.views ?? 0 }, c.views ?? 0) : null,
   ].filter((fact): fact is string => !!fact);
 });
 
@@ -232,9 +232,18 @@ async function remove() {
   <AdminSkeleton v-if="isLoading" :rows="3" />
   <AdminLoadError v-else-if="loadFailed" @retry="load" />
 
-  <p v-else-if="!chiour" class="card p-8 text-center text-text-secondary">
-    {{ t("admin.chiourEdit.notFound") }}
-  </p>
+  <div v-else-if="!chiour">
+    <router-link
+      :to="returnTo"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-primary"
+    >
+      <AppIcon name="arrow-left" :size="14" class="rtl:rotate-180" />
+      {{ t("admin.chiourEdit.back") }}
+    </router-link>
+    <p class="card p-8 text-center text-text-secondary">
+      {{ t("admin.chiourEdit.notFound") }}
+    </p>
+  </div>
 
   <form v-else class="animate-[fadeIn_0.3s_ease]" @submit.prevent="save">
     <router-link

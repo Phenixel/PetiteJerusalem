@@ -48,6 +48,7 @@ const { isViewed, markViewed, isLoaded: viewedLoaded } = useViewedChiourim();
 const chiour = shallowRef<Chiour | null>(null);
 const allChiourim = shallowRef<Chiour[]>([]);
 const serie = ref<Serie | null>(null);
+const awaitsSerie = ref(false);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
 /** The network failed: trying again makes sense, unlike for a missing lesson. */
@@ -220,6 +221,7 @@ function applyFound(found: Chiour): void {
   chiour.value = found;
   trackChiourOpened(found);
   if (serie.value?.id !== found.serieId) serie.value = null;
+  awaitsSerie.value = !!found.serieId;
   if (found.serieId) {
     serieService
       .getSerie(found.serieId)
@@ -230,7 +232,10 @@ function applyFound(found: Chiour): void {
         serie.value = s;
         setChiourMeta(chiour.value, s?.name);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (chiour.value?.slug === found.slug) awaitsSerie.value = false;
+      });
   }
   const known = serieService.peekSeries()?.find((s) => s.id === found.serieId);
   setChiourMeta(found, known?.name);
@@ -249,7 +254,13 @@ async function readDescription(slug: string): Promise<void> {
   if (chiour.value?.description !== null) return;
   try {
     const full = await chiourService.getChiourBySlug(slug);
-    if (!full || chiour.value?.slug !== slug) return;
+    if (chiour.value?.slug !== slug) return;
+    if (!full) {
+      // Taken offline since the catalog was made.
+      chiour.value = null;
+      error.value = t("detailChiour.notFound");
+      return;
+    }
     chiour.value = { ...full };
     setChiourMeta(full, serie.value?.name);
   } catch {
@@ -324,7 +335,7 @@ watch(() => route.params.slug, loadChiour);
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl px-6 py-8 md:py-12">
+  <main class="mx-auto max-w-4xl [:root:not(.native-app)_&]:min-h-screen px-6 py-8 md:py-12">
     <button @click="router.push('/chiourim')" class="back-link mb-6">
       <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
       {{ t("detailChiour.backToList") }}
@@ -333,7 +344,9 @@ watch(() => route.params.slug, loadChiour);
     <!-- Chargement -->
     <div v-if="isLoading" class="skeleton" aria-hidden="true">
       <div class="flex flex-col gap-6 md:flex-row md:items-end">
-        <div class="mx-auto h-56 w-56 rounded-card bg-black/10 md:mx-0 dark:bg-white/10"></div>
+        <div
+          class="mx-auto aspect-square w-[min(64vw,15rem)] rounded-card bg-black/10 md:mx-0 md:w-56 dark:bg-white/10"
+        ></div>
         <div class="w-full flex-1 space-y-3">
           <div class="h-4 w-32 rounded bg-black/10 dark:bg-white/10"></div>
           <div class="h-8 w-2/3 rounded-lg bg-black/10 dark:bg-white/10"></div>
@@ -373,6 +386,8 @@ watch(() => route.params.slug, loadChiour);
               >{{ t("serie.episodeBadge", { n: chiour.episode }) }} · </template
             >{{ serie.name }}
           </router-link>
+          <!-- Its name is on its way: the title does not move when it comes. -->
+          <span v-else-if="awaitsSerie" class="block text-sm" aria-hidden="true">&nbsp;</span>
           <h1
             dir="auto"
             class="mt-1 font-display text-2xl font-bold leading-tight tracking-tight text-text-primary md:text-4xl"
@@ -437,6 +452,9 @@ watch(() => route.params.slug, loadChiour);
           :label="playLabel"
           @click="playThis"
         />
+        <span v-else class="ms-auto text-end text-sm text-text-secondary">
+          {{ t("chiourim.noAudio") }}
+        </span>
       </div>
 
       <!-- Le texte étudié : la carte mène au livre, au chapitre près -->

@@ -284,7 +284,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-12">
+  <!-- A screen high at least, here and on the three other pages of the lessons:
+       the footer, seen while they load, was thrown down once they had. -->
+  <main class="mx-auto max-w-6xl [:root:not(.native-app)_&]:min-h-screen px-6 py-12">
     <!-- En-tête (le sous-titre ne sert que le site : SEO et découverte).
          Replié pendant une recherche : la barre glisse en haut de l'écran et
          les résultats occupent la place laissée par le clavier. -->
@@ -442,7 +444,7 @@ onMounted(() => {
         </div>
       </div>
       <div class="space-y-3">
-        <div v-for="n in 6" :key="n" class="flex items-center gap-3">
+        <div v-for="n in 10" :key="n" class="flex items-center gap-3">
           <div class="h-10 w-10 rounded-md bg-black/10 dark:bg-white/10"></div>
           <div class="flex-1 space-y-2">
             <div class="h-4 w-2/3 rounded bg-black/10 dark:bg-white/10"></div>
@@ -453,7 +455,10 @@ onMounted(() => {
     </div>
 
     <!-- Erreur -->
-    <div v-else-if="error" class="flex flex-col items-center justify-center py-16 text-center">
+    <div
+      v-else-if="error"
+      class="flex min-h-[60vh] flex-col items-center justify-center py-16 text-center"
+    >
       <AppIcon name="alert-triangle" :size="32" class="text-red-500 mb-4" />
       <p class="text-text-primary font-medium mb-6">{{ error }}</p>
       <button @click="loadChiourim" class="btn btn-soft">
@@ -495,7 +500,8 @@ onMounted(() => {
           :name="tile.serie.name"
           :cover-sub="tile.auteur"
           :sub="
-            [tile.auteur, t('chiourim.coursesCount', { count: tile.count })]
+            // The number first: it was what a long name cut off.
+            [t('chiourim.coursesCount', { count: tile.count }, tile.count), tile.auteur]
               .filter(Boolean)
               .join(' · ')
           "
@@ -509,7 +515,7 @@ onMounted(() => {
           :to="auteurPath(rav.name)"
           :seed="rav.seed"
           :name="rav.name"
-          :sub="t('chiourim.coursesCount', { count: rav.count })"
+          :sub="t('chiourim.coursesCount', { count: rav.count }, rav.count)"
           round
         />
       </ChiourRail>
@@ -558,8 +564,11 @@ onMounted(() => {
     </div>
 
     <!-- Rechercher, filtrer : une seule liste -->
-    <section v-else class="animate-[fadeIn_0.3s_ease]">
-      <h2 class="mb-3 flex items-baseline gap-3 text-xl font-bold text-text-primary">
+    <section v-else class="min-h-[60vh] animate-[fadeIn_0.3s_ease]">
+      <h2
+        v-if="chiourimCount"
+        class="mb-3 flex items-baseline gap-3 text-xl font-bold text-text-primary"
+      >
         {{ t("chiourim.availableChiourim") }}
         <span class="text-sm font-normal text-text-secondary">{{ chiourimCount }}</span>
       </h2>
@@ -590,7 +599,7 @@ onMounted(() => {
           "
           class="mt-4 text-primary font-medium hover:underline"
         >
-          {{ t("chiourim.clearFilters") }}
+          {{ activeFilters.length ? t("chiourim.clearFilters") : t("common.clearSearch") }}
         </button>
       </div>
     </section>

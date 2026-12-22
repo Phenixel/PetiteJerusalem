@@ -69,7 +69,8 @@ export function chiourTrack(chiour: Chiour, context: string | null = null): Audi
     subtitle: chiour.auteur ?? "",
     cover: chiourCover(chiour, serieName),
     duration: chiour.duration,
-    context: context ?? serieName ?? chiour.auteur,
+    // The rav alone is not said here: the cover and the subtitle name them.
+    context: context ?? serieName ?? null,
     serie: serieName,
     texteId: chiour.texteId,
     texteChapitre: chiour.texteChapitre,

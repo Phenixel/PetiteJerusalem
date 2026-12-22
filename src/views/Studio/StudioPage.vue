@@ -331,7 +331,7 @@ async function removeChiour(chiour: ChiourDoc) {
           </button>
         </div>
         <p class="text-sm text-text-secondary mb-6">
-          {{ t("serie.episodesCount", { count: serieEpisodes.length }) }}
+          {{ t("serie.episodesCount", { count: serieEpisodes.length }, serieEpisodes.length) }}
           <template v-if="serieEpisodes.length > 1">
             · {{ t("studio.serieView.reorderHint") }}</template
           >
@@ -435,7 +435,11 @@ async function removeChiour(chiour: ChiourDoc) {
                   <p class="font-semibold text-text-primary truncate">{{ serie.name }}</p>
                   <p class="text-sm text-text-secondary">
                     {{
-                      t("serie.episodesCount", { count: episodeCountBySerie.get(serie.id) ?? 0 })
+                      t(
+                        "serie.episodesCount",
+                        { count: episodeCountBySerie.get(serie.id) ?? 0 },
+                        episodeCountBySerie.get(serie.id) ?? 0,
+                      )
                     }}
                   </p>
                 </div>

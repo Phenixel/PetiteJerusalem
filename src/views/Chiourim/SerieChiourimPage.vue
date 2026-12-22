@@ -150,7 +150,7 @@ watch(() => route.params.serieId, loadSerie);
 </script>
 
 <template>
-  <main class="mx-auto max-w-5xl px-6 py-8 md:py-12">
+  <main class="mx-auto max-w-5xl [:root:not(.native-app)_&]:min-h-screen px-6 py-8 md:py-12">
     <button @click="router.push('/chiourim')" class="back-link mb-6">
       <AppIcon name="chevron-left" :size="14" class="rtl:rotate-180" />
       {{ t("detailChiour.backToList") }}
@@ -160,7 +160,7 @@ watch(() => route.params.serieId, loadSerie);
     <div v-if="isLoading" class="skeleton" aria-hidden="true">
       <div class="flex flex-col gap-6 md:flex-row md:items-end">
         <div
-          class="mx-auto h-56 w-56 rounded-card bg-black/10 md:mx-0 md:h-56 md:w-56 dark:bg-white/10"
+          class="mx-auto aspect-square w-[min(64vw,15rem)] rounded-card bg-black/10 md:mx-0 md:w-56 dark:bg-white/10"
         ></div>
         <div class="flex-1 space-y-3">
           <div class="h-9 w-2/3 rounded-lg bg-black/10 dark:bg-white/10"></div>
@@ -209,7 +209,7 @@ watch(() => route.params.serieId, loadSerie);
             {{ auteurName }}
           </router-link>
           <p class="mt-1 text-sm text-text-secondary">
-            {{ t("serie.episodesCount", { count: episodes.length }) }}
+            {{ t("serie.episodesCount", { count: episodes.length }, episodes.length) }}
             <template v-if="totalLabel"> · {{ totalLabel }}</template>
           </p>
         </div>

@@ -206,7 +206,7 @@ async function runBatch(apply: (slugs: string[]) => Promise<void>) {
   isBatchSaving.value = true;
   try {
     await apply(slugs);
-    toast.success(t("admin.chiourim.batchDone", { count }));
+    toast.success(t("admin.chiourim.batchDone", { count }, count));
     clearSelection();
     await refresh();
     void refreshAdminSummary(true);
@@ -330,7 +330,7 @@ async function publish(chiour: ChiourDoc) {
         class="mx-auto flex max-w-6xl flex-wrap items-center gap-2 rounded-card bg-surface p-3 shadow-pop md:p-4"
       >
         <span class="mr-1 font-semibold text-text-primary">
-          {{ t("admin.chiourim.selectedCount", { count: selected.size }) }}
+          {{ t("admin.chiourim.selectedCount", { count: selected.size }, selected.size) }}
         </span>
         <AppSelect
           v-model="batchAuteurId"

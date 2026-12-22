@@ -3495,9 +3495,18 @@ grid of cards that all look alike; you browse, play, resume.
   lose their end and not their beginning, and their punctuation stays in
   place; they still align like the page around them, and an endless word
   wraps instead of overflowing (the `[dir="auto"]` rule in
-  `assets/main.css`). A long title is limited to two lines in tiles and the
-  player's queue, three under the full-screen cover; `line-clamp` sets its
-  own `display`, so it is never paired with `block`, which cancels it.
+  `assets/main.css`). A long title is limited to two lines in tiles, in the
+  rows of a list and in the player's queue, three under the full-screen
+  cover; `line-clamp` sets its own `display`, so it is never paired with
+  `block`, which cancels it. When a line holds a number and a name, the
+  number comes first: the end is what gets cut.
+- **What is missing is said where it is looked for.** A class without a
+  recording says so in the place of the play button; a class taken offline
+  says it is not there. The loading page has the size of the loaded one
+  (same covers, the series line kept, a page at least as tall as the
+  screen): nothing moves when the data arrives. An empty list and a list
+  that could not be read are never the same screen (`firebase/serverDocs.ts`):
+  without a network, Firestore answers with an empty list and no error.
 - **The text studied.** A class attached to a library book
   (`services/chiourTexte.ts`) says so on its page and in the full-screen
   player, through a card that leads to the book down to the chapter (« Chaar
