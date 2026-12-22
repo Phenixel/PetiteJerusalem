@@ -50,7 +50,7 @@ const isFull = computed(
   >
     <div class="flex justify-between items-start gap-3">
       <h4
-        class="text-xl font-bold text-text-primary group-hover:text-primary transition-colors"
+        class="min-w-0 break-words text-xl font-bold text-text-primary group-hover:text-primary transition-colors"
         data-ph-mask
       >
         {{ session.name }}
