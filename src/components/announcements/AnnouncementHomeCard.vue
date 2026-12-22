@@ -66,11 +66,7 @@ const subtitle = computed(() =>
       <span class="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
         <span
           class="chip"
-          :class="
-            openIncident
-              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-              : 'bg-primary/10 text-primary'
-          "
+          :class="openIncident ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'"
         >
           <AppIcon :name="ANNOUNCEMENT_ICONS[a.kind]" :size="12" />
           {{ t(`announcements.kinds.${a.kind}`) }}

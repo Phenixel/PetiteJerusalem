@@ -176,8 +176,14 @@ body {
 
   /* Hairlines for the few separators that remain. */
   --color-line: rgb(53 49 42 / 0.08);
-  /* Ce qui se perd : retirer, ranger, supprimer. */
-  --color-danger: #dc2626;
+  /* The states, the same in the three themes: what is lost or failed, what is
+     done or kept, what asks for attention. Each is an ink, readable on the
+     page, on a surface and on its own tint at 10 % (`bg-success/10
+     text-success`); it flips in dark mode, no `dark:` needed. See
+     docs/design.md, "Three states, three inks". */
+  --color-danger: #b91c1c;
+  --color-success: #166534;
+  --color-warning: #92400e;
   /* Le signet d'un livre (BookmarkRibbon.vue) : le rouge de la soie, celui
      du signet du sidour dessiné sur l'accueil (ArtSiddur.vue). */
   --color-ribbon: #b3262f;
@@ -303,6 +309,8 @@ body {
   --color-line: rgb(255 255 255 / 0.1);
   --color-line-strong: rgb(255 255 255 / 0.22);
   --color-danger: #f87171;
+  --color-success: #4ade80;
+  --color-warning: #fcd34d;
   --color-ribbon: #d6404a;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.25);
   --shadow-card-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.4);
@@ -712,16 +720,12 @@ button,
   }
 
   .btn-danger {
-    background-color: color-mix(in srgb, #dc2626 9%, transparent);
-    color: #dc2626;
+    background-color: color-mix(in srgb, var(--color-danger) 9%, transparent);
+    color: var(--color-danger);
   }
   .btn-danger:hover:not(:disabled) {
-    background-color: color-mix(in srgb, #dc2626 16%, transparent);
+    background-color: color-mix(in srgb, var(--color-danger) 16%, transparent);
   }
-  :root.dark .btn-danger {
-    color: #f87171;
-  }
-
   /* Square icon-only button */
   .icon-btn {
     display: inline-flex;

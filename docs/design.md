@@ -666,6 +666,20 @@ one came back to it in the app.
 - A change of page in the app plays an animation or none: with none, the old
   page goes in the same frame (`PageTransition.vue`).
 
+### Three states, three inks
+
+What is lost or failed is `danger`, what is done or kept is `success`, what
+asks for attention is `warning`: `text-success`, `bg-warning/10`,
+`var(--color-danger)`. They are the same in the three themes, and flip on
+their own in dark mode: no `dark:` beside them. Each reads at 4.5 to 1 on the
+page, on a surface and on its own 10 % tint, which is the pair for a badge or
+an inset message (`bg-success/10 text-success`).
+
+Tailwind's raw palette (`text-green-600 dark:text-green-400`) is not used for
+a state: every file chose its own green, and most of them were too pale to
+read on their tint. The files that still do are moved when they are touched.
+Held by `src/__tests__/stateColors.test.ts`.
+
 ### No page scrolls sideways
 
 A page is never wider than the screen, on the site as in the app: a
