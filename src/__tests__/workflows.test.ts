@@ -45,6 +45,7 @@ const authenticated = deployed.flatMap(({ name, text }) =>
 describe("GitHub Actions workflows", () => {
   it("finds the jobs it checks", () => {
     expect(authenticated.map(({ workflow, name }) => `${workflow} ${name}`).sort()).toEqual([
+      "collect-stats.yml collect",
       "deploy-staging.yml web",
       "deploy.yml deploy",
       "preview.yml deploy",

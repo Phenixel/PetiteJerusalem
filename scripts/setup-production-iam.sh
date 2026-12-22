@@ -19,6 +19,7 @@
 #   refresh-seo.yml on main           -> github-hosting@ (Hosting only)
 #   preview.yml on a pull request     -> github-hosting@ (Hosting only)
 #   release-info.yml on a tag or main -> github-release-info@ (Firestore documents only)
+#   collect-stats.yml on main         -> github-stats@ (Firestore documents only)
 set -euo pipefail
 
 ACCOUNT=admin@phenixel.fr
@@ -32,6 +33,7 @@ PROVIDER=github
 DEPLOY_SA="github-action-769913390@$PROJECT.iam.gserviceaccount.com"
 HOSTING_SA="github-hosting@$PROJECT.iam.gserviceaccount.com"
 RELEASE_INFO_SA="github-release-info@$PROJECT.iam.gserviceaccount.com"
+STATS_SA="github-stats@$PROJECT.iam.gserviceaccount.com"
 POOL_PATH="projects/$NUMBER/locations/global/workloadIdentityPools/$POOL"
 
 apply=false
@@ -103,14 +105,17 @@ grant "$HOSTING_SA" \
   roles/run.viewer \
   roles/serviceusage.serviceUsageConsumer
 
-echo "4. Account of the release note (release-info.yml)"
+echo "4. Accounts that write to Firestore (release-info.yml, collect-stats.yml)"
 service_account github-release-info "GitHub Actions, release note"
 grant "$RELEASE_INFO_SA" roles/datastore.user
+service_account github-stats "GitHub Actions, statistics"
+grant "$STATS_SA" roles/datastore.user
 
 echo "5. Which workflow may act as which account"
 trust "$DEPLOY_SA" deploy.yml/tag
 trust "$HOSTING_SA" refresh-seo.yml/main preview.yml/pull
 trust "$RELEASE_INFO_SA" release-info.yml/tag release-info.yml/main
+trust "$STATS_SA" collect-stats.yml/main
 
 cat <<EOF
 
@@ -121,6 +126,7 @@ roles to spread):
 
 Check: re-run the Preview Deploy of an open pull request, then
   gh workflow run refresh-seo.yml --repo $REPO
+  gh workflow run collect-stats.yml --repo $REPO
 Back to the key at any time:
   gh variable delete PROD_WIF_PROVIDER --repo $REPO
 

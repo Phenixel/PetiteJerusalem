@@ -104,6 +104,7 @@ Google trades that for a token of one hour. The script grants the right to a
 | `refresh-seo.yml` | `main` | `github-hosting@`, Hosting only |
 | `preview.yml` | a pull request | `github-hosting@`, Hosting only |
 | `release-info.yml` | a tag or `main` | `github-release-info@`, Firestore documents only |
+| `collect-stats.yml` | `main` | `github-stats@`, Firestore documents only |
 
 A copy of `deploy.yml` pushed to a branch gets nothing. The workflows know
 both ways: they use the key until the `PROD_WIF_PROVIDER` repository variable
@@ -113,7 +114,7 @@ exists. For the owner, in order:
    `--confirmer` applies them.
 2. Set the variable with the command the script ends on.
 3. Re-run the Preview Deploy of an open pull request, then run
-   `refresh-seo.yml` by hand: both must be green.
+   `refresh-seo.yml` and `collect-stats.yml` by hand: all must be green.
 4. Let the next release go through. If its deploy job stops at
    « Authenticate to Google Cloud », nothing has been deployed: delete the
    variable and re-run the job, it takes the key again.
