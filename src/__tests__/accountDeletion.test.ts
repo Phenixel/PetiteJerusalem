@@ -21,9 +21,9 @@ const { authMock, reauthenticateWithCredential, deleteUser, fetchMock } = vi.hoi
   authMock: { currentUser: null as unknown },
   reauthenticateWithCredential: vi.fn(() => Promise.resolve()),
   deleteUser: vi.fn((): Promise<unknown> => Promise.resolve()),
-  fetchMock: vi.fn((_url: string, _init: RequestInit): Promise<unknown> => {
-    return Promise.resolve({ ok: true });
-  }),
+  fetchMock: vi.fn<(url: string, init: RequestInit) => Promise<unknown>>(() =>
+    Promise.resolve({ ok: true }),
+  ),
 }));
 
 vi.mock("../firebase/core", () => ({ app: {}, auth: authMock, googleAuthProvider: {} }));
@@ -326,7 +326,7 @@ describe("the network leaves during the deletion", () => {
   });
 
   it("an answer that comes late finishes the deletion, once", async () => {
-    let answer = (_: unknown) => {};
+    let answer: (value: unknown) => void = () => {};
     deleteUser.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     accountCheck(silence);
     await deleteFromScreen();
