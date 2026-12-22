@@ -634,6 +634,21 @@ const en: LocaleMessages = {
     nameUpdated: "Display name updated.",
     nameUpdateError: "Updating your display name failed. Please try again.",
     emailReadOnly: "Sign-in address for the account: it cannot be changed from this page.",
+    verifyEmail: {
+      hint: "Address not verified yet. Verify it to find here the bookings you made without an account from another device.",
+      action: "Verify my address",
+      sending: "Sending...",
+      sent: "Email sent. Open the link it contains, then come back here. If it does not arrive, look in your spam folder.",
+      check: "I opened the link",
+      checking: "Checking...",
+      notYet:
+        "The address is not verified yet. Open the link you received by email, then try again.",
+      resend: "Send the email again",
+      done: "Address verified.",
+      tooMany: "Too many requests. Try again in a few minutes.",
+      sendError: "The email could not be sent. Try again in a moment.",
+      checkError: "The check did not go through. Try again in a moment.",
+    },
     userId: "User ID",
     languageTitle: "Language",
     languageDescription: "Choose the interface language.",
@@ -679,9 +694,10 @@ const en: LocaleMessages = {
       groups: {
         reading: "My readings",
         settings: "Settings",
+        device: "On this device",
         account: "My account",
         help: "Help",
-        info: "Information",
+        info: "The app",
       },
       editProfile: "Edit my profile",
       schemeTitle: "Light or dark",
@@ -1067,7 +1083,7 @@ const en: LocaleMessages = {
   },
   security: {
     title: "Security",
-    changePassword: "Change password",
+    changePassword: "Password",
     currentPassword: "Current password",
     newPassword: "New password",
     confirmNewPassword: "Confirm new password",
@@ -1098,6 +1114,9 @@ const en: LocaleMessages = {
     deleteMyAccount: "Delete my account",
     authCancelled: "Authentication cancelled",
     deleteRecentLogin: "Please log in again before deleting your account",
+    deleteWrongAccount: "The account you picked is not the one you are signed in with",
+    deleteNoAnswer:
+      "The server did not answer: the deletion is not confirmed. Check your connection, then try again.",
     deleteError: "Error deleting account",
   },
   notFound: {

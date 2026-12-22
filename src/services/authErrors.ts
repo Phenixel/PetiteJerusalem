@@ -1,4 +1,5 @@
 import { AppError } from "./appError";
+import { TimeoutError } from "./withTimeout";
 
 /**
  * Lecture des erreurs des flux de connexion Google/Apple (popup web, plugin
@@ -41,6 +42,14 @@ export function isAuthCancellation(error: unknown): boolean {
   if (typeof code === "string" && CANCELLED_AUTH_CODES.has(code)) return true;
   const message = messageOf(error);
   return /cancel/i.test(message) || APPLE_CANCELLED.test(message);
+}
+
+/**
+ * No answer from Firebase: no network, or one that drags. The request may have
+ * been received all the same, so it says nothing about what was done.
+ */
+export function isUnanswered(error: unknown): boolean {
+  return error instanceof TimeoutError || authErrorCode(error) === "auth/network-request-failed";
 }
 
 /**

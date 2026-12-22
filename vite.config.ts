@@ -74,7 +74,15 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion),
     // Environnement visé (PJ_ENV, voir scripts/lib/environments.mjs) : la
     // config Firebase et l'adresse du site en dépendent.
-    __PJ_ENV__: JSON.stringify({ name: ENV.name, firebase: ENV.firebase, siteUrl: ENV.siteUrl }),
+    __PJ_ENV__: JSON.stringify({
+      name: ENV.name,
+      firebase: ENV.firebase,
+      siteUrl: ENV.siteUrl,
+      appId: ENV.appId,
+    }),
+    // On its own, not inside __PJ_ENV__: empty, the condition that reads it is
+    // false at build time, and App Check leaves the bundle.
+    __PJ_APP_CHECK_KEY__: JSON.stringify(ENV.appCheckSiteKey),
   },
   // Port dédié à ce projet pour pouvoir bosser sur plusieurs projets en
   // parallèle sans collision avec le 5173 par défaut de Vite.
@@ -104,6 +112,13 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // App Check registers itself with Firebase as soon as it is imported, so
+      // Rollup kept its code even with no key and nobody calling it. Off, it
+      // only stays if something it exports is used.
+      treeshake: {
+        moduleSideEffects: (id) =>
+          ENV.appCheckSiteKey !== '' || !/[\\/](?:@firebase|firebase)[\\/]app-check[\\/]/.test(id),
+      },
       output: {
         // Sépare les vendors du code applicatif : une modif applicative
         // n'invalide pas le cache navigateur des gros chunks stables.

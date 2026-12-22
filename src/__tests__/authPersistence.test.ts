@@ -15,15 +15,23 @@ describe("la persistance de Firebase Auth sur le site", () => {
 
   it("met localStorage en tête, IndexedDB ensuite", () => {
     expect(core).toMatch(
-      /persistence:\s*\[\s*browserLocalPersistence,\s*indexedDBLocalPersistence,\s*browserSessionPersistence\s*\]/,
+      /persistence:\s*\[\s*browserLocalPersistence,\s*indexedDBLocalPersistence,\s*browserSessionPersistence,?\s*\]/,
     );
   });
 
-  it("garde le résolveur de popup de getAuth (connexion Google sur le site)", () => {
-    expect(core).toContain("popupRedirectResolver: browserPopupRedirectResolver");
+  it("keeps a popup resolver (Google sign-in on the site), the one that waits to be asked", () => {
+    expect(core).toContain("onDemandPopup(browserPopupRedirectResolver)");
+    expect(core).toContain("popupRedirectResolver: popup.resolver");
   });
 
-  it("ne touche pas à l'app native, qui reste sur IndexedDB", () => {
-    expect(core).toContain("initializeAuth(app, { persistence: indexedDBLocalPersistence })");
+  it("keeps IndexedDB in the native app, without its polling and without a popup", () => {
+    expect(core).toMatch(
+      /isNativeApp\s*\? \{ persistence: withoutPolling\(indexedDBLocalPersistence\) \}/,
+    );
+  });
+
+  it("the pages with a popup button get it ready, and only them", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    expect(main).toMatch(/to\.name === "login" \|\| to\.name === "profile"\) preloadAuthPopup\(\)/);
   });
 });

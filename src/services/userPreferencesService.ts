@@ -643,14 +643,6 @@ class UserPreferencesService {
       await sdk.setDoc(docRef, { viewedChiourim: latestViewed(known, slug) }, { merge: true });
     }
   }
-
-  /** Supprime définitivement le document de préférences (suppression de compte). */
-  async deletePreferences(userId: string): Promise<void> {
-    const { sdk, db } = await firestore();
-    const docRef = sdk.doc(db, this.collectionName, userId);
-    await sdk.deleteDoc(docRef);
-    clearPreferencesCache(userId);
-  }
 }
 
 export const userPreferencesService = new UserPreferencesService();

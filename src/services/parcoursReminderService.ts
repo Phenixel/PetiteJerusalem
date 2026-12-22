@@ -1,9 +1,9 @@
-import type { LocalNotificationsPlugin } from "@capacitor/local-notifications";
 import type { Router } from "vue-router";
 import { isNativeApp } from "../config/platform";
 import { useParcoursReminders } from "../composables/useParcoursReminders";
 import { refreshPermission } from "../composables/useZmanReminders";
 import { analyticsService } from "./analyticsService";
+import { ReminderSet, reportReminderError } from "./localReminders";
 import { PARCOURS_ID_BASE, PARCOURS_ID_LAST, type ReminderSettings } from "./parcours/reminders";
 import { SUNSET_REMINDER_OFFSET_MINUTES } from "./zmanimService";
 
@@ -45,6 +45,7 @@ export interface ParcoursNotification {
 class ParcoursReminderService {
   private started = false;
   private queue: Promise<void> = Promise.resolve();
+  private readonly pending = new ReminderSet(isOurId);
 
   /**
    * Listens to the touch of our notifications: it opens the home page,
@@ -82,49 +83,22 @@ class ParcoursReminderService {
     channel: { name: string; description: string },
   ): Promise<void> {
     try {
-      const { LocalNotifications } = await import("@capacitor/local-notifications");
-      const pending = await LocalNotifications.getPending();
-      const ours = pending.notifications.filter((notification) => isOurId(notification.id));
-      if (ours.length > 0) {
-        await LocalNotifications.cancel({ notifications: ours.map(({ id }) => ({ id })) });
-      }
-      if (notifications.length === 0) return;
+      if (notifications.length === 0) return await this.pending.cancel();
       // Without permission, the system would refuse: it is asked when a
       // slot is turned on, never here, out of any gesture.
       if ((await refreshPermission()) !== "granted") return;
-      await this.ensureChannel(LocalNotifications, channel);
-      await LocalNotifications.schedule({
-        notifications: notifications.map((notification) => ({
-          id: notification.id,
-          title: notification.title,
-          body: notification.body,
-          // Without it, Android holds the notification until its next idle
-          // window, and "20 minutes before the chkia" would come after it.
-          schedule: { at: notification.at, allowWhileIdle: true },
-          channelId: CHANNEL_ID,
-          extra: { source: REMINDER_SOURCE, slot: notification.slot },
+      await this.pending.replace(
+        notifications.map(({ id, at, title, body, slot }) => ({
+          id,
+          at,
+          title,
+          body,
+          extra: { source: REMINDER_SOURCE, slot },
         })),
-      });
-    } catch {
-      // Plugin missing (old binary) or scheduling refused: the reminders
-      // come back at the next return to the foreground.
-    }
-  }
-
-  private async ensureChannel(
-    notifications: LocalNotificationsPlugin,
-    channel: { name: string; description: string },
-  ): Promise<void> {
-    try {
-      await notifications.createChannel({
-        id: CHANNEL_ID,
-        name: channel.name,
-        description: channel.description,
-        importance: 4,
-        visibility: 1,
-      });
-    } catch {
-      // No channels on this platform (iOS).
+        { id: CHANNEL_ID, ...channel },
+      );
+    } catch (error) {
+      reportReminderError(error, "parcours_reminders");
     }
   }
 

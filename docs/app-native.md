@@ -167,10 +167,24 @@ that behaves like the real proxy, `then` included.
   offline, the reader offers only the translations the device holds
   (`readableNow`). Not downloaded: the Vilna page layout (`talmud-layout/`)
   and the Torah scroll layout, which stay online.
-  Storage: `Directory.Data` on native (`@capacitor/file-transfer` +
-  `@capacitor/filesystem`), Cache Storage on the web; index in
-  `@capacitor/preferences` (`src/services/offlineTextStore.ts` and
-  `offlineLibraryService.ts`).
+  Storage: `Directory.LibraryNoCloud` on iOS, `Directory.Data` on Android
+  (`@capacitor/file-transfer` + `@capacitor/filesystem`), Cache Storage on the
+  web; index in
+  `@capacitor/preferences` (`src/services/offlineTextStore.ts`,
+  `offlineTextFiles.ts` for the disk, and `offlineLibraryService.ts`). On iOS
+  the folder stays out of the iCloud backup, as Apple asks for what can be
+  downloaded again; the books of an earlier version are moved there once, at
+  launch.
+- **A download never touches the copy in place** before it is known to be
+  good. The file goes to `texts-incoming/`, is checked (its hash, or valid
+  JSON when the manifest has none), then takes its place by a rename. A
+  download cut by a lost network or a killed app leaves the book readable, and
+  what it left behind is cleaned at the next launch.
+- Every request to the website has a limit in time, and with a local copy at
+  hand (even an old one) the reader does not wait for a slow network: the copy
+  opens after 2.5 seconds.
+- "Download all" runs three downloads at once, and saves the index in batches.
+  Tests: `offlineTextFiles.test.ts`, `offlineDownloadAll.test.ts`.
 - Android: the manifest declares `READ_EXTERNAL_STORAGE` and
   `WRITE_EXTERNAL_STORAGE`, capped at `maxSdkVersion="29"`. The files go into
   the app's private storage, which requires no permission, but
@@ -211,7 +225,33 @@ that behaves like the real proxy, `then` included.
   check described above), then network (`https://petite-jerusalem.fr`), then,
   if the network fails, the stale downloaded copy.
 
-Check: download a book, turn on airplane mode, open it.
+Check: download a book, turn on airplane mode, open it. Then download a corpus
+and kill the app in the middle: every book that was readable still opens.
+
+## Backups of the phone
+
+What a backup carries to a new phone is decided once per system:
+
+- **Android** (`native/android/app/src/main/res/xml/pj_backup_rules.xml` up to
+  Android 11, `pj_data_extraction_rules.xml` after): the settings and what a
+  guest read are kept, `localStorage` included. Left out: the downloaded texts
+  (Android gives up the whole backup above 25 MB), the Firebase session and
+  the push token, which must not live on two phones. The index of the
+  downloads does travel: at launch, `textsAreGone()` sees that its files are
+  missing and forgets it. The watch app backs nothing up.
+- **iOS**: only the downloaded texts are left out (see above).
+
+## Old systems
+
+- **Android WebView below 99** does not know `@layer`: Tailwind 4 has no
+  effect there, and the app opened on a bare page. `minWebViewVersion`
+  (`capacitor.config.ts`) shows `native/web/webview.html` instead, a page in
+  the three languages that leads to the update of the WebView. It is plain
+  HTML with 2015 JavaScript, on purpose. The number lives in
+  `scripts/lib/webview.mjs`.
+- **iOS 16.4 and above**, set by `scripts/setup-ios.mjs`: below, the regular
+  expressions with a lookbehind stop the JavaScript. Every phone that has
+  iOS 16 can install 16.7.
 
 ## Mon parcours offline
 
@@ -286,6 +326,45 @@ console, and check the **Sign in with Apple** capability on the Apple
 Developer App ID. The *Service ID* and the *Sign in with Apple Key* are only
 used by the web flow. On the Xcode project side, `scripts/setup-ios.mjs`
 writes the entitlement.
+
+**Verifying the address.** Google and Apple vouch for theirs; an account made
+with a password has nobody to do it, so what the person booked as a guest with
+the same address, on another device, stays out of the account. « Vérifier mon
+adresse », in Mes informations, sends the Firebase email, only on a touch and
+never on its own. The link opens in a browser, where the app learns nothing:
+the account is read again on coming back, on the button, and at the next launch
+(`src/services/emailVerificationService.ts`), the token is renewed, and
+`migrateGuestReservations` runs once more. The site does the same.
+
+**Deleting the account** asks the person to confirm who they are, with the
+same native account picker (`reauthenticateWithCredential`, never a popup). A
+confirmation with another account is refused. On iOS an Apple account also
+loses the access it had given to the app (`src/services/appleRevocation.ts`),
+which Apple asks of any app that deletes accounts. It needs the *Sign in with
+Apple Key* (Team ID, Key ID, private key) in the Apple provider of the
+Firebase console, and the bundle id among its clients: without them the
+account is deleted all the same, and PostHog receives an exception with
+`flow: apple_token_revocation`. An Apple account deleted from Android or the
+website keeps that access: revoking it there would take an Apple refresh
+token stored on a server.
+
+The account goes first, its data after (`src/services/accountData.ts`), with
+the ID token of the confirmation: until Firebase has deleted the account,
+nothing is erased, and a network lost on the way leaves everything in place.
+It does not go through the Firestore SDK, which keeps a deletion on the device
+without a network and sends it later. Every wait is bounded. When the answer
+does not come, the app asks Firebase whether the account is still there; if
+that fails too, it says the deletion is not confirmed, and asks again at the
+next try. Whatever is left is erased by `accountCleanup.ts` on the server.
+
+On the website, the Google popup code (an iframe and a script, about 130 KB)
+only loads on the pages that open one: sign-in and account
+(`src/firebase/authPieces.ts`). Loading it on the click would make Safari block
+the popup.
+
+## App Check
+
+Ready on the three platforms, off for now: `docs/app-check.md`.
 
 ## Push notifications
 
@@ -397,6 +476,13 @@ reminders, since iOS only keeps 64 pending notifications per app: from two
 to fourteen days depending on their number. The identifiers live in a
 reserved range, so that only ours are cancelled and the app's other
 notifications stay in place.
+
+A new schedule is **prepared in full before anything is touched**
+(`src/services/localReminders.ts`, shared with the reminders of Mon parcours):
+an identical one is left alone, otherwise the new notifications are set, then
+only the ones that no longer have a place are cancelled. If the calculation
+fails, or if the app is killed in between, the phone keeps its reminders, and
+the failure goes to PostHog (`flow: zman_reminders` or `parcours_reminders`).
 
 The settings stay on the device (`localStorage`, see
 `src/composables/useZmanReminders.ts`) and are not uploaded to the account:

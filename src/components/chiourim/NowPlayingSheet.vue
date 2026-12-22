@@ -203,8 +203,10 @@ const FOCUSABLE =
   "button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
 function onKeydown(event: KeyboardEvent) {
-  // La fenêtre de partage, ouverte par-dessus, se ferme seule d'abord.
+  // The share window, open above, closes on its own first. With the keyboard
+  // inside it, it has already taken the key when it gets here.
   if (event.key === "Escape") {
+    if (event.defaultPrevented) return;
     if (showShare.value) showShare.value = false;
     else player.closeSheet();
     return;

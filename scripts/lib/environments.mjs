@@ -36,6 +36,12 @@ const PRODUCTION = {
   appName: "Petite Jérusalem",
   /** App Group partagé par l'app iOS, ses widgets et sa montre. */
   appGroup: "group.fr.petitejerusalem.app",
+  /**
+   * reCAPTCHA Enterprise site key (public) of Firebase App Check. Empty: App
+   * Check is off, on the site and in the apps, and its code stays out of the
+   * bundle. See docs/app-check.md before filling it in.
+   */
+  appCheckSiteKey: "",
 };
 
 const STAGING = {
@@ -52,6 +58,7 @@ const STAGING = {
   appId: "fr.petitejerusalem.app.staging",
   appName: "PJ Staging",
   appGroup: "group.fr.petitejerusalem.app.staging",
+  appCheckSiteKey: "",
 };
 
 export const ENVIRONMENTS = { production: PRODUCTION, staging: STAGING };

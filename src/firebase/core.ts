@@ -8,50 +8,91 @@
 // statiquement (voir userPreferencesService pour le motif d'import dynamique).
 import { initializeApp } from "firebase/app";
 import {
+  type Auth,
   GoogleAuthProvider,
   browserLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
+  getAuth,
   initializeAuth,
   indexedDBLocalPersistence,
   connectAuthEmulator,
 } from "firebase/auth";
-import { isNativeApp } from "../composables/useNativeApp";
+import { isNativeApp } from "../config/platform";
+import { startAppCheck } from "./appCheck";
+import { onDemandPopup, withoutPolling } from "./authPieces";
 
 // Configuration publique du projet de l'environnement visé (production ou
 // staging, voir scripts/lib/environments.mjs). Les clés Web Firebase ne sont
 // pas des secrets : la sécurité repose sur les règles Firestore/Storage.
 export const app = initializeApp(__PJ_ENV__.firebase);
 
-// Dans l'app native, PAS de getAuth() : il embarque browserPopupRedirectResolver,
-// qui charge une iframe depuis authDomain. Dans la WKWebView iOS (origine
-// capacitor://localhost) cette iframe échoue silencieusement et l'initialisation
-// d'Auth ne se termine jamais, et comme Firestore attend le premier jeton
-// d'Auth, TOUTES les lectures Firestore pendent (écrans figés sur leurs
-// squelettes). La connexion native passe par @capacitor-firebase/authentication
-// puis signInWithCredential : le resolver popup/redirect est inutile sur natif.
-// C'est la configuration recommandée par @capacitor-firebase/authentication.
+// Before Auth and Firestore: their first request must already carry the proof.
+// Never against the emulators, which do not check it.
+if (__PJ_APP_CHECK_KEY__ && !import.meta.env.DEV) startAppCheck(app, __PJ_APP_CHECK_KEY__);
+
+// A class in the browser. The Node build of firebase/auth (the one of the
+// tests) exports something else, which initializeAuth refuses.
+const popup =
+  typeof browserPopupRedirectResolver === "function"
+    ? onDemandPopup(browserPopupRedirectResolver)
+    : null;
+
+// In the native app, NO getAuth(): it brings browserPopupRedirectResolver,
+// which loads an iframe from authDomain. In the iOS WKWebView (origin
+// capacitor://localhost) that iframe fails silently and Auth never finishes
+// starting; as Firestore waits for Auth's first token, EVERY Firestore read
+// then hangs (screens stuck on their skeletons). Native sign-in goes through
+// @capacitor-firebase/authentication then signInWithCredential: the popup
+// resolver is useless there. This is the setup @capacitor-firebase/authentication
+// recommends, minus the polling of IndexedDB (see withoutPolling).
 //
-// Sur le site, ce que fait getAuth(), à un détail près : le compte se garde
-// d'abord dans localStorage, plus dans IndexedDB. La persistance IndexedDB
-// sonde sa base toutes les 800 ms pour suivre les autres onglets, sur toutes
-// les pages et tant que l'onglet reste ouvert (25 transactions en 20 s sur
-// l'accueil au repos) ; localStorage suit les autres onglets par l'événement
-// `storage`, sans sonder (sauf sur navigateur mobile, où Firebase relit
-// localStorage chaque seconde, une lecture synchrone bien plus légère qu'une
-// transaction). Un compte déjà gardé dans IndexedDB y est retrouvé au
-// lancement suivant et déplacé dans localStorage (PersistenceUserManager de
-// Firebase) : personne n'est déconnecté.
-export const auth = isNativeApp
-  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
-  : initializeAuth(app, {
-      persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence],
-      // Une classe dans le navigateur ; la build Node de firebase/auth (celle
-      // des tests) n'en a pas, et initializeAuth refuse ce qu'elle y exporte.
-      ...(typeof browserPopupRedirectResolver === "function" && {
-        popupRedirectResolver: browserPopupRedirectResolver,
-      }),
-    });
+// On the site, what getAuth() does, with two differences:
+//  - the account is kept in localStorage first, no longer in IndexedDB. The
+//    IndexedDB persistence polls its base every 800 ms to follow the other
+//    tabs, on every page and for as long as the tab stays open (25
+//    transactions in 20 s on the home page at rest); localStorage follows the
+//    other tabs through the `storage` event, without polling (except on a
+//    mobile browser, where Firebase rereads localStorage every second, a
+//    synchronous read much lighter than a transaction). An account already
+//    kept in IndexedDB is found there at the next launch and moved to
+//    localStorage (Firebase's PersistenceUserManager): nobody is signed out;
+//  - the popup's iframe is only loaded by the pages that open one (see
+//    onDemandPopup and preloadAuthPopup).
+export const auth = startAuth();
+
+function startAuth(): Auth {
+  try {
+    return initializeAuth(
+      app,
+      isNativeApp
+        ? { persistence: withoutPolling(indexedDBLocalPersistence) }
+        : {
+            persistence: [
+              browserLocalPersistence,
+              indexedDBLocalPersistence,
+              browserSessionPersistence,
+            ],
+            ...(popup && { popupRedirectResolver: popup.resolver }),
+          },
+    );
+  } catch (error) {
+    // This module evaluated again in the same page (hot reload, tests) builds
+    // new pieces, and Firebase refuses a second set: the first one stays.
+    if ((error as { code?: string }).code !== "auth/already-initialized") throw error;
+    return getAuth(app);
+  }
+}
+
+/**
+ * To call when a page with a « Google » button opens: Safari and mobile
+ * browsers block a popup that opens too long after the tap, which happens
+ * when its iframe still has to load. Nothing to do in the app, whose sign-in
+ * is native.
+ */
+export function preloadAuthPopup(): void {
+  if (!isNativeApp) void popup?.preload(auth);
+}
 
 export const googleAuthProvider = new GoogleAuthProvider();
 googleAuthProvider.setCustomParameters({
