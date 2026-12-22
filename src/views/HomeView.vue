@@ -3,7 +3,7 @@ import { useRouter } from "vue-router";
 import { onMounted, onUnmounted, ref, computed, defineAsyncComponent, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { localeMessagesReady } from "../i18n";
+import { localeMessagesReady, withMessages } from "../i18n";
 import { seoService } from "../services/seoService";
 import { SITE_URL } from "../config/site";
 import { localeOfPath, sectionPath } from "../content/seoLocales";
@@ -49,7 +49,9 @@ import {
 
 // The home tips only show in the app or once a parcours has begun: most
 // visitors of the site never render them, so they do not load them either.
-const FeatureTour = defineAsyncComponent(() => import("../components/FeatureTour.vue"));
+const FeatureTour = defineAsyncComponent(
+  withMessages(() => import("../components/FeatureTour.vue")),
+);
 // How the pinned books are chosen, in edit mode only.
 const HomePinnedEditor = defineAsyncComponent(() => import("../components/HomePinnedEditor.vue"));
 

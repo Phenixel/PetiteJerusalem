@@ -8,6 +8,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 import { ENV } from './scripts/lib/environments.mjs'
 import { hoverForMouse } from './scripts/lib/hoverForMouse.mjs'
+import { splitFrenchMessages } from './scripts/lib/splitMessages.mjs'
 
 /**
  * Version applicative figée dans le bundle (super propriété PostHog
@@ -84,6 +85,7 @@ export default defineConfig({
   // Le badge flottant Vue DevTools polluerait les captures d'écran des
   // fiches (scripts/store-screenshots.mjs).
   plugins: [
+    splitFrenchMessages({ whole: Boolean(process.env.VITEST) }),
     vue(),
     ...(process.env.STORE_SCREENSHOTS ? [] : [vueDevTools()]),
     tailwindcss(),

@@ -1,6 +1,6 @@
 import { ref } from "vue";
 import { createI18n } from "vue-i18n";
-import fr from "./locales/fr";
+import fr from "./locales/fr.ts?part=start";
 
 export type SupportedLocale = "fr" | "en" | "he";
 
@@ -95,6 +95,39 @@ export async function loadLocaleMessages(locale: SupportedLocale): Promise<void>
     // Chunk introuvable (réseau, déploiement entre-temps) : le repli français
     // reste affiché ; le prochain setLocale retentera.
   }
+}
+
+let restMessages: Promise<void> | null = null;
+
+/**
+ * The French messages that are not in the first load: all of them, but what
+ * the shell and the visitor's home page say (scripts/lib/splitMessages.mjs).
+ * The router asks for them with every other page and waits for them before it
+ * draws it. A failure is the caller's, as for the code of the page, and the
+ * next call tries again.
+ */
+export function loadRestMessages(): Promise<void> {
+  restMessages ??= import("./locales/fr.ts?part=rest").then(
+    ({ default: rest }) => {
+      i18n.global.mergeLocaleMessage("fr", rest);
+    },
+    (error: unknown) => {
+      restMessages = null;
+      throw error;
+    },
+  );
+  return restMessages;
+}
+
+/**
+ * The loader of a component that the home page or the shell may show, and
+ * that says more than the messages of the first load: they arrive with it.
+ */
+export function withMessages<T>(load: () => Promise<T>): () => Promise<T> {
+  return async () => {
+    const [loaded] = await Promise.all([load(), loadRestMessages()]);
+    return loaded;
+  };
 }
 
 let adminMessages: Promise<void> | null = null;

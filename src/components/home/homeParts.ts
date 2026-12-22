@@ -3,6 +3,7 @@ import { activeHolidayTheme } from "../../composables/useHolidayTheme";
 import { useAnnouncements } from "../../composables/useAnnouncements";
 import { useHomeLayout, type HomeBlock } from "../../composables/useHomeLayout";
 import { isNativeApp } from "../../composables/useNativeApp";
+import { withMessages } from "../../i18n";
 import { authService } from "../../services/authService";
 import { loadParts, pagePart, type PagePart } from "../pageParts";
 
@@ -15,6 +16,9 @@ import { loadParts, pagePart, type PagePart } from "../pageParts";
  * it as it arrived (a layout shift of 0.28 on a phone, up to 0.46 with an
  * account, measured in December 2026). The home route now waits for the parts
  * the reader is about to see (loadHomePage), then draws the page once, whole.
+ *
+ * Those of the dashboard also say more than the messages of the first load,
+ * which come with them (withMessages).
  */
 const zmanim = pagePart("ZmanimCard", () => import("../ZmanimCard.vue"));
 const ongoing = pagePart("HomeOngoing", () => import("../HomeOngoing.vue"));
@@ -26,14 +30,29 @@ const announcements = pagePart(
   "AnnouncementsBanner",
   () => import("../announcements/AnnouncementsBanner.vue"),
 );
-const parcours = pagePart("ParcoursHub", () => import("../parcours/home/ParcoursHub.vue"));
-const lamp = pagePart("HomeLamp", () => import("../parcours/home/HomeLamp.vue"));
-const shelf = pagePart("HomeShelf", () => import("../parcours/home/HomeShelf.vue"));
-const hebrewDate = pagePart("HomeHebrewDate", () => import("../parcours/home/HomeHebrewDate.vue"));
-const pinnedBooks = pagePart("HomePinnedBooks", () => import("../HomePinnedBooks.vue"));
+const parcours = pagePart(
+  "ParcoursHub",
+  withMessages(() => import("../parcours/home/ParcoursHub.vue")),
+);
+const lamp = pagePart(
+  "HomeLamp",
+  withMessages(() => import("../parcours/home/HomeLamp.vue")),
+);
+const shelf = pagePart(
+  "HomeShelf",
+  withMessages(() => import("../parcours/home/HomeShelf.vue")),
+);
+const hebrewDate = pagePart(
+  "HomeHebrewDate",
+  withMessages(() => import("../parcours/home/HomeHebrewDate.vue")),
+);
+const pinnedBooks = pagePart(
+  "HomePinnedBooks",
+  withMessages(() => import("../HomePinnedBooks.vue")),
+);
 const listening = pagePart(
   "HomeListeningResume",
-  () => import("../chiourim/HomeListeningResume.vue"),
+  withMessages(() => import("../chiourim/HomeListeningResume.vue")),
 );
 const hanoukkia = pagePart("HanoukkiaLive", () => import("../holiday/HanoukkiaLive.vue"));
 
