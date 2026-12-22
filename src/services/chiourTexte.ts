@@ -1,5 +1,5 @@
-import textStudiesJson from "../datas/textStudies.json";
-import type { Chiour, TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import type { Chiour, TextStudyJsonEntry } from "../models/models";
+import { catalogTexts } from "./catalog";
 import {
   TORAH_LIVRES,
   corpusOf,
@@ -28,7 +28,7 @@ import {
  * comme avant.
  */
 
-const entries = (textStudiesJson as TextStudiesJson).textStudies;
+const entries = catalogTexts;
 const byId = new Map<number, TextStudyJsonEntry>(entries.map((e) => [Number(e.id), e]));
 
 /** L'entrée du catalogue d'un identifiant, ou null s'il est inconnu. */

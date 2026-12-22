@@ -1,8 +1,8 @@
 import { computed, reactive } from "vue";
-import textStudiesJson from "../datas/textStudies.json";
 import offlineCompanionsJson from "../datas/offlineCompanions.json";
-import type { TextStudiesJson, TextStudyJsonEntry } from "../models/models";
+import type { TextStudyJsonEntry } from "../models/models";
 import { i18n } from "../i18n";
+import { catalogTexts } from "./catalog";
 import { pickTranslationLang, translationLangChoice } from "../composables/useTranslation";
 import { resolveFilePath, translationPath } from "./textService";
 import { BUNDLED_TEXT_PATHS } from "./bundledTextPaths";
@@ -109,7 +109,7 @@ export interface OfflineBook {
   livre: string;
 }
 
-const allTexts = (textStudiesJson as TextStudiesJson).textStudies;
+const allTexts = catalogTexts;
 
 function buildBooks(): OfflineBook[] {
   const byPath = new Map<string, OfflineBook>();
