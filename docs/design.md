@@ -1991,7 +1991,10 @@ its own, which suits it.
 - **A page of rows, grouped.** Mes lectures (the shortcuts), Réglages
   (Settings: appearance, language, notifications, preferences), Mon compte
   (My account: security, sign-out), Aide (Help: the help center and « Nous
-  écrire »), Informations. Each group is
+  écrire »), L'application (The app: announcements, legal pages). A group
+  never repeats the page's title or one of its own rows: without an account
+  the page is called « Réglages », and that group « Sur cet appareil » ("On
+  this device"). Each group is
   a panel (`SettingsGroup`), a surface without `card-hover`, and its rows
   (`SettingsRow`) run edge to edge, separated by a rule. The group's title is
   written in lowercase, above.

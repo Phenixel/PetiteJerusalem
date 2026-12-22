@@ -645,10 +645,10 @@ const fr = {
     nameUpdateError: "La mise à jour du nom d'affichage a échoué. Réessayez.",
     emailReadOnly: "Adresse de connexion du compte : elle ne se modifie pas depuis cette page.",
     verifyEmail: {
-      hint: "Cette adresse n'est pas vérifiée. Une fois vérifiée, elle retrouve les réservations faites sans compte depuis un autre appareil.",
+      hint: "Adresse pas encore vérifiée. Vérifiez-la pour retrouver ici les réservations faites sans compte depuis un autre appareil.",
       action: "Vérifier mon adresse",
       sending: "Envoi en cours...",
-      sent: "Email envoyé. Ouvrez le lien qu'il contient, puis revenez ici. S'il n'arrive pas, regardez dans les courriers indésirables.",
+      sent: "Email envoyé. Ouvrez le lien qu'il contient, puis revenez ici. Pensez à regarder aussi dans les indésirables.",
       check: "J'ai ouvert le lien",
       checking: "Vérification...",
       notYet: "L'adresse n'est pas encore vérifiée. Ouvrez le lien reçu par email, puis réessayez.",
@@ -704,9 +704,10 @@ const fr = {
       groups: {
         reading: "Mes lectures",
         settings: "Réglages",
+        device: "Sur cet appareil",
         account: "Mon compte",
         help: "Aide",
-        info: "Informations",
+        info: "L'application",
       },
       editProfile: "Modifier mon profil",
       schemeTitle: "Clair ou sombre",
@@ -1119,7 +1120,7 @@ const fr = {
   },
   security: {
     title: "Sécurité",
-    changePassword: "Changer le mot de passe",
+    changePassword: "Mot de passe",
     currentPassword: "Mot de passe actuel",
     newPassword: "Nouveau mot de passe",
     confirmNewPassword: "Confirmer le nouveau mot de passe",

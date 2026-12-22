@@ -621,7 +621,7 @@ const he: LocaleMessages = {
     nameUpdateError: "עדכון שם התצוגה נכשל. נסו שוב.",
     emailReadOnly: "כתובת ההתחברות של החשבון: לא ניתן לשנות אותה בדף הזה.",
     verifyEmail: {
-      hint: "הכתובת הזו לא מאומתת. אחרי האימות היא תמצא את ההזמנות שנעשו בלי חשבון ממכשיר אחר.",
+      hint: "הכתובת עדיין לא אומתה. אמתו אותה כדי למצוא כאן את ההזמנות שביצעתם בלי חשבון ממכשיר אחר.",
       action: "אימות הכתובת שלי",
       sending: "שולח...",
       sent: "האימייל נשלח. פתחו את הקישור שבו וחזרו לכאן. אם הוא לא מגיע, בדקו בתיקיית הספאם.",
@@ -679,6 +679,7 @@ const he: LocaleMessages = {
       groups: {
         reading: "הקריאות שלי",
         settings: "הגדרות",
+        device: "במכשיר הזה",
         account: "החשבון שלי",
         help: "עזרה",
         info: "מידע",
@@ -1059,7 +1060,7 @@ const he: LocaleMessages = {
   },
   security: {
     title: "אבטחה",
-    changePassword: "שינוי סיסמה",
+    changePassword: "סיסמה",
     currentPassword: "סיסמה נוכחית",
     newPassword: "סיסמה חדשה",
     confirmNewPassword: "אישור סיסמה חדשה",

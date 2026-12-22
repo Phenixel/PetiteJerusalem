@@ -242,11 +242,11 @@ describe("the account screen opened before the verdict of Firebase", () => {
   it("shows the password form once the account is known", async () => {
     authMock.currentUser = null;
     const { host } = await mountSecurity();
-    expect(host.textContent).not.toContain(fr.security.changePassword);
+    expect(host.textContent).not.toContain(fr.security.changePasswordBtn);
     authMock.currentUser = account("password");
     listeners.forEach((listener) => listener());
     await flush();
-    expect(host.textContent).toContain(fr.security.changePassword);
+    expect(host.textContent).toContain(fr.security.changePasswordBtn);
   });
 });
 

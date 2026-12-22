@@ -137,6 +137,10 @@ describe("profil de l'app native", () => {
   it("sans compte, la page est celle des réglages", async () => {
     const page = await mount(null);
     expect(page.host.querySelector("h1")?.textContent).toContain("Réglages");
+    // No heading says the title of the page, or one of the rows, over again.
+    const said = [...page.host.querySelectorAll("h1, h2, a")].map((e) => e.textContent?.trim());
+    expect(said.filter((text) => text === "Réglages")).toHaveLength(1);
+    expect(said.filter((text) => text === fr.announcements.title)).toHaveLength(1);
     expect(page.row("/login?mode=signup")).not.toBeNull();
     for (const section of ["appearance", "language", "notifications", "preferences"]) {
       expect(page.row(`/profile/${section}`)?.getAttribute("href")).toBe(`/profile/${section}`);

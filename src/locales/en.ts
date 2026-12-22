@@ -632,7 +632,7 @@ const en: LocaleMessages = {
     nameUpdateError: "Updating your display name failed. Please try again.",
     emailReadOnly: "Sign-in address for the account: it cannot be changed from this page.",
     verifyEmail: {
-      hint: "This address is not verified. Once verified, it finds the bookings you made without an account from another device.",
+      hint: "Address not verified yet. Verify it to find here the bookings you made without an account from another device.",
       action: "Verify my address",
       sending: "Sending...",
       sent: "Email sent. Open the link it contains, then come back here. If it does not arrive, look in your spam folder.",
@@ -691,9 +691,10 @@ const en: LocaleMessages = {
       groups: {
         reading: "My readings",
         settings: "Settings",
+        device: "On this device",
         account: "My account",
         help: "Help",
-        info: "Information",
+        info: "The app",
       },
       editProfile: "Edit my profile",
       schemeTitle: "Light or dark",
@@ -1079,7 +1080,7 @@ const en: LocaleMessages = {
   },
   security: {
     title: "Security",
-    changePassword: "Change password",
+    changePassword: "Password",
     currentPassword: "Current password",
     newPassword: "New password",
     confirmNewPassword: "Confirm new password",
