@@ -4,8 +4,9 @@ import { authService } from "../services/authService";
 import { isAdminEmail } from "../config/admin";
 import { isNativeApp } from "../composables/useNativeApp";
 import { DEFAULT_SEO_LOCALE, localeOfPath } from "../content/seoLocales";
-import { applyLocale, type SupportedLocale } from "../i18n";
+import { applyLocale, loadRestMessages, type SupportedLocale } from "../i18n";
 import { layTextNow } from "../composables/gradualLayout";
+import { isHomeRouteName } from "./homeRoute";
 import { waitUntilPositionReachable } from "./scrollRestoration";
 import { hasTableRestore } from "../composables/useReadingTable";
 import { isOverlayPath, pageSheetKeptPage, trackPageSheet } from "./pageSheet";
@@ -92,6 +93,26 @@ router.beforeEach(async (to) => {
   // une page anglaise s'ouvrirait avec un titre français.
   if (locale !== DEFAULT_SEO_LOCALE) await applyLocale(locale as SupportedLocale);
   return true;
+});
+
+// The French messages that are not in the first load (src/i18n.ts). Asked for
+// as the navigation starts, so that they travel beside the code of the page,
+// and waited for once that code is there, before the page is drawn. In the
+// app they are a file of the bundle: every page has them, the home included.
+const needsRestMessages = (name: unknown) => isNativeApp || !isHomeRouteName(name);
+router.beforeEach((to) => {
+  // Its failure is read below, where it counts.
+  if (needsRestMessages(to.name)) loadRestMessages().catch(() => {});
+  return true;
+});
+router.beforeResolve(async (to) => {
+  if (needsRestMessages(to.name)) await loadRestMessages();
+  return true;
+});
+// Once the home page is up, they come on their own: the first link opens
+// without waiting for them. A failure is nobody's yet, the page asks again.
+router.afterEach((to) => {
+  if (!needsRestMessages(to.name)) setTimeout(() => loadRestMessages().catch(() => {}), 1_500);
 });
 
 // Les routes marquées requiresAuth redirigent vers /login AVANT le montage de

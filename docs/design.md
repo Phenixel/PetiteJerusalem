@@ -642,6 +642,49 @@ A date range, finally, writes only once what its two ends repeat: « du 1 au
 2 Tichri 5787 », and not « du 1 Tichri 5787 au 2 Tichri 5787 ». Three lines
 fewer on a phone, and nothing lost (`formatHebrewRangeStart`).
 
+### A page is drawn once
+
+What a page shows is there in its first frame; nothing arrives afterwards to
+push down what one has begun to read or is about to touch. Measured in
+December 2026, the home page moved by 0.27 to 0.66 of a screen as its blocks
+came in one by one (Google calls 0.1 good), and by a whole screen each time
+one came back to it in the app.
+
+- A block that is a chunk of its own (it pulls the times engine, Firestore or
+  the texts) is a **part** of its page (`pageParts.ts`), and the route waits
+  for the parts this reader will see: `homeParts.ts` for the home page,
+  `studyParts.ts` for the library. The page before, or the prerendered one,
+  stays on screen meanwhile, three seconds at most. A new block on these
+  pages goes there, not in a `defineAsyncComponent` of the view.
+- What the device knows is read before the first render, not on mount: the
+  last account, the last reading, the last announcements.
+- What only the network knows, and that is not worth making the page wait
+  for, waits its turn: an announcement that arrives once the home page is
+  drawn shows the next time it is (`useAnnouncements`). Only an ongoing
+  incident comes in at once, because it may explain what does not work.
+- What is on screen and stops being true is corrected where it stands. The
+  card of an incident now resolved, of a poll now closed, of an announcement
+  withdrawn keeps its size and says so (« Incident résolu, merci de votre
+  patience. »), then leaves with the page. The old text stays underneath,
+  invisible, to hold the room.
+- No empty frame is kept for a block that may have nothing to say.
+- A change of page in the app plays an animation or none: with none, the old
+  page goes in the same frame (`PageTransition.vue`).
+
+### Three states, three inks
+
+What is lost or failed is `danger`, what is done or kept is `success`, what
+asks for attention is `warning`: `text-success`, `bg-warning/10`,
+`var(--color-danger)`. They are the same in the three themes, and flip on
+their own in dark mode: no `dark:` beside them. Each reads at 4.5 to 1 on the
+page, on a surface and on its own 10 % tint, which is the pair for a badge or
+an inset message (`bg-success/10 text-success`).
+
+Tailwind's raw palette (`text-green-600 dark:text-green-400`) is not used for
+a state: every file chose its own green, and most of them were too pale to
+read on their tint. The files that still do are moved when they are touched.
+Held by `src/__tests__/stateColors.test.ts`.
+
 ### No page scrolls sideways
 
 A page is never wider than the screen, on the site as in the app: a
@@ -1785,6 +1828,25 @@ cross of their own, and are listed there (the list only shrinks): the
 commentary panel, which stands on the reading sheet, and the klaf photo and
 the tefillin mirror, whose image goes from edge to edge with the cross laid
 over it.
+
+### The keyboard stays in the window that covers the page
+
+A window that says `aria-modal` keeps the keyboard: it comes in when the
+window opens, Tab goes round inside, Escape closes the window on top alone,
+and what had the keyboard before gets it back. `useFocusTrap` does it for
+`AppModal` and for the screens that are not one: the introduction, the video
+of what changed, the required update (where Escape does nothing, there is no
+way out) and the study table. It lands on the first control, or on the window
+itself when that first control is the way out: a touch of Enter must not skip
+the introduction. A new full screen uses it too, or says it is not modal.
+
+### 44 px under the finger
+
+A control may be small to the eye (« Passer », « Modifier l'accueil », the
+pills that hide a block): the area that answers is at least 44 px each way.
+`tap-area` grows it around the control without moving anything; two controls
+closer than that are given the room instead. With a mouse, the links of the
+footer close up.
 
 ### One drawing for short choices
 
@@ -4889,11 +4951,37 @@ anything. It is automatic on `h1` and is applied by hand (class
 `h1`, a hook, a large number. At large sizes, it is paired with
 `tracking-tight`.
 
+### Served by the site
+
+No font comes from a third party. Until December 2026 the Latin letters came
+from Google Fonts: a style sheet on another origin held back the first render
+of every page (in the app too, where a phone without a network waited for
+it), and sent the visitor's address to Google before any consent.
+
+`scripts/latin-fonts.py` fetches the Latin and Latin Extended files of the
+seven families, checks them and writes them unmodified in `public/fonts`
+(about 460 kB in all, licenses in `latin-fonts.LICENSE.txt`), with their
+style sheet, `src/assets/latin-fonts.css`. A browser downloads only the ones
+a page uses: Manrope, Playfair Display and the Hebrew of Frank Ruhl Libre are
+preloaded in `index.html`, the fonts one can choose come when they are
+chosen, or shown in the settings.
+
+Manrope and Playfair Display each have a **fallback of the same size**: a
+font of the system (Arial and Georgia, Roboto and Noto Serif on Android)
+brought to their widths and line heights with `size-adjust` and the
+overrides. On a slow network the text is read at once in the fallback, and
+does not move when the real font takes its place. They come right after the
+font in `--font-sans` and `--font-display`: a stack written elsewhere uses
+these variables, not the names of the fonts. They are declared for the Latin
+letters only: Arial and Georgia have Hebrew letters too, smaller than those of
+the system font that draws the Hebrew of the interface.
+
 ### Hebrew reading fonts
 
 The Hebrew of the three reading fonts (Frank Ruhl Libre, David Libre,
-Heebo) is served from `public/fonts`, not from Google Fonts, which keeps
-their Latin letters. The files are built by `scripts/hebrew-fonts.py`, and
+Heebo) is served from `public/fonts`, in versions of our own; their Latin
+letters are the published ones (see "Served by the site"). The files are
+built by `scripts/hebrew-fonts.py`, and
 the license is `public/fonts/hebrew-reading-fonts.LICENSE.txt`. Two
 reasons:
 
@@ -4948,8 +5036,8 @@ prerendered pages), and the Hebrew choice to `--font-hebrew`. Neither one
 touches `--font-sans` or `--font-display`.
 
 The Latin options are Manrope (the house font, the default), Lora and
-Nunito. Only the identity fonts block the first render (`index.html`); the
-others are injected on demand by `useFonts.ts`.
+Nunito. Only the identity fonts are preloaded (`index.html`); the browser
+fetches the others, from the site too, once a text is set in them.
 
 ## 5. Text sizes
 
@@ -5438,6 +5526,16 @@ they only fit on one line, with the site name and sign-in, from 1280 px.
 Below that, the menu (the three-line button) takes over; at 1024 px,
 « Partage de lectures » ("Reading sharing") already wrapped onto three lines
 and the site name got cut off.
+
+The menu is a window like the others: it comes from the side where the line
+starts (the right, in Hebrew), has its own cross, keeps the keyboard and
+closes on Escape. The three-line button used to turn into the cross, which
+stood under the veil, and on the site's name in Hebrew. The sign-in, or the
+account, stays at the bottom of the menu while the links scroll: on a small
+phone it was below the screen. Held by `src/__tests__/siteMenuAndFooter.test.ts`.
+
+The footer's links stand in rows, on a phone too. The app's two stores are
+there, except under the visitor's home page, which ends on them already.
 
 The native app has no banner: navigation goes through the bottom bar
 (`BottomTabBar`): Accueil, Sidour, the times circle, Étude, Profil. The

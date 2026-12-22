@@ -360,7 +360,7 @@ const covers = computed(() =>
 }
 .showcase-link {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   font-size: 15px;
   font-weight: 700;

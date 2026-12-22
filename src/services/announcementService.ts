@@ -1,6 +1,7 @@
 import type { DocumentData } from "firebase/firestore";
 import type { Firestore } from "firebase/firestore/lite";
 import { isNativeApp } from "../config/platform";
+import { markUnconfirmed } from "./announcementsMemory";
 import { cached } from "./cached";
 import {
   ANNOUNCEMENT_KINDS,
@@ -121,6 +122,10 @@ export function parseAnnouncement(id: string, data: DocumentData): Announcement 
   };
 }
 
+/** Answered by the device alone? Firestore Lite has no cache, and does not say. */
+const isFromCache = (snap: object): boolean =>
+  (snap as { metadata?: { fromCache?: boolean } }).metadata?.fromCache === true;
+
 class AnnouncementService {
   // La requête filtre sur `published` : les règles refusent toute liste qui
   // pourrait contenir un brouillon (voir firestore.rules).
@@ -134,7 +139,9 @@ class AnnouncementService {
         fs.limit(LIST_LIMIT),
       ),
     );
-    return snap.docs.map((d) => parseAnnouncement(d.id, d.data()));
+    const list = snap.docs.map((d) => parseAnnouncement(d.id, d.data()));
+    if (isFromCache(snap)) markUnconfirmed(list);
+    return list;
   });
 
   /**
@@ -164,7 +171,9 @@ class AnnouncementService {
     for (const d of [...recent.docs, ...incidents.docs]) {
       byId.set(d.id, parseAnnouncement(d.id, d.data()));
     }
-    return sortAnnouncements([...byId.values()]);
+    const list = sortAnnouncements([...byId.values()]);
+    if (isFromCache(recent) || isFromCache(incidents)) markUnconfirmed(list);
+    return list;
   });
 
   /** Les annonces publiées, la plus récente d'abord. */

@@ -1,5 +1,15 @@
 /// <reference types="vite/client" />
 
+/** The French messages of the first load, and the others (scripts/lib/splitMessages.mjs). */
+declare module "*/locales/fr.ts?part=start" {
+  const messages: typeof import("./src/locales/fr").default;
+  export default messages;
+}
+declare module "*/locales/fr.ts?part=rest" {
+  const messages: Partial<typeof import("./src/locales/fr").default>;
+  export default messages;
+}
+
 /**
  * Version applicative injectée au build par `define` (voir vite.config.ts).
  * Toujours définie : Vite la remplace littéralement à la compilation, y

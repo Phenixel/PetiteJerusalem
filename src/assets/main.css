@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./latin-fonts.css";
 
 /* Le mode sombre suit la classe `dark` de la racine, pas la préférence du
    système. Sans cette ligne, les utilitaires `dark:` de Tailwind compilent
@@ -12,11 +13,11 @@
 /* ---- Hebrew reading fonts -------------------------------------------------
    The Hebrew of the three reading fonts (Frank Ruhl Libre, David Libre,
    Heebo) is served from /fonts, built by scripts/hebrew-fonts.py, and not
-   from Google Fonts: the qamats qatan (U+05C7, read "o", as in כׇּל) has a
+   as Google Fonts has it: the qamats qatan (U+05C7, read "o", as in כׇּל) has a
    longer stem there, the way printed siddurim mark it. As published, every
    font draws it within a few hundredths of an em of the qamats: the reader
-   could not tell them apart. The Google stylesheet still serves the Latin
-   letters of these fonts. See docs/design.md, "Hebrew reading fonts". */
+   could not tell them apart. The Latin letters of these fonts are in
+   latin-fonts.css. See docs/design.md, "Hebrew reading fonts". */
 @font-face {
   font-family: "Frank Ruhl Libre PJ";
   src: url("/fonts/frank-ruhl-libre-hebrew-var.woff2") format("woff2");
@@ -175,8 +176,14 @@ body {
 
   /* Hairlines for the few separators that remain. */
   --color-line: rgb(53 49 42 / 0.08);
-  /* Ce qui se perd : retirer, ranger, supprimer. */
-  --color-danger: #dc2626;
+  /* The states, the same in the three themes: what is lost or failed, what is
+     done or kept, what asks for attention. Each is an ink, readable on the
+     page, on a surface and on its own tint at 10 % (`bg-success/10
+     text-success`); it flips in dark mode, no `dark:` needed. See
+     docs/design.md, "Three states, three inks". */
+  --color-danger: #b91c1c;
+  --color-success: #166534;
+  --color-warning: #92400e;
   /* Le signet d'un livre (BookmarkRibbon.vue) : le rouge de la soie, celui
      du signet du sidour dessiné sur l'accueil (ArtSiddur.vue). */
   --color-ribbon: #b3262f;
@@ -191,8 +198,12 @@ body {
      Seules --font-reading (le texte français d'une lecture) et --font-hebrew
      (le texte hébreu) suivent le choix de l'utilisateur, réécrites au vol par
      useFonts. */
-  --font-display: "Playfair Display", "Lora", Georgia, serif;
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display:
+    "Playfair Display", "Playfair Display Fallback", "Playfair Display Fallback Android", Georgia,
+    serif;
+  --font-sans:
+    "Manrope", "Manrope Fallback", "Manrope Fallback Android", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
   --font-serif: "Lora", "Georgia", serif;
   --font-reading: var(--font-sans);
   --font-hebrew:
@@ -298,6 +309,8 @@ body {
   --color-line: rgb(255 255 255 / 0.1);
   --color-line-strong: rgb(255 255 255 / 0.22);
   --color-danger: #f87171;
+  --color-success: #4ade80;
+  --color-warning: #fcd34d;
   --color-ribbon: #d6404a;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.25);
   --shadow-card-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.4);
@@ -656,7 +669,7 @@ button,
     gap: 0.5rem;
     border-radius: var(--radius-btn);
     font-weight: 600;
-    padding: 0.625rem 1.25rem;
+    padding: 0.6875rem 1.25rem;
     font-size: 0.9375rem;
     transition:
       transform var(--motion-mid) var(--ease-enter),
@@ -722,16 +735,12 @@ button,
   }
 
   .btn-danger {
-    background-color: color-mix(in srgb, #dc2626 9%, transparent);
-    color: #dc2626;
+    background-color: color-mix(in srgb, var(--color-danger) 9%, transparent);
+    color: var(--color-danger);
   }
   .btn-danger:hover:not(:disabled) {
-    background-color: color-mix(in srgb, #dc2626 16%, transparent);
+    background-color: color-mix(in srgb, var(--color-danger) 16%, transparent);
   }
-  :root.dark .btn-danger {
-    color: #f87171;
-  }
-
   /* Square icon-only button */
   .icon-btn {
     display: inline-flex;

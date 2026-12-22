@@ -76,10 +76,10 @@ describe("réglages sans compte", () => {
 
     expect(cssVar("--color-primary")).toBe(emerald.primary);
     expect(cssVar("--font-hebrew")).toContain("Heebo");
-    // La police latine n'a jamais été choisie : celle d'origine. Elle ne vaut
-    // que pour le texte des lectures (--font-reading), l'interface garde la
-    // sienne (--font-sans, posée par la feuille de style, jamais réécrite).
-    expect(cssVar("--font-reading")).toContain("Manrope");
+    // The Latin font was never chosen: the original one, which is the
+    // interface's (--font-sans, set by the stylesheet, never rewritten here).
+    // The choice only holds for the text of the readings (--font-reading).
+    expect(cssVar("--font-reading")).toBe("var(--font-sans)");
     expect(cssVar("--font-sans")).toBe("");
   });
 

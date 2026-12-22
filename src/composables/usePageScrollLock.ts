@@ -1,3 +1,5 @@
+import { onBeforeUnmount, watch, type Ref } from "vue";
+
 /**
  * The one lock of the page's scrolling.
  *
@@ -36,6 +38,17 @@ export function lockPageScroll(): () => void {
     holders = Math.max(0, holders - 1);
     apply();
   };
+}
+
+/** Holds the page still for as long as a window is open, and while it is there. */
+export function usePageScrollLock(open: Ref<boolean>): void {
+  let release: (() => void) | null = null;
+  const letGo = () => {
+    release?.();
+    release = null;
+  };
+  watch(open, (isOpen) => (isOpen ? (release ??= lockPageScroll()) : letGo()), { immediate: true });
+  onBeforeUnmount(letGo);
 }
 
 /** How many locks are taken: for tests. */

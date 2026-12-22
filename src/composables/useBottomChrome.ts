@@ -1,4 +1,4 @@
-import { computed, reactive, type ComputedRef } from "vue";
+import { computed, reactive, ref, watch, type ComputedRef, type Ref } from "vue";
 import { useMiniPlayerVisible } from "./audioPlayerState";
 import { isNativeApp } from "./useNativeApp";
 import { tableBarVisible } from "./useReadingTable";
@@ -35,6 +35,33 @@ export function openSheetHeight(): number {
 }
 
 /**
+ * The pinned bar of a page that covers the whole screen (the introduction),
+ * in px, the safe area of the bottom included; null when there is none. It
+ * takes the place of everything listed below: the tab bar and the mini player
+ * are under the page. A toast lay across its top edge.
+ */
+const coverBar = ref<number | null>(null);
+
+/** Follows the bar of a covering page, which grows with the size of the text. */
+export function useCoverBar(bar: Ref<HTMLElement | null>): void {
+  watch(
+    bar,
+    (element, _, onCleanup) => {
+      if (!element) return;
+      const measure = () => (coverBar.value = element.offsetHeight);
+      measure();
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+      observer?.observe(element);
+      onCleanup(() => {
+        observer?.disconnect();
+        coverBar.value = null;
+      });
+    },
+    { flush: "post", immediate: true },
+  );
+}
+
+/**
  * Hauteur occupée en bas de l'écran par les barres fixes empilées :
  *   1. la bottom bar de l'app native (toujours présente dans l'app) ;
  *   2. le mini-lecteur audio, posé juste au-dessus, quand il est ouvert ;
@@ -62,6 +89,8 @@ export function useBottomChromeHeight(
   const isMiniPlayerVisible = useMiniPlayerVisible();
   const { sideRail } = useSideRail();
   return computed(() => {
+    // Close to the bar: higher, a toast reached the button of the page above it.
+    if (coverBar.value !== null) return `calc(0.5rem + ${coverBar.value}px)`;
     const layers: string[] = [extra];
     // What is kept at the bottom: in the app, the tab bar and the gesture
     // area under it; with the tabs in the side rail (a foldable iPhone) or on

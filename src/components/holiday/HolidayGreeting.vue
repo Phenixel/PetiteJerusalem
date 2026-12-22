@@ -3,14 +3,15 @@ import { useI18n } from "vue-i18n";
 import { defineAsyncComponent, ref } from "vue";
 import { useHolidayTheme } from "../../composables/useHolidayTheme";
 import { analyticsService } from "../../services/analyticsService";
+import { HanoukkiaLive } from "../home/homeParts";
 import { HOLIDAY_ORNAMENTS } from "./ornaments";
 
 const BeignetRecipe = defineAsyncComponent(() => import("./BeignetRecipe.vue"));
 
-// À 'Hanouka, l'ornement de droite est une 'hanoukkia vivante : elle porte
-// les lumières du soir et mène au texte de l'allumage. Chargée à la demande,
-// elle tire le moteur d'horaires (la chkia décide du soir qu'il est).
-const HanoukkiaLive = defineAsyncComponent(() => import("./HanoukkiaLive.vue"));
+// At 'Hanouka the ornament on the right is a live 'hanoukkia: it bears the
+// lights of the evening and leads to the text of the lighting. It pulls the
+// times engine (sunset decides which evening it is), so it is one of the
+// parts the home route loads that week only (homeParts).
 
 /**
  * La fête sur l'accueil : ses ornements de part et d'autre d'un souhait

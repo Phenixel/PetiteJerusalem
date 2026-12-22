@@ -156,7 +156,9 @@ app.config.errorHandler = (err, _instance, info) => {
 };
 
 // The first render waits for two things, one second at most: a slow network
-// must not leave the page blank.
+// must not leave the page blank. Over a prerendered page there is nothing
+// blank to fear: the page is already there to read, and drawing half of the
+// app over it is what makes it jump, so the wait is longer.
 //
 //  - The first route. Every route but the home page is a chunk loaded on
 //    demand: mounted before it arrived, the app drew the navbar over an empty
@@ -169,7 +171,7 @@ app.config.errorHandler = (err, _instance, info) => {
 //
 // A first navigation that fails (a chunk gone after a release) must not keep
 // the app from mounting: router.onError above handles it.
-const FIRST_RENDER_WAIT_MS = 1_000;
+const FIRST_RENDER_WAIT_MS = document.querySelector("#app")?.childElementCount ? 4_000 : 1_000;
 const firstRoute = router.isReady().catch(() => undefined);
 void Promise.race([
   waitsForLocale ? Promise.all([firstRoute, localeReady]) : firstRoute,

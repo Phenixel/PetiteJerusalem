@@ -73,19 +73,24 @@
 
     <meta name="theme-color" content="#fff9f3" />
 
-    <!-- The identity fonts block the first render, and only they: Manrope
-         (the whole interface), Playfair Display (the main titles) and Frank
-         Ruhl Libre (Hebrew reading). The Hebrew of Frank Ruhl Libre is served
-         from /fonts, with a lengthened qamats qatan (see main.css), and
-         preloaded here; the Google stylesheet keeps its Latin letters. The
-         teamim fallback (Taamey Frank) loads with the first cantillated word.
-         The selectable fonts for the text of a reading (Lora, Nunito, David
-         Libre, Heebo) are injected on demand by useFonts.ts. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- The fonts of the interface, Manrope and Playfair Display (the main
+         titles), and the Hebrew of Frank Ruhl Libre, on every page: announced
+         here so that they are there with the first render. All fonts are
+         served from /fonts (latin-fonts.css, main.css), none by a third
+         party; the others load when a text on the page uses them. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Frank+Ruhl+Libre:wght@400;500;700&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      href="/fonts/manrope-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/playfair-display-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
     <link
       rel="preload"

@@ -63,6 +63,7 @@ const cursor = ref(new Date());
 /** La grille des jours, ou la liste des années. */
 const mode = ref<"days" | "years">("days");
 const yearsPanel = ref<HTMLElement | null>(null);
+const monthButton = ref<HTMLButtonElement | null>(null);
 
 watch(
   () => props.open,
@@ -248,6 +249,14 @@ async function showYears(): Promise<void> {
   yearsPanel.value?.querySelector("[data-current]")?.scrollIntoView({ block: "center" });
 }
 
+/** Escape on the years goes back to the days: the window only closes from there. */
+function leaveYears(event: KeyboardEvent): void {
+  if (mode.value !== "years") return;
+  event.preventDefault();
+  mode.value = "days";
+  monthButton.value?.focus();
+}
+
 function pickYear(year: number): void {
   cursor.value = new Date(year, cursor.value.getMonth(), 1);
   mode.value = "days";
@@ -277,11 +286,12 @@ function confirm(): void {
       </p>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" @keydown.esc="leaveYears">
       <div class="mb-3 flex items-center justify-between gap-2">
         <!-- Le mois ouvre les années : c'est ce qui évite d'user la flèche
              pour atteindre un jour lointain. -->
         <button
+          ref="monthButton"
           type="button"
           class="flex items-center gap-1.5 rounded-btn px-3 py-1.5 font-semibold text-text-primary transition-colors first-letter:uppercase hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
           :aria-expanded="mode === 'years'"

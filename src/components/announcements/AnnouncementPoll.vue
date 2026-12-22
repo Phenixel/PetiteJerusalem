@@ -180,10 +180,7 @@ function change(): void {
         {{ t("announcements.poll.closedVoted") }}
       </p>
     </div>
-    <p
-      v-if="failed"
-      class="mt-3 flex items-center justify-center gap-1.5 text-sm text-red-600 dark:text-red-400"
-    >
+    <p v-if="failed" class="mt-3 flex items-center justify-center gap-1.5 text-sm text-danger">
       {{ failed === "refused" ? t("announcements.poll.refused") : t("announcements.poll.error") }}
     </p>
   </section>

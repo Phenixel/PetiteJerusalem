@@ -8,8 +8,12 @@ import ScrollToTop from "./components/ScrollToTop.vue";
 import ToastContainer from "./components/ToastContainer.vue";
 import ConfirmDialog from "./components/ConfirmDialog.vue";
 import ConsentBanner from "./components/ConsentBanner.vue";
-// The window that offers the app, on the website only: loaded on demand.
-const AppDownloadPrompt = defineAsyncComponent(() => import("./components/AppDownloadPrompt.vue"));
+// Loaded on demand, with the messages the first load leaves out
+// (withMessages, src/i18n.ts): the window that offers the app, on the website
+// only, and most of what follows.
+const AppDownloadPrompt = defineAsyncComponent(
+  withMessages(() => import("./components/AppDownloadPrompt.vue")),
+);
 import { TABLE_BAR_REM } from "./composables/useBottomChrome";
 import ReadingTableBar from "./components/readingTable/ReadingTableBar.vue";
 import { tableBarVisible } from "./composables/useReadingTable";
@@ -28,6 +32,7 @@ import { useModalKeyboard } from "./composables/useModalKeyboard";
 import { useNativeStatusBar } from "./composables/useNativeStatusBar";
 import { startSideRail } from "./composables/useSideRail";
 import { useLocale } from "./composables/useLocale";
+import { withMessages } from "./i18n";
 import { RouterView } from "vue-router";
 import { authService } from "./services/authService";
 import { useTheme } from "./composables/useTheme";
@@ -42,7 +47,9 @@ import {
   settleLeftoverPrayer,
 } from "./composables/usePrayerQuiet";
 import { prefersReducedMotion } from "./composables/useMotion";
+import PageTransition from "./components/PageTransition.vue";
 import RouteScope from "./components/RouteScope";
+import { isHomeRouteName } from "./router/homeRoute";
 import { isOverlayPath, pageSheetTouched, pageSheetUnder } from "./router/pageSheet";
 
 const router = useRouter();
@@ -55,13 +62,15 @@ const { loadHolidayThemes, loadGuestHolidayThemes } = useHolidayTheme();
 // entier et pose elle-même le choix de consentement, d'où la bannière du bas
 // mise en sourdine tant qu'elle est ouverte (voir ConsentBanner).
 const OnboardingFlow = defineAsyncComponent(
-  () => import("./components/onboarding/OnboardingFlow.vue"),
+  withMessages(() => import("./components/onboarding/OnboardingFlow.vue")),
 );
 
 // App native seulement (barre du bas, bandeau de mise à jour et son service
 // Capacitor) ou rarement affiché (avis hors ligne) : chargés à la demande, le
 // site web n'en embarque pas une ligne dans son chargement initial.
-const BottomTabBar = defineAsyncComponent(() => import("./components/BottomTabBar.vue"));
+const BottomTabBar = defineAsyncComponent(
+  withMessages(() => import("./components/BottomTabBar.vue")),
+);
 const StatusBarScrim = defineAsyncComponent(() => import("./components/StatusBarScrim.vue"));
 // Le temps d'une fête, ses ornements en filigrane dans les coins de la page
 // (voir HolidayBackdrop) : partout où le mur de pierre se voit, sauf sur
@@ -69,24 +78,34 @@ const StatusBarScrim = defineAsyncComponent(() => import("./components/StatusBar
 const HolidayBackdrop = defineAsyncComponent(
   () => import("./components/holiday/HolidayBackdrop.vue"),
 );
-const AppUpdateBanner = defineAsyncComponent(() => import("./components/AppUpdateBanner.vue"));
+const AppUpdateBanner = defineAsyncComponent(
+  withMessages(() => import("./components/AppUpdateBanner.vue")),
+);
 // The window at the foot of the screen that offers a minor update when the
 // app opens (useUpdatePrompt), mounted once it has something to say.
-const AppUpdateSheet = defineAsyncComponent(() => import("./components/AppUpdateSheet.vue"));
-const AppUpdateRequired = defineAsyncComponent(() => import("./components/AppUpdateRequired.vue"));
+const AppUpdateSheet = defineAsyncComponent(
+  withMessages(() => import("./components/AppUpdateSheet.vue")),
+);
+const AppUpdateRequired = defineAsyncComponent(
+  withMessages(() => import("./components/AppUpdateRequired.vue")),
+);
 // The video of what changed, once after an update (useWhatsNew).
-const WhatsNewVideo = defineAsyncComponent(() => import("./components/WhatsNewVideo.vue"));
+const WhatsNewVideo = defineAsyncComponent(
+  withMessages(() => import("./components/WhatsNewVideo.vue")),
+);
 // App native : the reminders of Mon parcours name what is left to do, which
 // only a component can say (useParcoursViews). A component without a face
 // plans them, mounted once the first screen is drawn.
 const ParcoursReminderScheduler = defineAsyncComponent(
-  () => import("./components/parcours/ParcoursReminderScheduler.vue"),
+  withMessages(() => import("./components/parcours/ParcoursReminderScheduler.vue")),
 );
 const schedulerMounted = ref(false);
 if (isNativeApp) {
   void router.isReady().then(() => setTimeout(() => (schedulerMounted.value = true), 1500));
 }
-const OfflineNotice = defineAsyncComponent(() => import("./components/OfflineNotice.vue"));
+const OfflineNotice = defineAsyncComponent(
+  withMessages(() => import("./components/OfflineNotice.vue")),
+);
 const PageSheet = defineAsyncComponent(() => import("./components/PageSheet.vue"));
 
 // Native Android app: when a tefila opens, the app goes down and the quiet
@@ -114,7 +133,7 @@ const stageStyle = computed(() =>
 // qu'une page qui pose plusieurs lecteurs (la lecture du jour) n'en ouvre pas
 // deux. Son chunk n'arrive qu'au premier passage choisi.
 const ReadingSelectionMenu = defineAsyncComponent(
-  () => import("./components/ReadingSelectionMenu.vue"),
+  withMessages(() => import("./components/ReadingSelectionMenu.vue")),
 );
 // Montée au premier passage choisi, puis laissée en place : sa sortie
 // s'anime, et elle ne se recharge pas au passage suivant.
@@ -128,7 +147,9 @@ watch(readingPassage, (passage) => {
 // stays mounted so its exit is animated. Before that, none of it weighs on
 // the first page. The study table bar stays eager: the flight of the first
 // text set aside starts from its watcher, which must already be listening.
-const GlobalAudioPlayer = defineAsyncComponent(() => import("./components/GlobalAudioPlayer.vue"));
+const GlobalAudioPlayer = defineAsyncComponent(
+  withMessages(() => import("./components/GlobalAudioPlayer.vue")),
+);
 const audioPlayerMounted = ref(false);
 watch(
   audioTrack,
@@ -137,7 +158,9 @@ watch(
   },
   { immediate: true },
 );
-const AutoScrollPill = defineAsyncComponent(() => import("./components/AutoScrollPill.vue"));
+const AutoScrollPill = defineAsyncComponent(
+  withMessages(() => import("./components/AutoScrollPill.vue")),
+);
 const autoScrollPillMounted = ref(false);
 watch(autoScrollRunning, (running) => {
   if (running) autoScrollPillMounted.value = true;
@@ -166,7 +189,7 @@ watch(isFeedbackOpen, (open) => {
 const pageTransition = ref("");
 router.afterEach((to, from) => {
   pageTransition.value =
-    !isNativeApp || pageSheetTouched()
+    !isNativeApp || pageSheetTouched() || prefersReducedMotion()
       ? ""
       : isOverlayPath(to.path) && !isOverlayPath(from.path)
         ? "zmanim-open"
@@ -184,7 +207,7 @@ watch(pageSheetUnder, (under) => {
   if (under) pageSheetMounted.value = true;
 });
 
-const isHome = computed(() => pageRoute.value.name === "home");
+const isHome = computed(() => isHomeRouteName(pageRoute.value.name));
 
 // The footer waits for the first route. Before it, the route has no name:
 // the app is not known to be on the home page, and the footer was drawn
@@ -324,9 +347,9 @@ authService.onAuthChanged((user) => {
          while it is open (PageSheet), the address bar's route otherwise. -->
       <RouteScope v-else-if="isNativeApp" :route="pageRoute">
         <RouterView v-slot="{ Component }" :route="pageRoute">
-          <Transition :name="pageTransition">
+          <PageTransition :name="pageTransition">
             <component :is="Component" />
-          </Transition>
+          </PageTransition>
         </RouterView>
       </RouteScope>
       <RouterView v-else />
