@@ -212,6 +212,26 @@ describe("offline", () => {
   });
 });
 
+describe("a network that answers nothing", () => {
+  const nothing = { docs: [], metadata: { fromCache: true } };
+
+  it("keeps the series of the device's copy, with their episodes", async () => {
+    await (await services()).chiourService.getAllChiourim();
+    vi.resetModules();
+    site = "down";
+    fake.getDocs.mockResolvedValue(nothing);
+    const { serieService } = await services();
+    expect(await serieService.getAllSeries()).toHaveLength(1);
+  });
+
+  it("is an error for the series, not an absence of series", async () => {
+    site = "down";
+    fake.getDocs.mockResolvedValue(nothing);
+    const { serieService } = await services();
+    await expect(serieService.getAllSeries()).rejects.toThrow("offline");
+  });
+});
+
 describe("a view", () => {
   it("is counted apart from the lesson, once per visit", async () => {
     const { chiourService } = await services();

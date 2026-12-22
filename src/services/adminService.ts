@@ -24,6 +24,7 @@ import {
   getDownloadURL,
 } from "firebase/storage";
 import { db } from "../firebase/firestore";
+import { serverDocs } from "../firebase/serverDocs";
 import { functions } from "../firebase/functions";
 import { storage } from "../firebase/storage";
 import type {
@@ -272,8 +273,8 @@ class AdminService {
    */
   async listAllChiourim(): Promise<ChiourDoc[]> {
     const [open, drafts] = await Promise.all([
-      getDocs(collection(db, PUBLISHED)),
-      orNothingYet(getDocs(collection(db, DRAFTS))),
+      serverDocs(collection(db, PUBLISHED)),
+      orNothingYet(serverDocs(collection(db, DRAFTS))),
     ]);
     return this.withViews([...open.docs, ...(drafts?.docs ?? [])]);
   }
@@ -284,7 +285,7 @@ class AdminService {
   }
 
   private async withViews(docs: DocumentSnapshot[]): Promise<ChiourDoc[]> {
-    const views = await orNothingYet(getDocs(collection(db, "chiourViews")));
+    const views = await orNothingYet(serverDocs(collection(db, "chiourViews")));
     const counted = new Map(views?.docs.map((d) => [d.id, Number(d.data().views) || 0]));
     const french = new Intl.Collator("fr");
     return docs
@@ -298,8 +299,8 @@ class AdminService {
   /** The lessons of an author or of a series, drafts included. */
   private async chiourimWhere(field: "auteurId" | "serieId", value: string) {
     const [open, drafts] = await Promise.all([
-      getDocs(query(collection(db, PUBLISHED), where(field, "==", value))),
-      orNothingYet(getDocs(query(collection(db, DRAFTS), where(field, "==", value)))),
+      serverDocs(query(collection(db, PUBLISHED), where(field, "==", value))),
+      orNothingYet(serverDocs(query(collection(db, DRAFTS), where(field, "==", value)))),
     ]);
     return [...open.docs, ...(drafts?.docs ?? [])];
   }
@@ -428,7 +429,7 @@ class AdminService {
   // --- Auteurs ------------------------------------------------------------
 
   async listAuteurs(): Promise<AuteurWithId[]> {
-    const snap = await getDocs(collection(db, "auteurs"));
+    const snap = await serverDocs(collection(db, "auteurs"));
     const auteurs = snap.docs.map((d) => ({ ...(d.data() as AuteurDoc), id: d.id }));
     auteurs.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return auteurs;
@@ -470,7 +471,7 @@ class AdminService {
 
     const [chiourim, tokens] = await Promise.all([
       this.chiourimWhere("auteurId", auteurId),
-      getDocs(query(collection(db, "studioTokens"), where("auteurId", "==", auteurId))),
+      serverDocs(query(collection(db, "studioTokens"), where("auteurId", "==", auteurId))),
     ]);
     chiourim.forEach((d) => batch.update(d.ref, { auteur: trimmed, updatedAt: serverTimestamp() }));
     tokens.docs.forEach((d) => batch.update(d.ref, { auteurName: trimmed }));
@@ -485,7 +486,7 @@ class AdminService {
     const chiourim = await this.chiourimWhere("auteurId", auteurId);
     if (chiourim.length) throw new Error("has-chiourim");
 
-    const tokens = await getDocs(
+    const tokens = await serverDocs(
       query(collection(db, "studioTokens"), where("auteurId", "==", auteurId)),
     );
     const batch = writeBatch(db);
@@ -498,12 +499,12 @@ class AdminService {
 
   /** Tous les liens studio, pour savoir d'un coup d'œil quels auteurs en ont un. */
   async listAllTokens(): Promise<TokenWithId[]> {
-    const snap = await getDocs(collection(db, "studioTokens"));
+    const snap = await serverDocs(collection(db, "studioTokens"));
     return snap.docs.map((d) => ({ ...(d.data() as StudioTokenDoc), id: d.id }));
   }
 
   async listTokens(auteurId: string): Promise<TokenWithId[]> {
-    const snap = await getDocs(
+    const snap = await serverDocs(
       query(collection(db, "studioTokens"), where("auteurId", "==", auteurId)),
     );
     return snap.docs.map((d) => ({ ...(d.data() as StudioTokenDoc), id: d.id }));
@@ -668,7 +669,7 @@ class AdminService {
 
   async listSeries(auteurId?: string): Promise<SerieWithId[]> {
     const base = collection(db, "series");
-    const snap = await getDocs(auteurId ? query(base, where("auteurId", "==", auteurId)) : base);
+    const snap = await serverDocs(auteurId ? query(base, where("auteurId", "==", auteurId)) : base);
     const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
     series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return series;

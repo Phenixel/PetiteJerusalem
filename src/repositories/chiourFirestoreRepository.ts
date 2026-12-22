@@ -3,12 +3,12 @@ import {
   doc,
   documentId,
   getDoc,
-  getDocs,
   query,
   where,
   type QueryConstraint,
 } from "firebase/firestore";
 import { db } from "../firebase/firestore";
+import { serverDocs } from "../firebase/serverDocs";
 import type { Chiour, ChiourDoc } from "../models/models";
 
 /** Un Timestamp Firestore (ou une date) en millisecondes, null sinon. */
@@ -51,10 +51,7 @@ function toChiour(docData: ChiourDoc): Chiour {
  */
 class ChiourFirestoreRepository {
   private async read(...constraints: QueryConstraint[]): Promise<Chiour[]> {
-    const snap = await getDocs(query(collection(db, "chiourim"), ...constraints));
-    // Offline, Firestore answers with what it kept, which may be nothing: that
-    // is not an empty catalog.
-    if (snap.docs.length === 0 && snap.metadata?.fromCache) throw new Error("offline");
+    const snap = await serverDocs(query(collection(db, "chiourim"), ...constraints));
     return snap.docs
       .map((d) => d.data() as ChiourDoc)
       .filter((doc) => doc.published !== false) // visible unless marked as a draft

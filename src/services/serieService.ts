@@ -1,9 +1,11 @@
 import { shallowRef } from "vue";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase/firestore";
+import { serverDocs } from "../firebase/serverDocs";
 import type { Chiour, SerieDoc } from "../models/models";
 import { cached } from "./cached";
 import { chiourimCatalog } from "./chiourimCatalog";
+import type { LightCatalog } from "./chiourimIndex";
 
 export type Serie = SerieDoc & { id: string };
 
@@ -51,19 +53,27 @@ const knownSeries = shallowRef<Serie[] | null>(null);
 
 class SerieService {
   private readonly series = cached(CACHE_TTL, async () => {
-    const light = await chiourimCatalog.light();
-    const series = light?.series ?? (await this.fetchSeries());
+    this.source = await chiourimCatalog.light();
+    const series = this.source?.series ?? (await this.fetchSeries());
     knownSeries.value = series;
     return series;
   });
+  private source: LightCatalog | null = null;
 
   private async fetchSeries(): Promise<Serie[]> {
-    const snap = await getDocs(collection(db, "series"));
-    const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
-    return series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    try {
+      const snap = await serverDocs(collection(db, "series"));
+      const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
+      return series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    } catch (error) {
+      this.source = await chiourimCatalog.saved();
+      if (this.source) return this.source.series;
+      throw error;
+    }
   }
 
   getAllSeries(): Promise<Serie[]> {
+    if (chiourimCatalog.isOutdatedCopy(this.source)) this.series.invalidate();
     return this.series.get();
   }
 

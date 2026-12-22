@@ -4,6 +4,7 @@ import type { Chiour } from "../models/models";
 import { chiourFirestoreRepository } from "../repositories/chiourFirestoreRepository";
 import { cached } from "./cached";
 import { chiourimCatalog } from "./chiourimCatalog";
+import type { LightCatalog } from "./chiourimIndex";
 import { prepareTexts, searchItems } from "./fuzzySearch";
 import { byEpisode, serieService, type Serie } from "./serieService";
 
@@ -33,16 +34,17 @@ class ChiourService {
    * copy kept on the device (chiourimCatalog.ts).
    */
   private readonly chiourim = cached(CACHE_TTL, async () => {
-    const light = await chiourimCatalog.light();
-    if (light) return light.chiourim;
+    this.source = await chiourimCatalog.light();
+    if (this.source) return this.source.chiourim;
     try {
       return await chiourFirestoreRepository.fetchAll();
     } catch (error) {
-      const saved = await chiourimCatalog.saved();
-      if (saved) return saved.chiourim;
+      this.source = await chiourimCatalog.saved();
+      if (this.source) return this.source.chiourim;
       throw error;
     }
   });
+  private source: LightCatalog | null = null;
 
   // Derived from the lessons: no source of their own.
   private readonly categories = cached(CACHE_TTL, async () =>
@@ -51,7 +53,7 @@ class ChiourService {
 
   getAllChiourim(): Promise<Chiour[]> {
     // Opened offline from the device's copy, and the network is back.
-    if (chiourimCatalog.isOutdatedCopy()) this.forgetLists();
+    if (chiourimCatalog.isOutdatedCopy(this.source)) this.forgetLists();
     return this.chiourim.get();
   }
 
@@ -128,12 +130,17 @@ class ChiourService {
   async getChiourimToResume(slugs: string[]): Promise<Chiour[]> {
     const all = await this.cheapCatalog();
     if (all) return all;
-    const begun = await chiourFirestoreRepository.fetchBySlugs(slugs);
-    const series = new Set(begun.flatMap((c) => c.serieId ?? []));
-    const episodes = await Promise.all(
-      [...series].map((id) => chiourFirestoreRepository.fetchBySerie(id)),
+    return this.orSaved(
+      async () => {
+        const begun = await chiourFirestoreRepository.fetchBySlugs(slugs);
+        const series = new Set(begun.flatMap((c) => c.serieId ?? []));
+        const episodes = await Promise.all(
+          [...series].map((id) => chiourFirestoreRepository.fetchBySerie(id)),
+        );
+        return [...begun.filter((c) => !c.serieId), ...episodes.flat()];
+      },
+      (saved) => saved,
     );
-    return [...begun.filter((c) => !c.serieId), ...episodes.flat()];
   }
 
   private async orSaved<T>(read: () => Promise<T>, from: (saved: Chiour[]) => T): Promise<T> {
@@ -156,7 +163,12 @@ class ChiourService {
     if (fresh) return Promise.resolve(fresh.filter((c) => c.texteId === texteId));
     let entry = this.byTexte.get(texteId);
     if (!entry) {
-      entry = cached(CACHE_TTL, () => chiourFirestoreRepository.fetchByTexte(texteId));
+      entry = cached(CACHE_TTL, () =>
+        this.orSaved(
+          () => chiourFirestoreRepository.fetchByTexte(texteId),
+          (saved) => saved.filter((c) => c.texteId === texteId),
+        ),
+      );
       this.byTexte.set(texteId, entry);
     }
     return entry.get();
@@ -217,7 +229,7 @@ class ChiourService {
   }
 
   isCacheStale(): boolean {
-    return this.chiourim.isStale() || chiourimCatalog.isOutdatedCopy();
+    return this.chiourim.isStale() || chiourimCatalog.isOutdatedCopy(this.source);
   }
 
   getCategories(): Promise<string[]> {

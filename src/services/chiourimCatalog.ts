@@ -44,12 +44,12 @@ async function fetchJson(path: string): Promise<unknown> {
 }
 
 let changedAt = 0;
-/** True when the catalog in use is the device's copy, read without a network. */
-let fromDevice = false;
+/** The catalogs read from the device, without a network. */
+const copies = new WeakSet<LightCatalog>();
 
 async function savedCatalog(): Promise<LightCatalog | null> {
   const saved = parseIndex(await readSavedFile(INDEX));
-  if (saved) fromDevice = true;
+  if (saved) copies.add(saved);
   return saved;
 }
 
@@ -58,7 +58,6 @@ const index = cached(CACHE_TTL, async (): Promise<LightCatalog | null> => {
   const data = await fetchJson(INDEX);
   const catalog = parseIndex(data);
   if (!catalog) return null;
-  fromDevice = false;
   void saveFile(INDEX, data);
   return catalog;
 });
@@ -70,7 +69,7 @@ const descriptions = cached(CACHE_TTL, async () =>
 export const chiourimCatalog = {
   async light(): Promise<LightCatalog | null> {
     if (Date.now() - changedAt < AFTER_CHANGE_MS) return null;
-    if (this.isOutdatedCopy()) index.invalidate();
+    if (this.isOutdatedCopy(index.peek())) index.invalidate();
     const found = await index.get();
     // Not to be had now: the next page asks again, rather than in an hour.
     if (!found) index.invalidate();
@@ -80,8 +79,9 @@ export const chiourimCatalog = {
   /** The device's copy, when neither the site nor Firestore answered. */
   saved: savedCatalog,
 
-  /** The copy of the device is in use, and the network is back. */
-  isOutdatedCopy: () => fromDevice && !isOffline(),
+  /** This catalog is the device's copy, and the network is back. */
+  isOutdatedCopy: (catalog: LightCatalog | null) =>
+    !!catalog && copies.has(catalog) && !isOffline(),
 
   /** What the search also reads, on its first use. */
   async descriptions(): Promise<Map<string, string> | null> {
@@ -93,7 +93,6 @@ export const chiourimCatalog = {
   /** Something was changed from here (administration, studio). */
   changed(): void {
     changedAt = Date.now();
-    fromDevice = false;
     index.invalidate();
     descriptions.invalidate();
   },

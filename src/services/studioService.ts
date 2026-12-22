@@ -1,7 +1,8 @@
-import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, collection, query, where } from "firebase/firestore";
 import { ref as storageRef, uploadBytesResumable } from "firebase/storage";
 import { httpsCallable } from "firebase/functions";
 import { db } from "../firebase/firestore";
+import { serverDocs } from "../firebase/serverDocs";
 import { storage } from "../firebase/storage";
 import { functions } from "../firebase/functions";
 import type { ChiourDoc, SerieDoc, StudioTokenDoc } from "../models/models";
@@ -112,7 +113,7 @@ class StudioService {
       { drafts: (Omit<ChiourDoc, keyof Dates> & Dates)[]; views: Record<string, number> }
     >(functions, "studioListDrafts");
     const [snap, own] = await Promise.all([
-      getDocs(query(collection(db, "chiourim"), where("auteurId", "==", auteurId))),
+      serverDocs(query(collection(db, "chiourim"), where("auteurId", "==", auteurId))),
       listDrafts({ token }),
     ]);
     const { drafts, views } = own.data;
@@ -142,7 +143,9 @@ class StudioService {
 
   /** Les séries de l'auteur (pour le choix dans le formulaire). */
   async listMySeries(auteurId: string): Promise<(SerieDoc & { id: string })[]> {
-    const snap = await getDocs(query(collection(db, "series"), where("auteurId", "==", auteurId)));
+    const snap = await serverDocs(
+      query(collection(db, "series"), where("auteurId", "==", auteurId)),
+    );
     const series = snap.docs.map((d) => ({ ...(d.data() as SerieDoc), id: d.id }));
     series.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return series;
