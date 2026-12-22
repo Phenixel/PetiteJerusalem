@@ -51,6 +51,15 @@ function mediaOf(audio: string, slug: string, media: string): string {
 }
 
 export function parseIndex(data: unknown): LightCatalog | null {
+  try {
+    return readIndex(data);
+  } catch {
+    // A row that is not one: the whole file is in doubt.
+    return null;
+  }
+}
+
+function readIndex(data: unknown): LightCatalog | null {
   const file = data as Partial<IndexFile> | null;
   if (file?.v !== INDEX_VERSION || typeof file.audio !== "string") return null;
   const { audio, auteurs, series, categories, chiourim } = file;

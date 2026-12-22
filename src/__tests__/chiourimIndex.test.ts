@@ -111,5 +111,8 @@ describe("the light catalog", () => {
     }
     expect(parseIndex({ ...file, chiourim: [] })).toBeNull();
     expect(parseIndex({ ...file, series: undefined })).toBeNull();
+    // One row cut short puts the whole file in doubt, and throws at no one.
+    expect(parseIndex({ ...file, chiourim: [...file.chiourim, null] })).toBeNull();
+    expect(parseIndex({ ...file, chiourim: [["un", "Un"]] })).toBeNull();
   });
 });
