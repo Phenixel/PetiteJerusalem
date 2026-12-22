@@ -170,7 +170,7 @@ const shownSources = computed<TranslationSource[]>(() =>
 );
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape" && !props.embedded) emit("close");
+  if (event.key === "Escape" && !props.embedded && !event.defaultPrevented) emit("close");
 }
 
 // ---- The width of the column, pulled by its edge (PanelResizer) ------------

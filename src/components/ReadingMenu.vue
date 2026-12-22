@@ -468,7 +468,7 @@ function goTo(anchor: string) {
 }
 
 const onKeydown = (e: KeyboardEvent) => {
-  if (e.key === "Escape" && open.value) close();
+  if (e.key === "Escape" && open.value && !e.defaultPrevented) close();
 };
 
 /**
