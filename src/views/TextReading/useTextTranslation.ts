@@ -88,17 +88,24 @@ export function useTextTranslation(text: OpenText, hidden: Readonly<Ref<boolean>
     async () => {
       const entry = text.entry.value;
       const lang = translationLang.value;
-      if (!showTranslation.value || !entry || !lang) return;
-      if (translationTextId.value === textId.value && translation.value?.lang === lang) return;
+      // Counted even when nothing is left to load: what was asked before (a
+      // language left meanwhile, another text) must not land on this choice,
+      // nor say its failure over it.
       const asked = ++sequence;
       translationFailed.value = false;
+      if (!showTranslation.value || !entry || !lang) return;
+      if (translationTextId.value === textId.value && translation.value?.lang === lang) return;
       try {
         const loaded = await loadTranslation(entry, lang);
         if (asked !== sequence) return;
         translation.value = loaded;
         translationTextId.value = String(entry.id);
       } catch {
-        if (asked === sequence) translationFailed.value = true;
+        if (asked !== sequence) return;
+        translationFailed.value = true;
+        // The lines of another language would stand under the message, and
+        // under the name of the one that did not come.
+        translation.value = null;
       }
     },
     { immediate: true },
