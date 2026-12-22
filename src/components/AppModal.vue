@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, toRef, useId, useSlots, watch } from "vue";
+import { computed, inject, ref, toRef, useId, useSlots, watch } from "vue";
 import { routeLocationKey } from "vue-router";
 import { useFocusTrap } from "../composables/useFocusTrap";
 import { useOverlay } from "../composables/useOverlayStack";
-import { lockPageScroll } from "../composables/usePageScrollLock";
+import { usePageScrollLock } from "../composables/usePageScrollLock";
 import AppIcon from "./icons/AppIcon.vue";
 
 /**
@@ -100,29 +100,12 @@ useFocusTrap(toRef(props, "open"), panel, {
 });
 
 /**
- * The page stays still behind the window (usePageScrollLock): the lock is
+ * The page stays still behind the window: the lock is
  * shared with the sheets, the tips and the video, so two windows open one
  * over the other, closed in any order, give the scrolling back only once the
  * last one is gone.
  */
-let releaseScroll: (() => void) | null = null;
-
-watch(
-  () => props.open,
-  (open) => {
-    if (open && !releaseScroll) {
-      releaseScroll = lockPageScroll();
-    } else if (!open && releaseScroll) {
-      releaseScroll();
-      releaseScroll = null;
-    }
-  },
-  { immediate: true },
-);
-onBeforeUnmount(() => {
-  releaseScroll?.();
-  releaseScroll = null;
-});
+usePageScrollLock(toRef(props, "open"));
 
 // A navigation while the window is open (hardware back, a link, a
 // notification) closes it. Outside a router (unit tests), nothing to follow.

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import AppIcon from "../icons/AppIcon.vue";
 import { LIBRARY_PATH, useTableActions } from "../../composables/useTableActions";
 import { useFocusTrap } from "../../composables/useFocusTrap";
 import { useOverlay } from "../../composables/useOverlayStack";
-import { lockPageScroll } from "../../composables/usePageScrollLock";
+import { usePageScrollLock } from "../../composables/usePageScrollLock";
 import {
   closeTableSheet,
   placeOnTable,
@@ -104,7 +104,6 @@ watch(
 // usePageScrollLock: a confirmation opened over the sheet no longer leaves
 // the page locked), and the keyboard goes into it.
 const panel = ref<HTMLElement | null>(null);
-let releaseScroll: (() => void) | null = null;
 const { keepFocus } = useFocusTrap(sheetOpen, panel, {
   onEscape: close,
   initial: "root",
@@ -112,22 +111,7 @@ const { keepFocus } = useFocusTrap(sheetOpen, panel, {
 });
 // A text put away leaves with the button that had the keyboard.
 watch([() => texts.value.length, unplaced], () => void keepFocus());
-watch(
-  sheetOpen,
-  (open) => {
-    if (open && !releaseScroll) {
-      releaseScroll = lockPageScroll();
-    } else if (!open && releaseScroll) {
-      releaseScroll();
-      releaseScroll = null;
-    }
-  },
-  { immediate: true },
-);
-onBeforeUnmount(() => {
-  releaseScroll?.();
-  releaseScroll = null;
-});
+usePageScrollLock(sheetOpen);
 
 // --- Téléphone : tirer le panneau vers le bas le referme ---
 const CLOSE_DRAG = 90;
