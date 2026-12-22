@@ -15,6 +15,8 @@
  * le livre 1 des Tehilim, pas le Tehilim 100 du livre 4).
  */
 
+// No lookbehind in the patterns of this file, `(?<=` nor `(?<!`: before 16.4,
+// Safari refuses the whole module, and every page with a search bar.
 const HEBREW_FINALS: Record<string, string> = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
 const HEBREW_LETTER = /[\u05D0-\u05EA]/;
 const NUMBER = /^\d+$/;
@@ -33,15 +35,18 @@ export function normalizeText(value: string, apostrophe: "" | " " = ""): string 
     .replace(/æ/g, "ae")
     .replace(/[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7\u05F3\u05F4]/g, "")
     .replace(/[ךםןףץ]/g, (letter) => HEBREW_FINALS[letter])
-    .replace(/(?<=[\u05D0-\u05EA])["'](?=[\u05D0-\u05EA])/g, "")
+    .replace(/([\u05D0-\u05EA])["'](?=[\u05D0-\u05EA])/g, "$1")
     .replace(/['‘’ʼ`´]/g, apostrophe)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
-/** Les mots ; « tehilim23 » donne « tehilim », « 23 ». */
+/** The words; "tehilim23" gives "tehilim", "23". */
 function splitWords(normalized: string): string[] {
-  return normalized.split(/ |(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})/u).filter(Boolean);
+  return normalized
+    .replace(/(\p{L})(?=\p{N})|(\p{N})(?=\p{L})/gu, "$1$2 ")
+    .split(" ")
+    .filter(Boolean);
 }
 
 /**
@@ -74,7 +79,7 @@ function latinKey(word: string, typed: boolean): string {
   const key = (finalH ? spelled.slice(0, -1) : spelled)
     .replace(/h/g, "H")
     .replace(/(\D)\1+/g, "$1")
-    .replace(/(?<=[^aeiou\d])e(?=[^aeiou\d])/g, "");
+    .replace(/([^aeiou\d])e(?=[^aeiou\d])/g, "$1");
   return finalH && !typed ? key + "H" : key;
 }
 
@@ -85,8 +90,7 @@ function latinKey(word: string, typed: boolean): string {
  */
 function hebrewKey(word: string): string {
   if (word.length <= 3) return word;
-  return word
-    .replace(/(?<!^)[וי]/g, "")
+  return (word[0] + word.slice(1).replace(/[וי]/g, ""))
     .replace(/[קח]/g, "כ")
     .replace(/ט/g, "ת")
     .replace(/ס/g, "ש")

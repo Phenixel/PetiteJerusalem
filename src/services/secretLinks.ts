@@ -16,7 +16,9 @@ export const REDACTED = "[private]";
 
 const STUDIO_PATH = /((?:\/|%2F)studio(?:\/|%2F))(?!session(?:$|[/?#&\s"'%]))[^/?#&\s"'%]+/gi;
 const UPLOAD_PATH = /((?:studioUploads)(?:\/|%2F))[^/?#&\s"'%]+/gi;
-const RAW_TOKEN = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/gi;
+// Measured below rather than here: a lookbehind breaks Safari before 16.4.
+const HEXADECIMAL = /[0-9a-f]{64,}/gi;
+const TOKEN_LENGTH = 64;
 
 /** The same text without any studio token. */
 export function withoutSecrets(text: string): string {
@@ -25,7 +27,7 @@ export function withoutSecrets(text: string): string {
   return text
     .replace(STUDIO_PATH, `$1${REDACTED}`)
     .replace(UPLOAD_PATH, `$1${REDACTED}`)
-    .replace(RAW_TOKEN, REDACTED);
+    .replace(HEXADECIMAL, (run) => (run.length === TOKEN_LENGTH ? REDACTED : run));
 }
 
 /**
