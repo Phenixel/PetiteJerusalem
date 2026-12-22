@@ -68,6 +68,8 @@ export {
 export { onAnnouncementWritten } from "./announcements";
 // Chaîne perpétuelle de Tehilim : un tour fini, elle repart à zéro.
 export { onPerpetualSessionUpdated } from "./perpetualChain";
+// What a deleted session leaves: the emails of its guests go with it.
+export { onSessionDeleted } from "./sessionCleanup";
 // MCP server: lets an assistant (a Claude connector) read the user messages,
 // with the owner's consent. Served on the site's domain, see docs/mcp.md.
 export { mcp } from "./mcp";
