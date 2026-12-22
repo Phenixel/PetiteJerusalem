@@ -1,4 +1,4 @@
-import { withTimeout } from "./withTimeout";
+import { TimeoutError, withTimeout } from "./withTimeout";
 
 /**
  * What an account leaves on the server, erased once it no longer exists: its
@@ -16,14 +16,40 @@ import { withTimeout } from "./withTimeout";
  */
 const TIMEOUT_MS = 8_000;
 
-const { projectId } = __PJ_ENV__.firebase;
+const { apiKey, projectId } = __PJ_ENV__.firebase;
 // The ports of the emulators: see the note in src/firebase/core.ts.
+const AUTH = import.meta.env.DEV
+  ? "http://localhost:8471/identitytoolkit.googleapis.com"
+  : "https://identitytoolkit.googleapis.com";
 const FIRESTORE = import.meta.env.DEV
   ? "http://localhost:8470"
   : "https://firestore.googleapis.com";
 const FUNCTIONS = import.meta.env.DEV
   ? `http://localhost:8477/${projectId}/us-central1`
   : `https://us-central1-${projectId}.cloudfunctions.net`;
+
+/**
+ * Whether Firebase says that the account no longer exists. Asked without the
+ * SDK, which gives the same code to an account that is gone and to a session
+ * that was revoked (a password changed on another device): only the first one
+ * may be called deleted. Rejects with a TimeoutError when no answer comes.
+ */
+export async function isAccountGone(idToken: string): Promise<boolean> {
+  const ask = async () => {
+    const response = await fetch(`${AUTH}/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+    return (await response.json()) as { error?: { message?: string } };
+  };
+  try {
+    const { error } = await withTimeout(ask(), TIMEOUT_MS, "account check");
+    return error?.message?.startsWith("USER_NOT_FOUND") ?? false;
+  } catch {
+    throw new TimeoutError("account check", TIMEOUT_MS);
+  }
+}
 
 export async function eraseAccountData(uid: string, idToken: string): Promise<void> {
   const send = async (what: string, url: string, init: RequestInit) => {

@@ -5,10 +5,10 @@ import {
   signInWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
-  reload,
   signInWithPopup,
   signInWithCredential,
   reauthenticateWithPopup,
+  reload,
   signOut,
   updateProfile,
   updatePassword,
@@ -35,7 +35,7 @@ import type { User } from "../models/models";
 import { clearPreferencesCache } from "./userPreferencesService";
 import { analyticsService } from "./analyticsService";
 import { moderationService } from "./moderationService";
-import { eraseAccountData } from "./accountData";
+import { eraseAccountData, isAccountGone } from "./accountData";
 import { withTimeout } from "./withTimeout";
 import { authMethodOfProvider, lastAuthMethod, rememberAuthMethod } from "./lastAuthMethod";
 
@@ -471,15 +471,11 @@ class AuthService {
    * Rejects when Firebase stays out of reach.
    */
   async finishUnansweredDeletion(): Promise<boolean> {
-    const user = auth.currentUser;
-    if (!user || this.deletionAsked?.uid !== user.uid) return false;
-    try {
-      await withTimeout(reload(user), ACCOUNT_TIMEOUT_MS, "account check");
-      return false;
-    } catch (error) {
-      // What the SDK makes of USER_NOT_FOUND here. It has signed out by itself.
-      if (authErrorCode(error) !== "auth/user-token-expired") throw error;
-    }
+    const asked = this.deletionAsked;
+    if (!asked || asked.uid !== auth.currentUser?.uid) return false;
+    if (!(await isAccountGone(asked.idToken))) return false;
+    // As the SDK does when it gets the answer itself.
+    await signOut(auth);
     await this.leaveDeletedAccount();
     return true;
   }

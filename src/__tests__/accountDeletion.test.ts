@@ -17,17 +17,14 @@ import fr from "../locales/fr";
  *   compte restait, vide. Le contrôle compare deux instants du serveur.
  */
 
-const { authMock, reauthenticateWithCredential, deleteUser, reload, fetchMock } = vi.hoisted(
-  () => ({
-    authMock: { currentUser: null as unknown },
-    reauthenticateWithCredential: vi.fn(() => Promise.resolve()),
-    deleteUser: vi.fn((): Promise<unknown> => Promise.resolve()),
-    reload: vi.fn((): Promise<unknown> => Promise.resolve()),
-    fetchMock: vi.fn((_url: string, _init: RequestInit): Promise<unknown> => {
-      return Promise.resolve({ ok: true });
-    }),
+const { authMock, reauthenticateWithCredential, deleteUser, fetchMock } = vi.hoisted(() => ({
+  authMock: { currentUser: null as unknown },
+  reauthenticateWithCredential: vi.fn(() => Promise.resolve()),
+  deleteUser: vi.fn((): Promise<unknown> => Promise.resolve()),
+  fetchMock: vi.fn((_url: string, _init: RequestInit): Promise<unknown> => {
+    return Promise.resolve({ ok: true });
   }),
-);
+}));
 
 vi.mock("../firebase/core", () => ({ app: {}, auth: authMock, googleAuthProvider: {} }));
 vi.mock("../firebase/firestore", () => ({ db: {} }));
@@ -50,7 +47,6 @@ vi.mock("firebase/auth", () => ({
   updatePassword: vi.fn(),
   reauthenticateWithCredential,
   deleteUser,
-  reload,
   EmailAuthProvider: { credential: (email: string, password: string) => ({ email, password }) },
   GoogleAuthProvider: { credential: vi.fn() },
   OAuthProvider: class {},
@@ -92,7 +88,9 @@ beforeEach(() => {
 
 /** What was asked of the server for the data of the account. */
 const erased = () =>
-  fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url.split("/").slice(-2).join("/")}`);
+  fetchMock.mock.calls
+    .filter(([url]) => !url.includes("accounts:lookup"))
+    .map(([url, init]) => `${init.method} ${url.split("/").slice(-2).join("/")}`);
 
 describe("authService.deleteAccount et l'horloge de l'appareil", () => {
   it("refuse une connexion ancienne même si l'appareil retarde, sans rien purger", async () => {
@@ -226,6 +224,16 @@ describe("supprimer un compte à mot de passe", () => {
  */
 describe("the network leaves during the deletion", () => {
   const silence = () => new Promise<never>(() => {});
+  /** What Firebase says of the account once the deletion stayed unanswered. */
+  const accountCheck = (answer: () => Promise<unknown>) =>
+    fetchMock.mockImplementationOnce((url) => {
+      expect(url).toContain("accounts:lookup");
+      return answer();
+    });
+  const says = (message: string) => () =>
+    Promise.resolve({ ok: false, json: () => Promise.resolve({ error: { message } }) });
+  const found = () =>
+    Promise.resolve({ ok: true, json: () => Promise.resolve({ users: [{ localId: "u1" }] }) });
   const refusal = (code: string) => Object.assign(new Error("Firebase"), { code });
 
   beforeEach(() => {
@@ -258,14 +266,14 @@ describe("the network leaves during the deletion", () => {
       "the deletion",
       () => {
         deleteUser.mockImplementationOnce(silence);
-        reload.mockImplementationOnce(silence);
+        accountCheck(silence);
       },
     ],
     [
       "the deletion, refused at once",
       () => {
         deleteUser.mockRejectedValueOnce(refusal("auth/network-request-failed"));
-        reload.mockRejectedValueOnce(refusal("auth/network-request-failed"));
+        accountCheck(() => Promise.reject(new TypeError("Failed to fetch")));
       },
     ],
   ];
@@ -277,6 +285,7 @@ describe("the network leaves during the deletion", () => {
     expect(erased()).toEqual([]);
 
     // The network is back, and the account still there.
+    if (deleteUser.mock.calls.length) accountCheck(found);
     await confirm();
     expect(host.textContent).not.toContain(fr.security.deleteNoAnswer);
     expect(erased()).toHaveLength(3);
@@ -284,17 +293,32 @@ describe("the network leaves during the deletion", () => {
 
   it("an answer lost for a deletion that went through is not a failure", async () => {
     deleteUser.mockImplementationOnce(silence);
-    reload.mockRejectedValueOnce(refusal("auth/user-token-expired"));
+    accountCheck(says("USER_NOT_FOUND"));
     const { host } = await deleteFromScreen();
     expect(host.textContent).not.toContain(fr.security.deleteNoAnswer);
     expect(erased()).toHaveLength(3);
   });
 
+  // The SDK gives this answer the code of an account that is gone.
+  it("a session revoked meanwhile is not taken for an account that is gone", async () => {
+    deleteUser.mockImplementationOnce(silence);
+    accountCheck(says("TOKEN_EXPIRED"));
+    const { host, confirm } = await deleteFromScreen();
+    expect(host.textContent).toContain(fr.security.deleteNoAnswer);
+    expect(erased()).toEqual([]);
+
+    // Nor at the next try, which asks for the password again.
+    accountCheck(says("TOKEN_EXPIRED"));
+    await confirm();
+    expect(reauthenticateWithCredential).toHaveBeenCalledTimes(2);
+    expect(deleteUser).toHaveBeenCalledTimes(2);
+  });
+
   it("the next try learns that the account had gone, instead of a wrong password", async () => {
     deleteUser.mockImplementationOnce(silence);
-    reload.mockImplementationOnce(silence);
+    accountCheck(silence);
     const { host, confirm } = await deleteFromScreen();
-    reload.mockRejectedValueOnce(refusal("auth/user-token-expired"));
+    accountCheck(says("USER_NOT_FOUND"));
     await confirm();
     expect(reauthenticateWithCredential).toHaveBeenCalledTimes(1);
     expect(host.textContent).not.toContain(fr.security.wrongPassword);
@@ -304,7 +328,7 @@ describe("the network leaves during the deletion", () => {
   it("an answer that comes late finishes the deletion, once", async () => {
     let answer = (_: unknown) => {};
     deleteUser.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
-    reload.mockImplementationOnce(silence);
+    accountCheck(silence);
     await deleteFromScreen();
     expect(erased()).toEqual([]);
     answer(undefined);
