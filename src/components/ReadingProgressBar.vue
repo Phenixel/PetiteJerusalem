@@ -102,12 +102,37 @@ let sizes: ResizeObserver | null = null;
 function measureWidth(): void {
   width.value = frame.value?.clientWidth || document.documentElement.clientWidth;
 }
+
+/**
+ * The same, from the strip's own resize callback, on the next frame.
+ *
+ * The width draws the line: the rest line only exists once it is known
+ * (`v-if="... && width > 0"`) and both SVG are sized by it. Writing it from
+ * inside the observer's callback puts that drawing in the very loop the
+ * browser is delivering, on an element observed higher up in the tree as well
+ * (useScrollFrame on `<html>`, useAutoScroll on `<body>`): the browser leaves
+ * the notifications it can no longer deliver and reports a « ResizeObserver
+ * loop limit exceeded » error, which is unhandled and lands in the Error
+ * tracking. Nothing moves wrong on screen. Seen on the Android app from
+ * v4.0.0 to v4.2.0 on the reading pages that carry the bar (lecture du jour,
+ * chnei mikra, tehilim du jour), the same loop PrayerQuietPanel had on a
+ * Min'ha. Measured in the callback, written once the loop is over.
+ */
+let widthFrame = 0;
+function measureWidthNextFrame(): void {
+  if (widthFrame) return;
+  widthFrame = requestAnimationFrame(() => {
+    widthFrame = 0;
+    measureWidth();
+  });
+}
+
 onMounted(() => {
   measureWidth();
   // Observed, not only measured again with the window: the volet of the study
   // desk gives its half back after the device has turned.
   if (typeof ResizeObserver !== "undefined" && frame.value) {
-    sizes = new ResizeObserver(measureWidth);
+    sizes = new ResizeObserver(measureWidthNextFrame);
     sizes.observe(frame.value);
   } else {
     window.addEventListener("resize", measureWidth, { passive: true });
@@ -224,6 +249,7 @@ onUnmounted(() => {
   sizes?.disconnect();
   window.removeEventListener("resize", measureWidth);
   if (raf) cancelAnimationFrame(raf);
+  if (widthFrame) cancelAnimationFrame(widthFrame);
   if (scrubbing.value) readingScrubbing.value = false;
 });
 

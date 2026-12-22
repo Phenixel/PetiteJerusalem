@@ -56,11 +56,14 @@ const IGNORED_EXCEPTION_PATTERNS: RegExp[] = [
   // Nothing to fix on our side. The exact message, anchored, so a clone
   // error of ours would stay visible.
   /^DataCloneError: The object can not be cloned\.?$/,
-  // The ResizeObserver loop ("loop completed with undelivered notifications")
-  // is deliberately NOT here: the one on the prayer pages came from the quiet
-  // modes panel writing the layout from its own resize callback, and is fixed
-  // in the app (PrayerQuietPanel). If it shows up elsewhere, go and look at
-  // the observer at fault.
+  // The ResizeObserver loop ("loop completed with undelivered notifications",
+  // "loop limit exceeded") is deliberately NOT here: each one so far came from
+  // one of our observers writing the layout from its own resize callback, and
+  // each is fixed at the observer, not dropped here. The quiet modes panel on
+  // the prayer pages (PrayerQuietPanel), then the reading progress bar on the
+  // reading pages (ReadingProgressBar, which draws its line from the width it
+  // measured). Both read in the callback and write on the next frame. If it
+  // shows up elsewhere, go and look at the observer at fault.
 ];
 
 /**
