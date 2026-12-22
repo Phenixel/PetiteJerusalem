@@ -181,6 +181,14 @@ The last line is what bounds the collection: whatever the number of
 addresses, a day cannot add more. A busy day is a few dozen messages. It is
 in `feedback.ts` (`FOR_ALL`), if that ever changes.
 
+That line is a choice. A few places writing together all day can reach it, and
+sending then closes for every visitor until midnight UTC; signed-in people
+still write, and so does anyone by email. A higher figure would not prevent
+that, only cost more to sort: the back office reads the whole collection. What
+tells a flood from people is App Check, below. Until then, reaching the limit
+is logged as an error (`closed until midnight UTC`): put an alert on it, or
+raise `FOR_ALL` for the day if the messages are real.
+
 The counts are in Firestore (`rateLimits/{hash}`), so that every instance of
 the function shares them; no address is written, only a hash, and the TTL
 policy on `expiresAt` sweeps the past ones. If a count cannot be written, the

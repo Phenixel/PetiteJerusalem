@@ -73,6 +73,10 @@ const PER_PERSON = { scope: "support:person", max: 40, windowMs: DAY };
  * address. A busy day is a few dozen messages; past this, sending closes until
  * the next day rather than filling the database. Accounts and visitors are
  * counted apart, so that a flood of one does not silence the other.
+ *
+ * Not higher: a few places together can reach it, whatever its value, and the
+ * back office reads the whole collection. It is logged as an error, so that
+ * the owner knows the day it happens (docs/feedback.md).
  */
 const FOR_ALL = { scope: "support:all", max: 500, windowMs: DAY };
 
@@ -106,7 +110,10 @@ async function assertWithin(rules: RateRule[]): Promise<void> {
   limiter ??= firestoreRateLimiter(getFirestore());
   const refused = await limiter.consume(rules);
   if (!refused) return;
-  logger.warn(`support: refused, limit ${refused.scope} reached.`);
+  // The key of the other limits is someone: an address, an account, a device.
+  if (refused.scope === FOR_ALL.scope) {
+    logger.error(`support: closed until midnight UTC for all ${refused.key}, limit reached.`);
+  } else logger.warn(`support: refused, limit ${refused.scope} reached.`);
   throw new HttpsError("resource-exhausted", "Trop d'envois, réessayez plus tard.");
 }
 
