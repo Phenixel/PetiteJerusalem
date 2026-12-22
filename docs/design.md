@@ -1395,7 +1395,9 @@ line being read does not leave its place.
 - **The line being read stays where it is.** A larger text pushes down
   everything under it. The line a third of the way down the screen is held
   there for the time of the change: the page is scrolled by what that line
-  moved, frame after frame (`readingPlace.ts`). Not at the very top of a
+  moved, frame after frame (`readingPlace.ts`). What is held is a box whose
+  top is on the screen, or else a word: the top of a box that starts far
+  above does not say where the line went. Not at the very top of a
   text, which grows downward from its title, and not once a finger or the
   wheel takes the page.
 - **The text far from the screen rests.** An animated size lays the text

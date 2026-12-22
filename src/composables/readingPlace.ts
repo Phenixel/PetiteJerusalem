@@ -7,11 +7,13 @@ import { layTextNow } from "./gradualLayout";
  * The line being read stays where it is. A larger text pushes everything
  * under it down: without this, the line one was reading slides away during
  * the change (and jumps away where the size changes at once). The line a
- * third of the way down the screen is taken as the one being read, and the
- * page is scrolled, frame after frame, by what that line moved. Some
- * browsers anchor the scroll by themselves and some do not (the iOS web
- * view); this does not ask which: where the browser already held the line,
- * there is nothing left to correct.
+ * third of the way down the screen is taken as the one being read, by the top
+ * of its box. Where that top is above the screen (a long paragraph, or a point
+ * between two passages, which finds the whole text), holding it let the line
+ * go: a character of the line is held instead. The page is scrolled, frame
+ * after frame, by what that line moved. Some browsers anchor the scroll by
+ * themselves and some do not (the iOS web view); this does not ask which:
+ * where the browser already held the line, there is nothing left to correct.
  *
  * The text far from the screen rests. An animated size lays the text out
  * again at every frame, and a long text (a whole parasha with its Targum)
@@ -136,10 +138,11 @@ export function holdReadingPlace(duration: number): void {
   layTextNow();
 
   const line = lineBeingRead();
+  const spot = line && spotIn(line);
   const scroller = line ? scrollerOf(line) : null;
   // At the very top, the text grows downward from its title: nothing to hold.
-  const held = line && (scroller ? scroller.scrollTop : window.scrollY) > 0 ? line : null;
-  const top = held ? held.getBoundingClientRect().top : 0;
+  const held = spot && (scroller ? scroller.scrollTop : window.scrollY) > 0 ? spot : null;
+  const top = held ? topOf(held) : null;
 
   let rested: HTMLElement[] = [];
   let instant = false;
@@ -157,8 +160,9 @@ export function holdReadingPlace(duration: number): void {
 
   /** Puts the line back where it was; reading its place lays the text out. */
   function settle(): void {
-    if (!held?.isConnected) return;
-    const moved = held.getBoundingClientRect().top - top;
+    const now = held && topOf(held);
+    if (now === null || top === null) return;
+    const moved = now - top;
     if (Math.abs(moved) >= 0.5) (scroller ?? window).scrollBy(0, moved);
   }
   function stop(): void {
@@ -278,6 +282,29 @@ function spotBeingRead(): Spot | null {
   }
   const line = lineBeingRead();
   return line ? { node: line, offset: null } : null;
+}
+
+/**
+ * What to hold in the box found at the reading line: the box itself when its
+ * top is on the screen (a word goes from one line to the next as the text
+ * grows, a top does not), or else the piece of text there, or its character.
+ */
+function spotIn(line: Element): Spot {
+  const box = line.getBoundingClientRect();
+  if (box.top >= 0) return { node: line, offset: null };
+  for (const share of READING_LINES) {
+    const y = window.innerHeight * share;
+    if (box.top > y || box.bottom < y) continue;
+    for (const across of READING_ACROSS) {
+      const found = characterAt(box.left + box.width * across, y);
+      if (found?.node instanceof Text && line.contains(found.node) && found.node.length) {
+        const piece = found.node.parentElement;
+        if (piece && piece.getBoundingClientRect().top >= 0) return { node: piece, offset: null };
+        return { node: found.node, offset: Math.min(found.offset, found.node.length - 1) };
+      }
+    }
+  }
+  return { node: line, offset: null };
 }
 
 /** Where a spot stands on the screen now; null when it has left the page. */
