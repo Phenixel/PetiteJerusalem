@@ -125,7 +125,7 @@ jobs:
       PJ_ENV: ${{ inputs.environment == 'staging' && 'staging' || '' }}
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Historique complet : `git describe` doit retrouver le dernier tag
           # lors d'un lancement manuel.
@@ -170,7 +170,7 @@ jobs:
           done
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
@@ -441,7 +441,7 @@ jobs:
       # L'IPA signé reste téléchargeable 90 jours depuis l'onglet Actions,
       # même si l'envoi à Apple échoue.
       - name: Archiver l'IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-release-ios-${{ steps.version.outputs.name }}${{ inputs.environment == 'staging' && format('-staging-{0}', steps.version.outputs.build) || '' }}
           path: ${{ runner.temp }}/export/*.ipa
@@ -536,10 +536,10 @@ jobs:
       actions: read
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -575,10 +575,10 @@ jobs:
       contents: read
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 

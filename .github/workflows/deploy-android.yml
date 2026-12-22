@@ -82,7 +82,7 @@ jobs:
       PJ_ENV: ${{ inputs.environment == 'staging' && 'staging' || '' }}
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Historique complet : `git describe` doit retrouver le dernier tag
           # lors d'un lancement manuel.
@@ -107,7 +107,7 @@ jobs:
           fi
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
@@ -115,7 +115,7 @@ jobs:
       # Gradle/AGP de Capacitor 8 requièrent le JDK 21 (comme en local).
       # Pas de `cache: gradle` : android/ est git-ignoré et n'est régénéré
       - name: Use JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -225,7 +225,7 @@ jobs:
       # L'AAB signé reste téléchargeable 90 jours depuis l'onglet Actions,
       # même si la publication Play échoue.
       - name: Archiver les AAB
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-release-${{ steps.version.outputs.name }}${{ inputs.environment == 'staging' && format('-staging-{0}', steps.version.outputs.code) || '' }}
           path: |
@@ -315,7 +315,7 @@ jobs:
       # whatsnew-fr-FR (la phrase par défaut).
       - name: Créer la release GitHub
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           name: v${{ steps.version.outputs.name }}
           # Release déjà rédigée à la main : sans `body`, l'action conserve son
@@ -342,10 +342,10 @@ jobs:
       actions: read
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
