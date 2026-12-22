@@ -88,6 +88,11 @@ jour » information item when the GitHub release is published.
     has not answered it (« Sondage : votre avis compte », "Poll: your
     opinion matters"), for one month at most. Once answered or closed, it
     leaves the home page.
+  - what the home page shows is settled while it is on screen, so that
+    nothing moves under the finger: an incident resolved meanwhile, a poll
+    closed, an announcement withdrawn keeps its place and says so, then
+    leaves with the page (`homeOutcome`). Offline, an empty answer of the
+    Firestore cache changes nothing.
 - **A notification** in the app, which opens the announcement.
 
 "Already seen" is remembered on the device (`pj_announcements_seen`),
@@ -96,7 +101,10 @@ last fourteen days count as new.
 
 A version's release notes are only announced on the app's home page once
 that version is installed: published during store review, they would
-describe what the app does not do yet. They remain visible in the list,
+describe what the app does not do yet. The app draws its home page from what
+it remembers, so it asks the phone for its version first (at each launch, never
+from memory: it may just have been updated), and holds back what depends on it
+until it knows (`dependsOnVersion`). The notes remain visible in the list,
 without a « Nouveau » badge as long as the version is not there. A note
 seen in the list before installation becomes new again once the version is
 installed: the device remembers the version of its last visit

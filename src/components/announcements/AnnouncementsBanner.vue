@@ -14,7 +14,7 @@ import AnnouncementHomeCard from "./AnnouncementHomeCard.vue";
  * que l'appareil n'y a pas répondu. Le reste du temps, rien : la liste
  * complète est au pied de page du site et dans le profil de l'app.
  */
-const { highlights, loadHome, setHomeOnScreen } = useAnnouncements();
+const { highlights, homeOutcomes, loadHome, setHomeOnScreen } = useAnnouncements();
 
 // Only what the home page can show, not the whole list (see getHome). From
 // here on what is shown is settled: a card that came later would push the
@@ -41,6 +41,7 @@ function opened(h: HomeHighlight): void {
     :announcement="h.announcement"
     :mode="h.mode"
     :unread-count="h.unreadCount"
+    :outcome="homeOutcomes.get(h.announcement.id)"
     @open="opened(h)"
   />
 </template>

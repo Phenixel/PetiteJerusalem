@@ -662,6 +662,11 @@ one came back to it in the app.
   for, waits its turn: an announcement that arrives once the home page is
   drawn shows the next time it is (`useAnnouncements`). Only an ongoing
   incident comes in at once, because it may explain what does not work.
+- What is on screen and stops being true is corrected where it stands. The
+  card of an incident now resolved, of a poll now closed, of an announcement
+  withdrawn keeps its size and says so (« Incident résolu, merci de votre
+  patience. »), then leaves with the page. The old text stays underneath,
+  invisible, to hold the room.
 - No empty frame is kept for a block that may have nothing to say.
 - A change of page in the app plays an animation or none: with none, the old
   page goes in the same frame (`PageTransition.vue`).

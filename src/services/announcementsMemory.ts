@@ -1,5 +1,6 @@
 import {
   ANNOUNCEMENT_KINDS,
+  HOME_PREVIEW_MAX_AGE_MS,
   type Announcement,
   type AnnouncementKind,
   type LocalizedText,
@@ -63,10 +64,30 @@ export function readHomeMemory(): Announcement[] | null {
   }
 }
 
+/** Keeps what the home page may still show: the answer may be the whole list. */
 export function writeHomeMemory(items: readonly Announcement[]): void {
+  const since = Date.now() - HOME_PREVIEW_MAX_AGE_MS;
+  const kept = items.filter((a) =>
+    a.kind === "incident" ? !a.resolved : (a.publishedAt?.getTime() ?? 0) >= since,
+  );
   try {
-    localStorage.setItem(KEY, JSON.stringify(items));
+    localStorage.setItem(KEY, JSON.stringify(kept));
   } catch {
     // Storage full or unavailable: the next opening waits for the network.
   }
+}
+
+/**
+ * The lists the server did not confirm: in the app, Firestore answers from its
+ * own cache when the network is out, and an empty cache reads like « nothing
+ * published ». Nothing is to be taken off the page on such an answer.
+ */
+const unconfirmed = new WeakSet<readonly Announcement[]>();
+
+export function markUnconfirmed(list: readonly Announcement[]): void {
+  unconfirmed.add(list);
+}
+
+export function isUnconfirmed(list: readonly Announcement[]): boolean {
+  return unconfirmed.has(list);
 }

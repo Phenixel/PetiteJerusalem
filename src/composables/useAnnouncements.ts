@@ -1,7 +1,14 @@
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { isNativeApp } from "./useNativeApp";
-import { homeHighlights, isOngoingIncident, type Announcement } from "../services/announcements";
-import { readHomeMemory, writeHomeMemory } from "../services/announcementsMemory";
+import {
+  dependsOnVersion,
+  homeHighlights,
+  homeOutcome,
+  isOngoingIncident,
+  type Announcement,
+  type HomeOutcome,
+} from "../services/announcements";
+import { isUnconfirmed, readHomeMemory, writeHomeMemory } from "../services/announcementsMemory";
 import { isOutdated } from "../services/appUpdateService";
 
 /**
@@ -76,9 +83,6 @@ function voterId(): string {
 
 const items = ref<Announcement[]>([]);
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
-/** What the home page reads (see announcementService.getHome), until the full list is there. */
-const remembered = readHomeMemory();
-const homeItems = ref<Announcement[]>(remembered ?? []);
 const seenAt = ref<number | null>(readSeen());
 const seenVersion = ref<string | null>(readSeenVersion());
 /** Version de l'app installée (notes de version), nulle sur le site. */
@@ -99,6 +103,19 @@ async function readInstalledVersion(): Promise<string | null> {
   }
 }
 
+let readingVersion: Promise<void> | null = null;
+
+/** Reads the version installed, once: the home page is told as well. */
+function learnVersion(): Promise<void> {
+  if (!isNativeApp || installed.value !== null) return Promise.resolve();
+  readingVersion ??= readInstalledVersion().then((version) => {
+    readingVersion = null;
+    installed.value = version;
+    receiveHome({ version, versionKnown: true });
+  });
+  return readingVersion;
+}
+
 /**
  * Charge la liste (Firestore arrive avec, à la demande). `force` repart du
  * serveur, pour le tirer-pour-rafraîchir et le retour sur la page.
@@ -109,14 +126,15 @@ function load(force = false): Promise<void> {
   if (status.value !== "ready") status.value = "loading";
   loading = (async () => {
     try {
-      const [{ announcementService }, version] = await Promise.all([
+      const [{ announcementService }] = await Promise.all([
         import("../services/announcementService"),
-        installed.value === null ? readInstalledVersion() : Promise.resolve(installed.value),
+        learnVersion(),
       ]);
-      installed.value = version;
       if (force) announcementService.invalidate();
-      items.value = await announcementService.getAll();
+      const list = await announcementService.getAll();
+      items.value = list;
       status.value = "ready";
+      receiveAnswer(list);
     } catch (error) {
       console.warn("Informations indisponibles:", error);
       // Une liste déjà affichée le reste : hors ligne, mieux vaut l'ancienne.
@@ -130,35 +148,99 @@ function load(force = false): Promise<void> {
 
 let loadingHome: Promise<void> | null = null;
 
+/** What the home page draws from. */
+interface HomeState {
+  items: readonly Announcement[];
+  /** The version installed, null on the site. */
+  version: string | null;
+  /** False in the app until the phone has said which version it runs. */
+  versionKnown: boolean;
+}
+
+/** What the device kept from the last answer (see announcementsMemory). */
+const remembered = readHomeMemory();
+/** Has the server ever answered this device? */
+let answeredOnce = remembered !== null;
+const home = shallowRef<HomeState>({
+  items: remembered ?? [],
+  version: null,
+  versionKnown: !isNativeApp,
+});
+
+/**
+ * Release notes and incidents already fixed by some version wait for the
+ * version installed: shown before, they would come in at each launch and leave
+ * a moment later.
+ */
+function showable({ items: all, versionKnown }: HomeState): Announcement[] {
+  return all.filter((a) => versionKnown || !dependsOnVersion(a));
+}
+
 /**
  * The home page is on screen: what it shows of the announcements is settled.
  * A card that came in or left would move everything under it while it is
  * being read, so what the network brings waits (`waiting`) until the page is
  * left or the app is put aside. An ongoing incident does not wait: it may
- * explain what does not work just below.
+ * explain what does not work just below. And a card that no longer tells the
+ * truth keeps its place but says so (`homeOutcomes`).
  */
 let onScreen = false;
-let waiting: Announcement[] | null = null;
+let waiting: HomeState | null = null;
+const homeOutcomes = shallowRef<ReadonlyMap<string, HomeOutcome>>(new Map());
 
-function bringsIncident(next: readonly Announcement[]): boolean {
-  const shown = new Set(homeItems.value.map((a) => a.id));
-  return next.some((a) => isOngoingIncident(a, installed.value) && !shown.has(a.id));
+function ongoingIncidents(state: HomeState): Set<string> {
+  return new Set(
+    showable(state)
+      .filter((a) => isOngoingIncident(a, state.version))
+      .map((a) => a.id),
+  );
 }
 
-function receiveHome(next: Announcement[]): void {
-  writeHomeMemory(next);
+function bringsIncident(next: HomeState): boolean {
+  const shown = ongoingIncidents(home.value);
+  return [...ongoingIncidents(next)].some((id) => !shown.has(id));
+}
+
+function outcomesIn(next: HomeState): Map<string, HomeOutcome> {
+  const fresh = new Map(next.items.map((a) => [a.id, a]));
+  const outcomes = new Map<string, HomeOutcome>();
+  for (const a of home.value.items) {
+    const outcome = homeOutcome(a, fresh.get(a.id), next.version);
+    if (outcome) outcomes.set(a.id, outcome);
+  }
+  return outcomes;
+}
+
+function showHome(next: HomeState): void {
+  waiting = null;
+  homeOutcomes.value = new Map();
+  home.value = next;
+}
+
+function receiveHome(change: Partial<HomeState>): void {
+  const next = { ...(waiting ?? home.value), ...change };
   if (onScreen && !document.hidden && !bringsIncident(next)) {
     waiting = next;
+    homeOutcomes.value = outcomesIn(next);
+  } else showHome(next);
+}
+
+/**
+ * An answer to a request. One the server did not confirm teaches nothing to a
+ * device that already had one: what is shown and remembered stays.
+ */
+function receiveAnswer(list: readonly Announcement[]): void {
+  if (isUnconfirmed(list)) {
+    if (!answeredOnce) receiveHome({ items: list });
     return;
   }
-  waiting = null;
-  homeItems.value = next;
+  answeredOnce = true;
+  writeHomeMemory(list);
+  receiveHome({ items: list });
 }
 
 function flushWaiting(): void {
-  if (!waiting) return;
-  homeItems.value = waiting;
-  waiting = null;
+  if (waiting) showHome(waiting);
 }
 
 function onHidden(): void {
@@ -184,12 +266,11 @@ function loadHome(): Promise<void> {
   if (loadingHome) return loadingHome;
   loadingHome = (async () => {
     try {
-      const [{ announcementService }, version] = await Promise.all([
+      const [{ announcementService }] = await Promise.all([
         import("../services/announcementService"),
-        installed.value === null ? readInstalledVersion() : Promise.resolve(installed.value),
+        learnVersion(),
       ]);
-      installed.value = version;
-      receiveHome(await announcementService.getHome());
+      receiveAnswer(await announcementService.getHome());
     } catch (error) {
       console.warn("Informations indisponibles:", error);
     } finally {
@@ -201,20 +282,28 @@ function loadHome(): Promise<void> {
 
 /** How long the first display of the home page waits for the announcements. */
 const HOME_GRACE_MS = 800;
+/** And for the version installed: the phone answers in a few milliseconds. */
+const VERSION_GRACE_MS = 300;
 let graceGiven = false;
 
 /**
  * Before the home page is drawn (see loadHomePage): the announcements are
  * asked for, and the first display gives them a short moment to arrive, so
- * that they are in the first frame. The app does not wait when it remembers
- * what it showed last: its launch comes first, and offline the answer would
- * never come.
+ * that they are in the first frame. The app does not wait for the network when
+ * it remembers what it showed last: its launch comes first, and offline the
+ * answer would never come. It only waits for its own version, asked of the
+ * phone at each launch and never remembered: an app just updated would go by
+ * the version before.
  */
 async function prepareHome(): Promise<void> {
   const request = loadHome();
-  if (graceGiven || (isNativeApp && remembered !== null)) return;
+  if (graceGiven) return;
   graceGiven = true;
-  await Promise.race([request, new Promise<void>((resolve) => setTimeout(resolve, HOME_GRACE_MS))]);
+  const [awaited, grace] =
+    isNativeApp && remembered !== null
+      ? [learnVersion(), VERSION_GRACE_MS]
+      : [request, HOME_GRACE_MS];
+  await Promise.race([awaited, new Promise<void>((resolve) => setTimeout(resolve, grace))]);
 }
 
 function saveSeen(time: number): void {
@@ -263,7 +352,7 @@ async function markSeenUpTo(a: Announcement): Promise<void> {
   // Ouverte depuis une notification, la page arrive avant la liste : la
   // version installée n'a pas encore été lue. Elle dit aussi si un incident
   // est corrigé sur l'appareil (voir fixedOnDevice).
-  if (installed.value === null) installed.value = await readInstalledVersion();
+  await learnVersion();
   if (a.kind !== "release" || !a.version) return;
   if (!installed.value || isOutdated(installed.value, a.version)) return;
   if (seenVersion.value && isOutdated(seenVersion.value, a.version)) saveSeenVersion(a.version);
@@ -288,9 +377,9 @@ async function answerPoll(a: Announcement, choices: string[]): Promise<void> {
 export function useAnnouncements() {
   const highlights = computed(() =>
     homeHighlights(
-      status.value === "ready" ? items.value : homeItems.value,
+      showable(home.value),
       seenAt.value,
-      installed.value,
+      home.value.version,
       Date.now(),
       seenVersion.value,
       answered.value,
@@ -304,6 +393,7 @@ export function useAnnouncements() {
     installed,
     votes,
     highlights,
+    homeOutcomes,
     load,
     loadHome,
     prepareHome,

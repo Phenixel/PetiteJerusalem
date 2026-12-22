@@ -3566,6 +3566,9 @@ const fr = {
       readMore: "Lire la suite",
       othersUnread: "et 1 autre nouveauté | et {n} autres nouveautés",
       incident: "Incident en cours : nous nous en occupons.",
+      resolved: "Incident résolu, merci de votre patience.",
+      closed: "Sondage clos, merci pour vos réponses.",
+      withdrawn: "Cette information a été retirée.",
     },
     settings: {
       option: "Informations de l'équipe",
