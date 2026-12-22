@@ -1861,6 +1861,7 @@ const fr = {
     hebrew: "Hébreu",
     reserve: "Réserver ce passage",
     cancel: "Annuler la réservation",
+    keep: "La garder",
     cancelConfirm: "Annuler cette réservation ?",
     markRead: "Marquer comme lu",
     readDone: "Lu",

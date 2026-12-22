@@ -1770,6 +1770,7 @@ const he: LocaleMessages = {
     hebrew: "עברית",
     reserve: "שמור קטע זה",
     cancel: "ביטול ההזמנה",
+    keep: "להשאיר אותה",
     cancelConfirm: "לבטל את ההזמנה?",
     markRead: "סמן כנקרא",
     readDone: "נקרא",

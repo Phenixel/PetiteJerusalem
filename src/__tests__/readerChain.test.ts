@@ -137,6 +137,8 @@ describe("a reader with an account", () => {
     const { answer, request } = useConfirmHost();
     await reader.click(reader.buttons("Annuler la réservation")[0]);
     expect(squeeze(request.value?.title)).toBe("Annuler cette réservation ?");
+    expect(request.value?.cancelLabel).toBe("La garder");
+    expect(request.value?.confirmLabel).toBe("Annuler la réservation");
     answer(true);
     await reader.settle();
     expect(reservationService.deleteReservation).toHaveBeenCalledWith("chain-1", "r-new");

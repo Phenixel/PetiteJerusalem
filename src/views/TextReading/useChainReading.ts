@@ -156,7 +156,14 @@ export function useChainReading(options: ChainReadingOptions) {
   async function cancel(): Promise<void> {
     const reservation = current.value;
     if (!reservation || !isMine.value) return;
-    if (!(await confirm({ title: t("textReading.cancelConfirm"), danger: true }))) return;
+    // « Annuler » as a way out of « Annuler cette réservation ? » said both.
+    const sure = await confirm({
+      title: t("textReading.cancelConfirm"),
+      confirmLabel: t("textReading.cancel"),
+      cancelLabel: t("textReading.keep"),
+      danger: true,
+    });
+    if (!sure) return;
     // In a draw, cancelling is giving this text up: the reader is brought
     // back to the chain, where they can draw another one.
     if ((await reservations.cancel(reservation)) && isRandomDraw.value) options.exit();

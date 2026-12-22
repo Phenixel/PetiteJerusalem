@@ -1809,6 +1809,7 @@ const en: LocaleMessages = {
     hebrew: "Hebrew",
     reserve: "Reserve this passage",
     cancel: "Cancel reservation",
+    keep: "Keep it",
     cancelConfirm: "Cancel this reservation?",
     markRead: "Mark as read",
     readDone: "Read",
