@@ -21,6 +21,7 @@ import {
   type ReadingPosition,
 } from "../../services/readingProgressService";
 import type { OpenText } from "./openText";
+import { useHeldLine } from "./useHeldLine";
 import type { ReaderScroll } from "./useReaderScroll";
 
 /** Between a scroll and the saving of the place: the reading goes on meanwhile. */
@@ -40,6 +41,8 @@ export interface ReadingResumeOptions {
   dafOffsets: Readonly<Ref<{ daf: string; offset: number }[]>>;
   /** The page of Vilna is on the screen: its verses have no element of their own. */
   showDafPage: Readonly<Ref<boolean>>;
+  /** The translation under the text, line by line; empty without one. */
+  trLines: Readonly<Ref<readonly string[]>>;
   /** The reading has moved on, and its place was saved. */
   onRead: () => void;
 }
@@ -194,7 +197,7 @@ export function useReadingResume(text: OpenText, options: ReadingResumeOptions) 
   function scrollToLine(line: number) {
     // A placing, not a reading: nothing is saved before the reader touches the
     // page (see awaitGesture).
-    awaitGesture();
+    awaitGesture(line);
     verses.scrollTo(positionSection.value, line, () => {
       const verse = verseAt(line);
       // No such verse in this chapter (a tractate of Gemara has no lines of its
@@ -206,6 +209,12 @@ export function useReadingResume(text: OpenText, options: ReadingResumeOptions) 
       return verse;
     });
   }
+
+  useHeldLine(text, {
+    trLines: options.trLines,
+    scroll: options.scroll,
+    goToLine: scrollToLine,
+  });
 
   let releaseDafPage: (() => void) | null = null;
 
@@ -325,6 +334,8 @@ export function useReadingResume(text: OpenText, options: ReadingResumeOptions) 
 
   function capturePosition() {
     if (!section.value || showSectionList.value) return;
+    // Liturgy keeps no place: no need to look for the line.
+    if (!entry.value || isLiturgy(entry.value)) return;
     // Talmud: no element for each verse, the chapter is what is kept.
     savePositionNow(Number(firstVisibleVerse()?.dataset.line ?? 0));
   }

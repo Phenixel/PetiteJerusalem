@@ -1,4 +1,6 @@
 import { onBeforeUnmount, onMounted, type Ref } from "vue";
+import { firstReaching } from "../../composables/firstReaching";
+import { layTextNow } from "../../composables/gradualLayout";
 import { readingHeaderOffset } from "../../composables/useReadingNav";
 
 /** What the reader does with their own hand, and no page can do for them. */
@@ -30,13 +32,17 @@ export function useReaderScroll(readingRoot: Readonly<Ref<HTMLElement | null>>) 
    * the screen was saved, half a page before the verse in its middle. Opening
    * again without reading made the place to resume go back each time, and a
    * shared link wrote over the reader's position. Nothing is saved any more
-   * before a real gesture.
+   * before a real gesture. `line`: the one the page goes down to.
    */
   let awaiting = false;
-  function awaitGesture() {
+  let arrival: number | null = null;
+  function awaitGesture(line: number | null = null) {
     awaiting = true;
+    arrival = line;
   }
   const isAwaitingGesture = () => awaiting;
+  /** The line the page was put on, as long as the reader has not moved it. */
+  const arrivalLine = () => (awaiting ? arrival : null);
   function onReaderGesture() {
     awaiting = false;
   }
@@ -59,8 +65,12 @@ export function useReaderScroll(readingRoot: Readonly<Ref<HTMLElement | null>>) 
     return (readingRoot.value?.getBoundingClientRect().top ?? 0) + window.scrollY;
   }
 
-  /** The element of a line of the text, when the form shown has one. */
+  /**
+   * The element of a line of the text, when the form shown has one. Asked to
+   * go there: the text is laid out down to it first.
+   */
   function verseAt(line: number): HTMLElement | null {
+    layTextNow();
     return readingRoot.value?.querySelector<HTMLElement>(`[data-line="${line}"]`) ?? null;
   }
 
@@ -70,10 +80,8 @@ export function useReaderScroll(readingRoot: Readonly<Ref<HTMLElement | null>>) 
    */
   function firstVisibleVerse(): HTMLElement | null {
     const top = readingHeaderOffset() + 12;
-    for (const el of readingRoot.value?.querySelectorAll<HTMLElement>("[data-line]") ?? []) {
-      if (el.getBoundingClientRect().bottom >= top) return el;
-    }
-    return null;
+    const verses = readingRoot.value?.querySelectorAll<HTMLElement>("[data-line]");
+    return verses ? firstReaching(verses, top) : null;
   }
 
   return {
@@ -81,6 +89,7 @@ export function useReaderScroll(readingRoot: Readonly<Ref<HTMLElement | null>>) 
     isProgrammatic,
     awaitGesture,
     isAwaitingGesture,
+    arrivalLine,
     scrollTopProgrammatic,
     readingTop,
     verseAt,

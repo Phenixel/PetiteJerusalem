@@ -5,6 +5,7 @@ import { isAdminEmail } from "../config/admin";
 import { isNativeApp } from "../composables/useNativeApp";
 import { DEFAULT_SEO_LOCALE, localeOfPath } from "../content/seoLocales";
 import { applyLocale, type SupportedLocale } from "../i18n";
+import { layTextNow } from "../composables/gradualLayout";
 import { waitUntilPositionReachable } from "./scrollRestoration";
 import { hasTableRestore } from "../composables/useReadingTable";
 import { isOverlayPath, pageSheetKeptPage, trackPageSheet } from "./pageSheet";
@@ -42,9 +43,12 @@ const router = createRouter({
     // trop court (fermeture de la surcouche des horaires, notamment). On
     // attend que la page ait retrouvé sa hauteur.
     if (savedPosition) {
-      return waitUntilPositionReachable(savedPosition.top).then(() =>
-        stale() ? false : savedPosition,
-      );
+      return waitUntilPositionReachable(savedPosition.top).then(() => {
+        if (stale()) return false;
+        // A long text still being laid out only has a guess of its height.
+        layTextNow();
+        return savedPosition;
+      });
     }
     // Arrivée sur un verset (?verset=N : reprise, marque-page, lien partagé) :
     // le lecteur s'y place lui-même, une fois le chapitre rendu. Remettre en

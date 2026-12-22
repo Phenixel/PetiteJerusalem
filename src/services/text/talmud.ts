@@ -38,17 +38,29 @@ export interface TalmudChapter {
   endIdx: number;
 }
 
-let talmudChaptersCache: Record<string, TalmudChapter[]> | null = null;
+let talmudChapters: Promise<Record<string, TalmudChapter[]> | null> | null = null;
 
-/** Chapter → daf-range map, fetched once and memoized. */
-export async function getTalmudChapters(): Promise<Record<string, TalmudChapter[]>> {
-  if (talmudChaptersCache) return talmudChaptersCache;
+async function fetchTalmudChapters(): Promise<Record<string, TalmudChapter[]> | null> {
   const res = await fetchTextResponse("/texts/talmud-chapters.json");
-  // Un échec (réseau) ne se mémorise pas : le Talmud retomberait daf par daf
-  // pour toute la session au lieu de retrouver ses chapitres à l'essai suivant.
-  if (!res.ok) return {};
-  talmudChaptersCache = await res.json();
-  return talmudChaptersCache!;
+  return res.ok ? res.json() : null;
+}
+
+/** Chapter → daf-range map, fetched once for all who ask, even at the same time. */
+export async function getTalmudChapters(): Promise<Record<string, TalmudChapter[]>> {
+  const asked = (talmudChapters ??= fetchTalmudChapters());
+  // A failure (network) is not kept: the Talmud would fall back to one daf at a
+  // time for the whole session, instead of finding its chapters at the next try.
+  const forget = () => {
+    if (talmudChapters === asked) talmudChapters = null;
+  };
+  try {
+    const chapters = await asked;
+    if (!chapters) forget();
+    return chapters ?? {};
+  } catch (error) {
+    forget();
+    throw error;
+  }
 }
 
 export function parseTalmud(

@@ -1,3 +1,5 @@
+import { layTextNow } from "./gradualLayout";
+
 /**
  * What the reading text needs while it changes size (docs/design.md, "The
  * text changes size in one move").
@@ -131,6 +133,7 @@ export function holdReadingPlace(duration: number): void {
   }
   const roots = [...document.querySelectorAll(".reading-scaled")];
   if (!roots.length) return;
+  layTextNow();
 
   const line = lineBeingRead();
   const scroller = line ? scrollerOf(line) : null;

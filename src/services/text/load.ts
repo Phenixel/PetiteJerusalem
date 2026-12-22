@@ -114,8 +114,22 @@ export function readTextFile(path: string): Promise<unknown> {
   return pending;
 }
 
+/** The limits of the chapters, which only the Talmud keeps in a file apart. */
+function chaptersFor(textStudy: TextStudyJsonEntry): Promise<Record<string, TalmudChapter[]>> {
+  return String(textStudy.type) === "Talmud Bavli" ? getTalmudChapters() : Promise.resolve({});
+}
+
 export async function loadText(textStudy: TextStudyJsonEntry): Promise<TextContent> {
-  const data = await readTextFile(resolveFilePath(textStudy));
-  const talmudChapters = String(textStudy.type) === "Talmud Bavli" ? await getTalmudChapters() : {};
+  const [data, talmudChapters] = await Promise.all([
+    readTextFile(resolveFilePath(textStudy)),
+    chaptersFor(textStudy),
+  ]);
   return parseContent(textStudy, data, talmudChapters);
+}
+
+/** Asks for the files of a text about to be read, without waiting for them. */
+export function warmText(textStudy: TextStudyJsonEntry): void {
+  // The reader asks again, and says what went wrong.
+  readTextFile(resolveFilePath(textStudy)).catch(() => {});
+  chaptersFor(textStudy).catch(() => {});
 }

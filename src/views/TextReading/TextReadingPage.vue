@@ -763,6 +763,7 @@ const resume = useReadingResume(openText, {
   sectionLocation,
   dafOffsets,
   showDafPage,
+  trLines,
   onRead: () => table.follow(),
 });
 const {
