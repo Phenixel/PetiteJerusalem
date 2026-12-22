@@ -122,7 +122,7 @@ const status = computed<{ icon: IconName; tone: string; text: string } | null>((
         <button
           v-if="canDrawAnother"
           type="button"
-          class="action text-primary"
+          class="tap-area action text-primary"
           :disabled="isReserving || isDrawing"
           :aria-busy="isDrawing"
           @click="$emit('drawAnother')"
@@ -136,7 +136,7 @@ const status = computed<{ icon: IconName; tone: string; text: string } | null>((
         </button>
         <button
           type="button"
-          class="action action-cancel"
+          class="tap-area action action-cancel"
           :class="{ 'ms-auto': !canDrawAnother && !markHere }"
           :disabled="isReserving"
           :aria-label="t('textReading.cancel')"

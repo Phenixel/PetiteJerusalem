@@ -161,7 +161,7 @@ const open = ref(false);
 
 <template>
   <div v-if="plan && moment" class="zman-line">
-    <button type="button" class="zman-pill" aria-haspopup="dialog" @click="open = true">
+    <button type="button" class="tap-area zman-pill" aria-haspopup="dialog" @click="open = true">
       <span class="zman-disc" aria-hidden="true"><ArtSky :moment="moment" /></span>
       <span class="min-w-0">
         {{ pill.text

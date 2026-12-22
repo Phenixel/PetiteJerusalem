@@ -60,7 +60,7 @@ const hidden = computed(() => groups.value.reduce((sum, group) => sum + group.hi
     <button
       v-if="hidden > 0"
       type="button"
-      class="self-start inline-flex items-center gap-1 text-[13px] font-semibold text-primary"
+      class="tap-area self-start inline-flex items-center gap-1 text-[13px] font-semibold text-primary"
       :aria-expanded="open"
       @click="open = true"
     >
