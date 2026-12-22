@@ -10,9 +10,17 @@
 /** The identifiers the app draws: `guest-` and a uuid. */
 const RANDOM_GUEST_ID = /^guest-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+/** What the cleanup of a deleted account leaves on its bookings. */
+const DELETED_ACCOUNT_ID = /^deleted-[\w-]+$/i;
+
 /** Whether a guest identifier is something a person typed. */
 export function isTypedGuestId(value) {
-  return typeof value === "string" && value !== "" && !RANDOM_GUEST_ID.test(value);
+  return (
+    typeof value === "string" &&
+    value !== "" &&
+    !RANDOM_GUEST_ID.test(value) &&
+    !DELETED_ACCOUNT_ID.test(value)
+  );
 }
 
 /**

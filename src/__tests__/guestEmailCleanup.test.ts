@@ -24,6 +24,7 @@ describe("isTypedGuestId", () => {
     // The field was never checked: anything typed there was the identifier.
     expect(isTypedGuestId("06 00 00 00 00")).toBe(true);
     expect(isTypedGuestId(RANDOM)).toBe(false);
+    expect(isTypedGuestId("deleted-q0_Zb-1xAbCd")).toBe(false);
     expect(isTypedGuestId(undefined)).toBe(false);
     expect(isTypedGuestId("")).toBe(false);
   });
