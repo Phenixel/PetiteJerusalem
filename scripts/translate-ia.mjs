@@ -61,8 +61,14 @@ function hebrewRoot(rel, data) {
   if (rel.startsWith("moussar/") || rel.startsWith("halakha/")) {
     return data.sections.map((s) => s.he);
   }
+  // A commentary file has one grid per commentator; its translation keeps
+  // those it translates, under the same keys.
+  if (/^(mishna|halakha)-meforshim\//.test(rel)) return data;
   return data.he;
 }
+
+/** The Hebrew given as an aid: without tags, vowels nor cantillation. */
+const bareHebrew = (s) => s.replace(/<[^>]*>/g, "").replace(/[\u0591-\u05bd\u05bf-\u05c7]/g, "");
 
 // ---------- prepare ----------
 
@@ -109,7 +115,7 @@ if (command === "prepare") {
       const item = { k, en: text };
       // L'hébreu du Talmud doublerait le coût d'un lot pour peu d'aide :
       // la traduction de Steinsaltz le suit déjà de près.
-      if (corpus !== "talmud" && he.get(k)) item.he = he.get(k).replace(/<[^>]*>/g, "");
+      if (corpus !== "talmud" && he.get(k)) item.he = bareHebrew(he.get(k));
       current.items.push(item);
       current.words += n;
       total += n;
@@ -213,7 +219,9 @@ function nestedBoldToItalic(s) {
 function looksEnglish(fr, en) {
   if (fr.trim() === en.trim() && words(en) > 3) return true;
   const plain = fr.replace(/<[^>]*>/g, " ").toLowerCase();
-  const english = (plain.match(/\b(the|and|of|is|that|which|with|from|this)\b/g) ?? []).length;
+  const english = (
+    plain.match(/(?<!\p{L})(the|and|of|is|that|which|with|from|this)(?!\p{L})/gu) ?? []
+  ).length;
   const french = (plain.match(/\b(le|la|les|et|de|des|du|est|que|qui|une|un|dans)\b/g) ?? [])
     .length;
   return words(plain) > 8 && english > french;
@@ -265,15 +273,9 @@ if (command === "collect") {
   for (const [rel, store] of byRel) {
     const path = join(STORE, rel);
     mkdirSync(dirname(path), { recursive: true });
+    // By position; a commentary's key opens with its commentator.
     const sorted = Object.fromEntries(
-      Object.entries(store).sort(([a], [b]) => {
-        const pa = a.split("/").map(Number);
-        const pb = b.split("/").map(Number);
-        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-          if ((pa[i] ?? -1) !== (pb[i] ?? -1)) return (pa[i] ?? -1) - (pb[i] ?? -1);
-        }
-        return 0;
-      }),
+      Object.entries(store).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })),
     );
     writeFileSync(path, `${JSON.stringify(sorted, null, 1)}\n`);
   }

@@ -142,7 +142,64 @@ Set aside:
 - The versions whose license Sefaria gives as "unknown" (Wikisource for
   Yoré Déa and 'Hochen Michpat, chabad.org, BeJewish, Rabbinical Assembly
   responsa...), and the translations into other languages.
-- No translation of the Mishna Broura or the other commentaries.
+- The published translations of the Mishna Berura (Feldheim, Ohr Olam) are
+  under copyright: see "The commentaries" for what is free.
+
+## The commentaries
+
+Added in December 2026, measured on Sefaria-Export the same month: the
+commentaries the study panel shows, by share of their Hebrew words that a
+free English translation covers. Rashi on the Torah is above, with the
+texts.
+
+| Commentary                           | Hebrew words |  English | French |
+| ------------------------------------ | -----------: | -------: | -----: |
+| Rashi on the Neviim and the Ketouvim |      335,647 |      99% |   (AI) |
+| Bartenura on the Mishna              |      500,257 |      48% |   (AI) |
+| Tosafot Yom Tov on the Mishna        |    1,000,720 |       3% |   (AI) |
+| Mishna Berura                        |      664,875 |     6.4% |   (AI) |
+| The other ten of the Shulchan Arukh  |    5,970,219 | under 1% |   (AI) |
+| Rashi and Tosafot on the Talmud      |    4,684,767 |     none |   none |
+
+The versions, all under a free license:
+
+| Version (exact title in Sefaria)                                            | License | Covers                                                              |
+| --------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------- |
+| The Judaica Press complete Tanach with Rashi, translated by A. J. Rosenberg | CC BY   | Rashi on Isaiah to Malachi and on the Ketouvim                      |
+| The Metsudah Tanach series, Lakewood, N.J                                   | CC BY   | Rashi on Judges, Samuel and Kings                                   |
+| The Book of Joshua, Metsudah Publications, 1997                             | CC BY   | Rashi on Joshua                                                     |
+| The Metsudah Five Megillot, Lakewood, N.J., 2001                            | CC BY   | Rashi on the Megillot, where Rosenberg has no line                  |
+| Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2020                   | CC BY   | 39 tractates, less the comments set aside (below)                   |
+| Tosafot Yom Tov on Avot, trans. Dov Dukhovny, 2018                          | CC BY   | Avot, whole                                                         |
+| Sefaria Community Translation                                               | CC0     | 1,233 comments on the Shulchan Arukh, 921 of them the Mishna Berura |
+
+- **Alpert's Bartenura covers all 63 tractates**, but Sefaria gives an
+  "unknown" license for the other 24: they are left out, as every version
+  without a license. It is the same translator and the same work: a word
+  from him, or from Sefaria, would open them (see "Going further").
+- **Alpert's Bartenura was reread against the Hebrew**, comment by comment
+  (11,198 of them, by AI agents), because the English is often mistaken: a
+  negation lost, « these are not food » become « these do not consume »,
+  « the cellar where 'hamets is brought must be searched » become its
+  opposite. The 879 comments that would mislead (7.8%) stay in Hebrew. They
+  are in `data/traductions-ecartees.json`, each with its reason, together with
+  the lines of the other versions that Sefaria puts under the wrong comment
+  (Rosenberg swaps two of them in some verses of Psalms and Proverbs). The
+  reread found again 53 of the 64 errors already known (83%): expect one or
+  two misleading comments left in a hundred. To set another one aside, add
+  its key there and run the script again.
+- **The community translation** is taken for the commentaries of the
+  Shulchan Arukh as for the Shulchan Arukh itself, and nowhere else. A
+  comment whose English is too short to be the whole of it, or is a note of
+  the volunteer's (under 0.7 or over 6 times the Hebrew words, or with a
+  « ?? »), is left out.
+- **Tosafot on the Talmud is set aside.** Two free versions exist: Jan
+  Buckler (CC BY, Berakhot, Bava Kamma, Bava Metsia) and Ephraim Piekarski
+  (CC BY-NC, Ketubot, Gittin, Bava Batra). Both are lessons that explain a
+  Tosafot, seven to eight times as long as the text, and they cover 7% of
+  it, scattered: they do not read as a translation under a comment.
+- **Rashi on the Talmud** has only the community translation (2.7%), which
+  is not taken outside the halakha.
 
 ## Pitfalls to avoid
 
@@ -199,6 +256,10 @@ for English:
   the Mishna Kehati in French, for Kodachim and Taharot;
 - **Rachi**: the Fondation Samuel et Odette Lévy, or Colbo.
 
+In English, one request would do as much: **Rabbi Robert Alpert**, or
+Sefaria for him, to confirm the CC BY of his Bartenura on the 24 tractates
+where Sefaria has no license.
+
 A free app, without ads, that credits and links back to the publisher, is
 the easiest request to accept.
 
@@ -228,6 +289,7 @@ time:
 | Rachi (chnei mikra) |   99.5% |                 99.5% (AI) |
 | 'Hovot Halévavot    |     98% |                   98% (AI) |
 | Halakha (by seif)   |   64.5% |                 64.5% (AI) |
+| Rachi on the Nach   |   99.1% |                 99.1% (AI) |
 
 ### The AI-assisted French translation
 
@@ -302,12 +364,14 @@ translator's name (`TranslationAbout.vue`, see "Crediting a translation").
 No translation on a tefila.
 
 The commentaries follow it too: in the study panel (`CommentaryPanel.vue`),
-Rachi on the Torah has its translation under each comment, in the language
-the text would take, with the AI notice above and the translator's name
-below (`loadTanakhRashi`, `usePassageCommentaries`). Turning the setting on
-or off, or changing the language, reloads the open panel. The other
-commentaries (Rachi on the Nach, those of the gemara, the Michna and the
-Choulhan Aroukh) have no translation yet and stay in Hebrew.
+each comment that has a translation carries it, in the language the text
+would take, with the translator's name and the AI notice above
+(`loadTanakhRashi`, `loadMishnaMeforshim`, `loadHalakhaMeforshim`,
+`usePassageCommentaries`). Turning the setting on or off, or changing the
+language, reloads the open panel. A comment without a translation, and
+every commentary of the gemara, stays in Hebrew. The translation of a file
+that holds several commentators has one grid per translated commentator,
+under the key it has in the Hebrew file.
 
 The pages that read several texts one after the other (the chnei mikra, the
 Tehilim of the day, the daily reading of Mon parcours, a session's texts)
@@ -332,6 +396,9 @@ alone, carries it.
   translation as soon as one is obtained (see "Going further in French:
   ask").
 - **The Pélé Yoets** has no free translation in any language.
+- **The commentaries**: the Bartenura of 24 tractates (license to confirm),
+  the Tosafot Yom Tov outside Avot, most of the commentaries of the Shulchan
+  Arukh, Rashi and Tosafot on the Talmud.
 - **The Choulhan Aroukh**: 85% of 'Hochen Michpat and 60% of Yoré Déa
   have no free English, hence no French either. The community English is
   to be replaced by a published translation as soon as a free one exists.

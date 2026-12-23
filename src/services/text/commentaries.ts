@@ -117,6 +117,31 @@ function commentarySources(translation: CommentaryTranslation | undefined): Tran
   return Array.isArray(translation?.sources) ? (translation.sources as TranslationSource[]) : [];
 }
 
+/** Chooses the translation language among those a file has, or null (none shown). */
+export type CommentaryLangPicker = (available: readonly string[]) => string | null;
+
+/** A commentary file, with its translation in the language picked, if any. */
+async function readTranslatedCommentary(
+  path: string,
+  pickLang?: CommentaryLangPicker | null,
+): Promise<{ data: Record<string, unknown>; translation?: CommentaryTranslation }> {
+  const lang = pickLang ? pickLang(await translationLangsOfPath(path)) : null;
+  const [data, translation] = await Promise.all([
+    readCommentaryFile(path),
+    lang ? readCommentaryTranslation(path, lang) : undefined,
+  ]);
+  return { data, translation };
+}
+
+/**
+ * The translation of one commentator, in a file that holds several: its
+ * `text` has one grid per translated commentator, under the same key.
+ */
+function translationOf(translation: CommentaryTranslation | undefined, key: string): unknown {
+  const text = translation?.text;
+  return text && typeof text === "object" ? (text as Record<string, unknown>)[key] : undefined;
+}
+
 /** Le psaume d'une entrée de Tehilim (« …/Psalms.23 » → 23). */
 function psalmOf(textStudy: TextStudyJsonEntry): number {
   return Number(String(textStudy.link).split(".").pop()) || 1;
@@ -140,21 +165,16 @@ async function readCommentaryFile(path: string): Promise<Record<string, unknown>
  * prend son chapitre dans le fichier du livre de Tehilim : un seul groupe.
  *
  * With `pickLang` (the translation is on), each comment also carries its
- * translation (`tr`) in the language it picks among those the file has (Rashi
- * on the Torah; Rashi on the Nach has none), and `sources` says who
- * translated it.
+ * translation (`tr`) in the language it picks among those the file has, and
+ * `sources` says who translated it.
  */
 export async function loadTanakhRashi(
   textStudy: TextStudyJsonEntry,
-  pickLang?: ((available: readonly string[]) => string | null) | null,
+  pickLang?: CommentaryLangPicker | null,
 ): Promise<{ groups: RashiComment[][][]; sources: TranslationSource[] }> {
   const tehilim = String(textStudy.type) === "Tehilim";
   const path = `/texts/rashi/${tehilim ? TEHILIM_BOOK_ID : textStudy.id}.json`;
-  const lang = pickLang ? pickLang(await translationLangsOfPath(path)) : null;
-  const [data, translation] = await Promise.all([
-    readCommentaryFile(path),
-    lang ? readCommentaryTranslation(path, lang) : undefined,
-  ]);
+  const { data, translation } = await readTranslatedCommentary(path, pickLang);
   const groups = parseCommentaryGroups(data.he, translation?.text);
   return {
     groups: tehilim ? [groups[psalmOf(textStudy) - 1] ?? []] : groups,
@@ -171,16 +191,29 @@ export interface MishnaMeforshim {
 }
 
 /** public/texts/mishna-meforshim/<traité>.json, voir download-texts.mjs. */
-export function parseMishnaMeforshim(data: Record<string, unknown>): MishnaMeforshim {
-  return {
-    bartenura: parseCommentaryGroups(data.bartenura),
-    tosafotYomTov: parseCommentaryGroups(data.tosafotYomTov),
-  };
+export function parseMishnaMeforshim(
+  data: Record<string, unknown>,
+  translation?: CommentaryTranslation,
+): MishnaMeforshim {
+  const read = (key: keyof MishnaMeforshim) =>
+    parseCommentaryGroups(data[key], translationOf(translation, key));
+  return { bartenura: read("bartenura"), tosafotYomTov: read("tosafotYomTov") };
 }
 
-export async function loadMishnaMeforshim(textStudy: TextStudyJsonEntry): Promise<MishnaMeforshim> {
+/** The commentaries of a tractate; `pickLang` as in {@link loadTanakhRashi}. */
+export async function loadMishnaMeforshim(
+  textStudy: TextStudyJsonEntry,
+  pickLang?: CommentaryLangPicker | null,
+): Promise<{ meforshim: MishnaMeforshim; sources: TranslationSource[] }> {
   const slug = tractateSlug(tractateFromLink(textStudy.link, true));
-  return parseMishnaMeforshim(await readCommentaryFile(`/texts/mishna-meforshim/${slug}.json`));
+  const { data, translation } = await readTranslatedCommentary(
+    `/texts/mishna-meforshim/${slug}.json`,
+    pickLang,
+  );
+  return {
+    meforshim: parseMishnaMeforshim(data, translation),
+    sources: commentarySources(translation),
+  };
 }
 
 // ---- Les commentaires du Choulhan Aroukh ------------------------------------
@@ -201,7 +234,11 @@ export type HalakhaMeforshim = Record<string, RashiComment[][]>;
  * Each comment carries its number (seif katan) when the file gives it, in
  * `numbers`: one grid per commentator, aligned on its comments.
  */
-export function parseHalakhaMeforshim(data: Record<string, unknown>, n: number): HalakhaMeforshim {
+export function parseHalakhaMeforshim(
+  data: Record<string, unknown>,
+  n: number,
+  translation?: CommentaryTranslation,
+): HalakhaMeforshim {
   const simanim = Array.isArray(data.simanim) ? data.simanim : [];
   const at = simanim.indexOf(n);
   if (at < 0) return {};
@@ -212,7 +249,9 @@ export function parseHalakhaMeforshim(data: Record<string, unknown>, n: number):
   const out: HalakhaMeforshim = {};
   for (const [key, grid] of Object.entries(data)) {
     if (key === "title" || key === "simanim" || !Array.isArray(grid)) continue;
-    const seifim = parseCommentaryGroups([grid[at]])[0] ?? [];
+    const tr = translationOf(translation, key);
+    const trSiman = Array.isArray(tr) ? (tr as unknown[])[at] : undefined;
+    const seifim = parseCommentaryGroups([grid[at]], [trSiman])[0] ?? [];
     const siman = Array.isArray(numbers[key]) ? (numbers[key] as unknown[])[at] : undefined;
     // The numbers hold only when they line up comment for comment; a comment
     // whose raw text was dropped as empty would shift them, so they go.
@@ -232,14 +271,24 @@ export function parseHalakhaMeforshim(data: Record<string, unknown>, n: number):
   return out;
 }
 
-/** Les commentaires du siman `n` d'une entrée de halakha. */
+/**
+ * The commentaries of siman `n` of a halakha entry; `pickLang` as in
+ * {@link loadTanakhRashi}.
+ */
 export async function loadHalakhaMeforshim(
   textStudy: TextStudyJsonEntry,
   n: number,
-): Promise<HalakhaMeforshim> {
+  pickLang?: CommentaryLangPicker | null,
+): Promise<{ meforshim: HalakhaMeforshim; sources: TranslationSource[] }> {
   const chunk = Math.floor(n / HALAKHA_MEFORSHIM_CHUNK);
-  const data = await readCommentaryFile(`/texts/halakha-meforshim/${textStudy.id}/${chunk}.json`);
-  return parseHalakhaMeforshim(data, n);
+  const { data, translation } = await readTranslatedCommentary(
+    `/texts/halakha-meforshim/${textStudy.id}/${chunk}.json`,
+    pickLang,
+  );
+  return {
+    meforshim: parseHalakhaMeforshim(data, n, translation),
+    sources: commentarySources(translation),
+  };
 }
 
 // ---- Rachi et Tossafot sur la guemara (forme de la page) -------------------

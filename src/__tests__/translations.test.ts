@@ -46,6 +46,7 @@ function hebrewRoot(path: string, data: Record<string, unknown>): unknown {
   if (path.startsWith("/texts/moussar/") || path.startsWith("/texts/halakha/")) {
     return (data.sections as { he: unknown }[]).map((s) => s.he);
   }
+  if (path.includes("-meforshim/")) return data;
   return data.he;
 }
 
@@ -83,12 +84,19 @@ describe("traductions des textes", () => {
   it("a, pour chaque texte de l'index, un fichier de la forme de son hébreu", () => {
     expect(Object.keys(index).length).toBeGreaterThan(200);
     for (const [path, langs] of Object.entries(index)) {
-      const he = hebrewRoot(path, read(path) as Record<string, unknown>);
+      const root = hebrewRoot(path, read(path) as Record<string, unknown>);
       for (const lang of langs) {
         const file = translationOf(path, lang);
         expect(existsSync(resolve(TEXTS, file.slice("/texts/".length))), `${file}`).toBe(true);
         const tr = (read(file) as { lang: string; text: unknown }).text;
         expect((read(file) as { lang: string }).lang, `${file}`).toBe(lang);
+        // A commentary file holds several commentators: its translation keeps
+        // only those it translates, each of the shape of its Hebrew.
+        const keys = Object.keys(tr as object);
+        const he = path.includes("-meforshim/")
+          ? Object.fromEntries(keys.map((key) => [key, (root as Record<string, unknown>)[key]]))
+          : root;
+        expect(keys.length, `${file}`).toBeGreaterThan(0);
         expect(shapeMismatch(he, tr), `${file}`).toBeNull();
       }
     }
@@ -237,6 +245,40 @@ describe("traductions des textes", () => {
         expect(count, `${book}/${lang}`).toBeDefined();
         expect(count!.translated / count!.lines, `${book}/${lang}`).toBeGreaterThanOrEqual(minimum);
       }
+    }
+  });
+
+  /**
+   * The commentaries (docs/traductions.md, "The commentaries"): the share of
+   * the comments translated, by commentator, in both languages.
+   */
+  it("translates the commentaries as far as the registry says", () => {
+    const strings = (value: unknown): string[] =>
+      typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(strings) : [];
+    const count = (hebrew: unknown, tr: unknown) => ({
+      lines: strings(hebrew).length,
+      translated: strings(tr).filter(Boolean).length,
+    });
+    const paths = Object.keys(index);
+    for (const lang of ["en", "fr"]) {
+      const nach = { lines: 0, translated: 0 };
+      const bartenura = { lines: 0, translated: 0 };
+      for (const path of paths) {
+        const isRashi = path.startsWith("/texts/rashi/");
+        if (!isRashi && !path.startsWith("/texts/mishna-meforshim/")) continue;
+        expect(index[path], `${path}`).toContain(lang);
+        const he = read(path) as Record<string, unknown>;
+        const { text } = read(translationOf(path, lang)) as { text: Record<string, unknown> };
+        if (isRashi && he.fromBook) continue;
+        const total = isRashi ? nach : bartenura;
+        const found = isRashi ? count(he.he, text) : count(he.bartenura, text.bartenura);
+        total.lines += found.lines;
+        total.translated += found.translated;
+      }
+      expect(nach.lines, `${lang}`).toBeGreaterThan(20_000);
+      expect(nach.translated / nach.lines, `Rashi on the Nach, ${lang}`).toBeGreaterThan(0.98);
+      expect(bartenura.lines, `${lang}`).toBeGreaterThan(11_000);
+      expect(bartenura.translated / bartenura.lines, `Bartenura, ${lang}`).toBeGreaterThan(0.9);
     }
   });
 

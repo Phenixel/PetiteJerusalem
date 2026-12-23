@@ -8,6 +8,10 @@
       "/texts/tehilim.json": {
         "en": 231855,
         "fr": 258415
+      },
+      "/texts/rashi/328.json": {
+        "en": 455160,
+        "fr": 494977
       }
     }
   },
@@ -198,8 +202,8 @@
         "fr": 12535
       },
       "/texts/rashi/275.json": {
-        "en": 53930,
-        "fr": 56925
+        "en": 53591,
+        "fr": 56548
       }
     }
   },
@@ -884,6 +888,10 @@
       "/texts/tanakh/318.json": {
         "en": 103084,
         "fr": 101730
+      },
+      "/texts/rashi/318.json": {
+        "en": 76945,
+        "fr": 81018
       }
     }
   },
@@ -896,6 +904,10 @@
       "/texts/tanakh/319.json": {
         "en": 100378,
         "fr": 101828
+      },
+      "/texts/rashi/319.json": {
+        "en": 65972,
+        "fr": 72952
       }
     }
   },
@@ -908,6 +920,10 @@
       "/texts/tanakh/320.json": {
         "en": 132409,
         "fr": 133644
+      },
+      "/texts/rashi/320.json": {
+        "en": 110363,
+        "fr": 120932
       }
     }
   },
@@ -920,6 +936,10 @@
       "/texts/tanakh/321.json": {
         "en": 108827,
         "fr": 108988
+      },
+      "/texts/rashi/321.json": {
+        "en": 85771,
+        "fr": 93612
       }
     }
   },
@@ -932,6 +952,10 @@
       "/texts/tanakh/322.json": {
         "en": 129786,
         "fr": 131311
+      },
+      "/texts/rashi/322.json": {
+        "en": 125065,
+        "fr": 134119
       }
     }
   },
@@ -944,6 +968,10 @@
       "/texts/tanakh/323.json": {
         "en": 124156,
         "fr": 127279
+      },
+      "/texts/rashi/323.json": {
+        "en": 93881,
+        "fr": 100118
       }
     }
   },
@@ -956,6 +984,10 @@
       "/texts/tanakh/324.json": {
         "en": 195783,
         "fr": 211697
+      },
+      "/texts/rashi/324.json": {
+        "en": 526343,
+        "fr": 570161
       }
     }
   },
@@ -968,6 +1000,10 @@
       "/texts/tanakh/325.json": {
         "en": 226028,
         "fr": 245333
+      },
+      "/texts/rashi/325.json": {
+        "en": 200131,
+        "fr": 219003
       }
     }
   },
@@ -980,6 +1016,10 @@
       "/texts/tanakh/326.json": {
         "en": 206788,
         "fr": 214984
+      },
+      "/texts/rashi/326.json": {
+        "en": 368314,
+        "fr": 399881
       }
     }
   },
@@ -992,6 +1032,10 @@
       "/texts/tanakh/327.json": {
         "en": 160256,
         "fr": 174111
+      },
+      "/texts/rashi/327.json": {
+        "en": 361710,
+        "fr": 389307
       }
     }
   },
@@ -1004,6 +1048,10 @@
       "/texts/tanakh/328.json": {
         "en": 231063,
         "fr": 257623
+      },
+      "/texts/rashi/328.json": {
+        "en": 455160,
+        "fr": 494977
       }
     }
   },
@@ -1016,6 +1064,10 @@
       "/texts/tanakh/329.json": {
         "en": 80797,
         "fr": 90156
+      },
+      "/texts/rashi/329.json": {
+        "en": 187672,
+        "fr": 201298
       }
     }
   },
@@ -1028,6 +1080,10 @@
       "/texts/tanakh/330.json": {
         "en": 95796,
         "fr": 109331
+      },
+      "/texts/rashi/330.json": {
+        "en": 246134,
+        "fr": 266515
       }
     }
   },
@@ -1040,6 +1096,10 @@
       "/texts/tanakh/331.json": {
         "en": 14110,
         "fr": 15841
+      },
+      "/texts/rashi/331.json": {
+        "en": 98418,
+        "fr": 106830
       }
     }
   },
@@ -1052,6 +1112,10 @@
       "/texts/tanakh/332.json": {
         "en": 13698,
         "fr": 14960
+      },
+      "/texts/rashi/332.json": {
+        "en": 17435,
+        "fr": 18674
       }
     }
   },
@@ -1064,6 +1128,10 @@
       "/texts/tanakh/333.json": {
         "en": 18423,
         "fr": 20421
+      },
+      "/texts/rashi/333.json": {
+        "en": 46537,
+        "fr": 50421
       }
     }
   },
@@ -1076,6 +1144,10 @@
       "/texts/tanakh/334.json": {
         "en": 28694,
         "fr": 33129
+      },
+      "/texts/rashi/334.json": {
+        "en": 123557,
+        "fr": 131604
       }
     }
   },
@@ -1088,6 +1160,10 @@
       "/texts/tanakh/335.json": {
         "en": 30973,
         "fr": 33226
+      },
+      "/texts/rashi/335.json": {
+        "en": 24101,
+        "fr": 25471
       }
     }
   },
@@ -1100,6 +1176,10 @@
       "/texts/tanakh/336.json": {
         "en": 62829,
         "fr": 67482
+      },
+      "/texts/rashi/336.json": {
+        "en": 110605,
+        "fr": 117445
       }
     }
   },
@@ -1112,6 +1192,10 @@
       "/texts/tanakh/337.json": {
         "en": 100247,
         "fr": 105445
+      },
+      "/texts/rashi/337.json": {
+        "en": 122525,
+        "fr": 130256
       }
     }
   },
@@ -1124,6 +1208,10 @@
       "/texts/tanakh/338.json": {
         "en": 115686,
         "fr": 114484
+      },
+      "/texts/rashi/338.json": {
+        "en": 181543,
+        "fr": 195285
       }
     }
   },
@@ -1136,6 +1224,10 @@
       "/texts/tanakh/339.json": {
         "en": 142863,
         "fr": 148693
+      },
+      "/texts/rashi/339.json": {
+        "en": 206561,
+        "fr": 221399
       }
     }
   },
@@ -1160,6 +1252,10 @@
       "/texts/mishna/avodah-zarah.json": {
         "en": 27197,
         "fr": 30630
+      },
+      "/texts/mishna-meforshim/avodah-zarah.json": {
+        "en": 58117,
+        "fr": 57933
       }
     }
   },
@@ -1172,6 +1268,10 @@
       "/texts/mishna/avot.json": {
         "en": 48812,
         "fr": 55890
+      },
+      "/texts/mishna-meforshim/avot.json": {
+        "en": 451941,
+        "fr": 482555
       }
     }
   },
@@ -1184,6 +1284,10 @@
       "/texts/mishna/bava-batra.json": {
         "en": 53692,
         "fr": 72011
+      },
+      "/texts/mishna-meforshim/bava-batra.json": {
+        "en": 108499,
+        "fr": 110620
       }
     }
   },
@@ -1196,6 +1300,10 @@
       "/texts/mishna/bava-kamma.json": {
         "en": 55089,
         "fr": 62502
+      },
+      "/texts/mishna-meforshim/bava-kamma.json": {
+        "en": 82675,
+        "fr": 87395
       }
     }
   },
@@ -1208,6 +1316,10 @@
       "/texts/mishna/bava-metzia.json": {
         "en": 56258,
         "fr": 73803
+      },
+      "/texts/mishna-meforshim/bava-metzia.json": {
+        "en": 115858,
+        "fr": 118753
       }
     }
   },
@@ -1220,6 +1332,10 @@
       "/texts/mishna/beitzah.json": {
         "en": 16530,
         "fr": 21038
+      },
+      "/texts/mishna-meforshim/beitzah.json": {
+        "en": 48814,
+        "fr": 49376
       }
     }
   },
@@ -1244,6 +1360,10 @@
       "/texts/mishna/berakhot.json": {
         "en": 23570,
         "fr": 24411
+      },
+      "/texts/mishna-meforshim/berakhot.json": {
+        "en": 77489,
+        "fr": 79596
       }
     }
   },
@@ -1256,6 +1376,10 @@
       "/texts/mishna/bikkurim.json": {
         "en": 16338,
         "fr": 19426
+      },
+      "/texts/mishna-meforshim/bikkurim.json": {
+        "en": 38244,
+        "fr": 39605
       }
     }
   },
@@ -1268,6 +1392,10 @@
       "/texts/mishna/chagigah.json": {
         "en": 11710,
         "fr": 13361
+      },
+      "/texts/mishna-meforshim/chagigah.json": {
+        "en": 37436,
+        "fr": 38610
       }
     }
   },
@@ -1280,6 +1408,10 @@
       "/texts/mishna/challah.json": {
         "en": 16276,
         "fr": 19656
+      },
+      "/texts/mishna-meforshim/challah.json": {
+        "en": 42716,
+        "fr": 43812
       }
     }
   },
@@ -1292,6 +1424,10 @@
       "/texts/mishna/chullin.json": {
         "en": 48139,
         "fr": 51419
+      },
+      "/texts/mishna-meforshim/chullin.json": {
+        "en": 155866,
+        "fr": 159821
       }
     }
   },
@@ -1312,7 +1448,16 @@
     "files": {
       "/texts/mishna-meforshim/eduyot.json": 297723
     },
-    "translations": {}
+    "translations": {
+      "/texts/mishna/eduyot.json": {
+        "en": 46916,
+        "fr": 51487
+      },
+      "/texts/mishna-meforshim/eduyot.json": {
+        "en": 110163,
+        "fr": 114062
+      }
+    }
   },
   "/texts/mishna/eruvin.json": {
     "bytes": 60317,
@@ -1323,6 +1468,10 @@
       "/texts/mishna/eruvin.json": {
         "en": 43255,
         "fr": 48569
+      },
+      "/texts/mishna-meforshim/eruvin.json": {
+        "en": 143652,
+        "fr": 148018
       }
     }
   },
@@ -1335,6 +1484,10 @@
       "/texts/mishna/gittin.json": {
         "en": 42312,
         "fr": 53686
+      },
+      "/texts/mishna-meforshim/gittin.json": {
+        "en": 84401,
+        "fr": 86922
       }
     }
   },
@@ -1347,6 +1500,10 @@
       "/texts/mishna/horayot.json": {
         "en": 12166,
         "fr": 14698
+      },
+      "/texts/mishna-meforshim/horayot.json": {
+        "en": 31737,
+        "fr": 33084
       }
     }
   },
@@ -1371,6 +1528,10 @@
       "/texts/mishna/keritot.json": {
         "en": 31318,
         "fr": 34518
+      },
+      "/texts/mishna-meforshim/keritot.json": {
+        "en": 82711,
+        "fr": 86941
       }
     }
   },
@@ -1383,6 +1544,10 @@
       "/texts/mishna/ketubot.json": {
         "en": 58005,
         "fr": 68165
+      },
+      "/texts/mishna-meforshim/ketubot.json": {
+        "en": 94845,
+        "fr": 98103
       }
     }
   },
@@ -1395,6 +1560,10 @@
       "/texts/mishna/kiddushin.json": {
         "en": 24364,
         "fr": 30123
+      },
+      "/texts/mishna-meforshim/kiddushin.json": {
+        "en": 54833,
+        "fr": 57108
       }
     }
   },
@@ -1419,6 +1588,10 @@
       "/texts/mishna/kinnim.json": {
         "en": 12224,
         "fr": 13532
+      },
+      "/texts/mishna-meforshim/kinnim.json": {
+        "en": 39672,
+        "fr": 41136
       }
     }
   },
@@ -1431,6 +1604,10 @@
       "/texts/mishna/maaser-sheni.json": {
         "en": 26855,
         "fr": 30472
+      },
+      "/texts/mishna-meforshim/maaser-sheni.json": {
+        "en": 59915,
+        "fr": 62942
       }
     }
   },
@@ -1443,6 +1620,10 @@
       "/texts/mishna/maasrot.json": {
         "en": 20107,
         "fr": 24332
+      },
+      "/texts/mishna-meforshim/maasrot.json": {
+        "en": 43258,
+        "fr": 45214
       }
     }
   },
@@ -1467,6 +1648,10 @@
       "/texts/mishna/makkot.json": {
         "en": 25218,
         "fr": 31375
+      },
+      "/texts/mishna-meforshim/makkot.json": {
+        "en": 40821,
+        "fr": 43051
       }
     }
   },
@@ -1479,6 +1664,10 @@
       "/texts/mishna/megillah.json": {
         "en": 16302,
         "fr": 19861
+      },
+      "/texts/mishna-meforshim/megillah.json": {
+        "en": 51498,
+        "fr": 53818
       }
     }
   },
@@ -1491,6 +1680,10 @@
       "/texts/mishna/meilah.json": {
         "en": 24077,
         "fr": 26224
+      },
+      "/texts/mishna-meforshim/meilah.json": {
+        "en": 58431,
+        "fr": 60114
       }
     }
   },
@@ -1539,6 +1732,10 @@
       "/texts/mishna/moed-katan.json": {
         "en": 9451,
         "fr": 11980
+      },
+      "/texts/mishna-meforshim/moed-katan.json": {
+        "en": 28258,
+        "fr": 28970
       }
     }
   },
@@ -1563,6 +1760,10 @@
       "/texts/mishna/nedarim.json": {
         "en": 49383,
         "fr": 66337
+      },
+      "/texts/mishna-meforshim/nedarim.json": {
+        "en": 96544,
+        "fr": 99275
       }
     }
   },
@@ -1623,6 +1824,10 @@
       "/texts/mishna/orlah.json": {
         "en": 13075,
         "fr": 15630
+      },
+      "/texts/mishna-meforshim/orlah.json": {
+        "en": 34678,
+        "fr": 36238
       }
     }
   },
@@ -1647,6 +1852,10 @@
       "/texts/mishna/peah.json": {
         "en": 30218,
         "fr": 38019
+      },
+      "/texts/mishna-meforshim/peah.json": {
+        "en": 77537,
+        "fr": 79275
       }
     }
   },
@@ -1659,6 +1868,10 @@
       "/texts/mishna/pesachim.json": {
         "en": 42238,
         "fr": 60915
+      },
+      "/texts/mishna-meforshim/pesachim.json": {
+        "en": 124797,
+        "fr": 126421
       }
     }
   },
@@ -1671,6 +1884,10 @@
       "/texts/mishna/rosh-hashanah.json": {
         "en": 17068,
         "fr": 21608
+      },
+      "/texts/mishna-meforshim/rosh-hashanah.json": {
+        "en": 44609,
+        "fr": 45723
       }
     }
   },
@@ -1683,6 +1900,10 @@
       "/texts/mishna/sanhedrin.json": {
         "en": 59535,
         "fr": 66959
+      },
+      "/texts/mishna-meforshim/sanhedrin.json": {
+        "en": 99224,
+        "fr": 103298
       }
     }
   },
@@ -1695,6 +1916,10 @@
       "/texts/mishna/shabbat.json": {
         "en": 56136,
         "fr": 69618
+      },
+      "/texts/mishna-meforshim/shabbat.json": {
+        "en": 179330,
+        "fr": 186090
       }
     }
   },
@@ -1707,6 +1932,10 @@
       "/texts/mishna/shekalim.json": {
         "en": 31683,
         "fr": 38939
+      },
+      "/texts/mishna-meforshim/shekalim.json": {
+        "en": 82442,
+        "fr": 85133
       }
     }
   },
@@ -1731,6 +1960,10 @@
       "/texts/mishna/shevuot.json": {
         "en": 40171,
         "fr": 47104
+      },
+      "/texts/mishna-meforshim/shevuot.json": {
+        "en": 71492,
+        "fr": 73894
       }
     }
   },
@@ -1755,6 +1988,10 @@
       "/texts/mishna/sukkah.json": {
         "en": 23518,
         "fr": 30106
+      },
+      "/texts/mishna-meforshim/sukkah.json": {
+        "en": 57267,
+        "fr": 59143
       }
     }
   },
@@ -1779,6 +2016,10 @@
       "/texts/mishna/tamid.json": {
         "en": 23037,
         "fr": 24309
+      },
+      "/texts/mishna-meforshim/tamid.json": {
+        "en": 58142,
+        "fr": 59226
       }
     }
   },
@@ -1803,6 +2044,10 @@
       "/texts/mishna/terumot.json": {
         "en": 40488,
         "fr": 53763
+      },
+      "/texts/mishna-meforshim/terumot.json": {
+        "en": 96177,
+        "fr": 97729
       }
     }
   },
@@ -1851,6 +2096,10 @@
       "/texts/mishna/yevamot.json": {
         "en": 82177,
         "fr": 107278
+      },
+      "/texts/mishna-meforshim/yevamot.json": {
+        "en": 121204,
+        "fr": 122227
       }
     }
   },
@@ -1863,6 +2112,10 @@
       "/texts/mishna/yoma.json": {
         "en": 31195,
         "fr": 35877
+      },
+      "/texts/mishna-meforshim/yoma.json": {
+        "en": 66661,
+        "fr": 68325
       }
     }
   },
@@ -2842,6 +3095,14 @@
       "/texts/halakha/500.json": {
         "en": 17592,
         "fr": 18493
+      },
+      "/texts/halakha-meforshim/500/0.json": {
+        "en": 66183,
+        "fr": 70287
+      },
+      "/texts/halakha-meforshim/500/1.json": {
+        "en": 17476,
+        "fr": 18683
       }
     }
   },
@@ -2857,6 +3118,22 @@
       "/texts/halakha/501.json": {
         "en": 38184,
         "fr": 40730
+      },
+      "/texts/halakha-meforshim/501/1.json": {
+        "en": 43461,
+        "fr": 45802
+      },
+      "/texts/halakha-meforshim/501/2.json": {
+        "en": 93242,
+        "fr": 100282
+      },
+      "/texts/halakha-meforshim/501/3.json": {
+        "en": 36956,
+        "fr": 39210
+      },
+      "/texts/halakha-meforshim/501/4.json": {
+        "en": 17893,
+        "fr": 19434
       }
     }
   },
@@ -2873,6 +3150,14 @@
       "/texts/halakha/502.json": {
         "en": 71208,
         "fr": 77028
+      },
+      "/texts/halakha-meforshim/502/5.json": {
+        "en": 41858,
+        "fr": 45580
+      },
+      "/texts/halakha-meforshim/502/7.json": {
+        "en": 4941,
+        "fr": 5339
       }
     }
   },
@@ -2887,6 +3172,14 @@
       "/texts/halakha/503.json": {
         "en": 32319,
         "fr": 34518
+      },
+      "/texts/halakha-meforshim/503/10.json": {
+        "en": 1778,
+        "fr": 1925
+      },
+      "/texts/halakha-meforshim/503/11.json": {
+        "en": 1030,
+        "fr": 1114
       }
     }
   },
@@ -2905,6 +3198,22 @@
       "/texts/halakha/504.json": {
         "en": 68251,
         "fr": 72308
+      },
+      "/texts/halakha-meforshim/504/11.json": {
+        "en": 580,
+        "fr": 684
+      },
+      "/texts/halakha-meforshim/504/12.json": {
+        "en": 1721,
+        "fr": 1853
+      },
+      "/texts/halakha-meforshim/504/16.json": {
+        "en": 2046,
+        "fr": 2357
+      },
+      "/texts/halakha-meforshim/504/17.json": {
+        "en": 730,
+        "fr": 853
       }
     }
   },
@@ -2925,6 +3234,26 @@
       "/texts/halakha/505.json": {
         "en": 105450,
         "fr": 112298
+      },
+      "/texts/halakha-meforshim/505/18.json": {
+        "en": 1218,
+        "fr": 1301
+      },
+      "/texts/halakha-meforshim/505/19.json": {
+        "en": 637,
+        "fr": 727
+      },
+      "/texts/halakha-meforshim/505/20.json": {
+        "en": 1501,
+        "fr": 1634
+      },
+      "/texts/halakha-meforshim/505/22.json": {
+        "en": 1026,
+        "fr": 1142
+      },
+      "/texts/halakha-meforshim/505/24.json": {
+        "en": 1933,
+        "fr": 2188
       }
     }
   },
@@ -2939,6 +3268,14 @@
       "/texts/halakha/506.json": {
         "en": 39872,
         "fr": 42454
+      },
+      "/texts/halakha-meforshim/506/26.json": {
+        "en": 2940,
+        "fr": 3252
+      },
+      "/texts/halakha-meforshim/506/27.json": {
+        "en": 2792,
+        "fr": 2951
       }
     }
   },
@@ -2953,6 +3290,14 @@
       "/texts/halakha/507.json": {
         "en": 31564,
         "fr": 33475
+      },
+      "/texts/halakha-meforshim/507/27.json": {
+        "en": 1234,
+        "fr": 1317
+      },
+      "/texts/halakha-meforshim/507/28.json": {
+        "en": 1179,
+        "fr": 1292
       }
     }
   },
@@ -2966,6 +3311,14 @@
       "/texts/halakha/508.json": {
         "en": 30208,
         "fr": 32794
+      },
+      "/texts/halakha-meforshim/508/30.json": {
+        "en": 6040,
+        "fr": 6712
+      },
+      "/texts/halakha-meforshim/508/31.json": {
+        "en": 808,
+        "fr": 938
       }
     }
   },
@@ -2980,6 +3333,18 @@
       "/texts/halakha/509.json": {
         "en": 27673,
         "fr": 30234
+      },
+      "/texts/halakha-meforshim/509/31.json": {
+        "en": 14424,
+        "fr": 16682
+      },
+      "/texts/halakha-meforshim/509/32.json": {
+        "en": 19658,
+        "fr": 21533
+      },
+      "/texts/halakha-meforshim/509/33.json": {
+        "en": 2802,
+        "fr": 3025
       }
     }
   },
@@ -2999,6 +3364,30 @@
       "/texts/halakha/510.json": {
         "en": 79978,
         "fr": 87619
+      },
+      "/texts/halakha-meforshim/510/33.json": {
+        "en": 17558,
+        "fr": 19353
+      },
+      "/texts/halakha-meforshim/510/34.json": {
+        "en": 10416,
+        "fr": 11541
+      },
+      "/texts/halakha-meforshim/510/35.json": {
+        "en": 21630,
+        "fr": 23950
+      },
+      "/texts/halakha-meforshim/510/36.json": {
+        "en": 2875,
+        "fr": 3076
+      },
+      "/texts/halakha-meforshim/510/38.json": {
+        "en": 1493,
+        "fr": 1596
+      },
+      "/texts/halakha-meforshim/510/40.json": {
+        "en": 2408,
+        "fr": 2651
       }
     }
   },
@@ -3013,6 +3402,10 @@
       "/texts/halakha/511.json": {
         "en": 26478,
         "fr": 28752
+      },
+      "/texts/halakha-meforshim/511/42.json": {
+        "en": 5255,
+        "fr": 5668
       }
     }
   },
@@ -3030,6 +3423,22 @@
       "/texts/halakha/512.json": {
         "en": 35320,
         "fr": 39213
+      },
+      "/texts/halakha-meforshim/512/43.json": {
+        "en": 2996,
+        "fr": 3261
+      },
+      "/texts/halakha-meforshim/512/44.json": {
+        "en": 2180,
+        "fr": 2393
+      },
+      "/texts/halakha-meforshim/512/45.json": {
+        "en": 3837,
+        "fr": 4164
+      },
+      "/texts/halakha-meforshim/512/46.json": {
+        "en": 2146,
+        "fr": 2316
       }
     }
   },
@@ -3062,6 +3471,62 @@
       "/texts/halakha/513.json": {
         "en": 361615,
         "fr": 393532
+      },
+      "/texts/halakha-meforshim/513/48.json": {
+        "en": 6055,
+        "fr": 6531
+      },
+      "/texts/halakha-meforshim/513/49.json": {
+        "en": 3408,
+        "fr": 3721
+      },
+      "/texts/halakha-meforshim/513/50.json": {
+        "en": 4612,
+        "fr": 5296
+      },
+      "/texts/halakha-meforshim/513/52.json": {
+        "en": 4643,
+        "fr": 5129
+      },
+      "/texts/halakha-meforshim/513/54.json": {
+        "en": 1995,
+        "fr": 2122
+      },
+      "/texts/halakha-meforshim/513/58.json": {
+        "en": 846,
+        "fr": 926
+      },
+      "/texts/halakha-meforshim/513/59.json": {
+        "en": 1657,
+        "fr": 1912
+      },
+      "/texts/halakha-meforshim/513/61.json": {
+        "en": 2106,
+        "fr": 2232
+      },
+      "/texts/halakha-meforshim/513/62.json": {
+        "en": 1443,
+        "fr": 1568
+      },
+      "/texts/halakha-meforshim/513/63.json": {
+        "en": 2722,
+        "fr": 2920
+      },
+      "/texts/halakha-meforshim/513/64.json": {
+        "en": 2230,
+        "fr": 2374
+      },
+      "/texts/halakha-meforshim/513/65.json": {
+        "en": 1157,
+        "fr": 1227
+      },
+      "/texts/halakha-meforshim/513/67.json": {
+        "en": 1445,
+        "fr": 1502
+      },
+      "/texts/halakha-meforshim/513/68.json": {
+        "en": 685,
+        "fr": 776
       }
     }
   },
@@ -3126,6 +3591,10 @@
       "/texts/halakha/517.json": {
         "en": 16955,
         "fr": 18249
+      },
+      "/texts/halakha-meforshim/517/85.json": {
+        "en": 13585,
+        "fr": 14867
       }
     }
   },
@@ -3151,6 +3620,38 @@
       "/texts/halakha/518.json": {
         "en": 138798,
         "fr": 151584
+      },
+      "/texts/halakha-meforshim/518/85.json": {
+        "en": 1330,
+        "fr": 1477
+      },
+      "/texts/halakha-meforshim/518/86.json": {
+        "en": 1704,
+        "fr": 1899
+      },
+      "/texts/halakha-meforshim/518/89.json": {
+        "en": 1448,
+        "fr": 1528
+      },
+      "/texts/halakha-meforshim/518/90.json": {
+        "en": 5334,
+        "fr": 5802
+      },
+      "/texts/halakha-meforshim/518/91.json": {
+        "en": 5955,
+        "fr": 6564
+      },
+      "/texts/halakha-meforshim/518/94.json": {
+        "en": 1576,
+        "fr": 1716
+      },
+      "/texts/halakha-meforshim/518/97.json": {
+        "en": 3043,
+        "fr": 3325
+      },
+      "/texts/halakha-meforshim/518/98.json": {
+        "en": 10888,
+        "fr": 12269
       }
     }
   },
@@ -3169,6 +3670,14 @@
       "/texts/halakha/519.json": {
         "en": 72678,
         "fr": 80409
+      },
+      "/texts/halakha-meforshim/519/99.json": {
+        "en": 1323,
+        "fr": 1437
+      },
+      "/texts/halakha-meforshim/519/105.json": {
+        "en": 1149,
+        "fr": 1273
       }
     }
   },
@@ -3199,6 +3708,18 @@
       "/texts/halakha/521.json": {
         "en": 37067,
         "fr": 41078
+      },
+      "/texts/halakha-meforshim/521/109.json": {
+        "en": 4000,
+        "fr": 4182
+      },
+      "/texts/halakha-meforshim/521/110.json": {
+        "en": 28508,
+        "fr": 30694
+      },
+      "/texts/halakha-meforshim/521/112.json": {
+        "en": 1536,
+        "fr": 1755
       }
     }
   },
@@ -3215,6 +3736,14 @@
       "/texts/halakha/522.json": {
         "en": 44817,
         "fr": 49413
+      },
+      "/texts/halakha-meforshim/522/113.json": {
+        "en": 805,
+        "fr": 887
+      },
+      "/texts/halakha-meforshim/522/115.json": {
+        "en": 1662,
+        "fr": 1771
       }
     }
   },
@@ -3231,6 +3760,14 @@
       "/texts/halakha/523.json": {
         "en": 42109,
         "fr": 46730
+      },
+      "/texts/halakha-meforshim/523/116.json": {
+        "en": 2885,
+        "fr": 3111
+      },
+      "/texts/halakha-meforshim/523/117.json": {
+        "en": 1315,
+        "fr": 1510
       }
     }
   },
@@ -3247,6 +3784,18 @@
       "/texts/halakha/524.json": {
         "en": 48224,
         "fr": 51544
+      },
+      "/texts/halakha-meforshim/524/120.json": {
+        "en": 1056,
+        "fr": 1167
+      },
+      "/texts/halakha-meforshim/524/121.json": {
+        "en": 992,
+        "fr": 1077
+      },
+      "/texts/halakha-meforshim/524/124.json": {
+        "en": 881,
+        "fr": 995
       }
     }
   },
@@ -3262,6 +3811,14 @@
       "/texts/halakha/525.json": {
         "en": 54287,
         "fr": 59921
+      },
+      "/texts/halakha-meforshim/525/125.json": {
+        "en": 1412,
+        "fr": 1575
+      },
+      "/texts/halakha-meforshim/525/127.json": {
+        "en": 2641,
+        "fr": 2882
       }
     }
   },
@@ -3278,6 +3835,18 @@
       "/texts/halakha/526.json": {
         "en": 50581,
         "fr": 56617
+      },
+      "/texts/halakha-meforshim/526/130.json": {
+        "en": 1451,
+        "fr": 1666
+      },
+      "/texts/halakha-meforshim/526/131.json": {
+        "en": 2031,
+        "fr": 2267
+      },
+      "/texts/halakha-meforshim/526/133.json": {
+        "en": 1565,
+        "fr": 1780
       }
     }
   },
@@ -3293,6 +3862,14 @@
       "/texts/halakha/527.json": {
         "en": 27584,
         "fr": 29907
+      },
+      "/texts/halakha-meforshim/527/134.json": {
+        "en": 1847,
+        "fr": 2023
+      },
+      "/texts/halakha-meforshim/527/137.json": {
+        "en": 2725,
+        "fr": 3029
       }
     }
   },
@@ -3307,6 +3884,18 @@
       "/texts/halakha/528.json": {
         "en": 30056,
         "fr": 31460
+      },
+      "/texts/halakha-meforshim/528/137.json": {
+        "en": 7402,
+        "fr": 8121
+      },
+      "/texts/halakha-meforshim/528/138.json": {
+        "en": 5073,
+        "fr": 5556
+      },
+      "/texts/halakha-meforshim/528/139.json": {
+        "en": 3825,
+        "fr": 4190
       }
     }
   },
@@ -3324,6 +3913,14 @@
       "/texts/halakha/540.json": {
         "en": 21419,
         "fr": 22665
+      },
+      "/texts/halakha-meforshim/540/2.json": {
+        "en": 1413,
+        "fr": 1550
+      },
+      "/texts/halakha-meforshim/540/3.json": {
+        "en": 1862,
+        "fr": 1999
       }
     }
   },
@@ -3500,6 +4097,14 @@
       "/texts/halakha/554.json": {
         "en": 54730,
         "fr": 60765
+      },
+      "/texts/halakha-meforshim/554/17.json": {
+        "en": 26283,
+        "fr": 29589
+      },
+      "/texts/halakha-meforshim/554/18.json": {
+        "en": 6216,
+        "fr": 6831
       }
     }
   },
@@ -3515,6 +4120,18 @@
       "/texts/halakha/555.json": {
         "en": 41867,
         "fr": 45564
+      },
+      "/texts/halakha-meforshim/555/19.json": {
+        "en": 22262,
+        "fr": 24875
+      },
+      "/texts/halakha-meforshim/555/20.json": {
+        "en": 12415,
+        "fr": 13755
+      },
+      "/texts/halakha-meforshim/555/22.json": {
+        "en": 18182,
+        "fr": 19592
       }
     }
   },
@@ -3528,6 +4145,14 @@
       "/texts/halakha/556.json": {
         "en": 39295,
         "fr": 42828
+      },
+      "/texts/halakha-meforshim/556/22.json": {
+        "en": 1322,
+        "fr": 1498
+      },
+      "/texts/halakha-meforshim/556/23.json": {
+        "en": 831,
+        "fr": 888
       }
     }
   },
@@ -3589,6 +4214,18 @@
       "/texts/halakha/561.json": {
         "en": 16995,
         "fr": 18304
+      },
+      "/texts/halakha-meforshim/561/28.json": {
+        "en": 17418,
+        "fr": 19273
+      },
+      "/texts/halakha-meforshim/561/29.json": {
+        "en": 1407,
+        "fr": 1562
+      },
+      "/texts/halakha-meforshim/561/31.json": {
+        "en": 5580,
+        "fr": 6521
       }
     }
   },
@@ -3681,6 +4318,10 @@
       "/texts/halakha/568.json": {
         "en": 36805,
         "fr": 40082
+      },
+      "/texts/halakha-meforshim/568/36.json": {
+        "en": 890,
+        "fr": 1000
       }
     }
   },
@@ -3779,6 +4420,10 @@
       "/texts/halakha/576.json": {
         "en": 18045,
         "fr": 19315
+      },
+      "/texts/halakha-meforshim/576/49.json": {
+        "en": 1037,
+        "fr": 1172
       }
     }
   },
@@ -3857,6 +4502,10 @@
       "/texts/halakha/582.json": {
         "en": 16368,
         "fr": 17840
+      },
+      "/texts/halakha-meforshim/582/57.json": {
+        "en": 1232,
+        "fr": 1348
       }
     }
   },
@@ -4054,6 +4703,14 @@
       "/texts/halakha/599.json": {
         "en": 182651,
         "fr": 192244
+      },
+      "/texts/halakha-meforshim/599/75.json": {
+        "en": 947,
+        "fr": 1071
+      },
+      "/texts/halakha-meforshim/599/79.json": {
+        "en": 898,
+        "fr": 1005
       }
     }
   },
@@ -4067,6 +4724,10 @@
       "/texts/halakha/610.json": {
         "en": 63666,
         "fr": 70003
+      },
+      "/texts/halakha-meforshim/610/0.json": {
+        "en": 10404,
+        "fr": 11529
       }
     }
   },
@@ -4201,6 +4862,14 @@
       "/texts/halakha/620.json": {
         "en": 137751,
         "fr": 141826
+      },
+      "/texts/halakha-meforshim/620/0.json": {
+        "en": 66802,
+        "fr": 74225
+      },
+      "/texts/halakha-meforshim/620/1.json": {
+        "en": 8974,
+        "fr": 10140
       }
     }
   },
@@ -4292,7 +4961,12 @@
       "/texts/halakha-meforshim/628/24.json": 237332,
       "/texts/halakha-meforshim/628/25.json": 460556
     },
-    "translations": {}
+    "translations": {
+      "/texts/halakha-meforshim/628/24.json": {
+        "en": 3392,
+        "fr": 3935
+      }
+    }
   },
   "/texts/halakha/629.json": {
     "bytes": 118392,
@@ -4308,6 +4982,10 @@
       "/texts/halakha/629.json": {
         "en": 1777,
         "fr": 1855
+      },
+      "/texts/halakha-meforshim/629/27.json": {
+        "en": 637,
+        "fr": 727
       }
     }
   },
@@ -4388,6 +5066,10 @@
       "/texts/halakha/635.json": {
         "en": 3714,
         "fr": 4128
+      },
+      "/texts/halakha-meforshim/635/46.json": {
+        "en": 1161,
+        "fr": 1283
       }
     }
   },

@@ -1,5 +1,433 @@
 {
   "files": {
+    "/texts/halakha-meforshim/500/0.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/500/1.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/501/1.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/501/2.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/501/3.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/501/4.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/502/5.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/502/7.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/503/10.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/503/11.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/504/11.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/504/12.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/504/16.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/504/17.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/505/18.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/505/19.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/505/20.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/505/22.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/505/24.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/506/26.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/506/27.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/507/27.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/507/28.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/508/30.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/508/31.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/509/31.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/509/32.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/509/33.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/510/33.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/510/34.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/510/35.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/510/36.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/510/38.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/510/40.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/511/42.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/512/43.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/512/44.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/512/45.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/512/46.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/48.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/49.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/50.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/52.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/54.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/58.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/59.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/61.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/62.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/63.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/64.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/65.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/67.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/513/68.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/517/85.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/85.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/86.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/89.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/90.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/91.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/94.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/97.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/518/98.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/519/105.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/519/99.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/521/109.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/521/110.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/521/112.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/522/113.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/522/115.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/523/116.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/523/117.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/524/120.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/524/121.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/524/124.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/525/125.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/525/127.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/526/130.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/526/131.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/526/133.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/527/134.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/527/137.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/528/137.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/528/138.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/528/139.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/540/2.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/540/3.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/554/17.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/554/18.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/555/19.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/555/20.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/555/22.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/556/22.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/556/23.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/561/28.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/561/29.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/561/31.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/568/36.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/576/49.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/582/57.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/599/75.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/599/79.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/610/0.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/620/0.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/620/1.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/628/24.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/629/27.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/halakha-meforshim/635/46.json": [
+      "en",
+      "fr"
+    ],
     "/texts/halakha/500.json": [
       "en",
       "fr"
@@ -528,6 +956,162 @@
       "en",
       "fr"
     ],
+    "/texts/mishna-meforshim/avodah-zarah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/avot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/bava-batra.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/bava-kamma.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/bava-metzia.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/beitzah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/berakhot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/bikkurim.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/chagigah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/challah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/chullin.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/eduyot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/eruvin.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/gittin.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/horayot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/keritot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/ketubot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/kiddushin.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/kinnim.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/maaser-sheni.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/maasrot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/makkot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/megillah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/meilah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/moed-katan.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/nedarim.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/orlah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/peah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/pesachim.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/rosh-hashanah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/sanhedrin.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/shabbat.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/shekalim.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/shevuot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/sukkah.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/tamid.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/terumot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/yevamot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/yoma.json": [
+      "en",
+      "fr"
+    ],
     "/texts/mishna/arakhin.json": [
       "en",
       "fr"
@@ -581,6 +1165,10 @@
       "fr"
     ],
     "/texts/mishna/demai.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna/eduyot.json": [
       "en",
       "fr"
     ],
@@ -1033,6 +1621,94 @@
       "fr"
     ],
     "/texts/rashi/317.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/318.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/319.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/320.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/321.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/322.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/323.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/324.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/325.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/326.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/327.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/328.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/329.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/330.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/331.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/332.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/333.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/334.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/335.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/336.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/337.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/338.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/rashi/339.json": [
       "en",
       "fr"
     ],
