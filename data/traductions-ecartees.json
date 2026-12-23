@@ -1,15 +1,117 @@
 {
   "halakha-meforshim/500/0.json": {
-    "mishnaBerura/3/4/0": "the translation of another comment, or a guess"
+    "mishnaBerura/3/4/0": "the translation of another comment, or a guess",
+    "mishnaBerura/2/16/0": "\"feces [found] anywhere [on his body is forbidden] with any amount\" for: excrement in its own place (at the anus) disqualifies even in the smallest amount",
+    "mishnaBerura/3/0/3": "\"but only if he needed to relieve himself when he washed the first time\" for: and especially if he needed to relieve himself at the first washing"
+  },
+  "halakha-meforshim/500/1.json": {
+    "mishnaBerura/1/3/0": "\"meet their quota of 100 Amen's for the day\" for: so that each completes ninety Amens a day"
+  },
+  "halakha-meforshim/501/1.json": {
+    "mishnaBerura/0/1/1": "\"a man should not cover his head with the טלית, even if he's a תלמיד חכם\" for: an unmarried young man would not cover his head with the tallit, even if he is a Torah scholar"
+  },
+  "halakha-meforshim/501/2.json": {
+    "mishnaBerura/1/5/3": "A change of location for a change of owner (shinui reshut).",
+    "mishnaBerura/1/8/8": "The gloss makes length and width those of the thumb; they are those of the garment (Shulchan Arukh 11:9 and 11:10).",
+    "mishnaBerura/1/9/4": "\"the lower edge [that's along] the width of the garment, and not [edge that's along] the length\" for: the lower edge of the garment's length, not of its width",
+    "mishnaBerura/1/13/0": "\"[having more than what the Mechaber described] does not prevent [one from fulfilling the mitzvah]\" for: the number of sections and knots is not indispensable by law (the mitzvah is fulfilled without that number)",
+    "mishnaBerura/2/0/8": "\"if two ends were severed from each side\" for: if the two severed ends are on two different sides",
+    "mishnaBerura/4/4/1": "\"one friend (ie. one of the partners) wants his friend (ie. a non-partner) to wear the טלית\" for: The other partner agrees that his partner wear it."
+  },
+  "halakha-meforshim/501/3.json": {
+    "mishnaBerura/4/0/3": "\"one should only recite the blessing on the Mezuzah when he enters to live in the house, immediately/right away. For then it is exactly similar to the [law of] w\" for: ...only when he moves in at once, OR when he already lives in it."
+  },
+  "halakha-meforshim/501/4.json": {
+    "mishnaBerura/0/0/2": "\"As opposed to [buying from] a regular non-Jew (ie. not a merchant), it would not harm him by doing this [ie. lying].\" for: ...unlike a silent sale (where the merchant states nothing), by which he does not damage his reputation."
+  },
+  "halakha-meforshim/502/5.json": {
+    "mishnaBerura/0/1/1": "Negation lost: he does NOT need to wrap himself in it at home."
+  },
+  "halakha-meforshim/502/7.json": {
+    "mishnaBerura/1/2/1": "\"if they were not touching when initially written, they are valid, but one ought to repair them\" for: ...if they were not touching from the time of writing, a repair is at least effective (they need it)."
   },
   "halakha-meforshim/505/18.json": {
     "mishnaBerura/1/0/0": "a machine translation, by way of another language",
     "mishnaBerura/1/0/1": "a machine translation, by way of another language",
     "mishnaBerura/1/0/2": "a machine translation, by way of another language"
   },
+  "halakha-meforshim/509/31.json": {
+    "mishnaBerura/1/4/4": "Pickled food, cake dipped in liquor and degrees of alcohol become cooked vegetables, cherries in cocktails and grenadine.",
+    "mishnaBerura/1/12/0": "\"you would not need to wash your hands\" for: you would not need to DRY them"
+  },
+  "halakha-meforshim/509/32.json": {
+    "mishnaBerura/0/0/2": "Ruling reversed: water changed by smoke or anything else is invalid; only a change of itself is valid.",
+    "mishnaBerura/0/1/12": "\"are considered like one who is removing impurities from the above-mentioned utensils\" for: it is like rinsing already-clean vessels, mentioned above",
+    "mishnaBerura/1/0/0": "\"it is not forbidden. *** Nevertheless, the custom is to be careful about this.\" for: On a minority of the hand it is not forbidden UNLESS people normally mind it (then it is forbidden).; \"it should be considered a leniency that it is permissible after the fact\" for: we may assume leniently that it got there AFTER the washing",
+    "mishnaBerura/2/1/4": "Water at hand, before the meal, becomes water for mayim acharonim, another rite.",
+    "mishnaBerura/4/1/5": "\"if he defecates or touches the anal area or he wipes himself, he needs to wash again and recite \"al netilas yadayim.\"\" for: if he relieved himself, touched an actually soiled place, OR went away for a considerable while: wash with a blessing"
+  },
   "halakha-meforshim/510/33.json": {
     "magenAvraham/1/0/1": "the Shulchan Arukh itself, not its commentary",
-    "magenAvraham/1/0/2": "the Shulchan Arukh itself, not its commentary"
+    "magenAvraham/1/0/2": "the Shulchan Arukh itself, not its commentary",
+    "mishnaBerura/0/0/1": "\"Even when he is alone.\" for: even for a delay alone (without talking or doing anything)",
+    "mishnaBerura/2/5/1": "\"This is so even if he is eating alone, and he was satiated with it (with a smaller amount) even though others would not be satiated with it alone.\" for: However, if he ate it plain and was sated, though others would not be sated by it plain, since they would be if eating it with other things, his satiety counts and he says hamotzi.",
+    "mishnaBerura/2/13/3": "\"if they were not very thick, they would be included in the category of pas b’kisnin\" for: Hamotzi applies only if they were not extremely thin; otherwise (if very thin) they are pas habaa bekisnin.",
+    "magenAvraham/0/0/1": "\"we see it was not a hefsek\" for: From the gate to the altar was 22 amot, which shows that this IS called an interruption."
+  },
+  "halakha-meforshim/510/34.json": {
+    "mishnaBerura/1/2/2": "The bread must not serve as a wooden tool; the translation condemns a wooden spoon.",
+    "mishnaBerura/4/7/5": "Negation added: the phrase IS only a request for permission to bless."
+  },
+  "halakha-meforshim/510/35.json": {
+    "mishnaBerura/2/0/3": "\"even so the bread does exempt them\" for: even so the bread does NOT exempt them, since they do not belong with bread; \"(i.e. the fruit dish is meant to be a part of the meal and to satiate)\" for: Even if the fruits are cooked (still brought as dessert); no such gloss.",
+    "mishnaBerura/3/1/0": "\"as long as he did not originally intend it\" for: seeing even part of his place helps, even though he had not intended at first to move",
+    "mishnaBerura/3/4/0": "\"they must bless again (a bracha rishona) for fruits and also for bread, even according to the opinion above\" for: For fruit one blesses again; for bread too, even per the gloss, at least lekhatehila they should not leave without (first) blessing after."
+  },
+  "halakha-meforshim/510/40.json": {
+    "mishnaBerura/1/1/5": "Dividing what is owned together becomes entering a business partnership."
+  },
+  "halakha-meforshim/511/42.json": {
+    "mishnaBerura/0/0/0": "\"one is obligated even if he ate a little\" for: For bread eaten to satiety he is obligated even if he ate it little by little (slowly)."
+  },
+  "halakha-meforshim/512/43.json": {
+    "mishnaBerura/1/5/3": "\"if it was filtered to the point that the fragrance is entirely removed, no blessing is recited\" for: 'But if he filtered it, etc.': then (per the Shulchan Arukh) one blesses borei shemen arev, as the next comment shows.",
+    "mishnaBerura/1/5/6": "The warning (people smell without a blessing) is lost; \"synthetic scents\" for a water with no smell."
+  },
+  "halakha-meforshim/513/50.json": {
+    "mishnaBerura/3/0/0": "\"There was a case where one would place a cooked dish on the stove on Shabbat\" for: Shehiya is when one puts a dish on the stove on Friday (before Shabbat).; \"even if it is not covered by coals and is not wrapped\" for: even if the coals have not been swept out nor covered with ash; \"Rabbi Eliezer says: He should not place [the pot] unless he rakes and places the ash\" for: The Gemara asks whether the Mishnah's 'he shall not place' means he shall not leave it there unless swept or ashed.",
+    "mishnaBerura/3/0/4": "\"Large animal bones\" for the dung of cattle."
+  },
+  "halakha-meforshim/513/59.json": {
+    "mishnaBerura/2/0/0": "The translation of another comment."
+  },
+  "halakha-meforshim/513/61.json": {
+    "magenAvraham/2/21/1": "The reason to allow (he gives no order, only says he cannot read) becomes a reason to forbid.",
+    "magenAvraham/3/21/0": "\"Because if this happens, he performed an action\" for: Unless he performed an act on it (as in seif 21)."
+  },
+  "halakha-meforshim/517/85.json": {
+    "mishnaBerura/1/1/7": "\"the next night which is the 11th of Tevet\" for: the following night, which is the 12th of the month; \"if their mourning is completed on the 14th of the month\" for: if his mourning ends on the 10th of the month",
+    "mishnaBerura/1/2/0": "\"we count 29 days from evening to evening\" for: we count 15 full 24-hour days",
+    "mishnaBerura/1/3/0": "\"if the 3rd day of the month is on a Sunday\" for: if the 3rd of the month falls on one of the days of the week (a weekday)",
+    "magenAvraham/3/1/0": "Two entries merged into one: Tammuz is to be read so, then Marcheshvan; not one in place of the other.",
+    "magenAvraham/3/3/3": "\"We are commanded to read\" for: \"command\" stands for the parasha Tzav, read just before Pesach.",
+    "magenAvraham/3/7/0": "\"From Yoma\" for the haftara of that week's parasha."
+  },
+  "halakha-meforshim/518/91.json": {
+    "mishnaBerura/3/0/2": "\"a reason to protest the custom\" for: a reason to defend the custom"
+  },
+  "halakha-meforshim/518/97.json": {
+    "chaareiTechouva/4/7/0": "\"one who forgot to count on Friday night\" for: one who forgot to count on the night of Friday (i.e. Thursday night) and, after the early Shabbat Arvit on Friday while still day, remembered"
+  },
+  "halakha-meforshim/518/98.json": {
+    "mishnaBerura/3/1/3": "\"also on the eve of the 32nd\" for: also at Mincha (towards evening) of the 32nd day"
+  },
+  "halakha-meforshim/521/110.json": {
+    "mishnaBerura/3/1/5": "All five afflictions are permitted on the eve; the translation speaks of study.",
+    "magenAvraham/1/0/1": "\"He should avoid it [a beard-cutting occasion].\" for: 'He should avoid him': a Jew with a lawsuit against a non-Jew should evade it (until Rosh Chodesh Elul).",
+    "magenAvraham/1/0/2": "\"certainly on a Shabbos when Tisha B'Av falls out\" for: all the more so in the week in which Tisha B'Av falls (when freshly laundered clothes are forbidden)",
+    "magenAvraham/1/0/5": "\"made a \"pidyon ha-ben\" [redemption] for his son\" for: The Maharil held a Spinholz (pre-wedding celebration) for his son.",
+    "magenAvraham/1/4/0": "\"It is forbidden [to launder] for non-Jewish women\" for: Jewish women (laundresses) are forbidden [to launder non-Jews' garments]",
+    "magenAvraham/1/5/0": "\"forbid Shabbos garments [too, if new]\" for: the custom is to forbid Shabbat garments (even already worn ones) The bracket \"[too, if new]\" limits a ban that covers Shabbat clothes already worn.",
+    "magenAvraham/1/9/3": "\"But if there is no one else, one should recite the blessing without a cup\" for: But Birkat HaMazon is recited without a cup."
+  },
+  "halakha-meforshim/521/112.json": {
+    "mishnaBerura/1/1/1": "\"A holy place\" for the site of the Temple: karet is incurred there only."
   },
   "halakha-meforshim/523/116.json": {
     "mishnaBerura/2/1/3": "the translation of another comment, or a guess"
@@ -17,10 +119,56 @@
   "halakha-meforshim/527/137.json": {
     "mishnaBerura/0/6/4": "the translation of another comment, or a guess"
   },
+  "halakha-meforshim/528/137.json": {
+    "mishnaBerura/0/1/5": "\"don't need to eat the next day\" for: they need not FAST the next day; \"(i.e. this lenient ruling)\" for: they agree with the Shulchan Aruch, which is the stringent view (against the Rema's leniency)"
+  },
+  "halakha-meforshim/528/138.json": {
+    "mishnaBerura/0/3/0": "\"if one is reading for just one person, he is permitted to read from a non-Kosher Megillah or from a Chumash\" for: if the reader reads for only one listener, that listener may read ALONG WITH the reader from an invalid scroll or a Chumash"
+  },
+  "halakha-meforshim/554/17.json": {
+    "chakh/0/2/0": "\"This is the opinion of the Perisha. According to this, which is how we hold\" for: ...even for us there would be a practical difference; BUT in my humble opinion THIS IS NOT SO, for we find it nowhere; \"that [ChaNaN] is not a prohibition based on mixing meat and milk at all even rabbinically\" for: these mixtures (pure meat in impure milk or the reverse) carry no meat-and-milk prohibition at all, even rabbinically"
+  },
+  "halakha-meforshim/555/19.json": {
+    "chakh/0/0/0": "Ends with sentences of another comment, and drops its own source.",
+    "taz/0/0/1": "\"the integrity status of a women in captivity\" for: only for testimony on behalf of a woman (that her husband died, to let an agunah remarry)",
+    "taz/1/0/0": "\"a utensil does not require a 60 times volume nullification if it is a metal utensil ... the bone does not require 60 times its volume\" for: a metal utensil does not itself become neveilah (no chatikha na'aseh neveilah), since hagalah can purge it; likewise the bone"
+  },
+  "halakha-meforshim/555/22.json": {
+    "chakh/0/2/3": "\"if he explained it as “not in our presence” ... a kavua that he explained as “mimla”\" for: if a piece left the shop (separated) not in his presence; a fit-to-honour piece that separated of itself; \"Others distinguish between four and nine shops\" for: and they distinguish that this is not comparable to the nine shops",
+    "chakh/0/2/4": "\"if he bought it as a minor\" for: if a child (minor) took it, the law is as if a non-Jew took it",
+    "chakh/0/2/5": "\"no doubt arose except when he explained it\" for: the doubt arose only when it separated",
+    "chakh/0/2/6": "\"we permit because the meat was hidden from sight ... therefore it is permitted here; he explained it as “mimla”\" for: it was forbidden as meat hidden from sight; it was explained when we permit despite that concern, and in such a case it is permitted here when it separated by itself",
+    "chakh/0/5/1": "\"even according to those who explain it as ‘mimla’ ... according to his explanation of ‘mimla’\" for: even according to the one who holds that a piece which separated by itself is forbidden Same misreading as its neighbours (a piece that separated, read as \"explained\").",
+    "chakh/0/5/3": "\"If he explained it as ‘mimla’\" for: if a piece separated by itself, not in our presence, or all scattered even before us, it is permitted; all scattering before us counts as separating not in our presence",
+    "chakh/0/5/4": "\"it is forbidden in the case of four to ten shops\" for: forbidden here, because it is unlike the case of nine shops, where the forbidden one is distinct; \"but there is no real disagreement\" for: rather, there is no distinction (between animals and other important items)",
+    "chakh/0/8/0": "\"Therefore, there is no distinction between two mixtures and three mixtures\" for: for it is unlike two mixtures, for the reasons to be explained",
+    "chakh/0/2/2": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/3/5": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/4/0": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/4/1": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/7/6": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/7/7": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/7/8": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/7/9": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/8/1": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/8/2": "Set aside with the whole Shakh of this siman: eight of its comments mislead.",
+    "chakh/0/8/5": "Set aside with the whole Shakh of this siman: eight of its comments mislead."
+  },
+  "halakha-meforshim/561/28.json": {
+    "chakh/1/2/0": "\"images of the sun and moon that are found, without worshipful intent, should not be considered suspect since it is no longer customary to use these images for i\" for: as to keeping them, it makes no difference that they are not usually worshipped: keeping them is still forbidden because of suspicion"
+  },
+  "halakha-meforshim/561/31.json": {
+    "taz/3/0/0": "\"So, for gentiles, active killing is prohibited, but indirect causation - like taking the ladder - is permissible unless there is a concern for hostility\" for: indirectly causing death is permitted only against a violent/oppressing non-Jew (anas), where no hostility results"
+  },
   "halakha-meforshim/610/0.json": {
     "helkatMehokek/3/13/4": "the translation of another comment, or a guess",
     "helkatMehokek/3/13/5": "the translation of another comment, or a guess",
-    "helkatMehokek/3/14/0": "the translation of another comment, or a guess"
+    "helkatMehokek/3/14/0": "the translation of another comment, or a guess",
+    "beitChmouel/3/13/2": "\"But she continues to have a \"fit\" status\" for: (we do not say the gestation was long when there is ugly conduct,) only when she has a presumption of propriety"
+  },
+  "halakha-meforshim/620/0.json": {
+    "chakh/0/4/3": "\"(missing: the first half of the comment is printed twice instead)\" for: but a guardian who claimed theft and was himself the thief is not liable for kefel (no expert court to swear before), and even if the claimant seized it, we take it from him",
+    "ketsotHahochen/0/0/1": "\"from the words of the Tosafot, it appears that they are of the opinion that the laws of fire and pit are also different\" for: Tosafot also appear to hold that we do judge (cases of) fire and pit; \"if ... fire and pit require experts, then it is well understood why the Mishnah does not apply to them\" for: if they required experts, the teaching could well refer to the Mishnah; since it does not, they need no experts"
   },
   "mishna-meforshim/avodah-zarah.json": {
     "bartenura/0/0/3": "'דלא הדרי בעין' (not returned as is) read as 'not an adornment to the eye'",
@@ -74,7 +222,11 @@
     "bartenura/4/18/5": "אם לא היה רב התאוה, 'had he not been very lustful' rendered 'if he were not the master of his desires', the opposite",
     "bartenura/4/19/2": "לרדף אחר המצות, 'to pursue the commandments' rendered 'to presume after the portions'",
     "bartenura/4/19/4": "העזות נכר בפנים, recognized in the face, rendered 'recognized internally'",
-    "bartenura/4/20/5": "מבן שלשים שנה, from age thirty; EN says twenty"
+    "bartenura/4/20/5": "מבן שלשים שנה, from age thirty; EN says twenty",
+    "bartenura/0/10/1": "Subject reversed: 'ויבינו מתוך דבריכם' (from YOUR words) became 'you will understand from their words'; the warning to the sages is lost.",
+    "bartenura/3/9/3": "'הוא עצמו ישלם שכרך' is God Himself; the added '(i.e., the Torah)' names the wrong payer.",
+    "tosafotYomTov/3/21/1": "'לדון' is 'to be judged'; 'to die' says something else, and the sentence can be believed.",
+    "bartenura/3/17/1": "Missed by the first report. 'בקשו מלאכי השרת לנחמו': the ANGELS sought to console God; the text says God asked the angels to console Him. Speaker reversed."
   },
   "mishna-meforshim/bava-batra.json": {
     "bartenura/0/0/7": "להוי אידך המוציא מחברו, the other would have the burden of proof; EN says it would belong to the other",
@@ -188,7 +340,11 @@
     "bartenura/8/11/4": "שקלוה לשבועה מבעל הבית ושדיוה אשכיר (the oath is moved from employer to worker) becomes the employer is made to swear and casts the salary to the worker",
     "bartenura/8/11/6": "ואוכל נבלות (and eats carrion) rendered as accepting not to eat carrion",
     "bartenura/9/0/2": "חבטה (a blow/collapse) read as 'seizing an object violently to take possession'",
-    "bartenura/9/3/0": "לעצר זיתים (to press olives) rendered 'to gather olives'"
+    "bartenura/9/3/0": "לעצר זיתים (to press olives) rendered 'to gather olives'",
+    "bartenura/0/1/1": "The condition 'בזמן שרוכב מנענע ברגליו' is lost, and 'רוכב בלבד' (merely riding) became 'a rider alone', with a leader still present: the law cannot be recovered.",
+    "bartenura/1/2/5": "'שהורישו אבותינו' is 'whom our fathers dispossessed'; 'transmitted to our fathers' makes the find an inheritance, against the finder's plea.",
+    "bartenura/4/3/0": "The wage is due for the half that is a DEPOSIT ('באותו החצי', the owner's half); the added bracket says the loan half.",
+    "bartenura/4/4/3": "The rule is about paying the raiser for labour and food; it reads as if a calf need not be fed."
   },
   "mishna-meforshim/beitzah.json": {
     "bartenura/0/0/0": "ואין אחד מהן מכין לחברו (neither prepares for the other) becomes 'one can prepare for its fellow'; also לגמעה חיה (to sip raw) rendered 'swallow a living animal'",
@@ -229,7 +385,10 @@
     "bartenura/6/1/0": "ואיכא מרבותא (some of our teachers) rendered 'there is something remarkable'",
     "bartenura/6/3/1": "אין השלשה מזמנין לעצמן והיחיד יחלק (the individual may not split off) rendered 'the individual should separate himself'",
     "bartenura/7/5/1": "דלא אתעבד לאורה (not made for light, only honor): negation lost, 'we should make use of their light'",
-    "bartenura/8/1/5": "ים אוקינוס (the ocean) rendered 'the Mediterranean Sea'"
+    "bartenura/8/1/5": "ים אוקינוס (the ocean) rendered 'the Mediterranean Sea'",
+    "bartenura/6/2/1": "'אין חלוק' is no difference in the wording; the added bracket makes it a rule against splitting the group.",
+    "bartenura/7/1/0": "'ידיו' are the handles of the cup, not a person's hands, so a false purity ruling appears; Beit Hillel's reason also runs the wrong way.",
+    "bartenura/1/2/2": "EN only: 'so that it does appear' for 'שלא יהא נראה', in a practical rule on the Shema. The French is right."
   },
   "mishna-meforshim/bikkurim.json": {
     "bartenura/0/4/0": "an addition in brackets changes the ruling",
@@ -269,7 +428,8 @@
     "bartenura/2/1/3": "'תרומה תלויה' (terumah in doubt) read as 'terumah made for handling'",
     "bartenura/3/7/11": "'שלא ראה קרי מימיו' (never had an emission) became 'had ever seen'; 'כהן גדול בשנים' (adult priest) became 'High Priest'",
     "bartenura/3/7/13": "'לרבי יוסי שריא לזבים' (according to R. Yose it is permitted to zavim) became a garbled counterfactual",
-    "bartenura/3/10/4": "'תרגום מגרשיה פרוהא' (Targum renders 'its open land' as parvar) read as a place called Parva, a Persian building"
+    "bartenura/3/10/4": "'תרגום מגרשיה פרוהא' (Targum renders 'its open land' as parvar) read as a place called Parva, a Persian building",
+    "bartenura/2/7/0": "'שאר' (leaven, seor) was read as a measure, twice: what is joined to what is lost."
   },
   "mishna-meforshim/chullin.json": {
     "bartenura/0/0/3": "'סתם מחשבת מין לעבודה זרה' (a heretic's intent is presumed idolatrous) became 'but not regarding the thinking of a heretic'",
@@ -316,7 +476,9 @@
     "bartenura/9/0/2": "חזה ושוק (breast and thigh) rendered 'shoulder and cheeks', reversing which gift is meant",
     "bartenura/9/1/9": "ואי אתיליד לפני פדיונו (born before redemption) rendered 'did not give birth prior'",
     "bartenura/9/3/3": "שוק (hind leg) described as running to 'the shoulder blade of the forefoot'",
-    "bartenura/10/1/1": "את בעליהן (their owners) rendered 'their husbands'"
+    "bartenura/10/1/1": "את בעליהן (their owners) rendered 'their husbands'",
+    "bartenura/0/6/10": "The added bracket places the exemption at the age of naarah, exactly when the fine IS due ('דנערה כתיב').",
+    "bartenura/1/4/2": "The reason became a general rule that anything like a limb of a living animal counts as food."
   },
   "mishna-meforshim/eduyot.json": {
     "bartenura/0/0/8": "תחפנה (semen covers the drop) rendered 'takes a handful'; עד שלאחר תשמיש (the cloth) rendered 'until after intercourse'",
@@ -346,7 +508,9 @@
     "bartenura/6/2/0": "מטהרין בזוחלין ובכל שהן (purifies while flowing, in any amount) rendered 'purifies running water and whatever is in it'",
     "bartenura/6/2/1": "the clause on mixed flowing and dripping water (נתערבו... ורבו הזוחלין) is missing, so its ruling is given to dripping water",
     "bartenura/7/1/3": "שלא נטמאה: negation lost, witnesses testify 'she had been defiled'",
-    "bartenura/7/2/5": "לא תצא (she need not leave him) rendered 'she cannot be divorced'"
+    "bartenura/7/2/5": "לא תצא (she need not leave him) rendered 'she cannot be divorced'",
+    "bartenura/3/3/2": "EN only: 'שלא החזיק בו כלל' lost its negation. The French is right.",
+    "bartenura/2/8/3": "Upgraded from MINOR. A tray that BROKE into two ('ונעשית שתי חתיכות') became a tray made of two pieces: the case in dispute is lost, as in keritot 0/5/0."
   },
   "mishna-meforshim/eruvin.json": {
     "bartenura/0/1/6": "דלא מפליג (does not distinguish) rendered 'It does distinguish'",
@@ -387,7 +551,8 @@
     "bartenura/9/12/2": "'לא סלקה' (the Kohen did not remove it) read as 'did not go up'",
     "bartenura/9/12/4": "'שלא יכול לעשותם מאתמול' (could not be done yesterday) negation lost",
     "bartenura/9/12/5": "'דיכול לעשותה מאתמול' (could have been done yesterday) rendered 'couldn't have done it'",
-    "bartenura/9/13/7": "'משמיע קול' (makes noise) read as 'a public announcement is made'"
+    "bartenura/9/13/7": "'משמיע קול' (makes noise) read as 'a public announcement is made'",
+    "bartenura/0/7/0": "'ואף כנגד העומד אסור' forbids the area facing the standing parts; the text forbids a gap equal to them."
   },
   "mishna-meforshim/gittin.json": {
     "bartenura/0/5/4": "'שלא לזון את אשתו אינו רשאי' (may not refuse to support his wife) rendered 'not permitted to feed his wife'",
@@ -449,7 +614,10 @@
     "bartenura/4/1/7": "להתנות (to stipulate) rendered 'to benefit'",
     "bartenura/4/2/0": "ומתנה (and she stipulates) read as 'and a gift'",
     "bartenura/5/0/2": "לאמה (into the drain channel) rendered 'to the arm-pit, an opening in the Temple door'",
-    "bartenura/5/5/8": "דאיהו נמי (that it too is worth two sela) read as 'that I was also worth two Selahs'"
+    "bartenura/5/5/8": "דאיהו נמי (that it too is worth two sela) read as 'that I was also worth two Selahs'",
+    "bartenura/0/5/0": "'הפילה' (she miscarried) disappears, and the offering for the birth becomes an offering for the abortion.",
+    "bartenura/1/3/2": "'פליג בין... בין...' is 'disputes in both cases'; the text says he distinguishes between them, and states a rejected consequence (no offering for the third) as a ruling.",
+    "bartenura/2/3/4": "Rabbi Meir is the one who adds the carrying; the added '(i.e., Rabbi Meir)' gives him his opponents' answer."
   },
   "mishna-meforshim/ketubot.json": {
     "bartenura/0/0/1": "the adult case is garbled; אין לה טענת פתח פתוח (only no 'open entrance' claim) became 'there can be no claim of absence of virginity'",
@@ -506,7 +674,8 @@
     "bartenura/3/8/0": "קדשה לו (betrothed her to that man) rendered 'betrothed her to himself'",
     "bartenura/3/13/2": "אנש אחרינא (any other man, with two women) read as an additional man joining the two women",
     "bartenura/3/13/3": "שנשכרים לבני אדם (they hire themselves to people) rendered 'they have the advantage over other people'",
-    "bartenura/3/13/5": "להטיל מים ביין (putting water into wine) rendered 'to urinate water in wine'"
+    "bartenura/3/13/5": "להטיל מים ביין (putting water into wine) rendered 'to urinate water in wine'",
+    "bartenura/0/0/0": "'מדעתה' is consent; 'with her knowledge', and more so 'à son insu', changes the condition of betrothal."
   },
   "mishna-meforshim/kinnim.json": {
     "bartenura/0/1/1": "חמש פרידות (five birds) rendered 'five pairs of pigeons'",
@@ -540,7 +709,8 @@
     "bartenura/4/2/3": "מכרם רבעי (from the fourth-year vineyard) misread as the poor 'sell' the gleanings",
     "bartenura/4/5/5": "ואין הלכה כרבי שמעון rendered 'not according to the School of Shammai'",
     "bartenura/4/9/4": "נתרמה (is separated as terumah) rendered 'was thrown' from the dough",
-    "bartenura/4/14/5": "הבא ראיה (bring proof, said to the claimant) rendered 'that he brought proof'"
+    "bartenura/4/14/5": "הבא ראיה (bring proof, said to the claimant) rendered 'that he brought proof'",
+    "bartenura/0/0/4": "'אותן פרות דמעשר דידהו' are kinds of produce tithed by rabbinic law; the text says that second tithe itself is only rabbinic."
   },
   "mishna-meforshim/maasrot.json": {
     "bartenura/0/0/0": "שאלו אינן אכל (these are not food) rendered 'these do not consume'",
@@ -560,7 +730,9 @@
     "bartenura/4/4/5": "wrong sage; רבי אומר rendered 'Rabbi Yehuda says'",
     "bartenura/4/5/4": "דרמא תלתא (he put in three) rendered 'removing three'",
     "bartenura/4/7/4": "מיני הכרוב (cabbage) rendered 'carob'",
-    "bartenura/4/7/8": "וזרען, הגדולים נאכלין (if he sowed them, the growths are eaten) rendered 'their seeds, the large ones are eaten'"
+    "bartenura/4/7/8": "וזרען, הגדולים נאכלין (if he sowed them, the growths are eaten) rendered 'their seeds, the large ones are eaten'",
+    "bartenura/4/7/7": "The exempt item is the SEED of wild arum; the text says its leaves.",
+    "bartenura/4/5/1": "The threshold 'until he puts three and finds four' is replaced by a sentence foreign to this comment."
   },
   "mishna-meforshim/makkot.json": {
     "bartenura/0/0/8": "ויפסיד (he would lose his money) rendered 'would love'; יתנו העדים לבעל (witnesses pay the husband) rendered 'given to the witnesses'",
@@ -597,7 +769,8 @@
     "bartenura/1/8/4": "'ואין מתיר אותם שום דבר אחר' (nothing else permits them) rendered 'they do not permit any other thing'",
     "bartenura/3/3/1": "'דלא מצטרף' (does not combine, even for the lighter measure) rendered 'it combines'",
     "bartenura/4/0/1": "'שישאילוה' (to have ornaments lent to her) read as 'when she lends ornaments'",
-    "bartenura/5/4/3": "misread, or the translation of another comment"
+    "bartenura/5/4/3": "misread, or the translation of another comment",
+    "bartenura/5/0/6": "The agent DID carry out the mission ('עשה השליח מאמרו'); the added bracket says that he annulled it."
   },
   "mishna-meforshim/moed-katan.json": {
     "bartenura/0/3/3": "she moves the spit, not 'the tree'; 'שמא יצאו' is the moles leaving the field, not 'the spit'",
@@ -624,7 +797,10 @@
     "bartenura/7/0/5": "חדש (a month, not specified as 'this') rendered 'this month is upon me' yet lasting until the 8th of next month, contradicting the rule for 'this month'",
     "bartenura/7/2/3": "אינו אסור אלא עד שיגיע (forbidden only until it arrives) rendered 'it is not prohibited until it comes' (אלא lost)",
     "bartenura/8/0/2": "דלא חציף... דיאמר (no one is brazen enough to SAY he would not have refrained, so he would lie) rendered 'not so impudent that he would not set aside something for the honor of God'",
-    "bartenura/8/1/1": "ונתחדש (a new event occurred) read as 'established as a new interpretation'"
+    "bartenura/8/1/1": "ונתחדש (a new event occurred) read as 'established as a new interpretation'",
+    "bartenura/10/11/5": "'בו' is the matter, not the husband; she appears to be asked to stop speaking to him.",
+    "bartenura/10/3/4": "'ובאומרת' limits the ruling to that formula; 'But when she says' makes it an opposite case.",
+    "bartenura/2/0/1": "The seller speaks ('פוחת לך' is to lower the price for you); the bracket '[pay]' makes him the buyer."
   },
   "mishna-meforshim/orlah.json": {
     "bartenura/0/7/7": "אין מתקדש בקדשת מעשר שני אלא דבר הראוי לאכילה (only edible things take that sanctity) rendered 'is not sanctified in the sanctity of Second Tithe, but rather it is a thing appropriate for eating'",
@@ -680,14 +856,20 @@
     "bartenura/5/4/0": "'לשמו / שלא לשמו' rendered 'for those who eat it / those who may not eat it', another subject",
     "bartenura/6/6/6": "misread, or the translation of another comment",
     "bartenura/9/2/1": "'לאו בחרסת הוא' (the first dipping is not in haroset) rendered 'not with lettuce'",
-    "bartenura/9/7/2": "'נרדמו' (fell fast asleep) rendered 'dozed off', so it says those who merely dozed may not eat, against the ruling"
+    "bartenura/9/7/2": "'נרדמו' (fell fast asleep) rendered 'dozed off', so it says those who merely dozed may not eat, against the ruling",
+    "bartenura/7/1/0": "'בטלה' is 'with a lamb', not 'is nullified'; the case (he always took a lamb) vanishes.",
+    "bartenura/7/6/2": "The negation is lost: women and slaves 'are in one group'.",
+    "bartenura/8/1/1": "Rabbi Akiva's opinion is missing, so 'the Halakha is according to Rabbi Akiva' endorses the opposite view.",
+    "bartenura/7/3/1": "EN only: 'אין... מתרצים' became 'are appeased'. The French is right.",
+    "bartenura/8/8/14": "'אין להם טענה' became 'they have claim on each other'."
   },
   "mishna-meforshim/rosh-hashanah.json": {
     "bartenura/2/1/1": "'ויובל דכרא הוא' / 'היו קורין לדכרא יובלא' (yovel means a ram) rendered 'the ram is male... they called the male a ram'",
     "bartenura/3/7/3": "'מתקן מנא' (repairing a vessel) read as 'repairing - from where is it [prohibited]'",
     "bartenura/3/7/5": "'וליכא למגזר' (there is no need to decree) rendered 'there need to make a decree'; negation lost",
     "bartenura/3/8/4": "'של כל שהן' (of any minimal length) read as 'of all of them'; the measure of the Teruah becomes nonsense",
-    "bartenura/3/8/9": "'אין שליח צבור מוציא אלא את שאינו בקי' (only the non-expert) rendered 'does not fulfill the obligation of whomever is not expert'"
+    "bartenura/3/8/9": "'אין שליח צבור מוציא אלא את שאינו בקי' (only the non-expert) rendered 'does not fulfill the obligation of whomever is not expert'",
+    "bartenura/3/5/2": "'זכרון יחיד' is a verse on an individual; the text rules out remembrance in general."
   },
   "mishna-meforshim/sanhedrin.json": {
     "bartenura/0/0/1": "'שמא יכפר הלוה' (lest the borrower deny) rendered 'lest the borrower confess'",
@@ -712,7 +894,8 @@
     "bartenura/8/0/12": "'אבל אמדוהו תחלה לחיים' (but if they first estimated he would live) rendered 'but we appraise him first for life'; condition lost",
     "bartenura/9/0/4": "'שאין מזכירין שם שמים על הרקיקה' (one may not utter God's name over spitting) rendered 'for he does not mention the name of Heaven'",
     "bartenura/9/1/0": "stops at 'even though they were great men and Sages'; the ruling 'אין להם חלק לעולם הבא' is missing",
-    "bartenura/10/2/0": "'זיל קרי בי רב הוא' (go read it at school, i.e. it is elementary) rendered 'go, call the school of the Rabbi'"
+    "bartenura/10/2/0": "'זיל קרי בי רב הוא' (go read it at school, i.e. it is elementary) rendered 'go, call the school of the Rabbi'",
+    "bartenura/7/1/1": "'והוא דשתי ליה' is a condition of the liability; the text makes it a description of the wine."
   },
   "mishna-meforshim/shabbat.json": {
     "bartenura/0/3/2": "'משקין דתרומה בפומיה' (pours terumah drinks into his mouth) rendered as pouring impure liquids in his face",
@@ -789,7 +972,8 @@
     "bartenura/23/0/2": "לא בדין כיסו קא מירי (not speaking of his purse) loses the negation",
     "bartenura/23/1/2": "untying משוי לה אכלא (makes it food) rendered \"is a burden for her\"",
     "bartenura/23/4/9": "לא מבטל ליה (he will not leave it as a permanent knot) rendered \"is not eliminated from being a permanent knot\"",
-    "bartenura/23/4/10": "לא היה מקורה (was not roofed) rendered \"was not natural\""
+    "bartenura/23/4/10": "לא היה מקורה (was not roofed) rendered \"was not natural\"",
+    "bartenura/10/3/4": "Handbreadths became cubits, twice, in a measure that decides the domain."
   },
   "mishna-meforshim/shekalim.json": {
     "bartenura/0/0/6": "ועושי טהרות (those handling pure things) rendered \"and make them pure\"; the marking is garbled",
@@ -838,6 +1022,53 @@
     "bartenura/6/1/1": "לאו כל כמיניה (he is not entitled to swear and take) becomes 'Is it not within his powers to take an oath and take his due?'",
     "bartenura/6/6/2": "מת לוה בחיי מלוה (borrower died in the lender's lifetime) becomes 'debtor/borrower died during the life of the borrower'",
     "bartenura/6/7/1": "אפוטרופוס appointed by the court, ישבע (he swears), rendered 'he does not take an oath'; the father-appointed case is missing"
+  },
+  "mishna-meforshim/sotah.json": {
+    "bartenura/0/3/2": "ילדות ... לילדה: English 'causes to give birth to moral corruption'; should be youth does much (harm) and leads a young woman into corruption.",
+    "bartenura/0/4/7": "אינו חושש / פרימה, קריעה: English 'he does not suspect' and blurs the two tears; should be he does not care; perima is worse than keria (many shreds), or perima is from the sides and keria lengthwise.",
+    "bartenura/0/4/8": "סותר את שערה: English 'cuts her hair'; should be he undoes (unbraids) her hair.",
+    "bartenura/0/4/9": "יתגרו בה / לבה נאה: English 'become jealous of her, her heart was pleasant'; should be be aroused by her, having seen her beautiful bosom.",
+    "bartenura/0/5/1": "ענקים: English 'large [ones]'; should be necklaces.",
+    "bartenura/1/0/3": "מיגעה כדי שתודה: English 'from when she hired, in order that she would confess'; should be he (still) tires her so that she confesses.",
+    "bartenura/1/2/2": "קבלה: English 'a receipt that the woman accepts'; should be an acceptance by which she takes the curses on herself.",
+    "bartenura/1/4/2": "פרושי קמפרש: English 'My explanation is made for the Amen'; should be the Mishna is explaining the Amen.",
+    "bartenura/2/1/1": "כל הנקמצות שיריהן נאכלים: English says the grabbed portions are the remnants and are eaten; should be in every meal offering from which a fistful is taken, the remainder is eaten.",
+    "bartenura/2/1/2": "אף על גב דמשמע דוקא: English 'implies that she was specifically forced'; should be although it implies this order is binding.",
+    "bartenura/2/1/3": "דוקא הוא / בדיעבד השקה: English 'specifically him' and 'forced her to drink post-facto'; should be 'and afterwards he shall make her drink' is meant literally; if after the fact he had her drink first, it is valid (no forcing).",
+    "bartenura/2/2/1": "פסולי קדשי קדשים: English 'unfit things for the Holy of Holies'; should be disqualified most-holy offerings.",
+    "bartenura/2/3/4": "ועושה דבריה בהצנע: English 'makes her words in chastity'; should be does her deeds (her wrongdoing) in secret.",
+    "bartenura/2/3/5": "לזון מזונות מעטים: English 'to feed a small amount of food'; should be she prefers to receive meagre sustenance.",
+    "bartenura/2/3/6": "אין טוב שתלמד תורה: English 'there is no good that is Torah study'; should be it is not good that she learn Torah.",
+    "bartenura/2/3/8": "לדברי זה: English 'to my words'; should be to this litigant's words.",
+    "bartenura/2/3/10": "עקב בצד גודל: English 'walks at the rear at the side of greatness'; should be walks heel against big toe.",
+    "bartenura/2/4/0": "מדהה אתה את המים / הגון החסר: English headword 'מדחה ... הטוב' and 'missing resemblance'; should be מדהה את המים, a faded colour.",
+    "bartenura/2/5/3": "ואין כלה כליל: English 'the bride is not a whole offering'; should be it is not wholly (כולה) burnt, since she has a share in it.",
+    "bartenura/2/6/3": "גרושה חללה או זונה: English 'a divorcee, the priest's wife's illegitimately married to him'; should be a divorcee, a halala (woman born of a forbidden priestly union) or a zona.",
+    "bartenura/3/0/2": "לא אמעיט: English 'one does not do less'; should be I do not exclude (them) from warning and prohibition.",
+    "bartenura/3/2/4": "ואסור לקיימן: English 'prohibited to establish them'; should be it is forbidden to keep such a woman as wife for a man with no children.",
+    "bartenura/3/3/1": "מבלעדי אישך ... לאו בר הכי הוא: English 'apart from your wife ... not son of that one'; should be 'besides your husband', and this one (the eunuch) is not capable of it.",
+    "bartenura/3/3/2": "לאפוקי הא דאסירא עליה וקיימא: English garbled, reader cannot get it; should be: do not say it applies only where this act forbids her to him, excluding a woman already forbidden to him; it teaches otherwise.",
+    "bartenura/4/1/0": "נקטינהו לכל הנך הכא: English 'we take it as a tradition for all of these here'; should be the Mishna therefore grouped all those teachings here.",
+    "bartenura/4/1/6": "אלא בתרומה: English says 'only for produce dedicated to the Temple'; it should be 'only for teruma (priestly due)'.",
+    "bartenura/4/2/1": "הניחו אלף... למגרש: English says the 1000 cubits were left 'for the fields'; they were the open space (migrash), the rest being fields and vineyards; and דרבנן means the 2000 limit is rabbinic.",
+    "bartenura/4/4/1": "כאלו היה לא באל\"ף: English says the verse written with vav implies it 'ended with a Vav'; it means as if written לא with aleph.",
+    "bartenura/5/0/2": "ולא שישאו ויתנו: English says the spinning women 'should be talking about her' when she is pure; the negation is lost (and not such that the women talk about her).",
+    "bartenura/5/1/5": "אלא שלא תשתה: English says 'that she should not be suspected by her husband'; it should be 'but only so that she does not drink'.",
+    "bartenura/5/2/5": "תרי לית בה אלא חד: English drops that the verse means there are not two witnesses against her but only one, so the proof that one is believed is lost.",
+    "bartenura/5/3/1": "בפסולי עדות: English says the two clauses teach 'that they are ineligible for testimony'; it should be that among witnesses ineligible to testify one follows the majority.",
+    "bartenura/6/0/5": "ולא הודו: English says 'did not give thanks'; it should be 'did not admit' (the claim).",
+    "bartenura/6/4/2": "ללמדה: English says all who wish 'to teach it' should come to study; it should be all who wish to learn it.",
+    "bartenura/6/4/3": "סתרו: English says they 'concealed' the altar; they dismantled it.",
+    "bartenura/7/0/2": "הכאת המגנים: English says striking of 'those defending each other'; it is striking shields against one another.",
+    "bartenura/7/4/3": "ולרבי יוסי: English says 'for according to Rabbi Yosi', merging two opposed opinions; Rabbi Yosi holds that only one who transgressed a Torah law returns.",
+    "bartenura/8/0/0": "כפר לעמך ישראל: English gives Deuteronomy 27:8; the verse is Deuteronomy 21:8.",
+    "bartenura/8/0/3": "אחרי רבים להטות: English quotes the verse as 'pervert in favor of the mighty'; the point is to follow the majority.",
+    "bartenura/8/9/0": "מעשר: English adds '[of the tithe]' twice; Ezra stopped the (first) tithe itself being given to the Levites and had it given to the Kohanim.",
+    "bartenura/8/10/0": "הדרת פנים בדין: English says they detest 'a majestic appearance'; it means they hate favouritism (partiality) in judgment.",
+    "bartenura/8/11/1": "ומראה להם שמיר: English says 'the Shamir would show them'; one shows the shamir to the stones, from outside, over the ink.",
+    "bartenura/8/11/2": "ששמו ציפיאה: English reads the place name Tsifya as 'the inner portion of the cells'.",
+    "bartenura/8/13/4": "שהם עסוקין... בידכם: English says 'as long as you are engaged in the Temple service, they will never surrender'; it is 'as long as they (the besieged) are engaged in the service'.",
+    "bartenura/8/14/3": "שאין בה דבר לבטלה: English says the honour of Torah 'has nothing to abolish it'; it means the Torah has nothing in it that is pointless or superfluous."
   },
   "mishna-meforshim/sukkah.json": {
     "bartenura/0/0/3": "בפחות משלשה (less than three handbreadths) becomes 'no less than three handbreadths' in the parallel-walls case",
@@ -911,7 +1142,8 @@
     "bartenura/9/11/1": "'החלבון' (the white) rendered as 'the yolk which is from the outside'",
     "bartenura/10/0/4": "fragment of another comment appended (perfume as 'wine mixed with honey', honey and pepper in wine)",
     "bartenura/10/1/3": "'רבי יהושע' rendered Rabbi Yehuda",
-    "bartenura/10/8/5": "'שקבלה הישראל' (the Israelite took it on) rendered 'he received it from an Israelite'"
+    "bartenura/10/8/5": "'שקבלה הישראל' (the Israelite took it on) rendered 'he received it from an Israelite'",
+    "bartenura/0/7/5": "'אין תרומתו תרומה' became 'is terumah', and the second half of the distinction is missing."
   },
   "mishna-meforshim/yevamot.json": {
     "bartenura/0/0/7": "'שמתה בתו' (his daughter died) rendered 'this son died'",
@@ -962,7 +1194,9 @@
     "bartenura/14/3/0": "מתכונות לקלקלה (they aim to ruin her) rendered 'she intends to disgrace herself'",
     "bartenura/14/3/4": "פסולי עדות נמי חשיבי (disqualified witnesses also count) rendered 'also considered [disqualified]'",
     "bartenura/14/8/1": "דזמנין דסניא ליה (sometimes she hates him) rendered 'she is hated by him'",
-    "bartenura/15/1/6": "שני יבמין (two levirs) rendered 'two widows of brothers'"
+    "bartenura/15/1/6": "שני יבמין (two levirs) rendered 'two widows of brothers'",
+    "bartenura/3/6/3": "Her relatives are forbidden to him after halitzah; the text says that they are forbidden for halitzah.",
+    "bartenura/9/0/2": "'בלאותיה הקימים' are the worn items themselves; the text gives her a claim to compensation for wear."
   },
   "mishna-meforshim/yoma.json": {
     "bartenura/0/1/3": "ראש הוא להקריב (he is first to choose what to offer) rendered 'the head he offers of every portion'",
@@ -979,9 +1213,24 @@
     "bartenura/7/5/1": "אזניו סרוחות (drooping ears) rendered 'ears are lacerated'",
     "bartenura/7/5/4": "בשר החניכים (gum flesh) rendered 'skin of the palate'"
   },
+  "mishna/eduyot.json": {
+    "4/0": "'אין אוכלים אלא בטובה' (only with an expression of thanks) became 'one may not eat with an expression of thanks': the opposite of the Hebrew shown beside it."
+  },
   "rashi/275.json": {
     "4/7/2": "the translation of another comment of the verse",
     "4/7/3": "the translation of another comment of the verse"
+  },
+  "rashi/324.json": {
+    "12/2/1": "The heroes are the means of the wrath; \"upon them\" makes them its target."
+  },
+  "rashi/325.json": {
+    "30/19/0": "מתנודד is Ephraim (verse 18), not God; the sentence sets \"he bemoans himself\" against \"and I, My heart...\"."
+  },
+  "rashi/326.json": {
+    "38/12/0": "The people of the land bury (FR is right); in EN they are the dead. The gloss \"who died there\" could be read with \"people of the land\", but the next comment (\"a man who buries his enemy\") settles it."
+  },
+  "rashi/327.json": {
+    "9/4/1": "עתה (\"now\") was read \"not\": the priests mourn, the text says they will not."
   },
   "rashi/328.json": {
     "10/1/4": "the translation of another comment of the verse",
@@ -997,7 +1246,8 @@
     "86/6/2": "the translation of another comment of the verse",
     "87/0/1": "the translation of another comment of the verse",
     "87/0/2": "the translation of another comment of the verse",
-    "87/0/3": "the translation of another comment of the verse"
+    "87/0/3": "the translation of another comment of the verse",
+    "16/12/2": "המחויבים לך are the guilty; \"bound to You\", and still more \"liés à Toi\", reads as those faithful to God."
   },
   "rashi/329.json": {
     "7/16/0": "the translation of another comment of the verse",
@@ -1006,6 +1256,10 @@
     "17/3/1": "the translation of another comment of the verse",
     "19/5/1": "the translation of another comment of the verse",
     "19/5/2": "the translation of another comment of the verse"
+  },
+  "rashi/330.json": {
+    "24/1/1": "\"So I heard\" (כך שמעתי) became \"I did not hear this\": Rashi disowns a teaching he reports.",
+    "27/10/1": "Same false negation as Job 25:2."
   },
   "rashi/337.json": {
     "5/4/1": "the translation of another comment of the verse",

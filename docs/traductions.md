@@ -157,7 +157,7 @@ texts.
 | Rashi on the Neviim and the Ketouvim |      335,647 |      99% |   (AI) |
 | Bartenura on the Mishna              |      500,257 |      48% |   (AI) |
 | Tosafot Yom Tov on the Mishna        |    1,000,720 |       3% |   (AI) |
-| Mishna Berura                        |      664,875 |     6.4% |   (AI) |
+| Mishna Berura                        |      664,875 |     5.8% |   (AI) |
 | The other ten of the Shulchan Arukh  |    5,970,219 | under 1% |   (AI) |
 | Rashi and Tosafot on the Talmud      |    4,684,767 |     none |   none |
 
@@ -169,25 +169,32 @@ The versions, all under a free license:
 | The Metsudah Tanach series, Lakewood, N.J                                   | CC BY   | Rashi on Judges, Samuel and Kings                                   |
 | The Book of Joshua, Metsudah Publications, 1997                             | CC BY   | Rashi on Joshua                                                     |
 | The Metsudah Five Megillot, Lakewood, N.J., 2001                            | CC BY   | Rashi on the Megillot, where Rosenberg has no line                  |
-| Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2020                   | CC BY   | 39 tractates, less the comments set aside (below)                   |
+| Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2020                   | CC BY   | 40 tractates, less the comments set aside (below)                   |
 | Tosafot Yom Tov on Avot, trans. Dov Dukhovny, 2018                          | CC BY   | Avot, whole                                                         |
-| Sefaria Community Translation                                               | CC0     | 1,233 comments on the Shulchan Arukh, 921 of them the Mishna Berura |
+| Sefaria Community Translation                                               | CC0     | 1,147 comments on the Shulchan Arukh, 876 of them the Mishna Berura |
 
 - **Alpert's Bartenura covers all 63 tractates**, but Sefaria gives an
-  "unknown" license for the other 24: they are left out, as every version
-  without a license. It is the same translator and the same work: a word
+  "unknown" license for the other 23: they are left out, as every version
+  without a license. Sotah is under CC BY, but its title at Sefaria has a
+  no-break space: the script compares titles with their spaces evened out.
+  It is the same translator and the same work: a word
   from him, or from Sefaria, would open them (see "Going further").
 - **Alpert's Bartenura was reread against the Hebrew**, comment by comment
-  (11,198 of them, by AI agents), because the English is often mistaken: a
+  (11,509 of them, by AI agents), because the English is often mistaken: a
   negation lost, « these are not food » become « these do not consume »,
   « the cellar where 'hamets is brought must be searched » become its
-  opposite. The 879 comments that would mislead (7.8%) stay in Hebrew. They
-  are in `data/traductions-ecartees.json`, each with its reason, together with
-  the lines of the other versions that Sefaria puts under the wrong comment
-  (Rosenberg swaps two of them in some verses of Psalms and Proverbs). The
-  reread found again 53 of the 64 errors already known (83%): expect one or
-  two misleading comments left in a hundred. To set another one aside, add
-  its key there and run the script again.
+  opposite. The 962 comments found to mislead (8.4%) stay in Hebrew.
+- **Three more reviews, crossed** (December 2026), read samples again and all
+  the comments of the Shulchan Arukh. What misled was set aside too: 86 of
+  the comments of the Shulchan Arukh, 7 of Rashi on the Nach.
+- **What is left**, by the samples of 1,200: about 3 misleading comments in a
+  hundred in the Bartenura (300 to 400 in all, most of them not located), 1 in
+  200 in Rashi on the Nach (about 100). Only a second full reading against
+  the Hebrew would find them.
+- **`data/traductions-ecartees.json`** holds every comment set aside, with its
+  reason, together with the lines that Sefaria puts under the wrong comment
+  (Rosenberg swaps two of them in some verses of Psalms and Proverbs). To set
+  another one aside, add its key there and run the script again.
 - **The community translation** is taken for the commentaries of the
   Shulchan Arukh as for the Shulchan Arukh itself, and nowhere else. A
   comment whose English is too short to be the whole of it, or is a note of
@@ -257,7 +264,7 @@ for English:
 - **Rachi**: the Fondation Samuel et Odette Lévy, or Colbo.
 
 In English, one request would do as much: **Rabbi Robert Alpert**, or
-Sefaria for him, to confirm the CC BY of his Bartenura on the 24 tractates
+Sefaria for him, to confirm the CC BY of his Bartenura on the 23 tractates
 where Sefaria has no license.
 
 A free app, without ads, that credits and links back to the publisher, is
@@ -396,7 +403,7 @@ alone, carries it.
   translation as soon as one is obtained (see "Going further in French:
   ask").
 - **The Pélé Yoets** has no free translation in any language.
-- **The commentaries**: the Bartenura of 24 tractates (license to confirm),
+- **The commentaries**: the Bartenura of 23 tractates (license to confirm),
   the Tosafot Yom Tov outside Avot, most of the commentaries of the Shulchan
   Arukh, Rashi and Tosafot on the Talmud.
 - **The Choulhan Aroukh**: 85% of 'Hochen Michpat and 60% of Yoré Déa

@@ -132,10 +132,6 @@
       "en",
       "fr"
     ],
-    "/texts/halakha-meforshim/510/40.json": [
-      "en",
-      "fr"
-    ],
     "/texts/halakha-meforshim/511/42.json": [
       "en",
       "fr"
@@ -181,10 +177,6 @@
       "fr"
     ],
     "/texts/halakha-meforshim/513/59.json": [
-      "en",
-      "fr"
-    ],
-    "/texts/halakha-meforshim/513/61.json": [
       "en",
       "fr"
     ],
@@ -237,10 +229,6 @@
       "fr"
     ],
     "/texts/halakha-meforshim/518/94.json": [
-      "en",
-      "fr"
-    ],
-    "/texts/halakha-meforshim/518/97.json": [
       "en",
       "fr"
     ],
@@ -360,10 +348,6 @@
       "en",
       "fr"
     ],
-    "/texts/halakha-meforshim/555/22.json": [
-      "en",
-      "fr"
-    ],
     "/texts/halakha-meforshim/556/22.json": [
       "en",
       "fr"
@@ -377,10 +361,6 @@
       "fr"
     ],
     "/texts/halakha-meforshim/561/29.json": [
-      "en",
-      "fr"
-    ],
-    "/texts/halakha-meforshim/561/31.json": [
       "en",
       "fr"
     ],
@@ -1089,6 +1069,10 @@
       "fr"
     ],
     "/texts/mishna-meforshim/shevuot.json": [
+      "en",
+      "fr"
+    ],
+    "/texts/mishna-meforshim/sotah.json": [
       "en",
       "fr"
     ],

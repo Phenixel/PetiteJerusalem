@@ -163,7 +163,7 @@ that behaves like the real proxy, `then` included.
   it (`isBookDownloaded` counts the companions, `isEntryAvailableOffline`
   only the text). This weighs: the Talmud goes from ~30 MB to ~130 MB, the
   Halakha from ~9 MB to ~70 MB. The Tehilim carry their Rashi and their
-  translations in the binary (~1.2 MB), with `traductions/index.json`;
+  translations in the binary (~2.1 MB), with `traductions/index.json`;
   offline, the reader offers only the translations the device holds
   (`readableNow`). Not downloaded: the Vilna page layout (`talmud-layout/`)
   and the Torah scroll layout, which stay online.

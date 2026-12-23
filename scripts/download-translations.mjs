@@ -37,7 +37,7 @@
  * explication en romain, et la différence fait partie du texte.
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -819,7 +819,11 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
       // Une version hébraïque peut porter le même titre (Metsudah) : les
       // traductions, françaises comprises, sont rangées sous « English ».
       const entries = books.filter(
-        (b) => b.language === "English" && b.versionTitle === versionTitle && titles.has(b.title),
+        // Sefaria writes some titles with a no-break space (Alpert's Sotah).
+        (b) =>
+          b.language === "English" &&
+          b.versionTitle.replace(/\s+/g, " ") === versionTitle &&
+          titles.has(b.title),
       );
       const files = await pool(entries, 8, async (b) => ({
         title: b.title,
@@ -891,13 +895,13 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
       const ia = readIaStore(lang, rel);
       let iaLines = 0;
       if (ia) {
-        // Where the English is sorted (`accept`), a line it leaves out is
-        // left out of the French too: the store may still hold it.
-        const kept = corpus.accept ? englishLines(rel) : null;
+        // The French comes from the English: a line the English leaves out
+        // is left out of it too, though the store may still hold it.
+        const kept = englishLines(rel);
         for (const line of lines) {
           const key = line.path.join("/");
           if (!letters(line.text) || byPath.has(key) || !ia[key]) continue;
-          if (REJECTED[rel]?.[key] || (kept && !kept.has(key))) continue;
+          if (REJECTED[rel]?.[key] || !kept.has(key)) continue;
           byPath.set(key, ia[key]);
           iaLines++;
           totalTranslated++;
@@ -907,6 +911,8 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
       const webPath = `/texts/${rel}`;
       if (byPath.size === 0) {
         index.files[webPath] = (index.files[webPath] ?? []).filter((l) => l !== lang);
+        // The last line of a file may have been set aside since.
+        rmSync(outPath, { force: true });
         continue;
       }
       const sources = [...sourcesUsed].map(([v, usedTitles]) => {
