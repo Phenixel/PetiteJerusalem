@@ -37,7 +37,7 @@
  * explication en romain, et la différence fait partie du texte.
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -181,6 +181,38 @@ const CREDITS = {
   "Wikisource Shulchan Aruch": { name: "Wikisource", by: "Wikisource", licenseByBook: true },
   "Wikisource English Shulchan Aruch": { name: "Wikisource", by: "Wikisource" },
   "Wikisource Shulchan Aruch - English": { name: "Wikisource", by: "Wikisource" },
+  // The commentaries (docs/traductions.md, "The commentaries").
+  "The Judaica Press complete Tanach with Rashi, translated by A. J. Rosenberg": {
+    name: "The Judaica Press Complete Tanach with Rashi",
+    by: "A. J. Rosenberg",
+    publisher: "Judaica Press",
+  },
+  "The Metsudah Tanach series, Lakewood, N.J": {
+    name: "The Metsudah Tanach Series",
+    by: "Metsudah Publications",
+  },
+  "The Book of Joshua, Metsudah Publications, 1997": {
+    name: "The Book of Joshua",
+    by: "Metsudah Publications",
+    year: "1997",
+  },
+  "The Metsudah Five Megillot, Lakewood, N.J., 2001": {
+    name: "The Metsudah Five Megillot",
+    by: "Metsudah Publications",
+    year: "2001",
+  },
+  // CC-BY for some tractates, "unknown" for the others: those are left out.
+  "Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2020": {
+    name: "Bartenura on Mishnah",
+    by: "Robert Alpert",
+    year: "2020",
+    licenseByBook: true,
+  },
+  "Tosafot Yom Tov on Avot, trans. Dov Dukhovny, 2018": {
+    name: "Tosafot Yom Tov on Avot",
+    by: "Dov Dukhovny",
+    year: "2018",
+  },
   "Sefaria Community Translation": {
     name: "Sefaria Community Translation",
     by: "Sefaria Community",
@@ -208,6 +240,19 @@ const VERSIONS = {
       "Mishnah Yomit by Dr. Joshua Kulp",
     ],
     rashi: ["Rashi Chumash, Metsudah Publications, 2009"],
+    "rashi-nach": [
+      "The Judaica Press complete Tanach with Rashi, translated by A. J. Rosenberg",
+      "The Metsudah Tanach series, Lakewood, N.J",
+      "The Book of Joshua, Metsudah Publications, 1997",
+      "The Metsudah Five Megillot, Lakewood, N.J., 2001",
+    ],
+    "mishna-meforshim": [
+      "Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2020",
+      "Tosafot Yom Tov on Avot, trans. Dov Dukhovny, 2018",
+    ],
+    // As for the Shulchan Arukh itself, the community translation is all
+    // there is.
+    "halakha-meforshim": ["Sefaria Community Translation"],
     moussar: [
       "Duties of the Heart, trans. Rabbi Yosef Sebag",
       "Duties of the Heart, trans. by Rabbi Moses Hyamson, New York, 1925",
@@ -239,6 +284,9 @@ const VERSIONS = {
     talmud: ["Le Talmud de Jérusalem, traduit par Moise Schwab, 1878-1890 [fr]"],
     // Pas de traduction française humaine : seul le dépôt IA les remplit.
     rashi: [],
+    "rashi-nach": [],
+    "mishna-meforshim": [],
+    "halakha-meforshim": [],
     moussar: [],
     // Jean de Pavly's « Rituel du judaïsme » (1898, Yoreh De'ah 1 to 220)
     // is in the public domain but was set aside (owner's decision,
@@ -246,6 +294,14 @@ const VERSIONS = {
     halakha: [],
   },
 };
+
+/**
+ * Lines left without a translation, each with its reason: their version at
+ * Sefaria is that of another comment, or says something else than the
+ * Hebrew (see « The commentaries » in docs/traductions.md). By file, then by
+ * the line's key.
+ */
+const REJECTED = JSON.parse(readFileSync(join(ROOT, "data", "traductions-ecartees.json"), "utf8"));
 
 /**
  * Le dépôt des traductions françaises assistées par IA (voir
@@ -287,12 +343,65 @@ const HALAKHA_LINKS = new Map(
     .map((t) => [String(t.id), t.link]),
 );
 
+/** The book of the Shulchan Arukh (Sefaria's title) an entry of the catalog reads. */
+const halakhaBook = (id) =>
+  decodeURIComponent(HALAKHA_LINKS.get(id) ?? "")
+    .match(/sefaria\.org\/(.+)\.\d+$/)?.[1]
+    .replace(/_/g, " ");
+
+const NACH_BOOKS = [
+  ...["Joshua", "Judges", "I Samuel", "II Samuel", "I Kings", "II Kings", "Isaiah", "Jeremiah"],
+  ...["Ezekiel", "Hosea", "Joel", "Amos", "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk"],
+  ...["Zephaniah", "Haggai", "Zechariah", "Malachi", "Psalms", "Proverbs", "Job"],
+  ...["Song of Songs", "Ruth", "Lamentations", "Ecclesiastes", "Esther", "Daniel", "Ezra"],
+  ...["Nehemiah", "I Chronicles", "II Chronicles"],
+];
+const RASHI_NACH = new Set(NACH_BOOKS.map((b) => `Rashi on ${b}`));
+
+/** A tractate of our files (« bava-kamma ») and its name at Sefaria. */
+const tractateKey = (title) =>
+  title
+    .toLowerCase()
+    .replace(/^(mishnah|pirkei) /, "")
+    .replace(/'/g, "")
+    .replace(/ /g, "-");
+const TRACTATE_ALIASES = { keilim: "kelim", toharot: "tahorot" };
+
+/** Who comments the Shulchan Arukh: the key in our files, Sefaria's title. */
+const HALAKHA_COMMENTATORS = {
+  mishnaBerura: () => "Mishnah Berurah",
+  magenAvraham: () => "Magen Avraham",
+  taz: (book) => `Turei Zahav on ${book}`,
+  chaareiTechouva: (book) => `Sha'arei Teshuvah on ${book}`,
+  baerHetev: (book) => `Ba'er Hetev on ${book}`,
+  chakh: (book) => `Siftei Kohen on ${book}`,
+  sma: (book) => `Me'irat Einayim on ${book}`,
+  helkatMehokek: () => "Chelkat Mechokek",
+  beitChmouel: () => "Beit Shmuel",
+  ketsotHahochen: (book) => `Ketzot HaChoshen on ${book}`,
+};
+const HALAKHA_COMMENTARIES = new Set(
+  [...HALAKHA_BOOKS].flatMap((book) => Object.values(HALAKHA_COMMENTATORS).map((f) => f(book))),
+);
+
+/** The commentators of a file: its lists, without what is not a comment. */
+const commentators = (data) =>
+  Object.fromEntries(
+    Object.entries(data).filter(
+      ([key, value]) =>
+        Array.isArray(value) && !["simanim", "rashbam", "rashbamAfter"].includes(key),
+    ),
+  );
+
 /** Les fichiers d'un dossier de public/texts, en chemin relatif à public/texts. */
 const filesIn = (dir) =>
-  readdirSync(join(TEXTS, dir))
+  readdirSync(join(TEXTS, dir), { recursive: true })
     .filter((f) => f.endsWith(".json"))
     .sort()
     .map((f) => `${dir}/${f}`);
+
+/** Rashi on a parasha, not on a book of the Nach: the two share a folder. */
+const isTorahRashi = (rel) => Boolean(JSON.parse(readFileSync(join(TEXTS, rel), "utf8")).fromBook);
 
 /**
  * `root` dit où est l'hébreu dans le fichier, et la forme du `text` écrit en
@@ -325,9 +434,47 @@ const CORPORA = {
     root: (data) => data.he,
   },
   rashi: {
-    files: () => filesIn("rashi"),
+    files: () => filesIn("rashi").filter(isTorahRashi),
     titles: (b) => RASHI.has(b.title),
     root: (data) => data.he,
+  },
+  "rashi-nach": {
+    files: () => filesIn("rashi").filter((rel) => !isTorahRashi(rel)),
+    titles: (b) => RASHI_NACH.has(b.title),
+    root: (data) => data.he,
+  },
+  // The commentaries: one file holds several commentators. `titleOf` names
+  // the Sefaria book of each comment, which is then only looked for there.
+  "mishna-meforshim": {
+    files: () => filesIn("mishna-meforshim"),
+    titles: (b) => /^(Bartenura|Tosafot Yom Tov) on (Mishnah|Pirkei) /.test(b.title),
+    root: commentators,
+    titleOf: (rel, [key]) => {
+      const slug = rel.match(/([^/]+)\.json$/)[1];
+      const name = { bartenura: "Bartenura", tosafotYomTov: "Tosafot Yom Tov" }[key];
+      return (title) =>
+        title.startsWith(`${name} on `) &&
+        tractateKey(title.slice(name.length + 4)) === (TRACTATE_ALIASES[slug] ?? slug);
+    },
+  },
+  "halakha-meforshim": {
+    files: () => filesIn("halakha-meforshim"),
+    titles: (b) => HALAKHA_COMMENTARIES.has(b.title),
+    // Its volunteers sometimes stop after a few words, write a note of their
+    // own, or mark what they could not read (« ??? »): only a finished
+    // translation is taken.
+    accept: (he, text) => {
+      const ratio = countWords(text) / countWords(he);
+      return /[a-z]{2}/i.test(text) && !text.includes("??") && ratio >= 0.7 && ratio <= 6;
+    },
+    root: commentators,
+    // Sefaria opens a comment with its number, « (ג) », which our files keep
+    // apart (`numbers`).
+    keyOf: (s) => letters(String(s).replace(/^\s*(<[^>]*>\s*)*\([א-ת"'״׳]{1,5}\)/, "")),
+    titleOf: (rel, [key]) => {
+      const wanted = HALAKHA_COMMENTATORS[key]?.(halakhaBook(rel.split("/")[1]));
+      return (title) => title === wanted;
+    },
   },
   moussar: {
     // 'Hovot Halévavot (400 à 410) ; le Pélé Yoets n'a pas de traduction.
@@ -345,8 +492,7 @@ const CORPORA = {
     // match. Each line is therefore placed by its siman and seif.
     place: (rel, data) => {
       const id = rel.match(/(\d+)\.json$/)[1];
-      const link = decodeURIComponent(HALAKHA_LINKS.get(id) ?? "");
-      const book = link.match(/sefaria\.org\/(.+)\.\d+$/)?.[1].replace(/_/g, " ");
+      const book = halakhaBook(id);
       if (!book) throw new Error(`${rel} : pas d'entrée de halakha au catalogue`);
       return data.sections.flatMap((s) =>
         s.he.map((_, k) => ({ title: book, path: `${s.n - 1}/${k}` })),
@@ -398,6 +544,13 @@ const letters = (s) =>
     .replace(/<[^>]*>/g, "")
     .replace(/[^א-ת]/g, "");
 
+const countWords = (s) =>
+  (
+    String(s)
+      .replace(/<[^>]*>/g, "")
+      .match(/\S+/g) ?? []
+  ).length;
+
 /** Retire une balise et tout son contenu, balises du même nom imbriquées comprises. */
 function removeElement(s, opening) {
   for (;;) {
@@ -418,6 +571,11 @@ function removeElement(s, opening) {
     s = s.slice(0, start) + s.slice(end);
   }
 }
+
+// Old French words of Rashi, typed in one encoding and read in another: the
+// « é » of « késna » comes out as a yod in the middle of the Latin letters.
+const MISREAD_ACCENTS = { א: "à", ג: "â", ט: "è", י: "é" };
+const MISREAD = /(?<![א-ת])[אגטי](?=[a-z])|(?<=[a-z])[אגטי](?![א-ת])/g;
 
 /**
  * Une traduction prête à lire : les notes de bas de page retirées (le lecteur
@@ -440,6 +598,7 @@ export function cleanTranslation(raw) {
     .replace(/&lt;/g, "‹")
     .replace(/&gt;/g, "›")
     .replace(/&amp;/g, "&")
+    .replace(MISREAD, (letter) => MISREAD_ACCENTS[letter])
     .replace(/<b>\s*<\/b>|<i>\s*<\/i>/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -454,6 +613,14 @@ function leaves(value, path = [], out = []) {
   else if (value && typeof value === "object")
     for (const [k, v] of Object.entries(value)) leaves(v, [...path, k], out);
   return out;
+}
+
+/** The keys of the lines that the English file of `rel`, already built, translates. */
+function englishLines(rel) {
+  const path = join(OUT, "en", rel);
+  if (!existsSync(path)) return new Set();
+  const { text } = JSON.parse(readFileSync(path, "utf8"));
+  return new Set(leaves(text).flatMap((l) => (l.text ? [l.path.join("/")] : [])));
 }
 
 /** La même forme que `value`, chaque chaîne passée par `fn` (sa position en second). */
@@ -471,11 +638,11 @@ function mapLeaves(value, fn, path = []) {
  * L'hébreu de Sefaria d'un corpus, à plat : un segment par chaîne, avec le
  * livre et la position qui permettront d'y lire la traduction.
  */
-function buildSequence(hebrewBooks) {
+function buildSequence(hebrewBooks, keyOf = letters) {
   const seq = [];
   for (const { title, text } of hebrewBooks) {
     for (const { path, text: s } of leaves(text)) {
-      const key = letters(s);
+      const key = keyOf(s);
       if (key) seq.push({ title, path: path.join("/"), key });
     }
   }
@@ -552,6 +719,37 @@ function alignKeys(keys, { seq, byKey }) {
   return out;
 }
 
+/**
+ * The same, for a file of several commentators: each one's comments are
+ * looked for in its own book only (`titleOf`), so that two commentators who
+ * open with the same words never exchange their translations.
+ */
+function alignByTitle(lines, titleOf, { seq }) {
+  const segs = new Array(lines.length).fill(-1);
+  const groups = new Map();
+  lines.forEach((line, i) => {
+    const key = line.path[0];
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  for (const [key, own] of groups) {
+    const belongs = titleOf([key]);
+    const at = seq.flatMap((seg, i) => (belongs(seg.title) ? [i] : []));
+    if (!at.length) continue;
+    const part = at.map((i) => seq[i]);
+    const byKey = new Map();
+    part.forEach((seg, i) => byKey.set(seg.key, [...(byKey.get(seg.key) ?? []), i]));
+    const found = alignKeys(
+      own.map((i) => letters(lines[i].text)),
+      { seq: part, byKey },
+    );
+    found.forEach((p, i) => {
+      if (p >= 0) segs[own[i]] = at[p];
+    });
+  }
+  return segs;
+}
+
 // ---------- Construction ----------
 
 const LANGS = Object.keys(VERSIONS).filter((l) => !ONLY_LANG || l === ONLY_LANG);
@@ -576,7 +774,7 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
     title: b.title,
     text: (await fetchJson(b.json_url)).text,
   }));
-  const sequence = buildSequence(hebrewBooks);
+  const sequence = buildSequence(hebrewBooks, corpus.keyOf);
   const titles = new Set(hebrew.map((b) => b.title));
 
   // Nos fichiers, et pour chacun le segment de Sefaria de chaque ligne.
@@ -594,10 +792,12 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
             ({ title, path }) =>
               byPlace.get(`${title}|${path}`) ?? byPlace.get(`${title}|/${path}`) ?? -1,
           )
-      : alignKeys(
-          lines.map((l) => letters(l.text)),
-          sequence,
-        );
+      : corpus.titleOf
+        ? alignByTitle(lines, (path) => corpus.titleOf(rel, path), sequence)
+        : alignKeys(
+            lines.map((l) => letters(l.text)),
+            sequence,
+          );
     if (segs.length !== lines.length) {
       throw new Error(`${rel} : ${segs.length} places, ${lines.length} lignes`);
     }
@@ -619,7 +819,11 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
       // Une version hébraïque peut porter le même titre (Metsudah) : les
       // traductions, françaises comprises, sont rangées sous « English ».
       const entries = books.filter(
-        (b) => b.language === "English" && b.versionTitle === versionTitle && titles.has(b.title),
+        // Sefaria writes some titles with a no-break space (Alpert's Sotah).
+        (b) =>
+          b.language === "English" &&
+          b.versionTitle.replace(/\s+/g, " ") === versionTitle &&
+          titles.has(b.title),
       );
       const files = await pool(entries, 8, async (b) => ({
         title: b.title,
@@ -668,7 +872,7 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
         const p = segs[i];
         if (!letters(line.text)) return;
         totalLines++;
-        if (p < 0) return;
+        if (p < 0 || REJECTED[rel]?.[line.path.join("/")]) return;
         const seg = sequence.seq[p];
         // Un segment coupé en plusieurs lignes (le moussar) : sa traduction
         // va à la première, les suivantes restent vides.
@@ -676,7 +880,7 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
         if (used.has(segId)) return;
         for (const v of versions) {
           const text = v.byTitle.get(seg.title)?.get(seg.path);
-          if (!text) continue;
+          if (!text || (corpus.accept && !corpus.accept(line.text, text))) continue;
           used.add(segId);
           byPath.set(line.path.join("/"), text);
           const titles = sourcesUsed.get(v) ?? new Set();
@@ -691,9 +895,13 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
       const ia = readIaStore(lang, rel);
       let iaLines = 0;
       if (ia) {
+        // The French comes from the English: a line the English leaves out
+        // is left out of it too, though the store may still hold it.
+        const kept = englishLines(rel);
         for (const line of lines) {
           const key = line.path.join("/");
           if (!letters(line.text) || byPath.has(key) || !ia[key]) continue;
+          if (REJECTED[rel]?.[key] || !kept.has(key)) continue;
           byPath.set(key, ia[key]);
           iaLines++;
           totalTranslated++;
@@ -703,6 +911,8 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
       const webPath = `/texts/${rel}`;
       if (byPath.size === 0) {
         index.files[webPath] = (index.files[webPath] ?? []).filter((l) => l !== lang);
+        // The last line of a file may have been set aside since.
+        rmSync(outPath, { force: true });
         continue;
       }
       const sources = [...sourcesUsed].map(([v, usedTitles]) => {
@@ -736,7 +946,12 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
           });
         }
       }
-      const text = mapLeaves(root, (_, path) => byPath.get(path.join("/")) ?? "");
+      let text = mapLeaves(root, (_, path) => byPath.get(path.join("/")) ?? "");
+      // A commentator with no translation in this file is left out of it.
+      if (corpus.titleOf) {
+        const translated = new Set([...byPath.keys()].map((k) => k.split("/")[0]));
+        text = Object.fromEntries(Object.entries(text).filter(([key]) => translated.has(key)));
+      }
       mkdirSync(dirname(outPath), { recursive: true });
       writeFileSync(outPath, JSON.stringify({ lang, sources, text }));
       const langs = new Set(index.files[webPath] ?? []);

@@ -45,8 +45,8 @@ import type { TranslationSource } from "../services/textService";
  * The column is pulled by its edge on the text's side to give it more or
  * less room (PanelResizer, useStudyWidth); the text next to it follows.
  *
- * With the translation on, a translated commentary (Rashi on the Torah) has
- * its translation under each comment, the AI notice above when it is the
+ * With the translation on, a translated commentary (see
+ * docs/traductions.md, "The commentaries") has its translation under each comment, the AI notice above when it is the
  * French made by AI, and the translator's name below (as at the foot of a
  * text, see docs/traductions.md).
  */

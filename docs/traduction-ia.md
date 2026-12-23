@@ -133,6 +133,48 @@ the English with the Hebrew.
 | k'zayis, revi'is, amah, tefach            | kazayit, révi'it, coudée, palme                          |
 | a gentile, an idolater                    | un non-Juif, un idolâtre                                 |
 
+## Commentaries (Rashi on the Nach, Bartenura, Tosafot Yom Tov, Mishna Berura...)
+
+A line is one comment. The English comes from Judaica Press or Metsudah
+(Rashi), from Rabbi Robert Alpert (Bartenura), from Dov Dukhovny (Tosafot
+Yom Tov on Avot) or, on the Shulchan Arukh, from the Sefaria community.
+
+- **The words commented on** open the comment. In bold in the English, they
+  stay bold in the French, translated, with their period or colon. Left in
+  Hebrew letters (Alpert: "הכסף ינתן לבניו", a dash, "of the thief"), they stay in
+  Hebrew letters, followed by a colon in place of the dash:
+  « הכסף ינתן לבניו : du voleur ».
+- **A Hebrew or Aramaic word inside a comment** stays in Hebrew letters when
+  the English leaves it so: Rashi explains a word by another, and the
+  comment only makes sense with both. What the English translates beside it
+  is translated.
+- **Rashi's Old French words** (la'az), which the English writes in Latin
+  letters ("aprimont in Old French", "plojjbrs"), keep the English's
+  letters: do not guess another spelling. "in O.F.", "in Old French" becomes
+  « en ancien français ».
+- **The translator's additions**, in brackets or parentheses, stay between
+  the same brackets or parentheses, references included, with the French
+  names of the books. "ad loc.", "ibid." become « ad loc. », « ibid. »;
+  "i.e." becomes « c'est-à-dire »; "Heb." becomes « hébreu ».
+- **A comment cut short** in the English is cut short in the French: never
+  finish it from the Hebrew.
+- **Typos of the English** (Hebrew letters slipped into a word, a missing
+  letter) are not carried over: translate the word that was meant.
+
+| English                                       | French                                         |
+| --------------------------------------------- | ---------------------------------------------- |
+| Jonathan, Targum Jonathan                     | Yonathan, Targoum Yonathan                     |
+| Menahem, Dunash, Machbereth                   | Menahem, Dounach, Ma'hberet                    |
+| Midrash Aggadah, Mechilta, Sifrei             | Midrach Aggada, Mekhilta, Sifré                |
+| Magen Avraham, Taz, Shach, Beit Yosef, Rambam | Magen Avraham, Taz, Chakh, Beit Yossef, Rambam |
+| Kohen, High Priest                            | Cohen, Grand Prêtre                            |
+| heave-offering / priest's due, tithe          | terouma, dîme                                  |
+| unclean / impure, pure                        | impur, pur                                     |
+| liable, exempt                                | passible (redevable), exempt                   |
+| invalid / disqualified, fit                   | invalide (passoul), valable (cacher)           |
+| the Halakha is not according to Rabbi X       | la halakha ne suit pas Rabbi X                 |
+| Tanna Kamma / the first Teacher               | Tana Kama (le premier Tana)                    |
+
 ## Typography
 
 - No long dash, neither em dash nor en dash: a colon for an explanation,

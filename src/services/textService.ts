@@ -59,6 +59,7 @@ export {
   MEFORSHIM_CHUNK,
   parseDafMeforshim,
   loadDafMeforshim,
+  type CommentaryLangPicker,
   type RashiComment,
   type MishnaMeforshim,
   type HalakhaMeforshim,
