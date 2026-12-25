@@ -17,6 +17,7 @@ import AccountCta from "../../components/AccountCta.vue";
 import FeatureTour, { type TourStep } from "../../components/FeatureTour.vue";
 import { tipsOffered } from "../../composables/useFeatureTips";
 import HowItWorksTimeline from "../../components/HowItWorksTimeline.vue";
+import { useWholeListSearch } from "../../composables/useWholeListSearch";
 import { useSessionFeed } from "../../composables/useSessionFeed";
 import { useToast } from "../../composables/useToast";
 import { useShareHowItWorks } from "../../composables/useShareHowItWorks";
@@ -106,13 +107,15 @@ watch(feed.readerError, (err) => {
   if (err) console.error("Reader's sessions not loaded:", err);
 });
 
-/** More of the list, or all of it for a search. */
-const loadMore = async (everything = false) => {
+/** More of the list, or all of it for a search. False when it could not be read. */
+const loadMore = async (everything = false): Promise<boolean> => {
   try {
     await feed.loadMore(everything);
+    return true;
   } catch (err) {
     console.error("Erreur lors du chargement des sessions:", err);
     toast.errorFromException(err, t("shareReading.loadError"));
+    return false;
   }
 };
 
@@ -261,8 +264,11 @@ const ongoingSessions = computed(() => {
 });
 
 const hasActiveFilter = computed(() => searchTerm.value.trim() !== "" || selectedType.value !== "");
-watch(hasActiveFilter, (active) => {
-  if (active) void loadMore(true);
+useWholeListSearch({
+  search: [searchTerm, selectedType],
+  active: hasActiveFilter,
+  hasMore,
+  readRest: () => loadMore(true),
 });
 
 // --- La chaîne perpétuelle : sa carte en tête, hors de la liste publique. ---
