@@ -66,22 +66,31 @@ const save = (id, fields) => stats.doc(id).set(fields, { mergeFields: Object.key
 
 let failures = 0;
 
-/** Runs one source: skipped without its settings, isolated when it fails. */
+/**
+ * Runs one source: skipped without its settings, isolated when it fails.
+ * `failure`: what a source could not read besides the fields it gives. These
+ * are saved, and the run still ends in error.
+ */
 async function source(id, settings, collect) {
   const missing = settings.filter((name) => !env(name));
   if (missing.length) {
     console.log(`${id}: skipped, ${missing.join(", ")} not set`);
     return;
   }
-  try {
-    const { fields, summary } = await collect();
-    console.log(`${id}: ${summary}`);
-    if (apply) await save(id, { ...fields, updatedAt: FieldValue.serverTimestamp(), error: null });
-  } catch (error) {
+  const failed = (error) => {
     failures++;
     const message = String(error?.message ?? error).slice(0, 500);
     console.error(`${id}: failed, ${message}`);
-    if (apply) await save(id, { error: { message, at: FieldValue.serverTimestamp() } });
+    return { message, at: FieldValue.serverTimestamp() };
+  };
+  try {
+    const { fields, summary, failure } = await collect();
+    console.log(`${id}: ${summary}`);
+    const error = failure ? failed(failure) : null;
+    if (apply) await save(id, { ...fields, updatedAt: FieldValue.serverTimestamp(), error });
+  } catch (error) {
+    const fields = { error: failed(error) };
+    if (apply) await save(id, fields);
   }
 }
 
@@ -235,13 +244,20 @@ await source("reviewsAndroid", PLAY, async () => {
     (list.reviews ?? []).map(playReview),
   );
   const fields = { items };
-  // The current month has no file on its first days: look one month back.
-  for (const month of monthsBetween(daysAgo(35), isoDay(today))) {
-    const report = await playReport("ratings", month, "overview");
-    const rating = report && playRating(report);
-    if (rating) fields.rating = rating;
+  // The reviews come from another API, with another right: they are kept when
+  // the reports answer 403. Google only gives the last week of them.
+  let failure = null;
+  try {
+    // The current month has no file on its first days: look one month back.
+    for (const month of monthsBetween(daysAgo(35), isoDay(today))) {
+      const report = await playReport("ratings", month, "overview");
+      const rating = report && playRating(report);
+      if (rating) fields.rating = rating;
+    }
+  } catch (error) {
+    failure = error;
   }
-  return { fields, summary: `${items.length} reviews` };
+  return { fields, summary: `${items.length} reviews`, failure };
 });
 
 // ---- PostHog -------------------------------------------------------------------
