@@ -178,6 +178,7 @@ halfway, or from the Firebase console:
 | What they read in a chain, theirs or not | Kept as read, without name or account: in the list, in the document of each booking, in the copies of the perpetual chain |
 | What they booked as a guest | The same, only if the account had verified the address they left |
 | What they had booked and not read | Freed, for someone else to take |
+| Their place in a Nichmat 40 chain | Freed, with the days they had ticked: they name nobody, and whoever takes the place next would inherit them. If the start of the chain was not recorded yet, it is, so that the forty days do not move |
 | Reports they sent | Kept, without the account |
 
 The title and description of a chain they created are kept as written, and
