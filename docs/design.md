@@ -654,8 +654,11 @@ one came back to it in the app.
   the texts) is a **part** of its page (`pageParts.ts`), and the route waits
   for the parts this reader will see: `homeParts.ts` for the home page,
   `studyParts.ts` for the library. The page before, or the prerendered one,
-  stays on screen meanwhile, three seconds at most. A new block on these
-  pages goes there, not in a `defineAsyncComponent` of the view.
+  stays on screen meanwhile, three seconds at most; half a second for the
+  home page opened from another page, where nothing shows that the tap was
+  heard. Its parts are brought in ahead of that tap (`warmHomePage`), so that
+  the shorter wait does not bring the jumps back. A new block on these pages
+  goes there, not in a `defineAsyncComponent` of the view.
 - What the device knows is read before the first render, not on mount: the
   last account, the last reading, the last announcements.
 - What only the network knows, and that is not worth making the page wait
