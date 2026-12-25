@@ -38,6 +38,8 @@ const categorySuggestions = ref<string[]>([]);
 // Navigation interne : accueil, page d'une série, ou formulaire.
 // editing : undefined = fermé, null = ajout, ChiourDoc = édition.
 const editing = ref<ChiourDoc | null | undefined>(undefined);
+/** Only the published lessons are there: said above the lists. */
+const draftsMissing = ref(false);
 const openSerieId = ref<string | null>(null);
 const formPresetSerieId = ref<string | null>(null);
 
@@ -72,10 +74,13 @@ const shown = ref(PAGE);
 
 async function refresh() {
   if (!author.value) return;
-  [chiourim.value, series.value] = await Promise.all([
+  const [mine, mySeries] = await Promise.all([
     studioService.listMyChiourim(token.value, author.value.auteurId),
     studioService.listMySeries(author.value.auteurId),
   ]);
+  chiourim.value = mine.chiourim;
+  draftsMissing.value = mine.draftsMissing;
+  series.value = mySeries;
 }
 
 /** Reads the lists again after a change: failing here does not undo it. */
@@ -293,7 +298,17 @@ async function removeChiour(chiour: ChiourDoc) {
         </p>
       </div>
 
-      <!-- Formulaire (ajout ou édition) -->
+      <div
+        v-if="draftsMissing && editing === undefined"
+        class="card p-4 mb-8 flex flex-wrap items-center gap-3"
+        role="status"
+      >
+        <AppIcon name="alert-triangle" :size="18" class="shrink-0 text-text-secondary" />
+        <p class="flex-1 min-w-48 text-sm text-text-primary">{{ t("studio.draftsMissing") }}</p>
+        <button class="btn btn-soft" @click="reload">{{ t("common.retry") }}</button>
+      </div>
+
+      <!-- The form (a new lesson, or one to change) -->
       <div v-if="editing !== undefined" class="card p-6 md:p-8 animate-[fadeIn_0.3s_ease]">
         <h2 class="text-xl font-bold text-text-primary mb-6">
           {{ editing ? t("studio.editChiour") : t("studio.addChiour") }}
@@ -337,7 +352,10 @@ async function removeChiour(chiour: ChiourDoc) {
           >
         </p>
 
-        <p v-if="serieEpisodes.length === 0" class="card p-8 text-center text-text-secondary">
+        <p
+          v-if="serieEpisodes.length === 0 && !draftsMissing"
+          class="card p-8 text-center text-text-secondary"
+        >
           {{ t("studio.serieView.empty") }}
         </p>
 
@@ -455,7 +473,10 @@ async function removeChiour(chiour: ChiourDoc) {
             {{ series.length ? t("studio.outOfSerie") : t("studio.yourChiourim") }}
           </h2>
 
-          <p v-if="horsSerie.length === 0" class="card p-8 text-center text-text-secondary">
+          <p
+            v-if="horsSerie.length === 0 && !draftsMissing"
+            class="card p-8 text-center text-text-secondary"
+          >
             {{ series.length ? t("studio.outOfSerieEmpty") : t("studio.empty") }}
           </p>
 

@@ -15,7 +15,7 @@ const OTHER = "fedcba9876543210".repeat(4);
 const { studio } = vi.hoisted(() => ({
   studio: {
     resolveToken: vi.fn(),
-    listMyChiourim: vi.fn(async () => []),
+    listMyChiourim: vi.fn(async () => ({ chiourim: [], draftsMissing: false })),
     listMySeries: vi.fn(async () => []),
   },
 }));

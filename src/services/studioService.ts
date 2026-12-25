@@ -73,6 +73,12 @@ export function studioLinkExpired(link: { expiresAt?: unknown }, now = Date.now(
   return at !== null && at <= now;
 }
 
+export interface StudioLessons {
+  chiourim: ChiourDoc[];
+  /** The drafts could not be read: `chiourim` only holds the published lessons. */
+  draftsMissing: boolean;
+}
+
 /** Dates cross a callable as milliseconds. */
 type Dates = { createdAt?: number | null; updatedAt?: number | null };
 
@@ -105,18 +111,23 @@ class StudioService {
 
   /**
    * Every lesson of the author. The published ones are public; the drafts and
-   * the counts of views come from a callable, which checks the link.
+   * the counts of views come from a callable, which checks the link. Without
+   * it (the site is released a few minutes before its functions), the studio
+   * still opens on the published ones.
    */
-  async listMyChiourim(token: string, auteurId: string): Promise<ChiourDoc[]> {
+  async listMyChiourim(token: string, auteurId: string): Promise<StudioLessons> {
     const listDrafts = httpsCallable<
       { token: string },
       { drafts: (Omit<ChiourDoc, keyof Dates> & Dates)[]; views: Record<string, number> }
     >(functions, "studioListDrafts");
     const [snap, own] = await Promise.all([
       serverDocs(query(collection(db, "chiourim"), where("auteurId", "==", auteurId))),
-      listDrafts({ token }),
+      listDrafts({ token }).catch((error: unknown) => {
+        console.error("Studio drafts not read:", error);
+        return null;
+      }),
     ]);
-    const { drafts, views } = own.data;
+    const { drafts, views } = own?.data ?? { drafts: [], views: {} };
     const published = snap.docs.map((d) => {
       const chiour = d.data() as ChiourDoc;
       return { ...chiour, views: (chiour.views ?? 0) + (views[d.id] ?? 0) };
@@ -133,12 +144,12 @@ class StudioService {
           updatedAt: updatedAt ? new Date(updatedAt) : undefined,
         })),
     ];
-    // Brouillons d'abord (ce sont eux que l'auteur retouche), puis par nom.
+    // Drafts first (they are what the author works on), then by name.
     docs.sort((a, b) => {
       if (a.published !== b.published) return a.published ? 1 : -1;
       return a.name.localeCompare(b.name, "fr");
     });
-    return docs;
+    return { chiourim: docs, draftsMissing: own === null };
   }
 
   /** Les séries de l'auteur (pour le choix dans le formulaire). */
