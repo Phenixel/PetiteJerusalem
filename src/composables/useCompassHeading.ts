@@ -116,6 +116,8 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
   const tilt = ref<DeviceTilt | null>(null);
 
   let listening = false;
+  /** The latest call to `start`, or to `stop`, which takes back the others. */
+  let asked = 0;
   let silence: ReturnType<typeof setTimeout> | null = null;
   let unwatchAccuracy: (() => void) | null = null;
 
@@ -162,6 +164,7 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
   }
 
   function stop(): void {
+    asked++;
     if (silence) {
       clearTimeout(silence);
       silence = null;
@@ -181,6 +184,7 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
    */
   async function start(retry = false): Promise<void> {
     if (listening) return;
+    const mine = ++asked;
     const access = orientationAccess();
     if (access === "unavailable") {
       status.value = "unavailable";
@@ -192,6 +196,8 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
       // offers the button; from the button itself, there is nothing left to
       // wait for, and the fixed dial stays right.
       const answer = await askOrientation(retry);
+      // Closed while iOS was asking: nothing listens for a window gone.
+      if (mine !== asked) return;
       if (answer !== "granted") {
         status.value = answer;
         return;
