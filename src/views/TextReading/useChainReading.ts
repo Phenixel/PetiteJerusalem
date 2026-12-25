@@ -165,8 +165,10 @@ export function useChainReading(options: ChainReadingOptions) {
     });
     if (!sure) return;
     // In a draw, cancelling is giving this text up: the reader is brought
-    // back to the chain, where they can draw another one.
-    if ((await reservations.cancel(reservation)) && isRandomDraw.value) options.exit();
+    // back to the chain, where they can draw another one. Unless they left
+    // while the server answered: they are where they wanted to go.
+    const cancelled = await reservations.cancel(reservation);
+    if (cancelled && isRandomDraw.value && here.value) options.exit();
   }
 
   async function toggleRead(): Promise<void> {
