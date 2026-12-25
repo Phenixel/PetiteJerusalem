@@ -15,17 +15,32 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-function deploy(failures: number, what = "firestore:rules") {
+/** `refused`: what the CLI never manages to deploy, whatever the attempt. */
+function deploy(failures: number, what = "firestore:rules", refused = "nothing") {
   const calls = join(folder, "calls");
   const fake = join(folder, "firebase");
   writeFileSync(
     fake,
-    `#!/bin/sh\necho "$@" >> "${calls}"\n[ "$(wc -l < "${calls}")" -gt ${failures} ] || exit 2\n`,
+    `#!/bin/sh\necho "$@" >> "${calls}"\ncase "$3" in ${refused}) exit 3;; esac\n` +
+      `[ "$(wc -l < "${calls}")" -gt ${failures} ] || exit 2\n`,
+  );
+  // The built functions: what exports something else than a function is left out.
+  const lib = join(folder, "lib.cjs");
+  writeFileSync(
+    lib,
+    ["onAccountDeleted", "mcp", "studioListDrafts"]
+      .map((name) => `exports.${name} = Object.assign(() => {}, { __endpoint: {} });`)
+      .join("\n") + "\nexports.LIMIT = 3;\n",
   );
   chmodSync(fake, 0o755);
   const { status, stdout } = spawnSync("bash", [script, what, "demo-pj"], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${folder}:${process.env.PATH}`, RETRY_SECONDS: "0" },
+    env: {
+      ...process.env,
+      PATH: `${folder}:${process.env.PATH}`,
+      RETRY_SECONDS: "0",
+      FUNCTIONS_LIB: lib,
+    },
   });
   return { status, stdout, calls: readFileSync(calls, "utf8").trim().split("\n") };
 }
@@ -58,8 +73,19 @@ describe("a deployment of the CI", () => {
     ]);
   });
 
-  it("stops there when one of them cannot be deployed", () => {
-    expect(deploy(9, "functions")).toMatchObject({ status: 2, calls: { length: 3 } });
+  // The site is online by then, and calls the others.
+  it("deploys the others by name when one of them cannot be, and still fails", () => {
+    const { status, stdout, calls } = deploy(0, "functions", "functions:onAccountDeleted");
+    expect(status).toBe(3);
+    expect(calls).toHaveLength(4);
+    expect(calls[3]).toBe(
+      "deploy --only functions:mcp,functions:studioListDrafts --project demo-pj --non-interactive",
+    );
+    expect(stdout).toContain("::error::Not deployed: onAccountDeleted.");
+  });
+
+  it("fails when nothing can be deployed", () => {
+    expect(deploy(9, "functions")).toMatchObject({ status: 2, calls: { length: 6 } });
   });
 
   it("knows every function that retries", () => {

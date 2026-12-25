@@ -183,12 +183,13 @@ jobs:
       # functions/.env.petite-jerusalem-staging donne aux functions l'adresse
       # du site et le bucket de staging.
       - name: Deploy functions
+        id: functions
         run: bash scripts/firebase-deploy.sh functions petite-jerusalem-staging
 
       # Same as in deploy.yml: a rewrite saved before its 2nd gen function
       # existed cannot reach it until hosting is released again.
       - name: Re-release hosting for new functions
-        if: steps.hosting.outputs.rerelease == 'true'
+        if: ${{ !cancelled() && steps.functions.outcome != 'skipped' && steps.hosting.outputs.rerelease == 'true' }}
         run: bash scripts/deploy-hosting.sh petite-jerusalem-staging --functions-deployed
 
   android:

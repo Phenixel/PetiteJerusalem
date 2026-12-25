@@ -28,7 +28,9 @@ The functions declared with `retry: true` go before the others, alone and with
 `--force`: the CLI refuses to create one otherwise. They are listed in the same
 script (`RETRIED`), and a test compares the list with the code. `--force` is not
 given to the whole deployment, where it would delete, unasked, every function
-the code no longer has.
+the code no longer has. When one of them cannot be deployed, the others are, by
+name, and the step still fails: the site is already online and calls them. Run
+the job again once the cause is fixed.
 
 ### New indexes
 

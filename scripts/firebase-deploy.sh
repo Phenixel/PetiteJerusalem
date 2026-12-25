@@ -29,9 +29,30 @@ deploy() { # what, options...
 # they exist, the deployment of all the functions asks for nothing.
 RETRIED=(onAccountDeleted)
 if [ "$what" = functions ]; then
+  failed=() failure=0
   for name in "${RETRIED[@]}"; do
-    deploy "functions:$name" --force || exit
+    deploy "functions:$name" --force || { failure=$?; failed+=("$name"); }
   done
+
+  # One of them may not exist yet, and the CLI would then refuse the whole
+  # deployment for it. The site is already online and calls the others: they
+  # are deployed by name, and the run still ends in error.
+  if [ "$failure" -ne 0 ]; then
+    others=$(node -e '
+      const [lib, failed] = process.argv.slice(1);
+      const code = require(require("node:path").resolve(lib));
+      const names = Object.keys(code).filter((name) => code[name]?.__endpoint);
+      const left = names.filter((name) => !failed.split(" ").includes(name));
+      if (!left.length) process.exit(1);
+      console.log(left.map((name) => `functions:${name}`).join(","));
+    ' "${FUNCTIONS_LIB:-$(dirname "$0")/../functions/lib/index.js}" "${failed[*]}") || {
+      echo "::error::The other functions could not be listed: none was deployed."
+      exit "$failure"
+    }
+    echo "::error::Not deployed: ${failed[*]}. The other functions go without it."
+    deploy "$others"
+    exit "$failure"
+  fi
 fi
 
 deploy "$what"
