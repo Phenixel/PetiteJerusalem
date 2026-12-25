@@ -74,6 +74,9 @@ test.describe("bibliothèque", () => {
     await expect(page.locator('[data-line="8"]').first()).toBeInViewport({ timeout: 5_000 });
     await page.goBack();
     await expect(books).toHaveCount(2);
+    // While the book still opens, or folds back into the wheel, the page under
+    // the transition receives no gesture: the pull would land on nothing.
+    await expect(page.locator("html")).not.toHaveClass(/book-(opening|closing)/);
 
     // The book in front, pulled out of the wheel, is taken away; « Annuler »
     // puts it back.
