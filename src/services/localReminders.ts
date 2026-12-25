@@ -27,10 +27,15 @@ export interface ReminderChannel {
   description: string;
 }
 
-/** What a plan says, to tell whether it has changed. */
-function signatureOf(channel: ReminderChannel, reminders: LocalReminder[]): string {
+/**
+ * What a plan says, to tell whether it has changed. `exact`: whether Android
+ * allows exact alarms. A reminder is exact or not from the moment it is
+ * scheduled, so once they are allowed the same plan must be handed over again.
+ */
+function signatureOf(channel: ReminderChannel, reminders: LocalReminder[], exact: string): string {
   return JSON.stringify([
     channel,
+    exact,
     reminders.map(({ id, at, title, body, extra }) => [id, at.getTime(), title, body, extra]),
   ]);
 }
@@ -65,7 +70,8 @@ export class ReminderSet {
     const pending = new Set(notifications.map(({ id }) => id).filter(this.owns));
     const wanted = new Set(reminders.map(({ id }) => id));
 
-    const signature = signatureOf(channel, reminders);
+    const exact = await exactAlarms(LocalNotifications);
+    const signature = signatureOf(channel, reminders, exact);
     if (
       signature === this.scheduled &&
       pending.size === wanted.size &&
@@ -90,6 +96,15 @@ export class ReminderSet {
       })),
     });
     this.scheduled = signature;
+  }
+}
+
+/** Whether Android allows exact alarms; empty where it is not a question (iOS). */
+async function exactAlarms(notifications: LocalNotificationsPlugin): Promise<string> {
+  try {
+    return (await notifications.checkExactNotificationSetting()).exact_alarm;
+  } catch {
+    return "";
   }
 }
 

@@ -110,6 +110,26 @@ describe("replacing the pending reminders", () => {
     expect(ids()).toContain(PARCOURS_ID_BASE + 1);
   });
 
+  // « 10 minutes before » stayed late for as long as the plan did not change.
+  it("an unchanged plan is scheduled again once exact alarms are allowed", async () => {
+    plugin.checkExactNotificationSetting.mockResolvedValue({ exact_alarm: "denied" });
+    const service = await launch();
+    await service.schedule([reminder(0)], CHANNEL);
+    plugin.checkExactNotificationSetting.mockResolvedValue({ exact_alarm: "granted" });
+    await service.schedule([reminder(0)], CHANNEL);
+    await service.schedule([reminder(0)], CHANNEL);
+    expect(plugin.schedule).toHaveBeenCalledTimes(2);
+  });
+
+  it("a phone without that setting schedules all the same", async () => {
+    plugin.checkExactNotificationSetting.mockRejectedValue(new Error("not implemented on ios"));
+    const service = await launch();
+    await service.schedule([reminder(0)], CHANNEL);
+    await service.schedule([reminder(0)], CHANNEL);
+    expect(plugin.schedule).toHaveBeenCalledTimes(1);
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
   it("turned off, they all go, and only ours", async () => {
     const service = await launch();
     await service.schedule([reminder(0), reminder(1)], CHANNEL);
