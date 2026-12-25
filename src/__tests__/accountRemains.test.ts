@@ -47,6 +47,28 @@ describe("the bookings of a deleted account", () => {
     expect(withoutAccount([moved], known, "deleted-1")).toBeNull();
   });
 
+  it("frees a Nichmat place with its day reads, which name nobody", () => {
+    const place = (id: string, section: number, fields: object) =>
+      booking(id, { textStudyId: "686", section, ...fields });
+    const day = (id: string, section: number) =>
+      booking(id, { textStudyId: "686/1", section, isCompleted: true });
+    const mine = place("p7", 7, { chosenById: "gone", chosenByName: "Sarah" });
+    const other = place("p8", 8, { chosenById: "someone" });
+    const theirDay = day("d8", 8);
+    expect(withoutAccount([mine, other, day("d7", 7), theirDay], account, "deleted-1")).toEqual([
+      other,
+      theirDay,
+    ]);
+    // An older app can tick the place itself: it is not a reading.
+    expect(withoutAccount([{ ...mine, isCompleted: true }], account, "deleted-1")).toEqual([]);
+    // Two entries on one place: it stays the other reader's, with its days.
+    const shared = place("p7b", 7, { chosenById: "someone" });
+    expect(withoutAccount([shared, mine, day("d7", 7)], account, "deleted-1")).toEqual([
+      shared,
+      day("d7", 7),
+    ]);
+  });
+
   it("forgets the rewrites that hold one of theirs", () => {
     const rewrites = [
       { id: "r1", from: booking("r1", { chosenById: "gone" }), to: null, at: 1 },

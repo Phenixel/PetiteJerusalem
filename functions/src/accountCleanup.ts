@@ -54,6 +54,7 @@ import {
 import { SCHEDULE } from "./dailyReminder";
 import { cutConnectionsOf } from "./mcp/connections";
 import { firestoreStore } from "./mcp/store";
+import { startToRecord } from "./nichmatPlaces";
 
 /** Shown as the author of a chain whose creator left, in every version. */
 export const DEPARTED_NAME = "Anonyme";
@@ -389,7 +390,18 @@ async function leaveBookings(
         .filter((entry) => entry?.chosenByGuestId === reader)
         .map((entry) => entry?.id),
     );
-    const theirs = all.docs.filter((booking) => isTheirs(booking.data(), account));
+    // The day reads of a freed Nichmat place name nobody, and leave with it.
+    const left = new Set(
+      (reservations ?? []).map((entry) => (entry as { id?: unknown } | null)?.id),
+    );
+    const gone = new Set(
+      ((reservations && current.get("reservations")) || [])
+        .map((entry: { id?: unknown } | null) => entry?.id)
+        .filter((id: unknown) => id !== undefined && !left.has(id)),
+    );
+    const theirs = all.docs.filter(
+      (booking) => gone.has(booking.id) || isTheirs(booking.data(), account),
+    );
     for (const booking of theirs) {
       if (!kept.has(booking.id)) tx.delete(booking.ref);
       else {
@@ -401,7 +413,21 @@ async function leaveBookings(
         });
       }
     }
-    if (reservations) tx.update(doc.ref, { reservations, updatedAt: Timestamp.now() });
+    if (reservations) {
+      // Before a place is freed: from the thirty-nine others, nobody could
+      // work out any more the day a chain that waited to be full began.
+      const start = startToRecord(current.data() ?? {});
+      tx.update(doc.ref, {
+        reservations,
+        updatedAt: Timestamp.now(),
+        ...(start && {
+          startDay: start.startDay,
+          dateLimitDay: start.lastDay,
+          // The end of that day wherever the reader is; the day itself decides.
+          dateLimit: Timestamp.fromMillis(Date.parse(`${start.lastDay}T23:59:59.999Z`)),
+        }),
+      });
+    }
     return !!reservations || theirs.length > 0;
   });
 }
