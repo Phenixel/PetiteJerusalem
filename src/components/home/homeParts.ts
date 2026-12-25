@@ -112,9 +112,34 @@ export function neededParts(dashboard: boolean): PagePart[] {
   return [...holiday, announcements, parcours, lamp, hebrewDate, ...blocks];
 }
 
-/** Everything the home page shows, loaded before it is drawn: the guard of its routes. */
-export function loadHomePage(): Promise<void> {
-  return loadParts(neededParts(isNativeApp || accountExpected()), [
-    useAnnouncements().prepareHome(),
-  ]);
+/**
+ * The wait of a reader who taps « Accueil » from another page. Nothing moves
+ * on the screen meanwhile, and past half a second the tap seems lost: on a
+ * slow network the page opens with what is there, and the rest comes in. Its
+ * parts are usually there already (warmHomePage).
+ */
+const FROM_A_PAGE_WAIT_MS = 500;
+
+/**
+ * Everything the home page shows, loaded before it is drawn: the guard of its
+ * routes. `fromAPage`: the reader is already in the app; otherwise the page is
+ * the first one, over its prerendered copy, which can be read meanwhile.
+ */
+export function loadHomePage(fromAPage = false): Promise<void> {
+  return loadParts(
+    neededParts(isNativeApp || accountExpected()),
+    [useAnnouncements().prepareHome()],
+    fromAPage ? FROM_A_PAGE_WAIT_MS : undefined,
+  );
+}
+
+/**
+ * The parts of the home page, brought in while the reader is on another page:
+ * about 50 kB in some thirty small files, which a slow network would make them
+ * wait for at the tap. Not for those who asked their browser to save data.
+ */
+export function warmHomePage(): void {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (connection?.saveData) return;
+  for (const part of neededParts(isNativeApp || accountExpected())) part.warm().catch(() => {});
 }

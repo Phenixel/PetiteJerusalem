@@ -14,6 +14,8 @@ type Loader = () => Promise<{ default: Component }>;
 export interface PagePart {
   name: string;
   load: () => Promise<unknown>;
+  /** Brings its code in ahead of time; a failure is forgotten, `load` asks again. */
+  warm: () => Promise<unknown>;
 }
 
 export function pagePart<L extends Loader>(name: string, loader: L) {
@@ -23,7 +25,7 @@ export function pagePart<L extends Loader>(name: string, loader: L) {
   // Vue's own loader, the one the component calls when it is drawn: once it
   // has answered, the component is drawn in the same frame as its parent.
   const load = (component as unknown as { __asyncLoader: () => Promise<unknown> }).__asyncLoader;
-  return { name, component, load };
+  return { name, component, load, warm: loader };
 }
 
 /**
@@ -40,12 +42,10 @@ const PARTS_WAIT_MS = 3_000;
 export async function loadParts(
   parts: readonly PagePart[],
   others: readonly Promise<unknown>[] = [],
+  waitMs = PARTS_WAIT_MS,
 ): Promise<void> {
   const all = Promise.allSettled([...parts.map(({ load }) => load()), ...others]);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    all,
-    new Promise<void>((resolve) => (timer = setTimeout(resolve, PARTS_WAIT_MS))),
-  ]);
+  await Promise.race([all, new Promise<void>((resolve) => (timer = setTimeout(resolve, waitMs)))]);
   clearTimeout(timer);
 }

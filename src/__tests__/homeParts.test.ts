@@ -153,19 +153,65 @@ describe("the parts of the home page", () => {
     expect(names).not.toContain("OccasionsBanner");
   });
 
-  it("do not hold the page back for ever", async () => {
+  // The first page has its prerendered copy to read; from another page,
+  // nothing moves after the tap.
+  it.each([
+    { from: "nowhere", fromAPage: false, wait: 3_000 },
+    { from: "another page", fromAPage: true, wait: 500 },
+  ])("do not hold the page back for ever, coming from $from", async ({ fromAPage, wait }) => {
     vi.useFakeTimers();
     try {
       state.prepareHome.mockReturnValue(new Promise<void>(() => {}));
       const { loadHomePage } = await import("../components/home/homeParts");
       let done = false;
-      void loadHomePage().then(() => (done = true));
-      await vi.advanceTimersByTimeAsync(2_900);
+      void loadHomePage(fromAPage).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(wait - 100);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(200);
       expect(done).toBe(true);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("know whether the reader comes from another page", async () => {
+    vi.useFakeTimers();
+    try {
+      const { default: routes } = await import("../router/routes");
+      state.prepareHome.mockReturnValue(new Promise<void>(() => {}));
+      for (const name of ["home", "home-en", "home-he"]) {
+        const enter = routes.find((route) => route.name === name)!.beforeEnter as unknown as (
+          to: object,
+          from: object,
+        ) => Promise<void>;
+        const opened: string[] = [];
+        void enter({}, { matched: [] }).then(() => opened.push("first"));
+        void enter({}, { matched: [{}] }).then(() => opened.push("tap"));
+        await vi.advanceTimersByTimeAsync(600);
+        expect(opened).toEqual(["tap"]);
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(opened).toEqual(["tap", "first"]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("come in ahead of the tap, not for those who save data, and can fail quietly", async () => {
+    const { neededParts, warmHomePage } = await import("../components/home/homeParts");
+    const asked = neededParts(false).map((part) =>
+      vi.spyOn(part, "warm").mockRejectedValue(new Error("offline")),
+    );
+    const connection = { saveData: true };
+    vi.stubGlobal("navigator", { ...navigator, connection });
+    try {
+      warmHomePage();
+      expect(asked.some((warm) => warm.mock.calls.length > 0)).toBe(false);
+      connection.saveData = false;
+      warmHomePage();
+      expect(asked.every((warm) => warm.mock.calls.length === 1)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });
