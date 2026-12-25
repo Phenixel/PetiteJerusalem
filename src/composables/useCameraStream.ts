@@ -11,8 +11,9 @@ import { ref, type Ref } from "vue";
  * - a refusal is told apart from an absence (`denied`, `unavailable`): they
  *   are not fixed the same way;
  * - a window closed while the camera was starting gives the device back
- *   (`wanted`), and `stop` turns it off: a camera left on is a green dot on
- *   the phone of someone praying, and a battery that melts.
+ *   (`wanted`), even when it was opened again meanwhile (`opening`), and
+ *   `stop` turns it off: a camera left on is a green dot on the phone of
+ *   someone praying, and a battery that melts.
  *
  * Nothing is recorded or sent: the picture stays in the page.
  */
@@ -75,9 +76,15 @@ export function useCameraStream(
   const status = ref<CameraStatus>("idle");
   const video = ref<HTMLVideoElement | null>(null);
   let stream: MediaStream | null = null;
+  /** The latest opening: an earlier one that ends after it gives its camera back. */
+  let opening = 0;
+
+  const release = (given: MediaStream | null): void =>
+    given?.getTracks().forEach((track) => track.stop());
 
   function stop(): void {
-    stream?.getTracks().forEach((track) => track.stop());
+    opening++;
+    release(stream);
     stream = null;
     if (video.value) video.value.srcObject = null;
     status.value = "idle";
@@ -91,28 +98,37 @@ export function useCameraStream(
       status.value = "unavailable";
       return;
     }
+    release(stream);
+    stream = null;
+    const mine = ++opening;
+    const current = (): boolean => mine === opening && wanted();
     status.value = "starting";
+    let given: MediaStream | null = null;
     try {
-      stream = await open(camera);
-      const main = options.far ? await mainBackCamera(stream.getVideoTracks()[0]) : null;
-      if (main && wanted()) {
+      given = await open(camera);
+      const main = options.far ? await mainBackCamera(given.getVideoTracks()[0]) : null;
+      if (main && current()) {
         // Android opens one back camera at a time: the first is given back.
-        stream.getTracks().forEach((track) => track.stop());
-        stream = await open({ ...camera, facingMode: undefined, deviceId: { exact: main } }).catch(
+        release(given);
+        given = await open({ ...camera, facingMode: undefined, deviceId: { exact: main } }).catch(
           () => open(camera),
         );
       }
     } catch (error) {
+      if (mine !== opening) return;
       const name = error instanceof Error ? error.name : "";
       status.value =
         name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
       return;
     }
-    // Closed while the camera was starting: show nothing, give it back.
-    if (!wanted()) {
-      stop();
+    // Closed while the camera was starting: show nothing, give it back. The
+    // status is then the business of the opening that came after, if any.
+    if (!current()) {
+      release(given);
+      if (mine === opening) stop();
       return;
     }
+    stream = given;
     status.value = "live";
     if (options.far) void focusFar(stream.getVideoTracks()[0]);
     // The <video> only exists once the status is "live".

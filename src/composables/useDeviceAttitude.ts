@@ -82,6 +82,8 @@ export function useDeviceAttitude(place: () => { latitude: number; longitude: nu
   const proven = ref<boolean | null>(null);
 
   let listening = false;
+  /** The latest call to `start`, or to `stop`, which takes back the others. */
+  let asked = 0;
   /** The last attitude followed, before the gap to the north. */
   let followed: Attitude | null = null;
   /** The movement comes from the gyroscope, not from the compass. */
@@ -216,6 +218,7 @@ export function useDeviceAttitude(place: () => { latitude: number; longitude: nu
   }
 
   function stop(): void {
+    asked++;
     if (silence) {
       clearTimeout(silence);
       silence = null;
@@ -231,6 +234,7 @@ export function useDeviceAttitude(place: () => { latitude: number; longitude: nu
 
   async function start(retry = false): Promise<void> {
     if (listening) return;
+    const mine = ++asked;
     const access = orientationAccess();
     if (access === "unavailable") {
       status.value = "unavailable";
@@ -239,6 +243,8 @@ export function useDeviceAttitude(place: () => { latitude: number; longitude: nu
     if (access === "ask") {
       status.value = "asking";
       const answer = await askOrientation(retry);
+      // Closed while iOS was asking: nothing listens for a window gone.
+      if (mine !== asked) return;
       if (answer !== "granted") {
         status.value = answer;
         return;
