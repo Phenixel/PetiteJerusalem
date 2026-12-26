@@ -178,6 +178,38 @@ describe("dafLines, le texte du livre mot par mot", () => {
   });
 });
 
+describe("dafLines, a page read letter by letter", () => {
+  const page: DafLayoutPage = {
+    ...PAGE,
+    short: [[0, 0, 1, 1, "קורין [לקמן ד:] כולן"]],
+    fill: [[2, 0, 700, 2800, "ואם תאמר (דף ד:) מאי", 0]],
+    bold: [
+      [1, 1, 1, 1],
+      [3, 0, 0, 2],
+    ],
+    note: [
+      [0, 0, 3, 1],
+      [3, 0, 2, 2],
+    ],
+  };
+  const lines = dafLines(page, 5, LINES, PASSAGES, MEFORSHIM)!;
+  const told = (key: "lead" | "note", line: (typeof lines)[number]): string[] =>
+    line.words.filter((w) => w[key]).map((w) => w.text);
+
+  it("takes the dibbour from the book, not from our texts", () => {
+    const rashi = lines.filter((l) => l.zone === "rashi");
+    expect(told("lead", rashi[0])).toEqual([]);
+    expect(told("lead", rashi[1])).toEqual(["קורין"]);
+    expect(told("lead", lines.filter((l) => l.zone === "tosafot").pop()!)).toEqual(["ואם", "תאמר"]);
+  });
+
+  it("sets in small type the words the book sets so, and only them", () => {
+    // Without the list, « [לקמן » would be small as well.
+    expect(told("note", lines.find((l) => l.zone === "main")!)).toEqual(["ד:]"]);
+    expect(told("note", lines.filter((l) => l.zone === "tosafot").pop()!)).toEqual(["(דף", "ד:)"]);
+  });
+});
+
 describe("dafLines, les abréviations du livre", () => {
   const page: DafLayoutPage = {
     ...PAGE,

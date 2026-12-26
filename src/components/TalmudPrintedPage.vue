@@ -225,8 +225,8 @@ onBeforeUnmount(() => observer?.disconnect());
  * elle ne sort jamais de sa boîte.
  */
 const WIDEN = 1.08;
-/** Le corps d'un renvoi entre crochets, en part de celui de sa ligne. */
-const NOTE = 0.72;
+/** The size of a reference, as a share of its line's: 0.80 to 0.84 in the book. */
+const NOTE = 0.8;
 /** La hauteur d'une lettre carrée, en part de son corps. */
 const LETTER = 0.66;
 
@@ -288,6 +288,7 @@ const rows = computed<Row[]>(() => {
   // La taille de chaque zone : celle qui fait tenir sa ligne médiane telle
   // quelle. Elle ne dépasse pas l'interligne du livre.
   const sizes = new Map<DafLine["zone"], number>();
+  const pitches = props.page.pitch;
   for (const zone of ["main", "rashi", "tosafot"] as const) {
     const fits = lines
       .map((line, i) =>
@@ -297,14 +298,17 @@ const rows = computed<Row[]>(() => {
       )
       .filter((fit) => fit > 0 && Number.isFinite(fit))
       .sort((a, b) => a - b);
-    const pitch = props.page.pitch[zone === "main" ? 0 : 1];
+    const pitch = pitches[zone === "main" ? 0 : zone === "tosafot" && pitches[2] ? 2 : 1]!;
     const fit = fits.length ? fits[fits.length >> 1] : pitch * 0.8;
     sizes.set(zone, pitch ? Math.min(fit, pitch * 0.98) : fit);
   }
-  // Rachi et Tossafot sont composés dans le même corps.
-  const side = Math.min(sizes.get("rashi")!, sizes.get("tosafot")!);
-  sizes.set("rashi", side);
-  sizes.set("tosafot", side);
+  // Rashi and Tosafot are set in the same type, unless the file says that
+  // this page prints Tosafot smaller, at its foot (Horayot).
+  if (!pitches[2]) {
+    const side = Math.min(sizes.get("rashi")!, sizes.get("tosafot")!);
+    sizes.set("rashi", side);
+    sizes.set("tosafot", side);
+  }
   const marked = markedWords.value;
   // Le mot d'ouverture et la ligne de clôture ont leur taille : celle des
   // lettres du livre (une lettre carrée tient les deux tiers de son corps).
@@ -524,9 +528,9 @@ function isLinkable(row: Row, run: Run): boolean {
   text-align-last: center;
 }
 
-/* Un renvoi entre crochets, que le livre compose en plus petit (NOTE). */
+/* A reference, which the book sets in smaller type (NOTE). */
 .daf-note {
-  font-size: 0.72em;
+  font-size: 0.8em;
 }
 
 /* « גמ׳ », « מתני׳ », le premier mot d'un chapitre commencé en milieu de page. */
