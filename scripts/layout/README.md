@@ -212,6 +212,36 @@ columns, is written from the book; Kinnim; Chekalim and Middot, which our
 files do not arrange by amoud. The « תוספות » at the foot of the page
 (Keritot) are also written from the book, in their small type.
 
+### A page rewritten from its letters
+
+```bash
+python3 scripts/layout/exact.py bava-kamma 106a 92b          # what would change
+python3 scripts/layout/exact.py bava-kamma 106a 92b --write  # rewrites these pages
+```
+
+`vilna.py` reads the words that `pdftotext` hands over. On some pages that
+is not enough: a font without a code for its nun, words of two lines mixed
+together, a title or a paragraph our texts do not have. `exact.py` reads
+these pages letter by letter (PyMuPDF, `pip install pymupdf`), and writes
+the book: our texts only say which passage each word opens.
+
+- **Always start from the committed files.** The tool takes the lines and
+  the zones from the page file; run on a file it has already rewritten, it
+  reads its own output. `git checkout -- public/texts/talmud-layout` first.
+- **A letter without a code is told by its width**, as a share of its size:
+  under 0.225 a final nun, up to 0.295 a nun, under 0.34 a final tsadi, under
+  0.42 a final khaf, a final mem beyond.
+- **The marks of the notes are not text**: a number in another face, set
+  higher, beside a word or inside a reference.
+- **What the book sets apart** is written as it sets it: the words in square
+  letters (`bold`), those in smaller type (`note`), the larger ones (`big`),
+  the titles (« רש"י כת"י », « רשב"ם »), the Tossafot at the foot of Horayot.
+- **What is left out**: the catchwords and the margins.
+
+Comparing the text is not enough to accept a page: a line given to the wrong
+commentary, or set in the wrong size, reads the same. Each page is also
+looked at whole, the book beside the app.
+
 ## The scan pilot
 
 ## What you need
@@ -302,6 +332,7 @@ doubtful.
 | `torah.py`     | the pilot: the columns of a paracha read on the Pisa tikoun         |
 | `scroll.py`    | the 245 columns of the Sefer Torah, for the whole Torah             |
 | `vilna.py`     | the Vilna page line for line, read from typeset pages               |
+| `exact.py`     | a page of the daf rewritten from the letters of the typeset page    |
 | `review.py`    | the review sheets                                                   |
 | `capture.mjs`  | the capture of our rendering (Playwright)                           |
 | `compare.py`   | the images side by side                                             |
