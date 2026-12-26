@@ -141,13 +141,19 @@ describe("lignes de la page de Vilna", () => {
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : mot en grand ${p}, ${w}, ${count} n'existe pas`);
         }
+        // The words told bold or small stand on a line of the page.
+        const lines = [page.main, page.rashi, page.tosafot, page.fill ?? []];
+        for (const [zone, line, word, count] of [...(page.bold ?? []), ...(page.note ?? [])])
+          if (!lines[zone]?.[line] || word < 0 || !(count >= 1))
+            faults.push(`amoud ${amud}: bold or note ${zone}, ${line}, ${word}, ${count}`);
         for (const [x, y, width, height, p, w, count, zone] of page.closing ?? []) {
           if (x < 0 || x + width > DAF_UNITS + 2 || y < 0 || y > page.height || !(height > 0))
             faults.push(`amoud ${amud} : clôture hors de la page`);
           if (zone) continue;
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : clôture ${p}, ${w}, ${count} n'existe pas`);
-          else if (words[p][w] !== "הדרן")
+          // (On two lines, the second one opens with « וסליקא לה מסכת … ».)
+          else if (!["הדרן", "וסליקא"].includes(words[p][w]))
             faults.push(`amoud ${amud} : clôture « ${words[p][w]} »`);
         }
       }

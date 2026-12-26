@@ -44,7 +44,7 @@ export interface DafLayoutPage {
   /** La hauteur de la page, dans la même unité. */
   height: number;
   /** L'interligne de la guemara et celui des commentaires. */
-  pitch: [number, number];
+  pitch: [main: number, side: number, foot?: number];
   main: DafLayoutLine[];
   rashi: DafLayoutLine[];
   tosafot: DafLayoutLine[];
@@ -122,6 +122,21 @@ export interface DafLayoutPage {
     text: string,
     amud?: number,
   ][];
+  /**
+   * The words the book sets in the square letters of a dibbour hamat'hil, for
+   * a page read letter by letter (scripts/layout/exact.py): `[zone, line,
+   * word, count]`, the word counted along the line as it is written. Zone 1
+   * for the lines of `rashi`, 2 for those of `tosafot`, 3 for those of
+   * `fill`. Without it, the dibbour is the one our texts mark.
+   */
+  bold?: [zone: number, line: number, word: number, count: number][];
+  /**
+   * The words the book sets in smaller type (a reference, an insertion of the
+   * printers), counted like `bold`; zone 0 for the lines of `main`. When the
+   * page has `bold`, this list is the whole of them; otherwise the words the
+   * book adds between square brackets are taken for such.
+   */
+  note?: [zone: number, line: number, word: number, count: number][];
 }
 
 export interface DafLayoutChunk {
@@ -235,6 +250,20 @@ export function dafLines(
   const short = new Map<string, { count: number; text: string }>();
   for (const [zone, passage, word, count, text, other] of page.short ?? [])
     short.set(`${zone}:${other ?? amud}:${passage}:${word}`, { count, text });
+  // The dibbour as the book marks it, when the file says so.
+  const bold = page.bold && new Set<string>();
+  for (const [zone, line, from, count] of page.bold ?? [])
+    for (let k = from; k < from + count; k++) bold!.add(`${zone}:${line}:${k}`);
+  const note = new Set<string>();
+  for (const [zone, line, from, count] of page.note ?? [])
+    for (let k = from; k < from + count; k++) note.add(`${zone}:${line}:${k}`);
+  const asBook = (zone: number, line: number, words: DafWord[]): DafWord[] =>
+    bold
+      ? words.map((word, k) => {
+          const at = `${zone}:${line}:${k}`;
+          return { ...word, lead: bold.has(at), note: note.has(at) || undefined };
+        })
+      : words;
   const big = new Set<string>();
   for (const [passage, from, count] of page.big ?? [])
     for (let k = from; k < from + count; k++) big.add(`${passage}:${k}`);
@@ -263,10 +292,10 @@ export function dafLines(
     if (!words) return null;
     out.push({ zone: "main", kind: "initial", x, y, width, height, words });
   }
-  for (const [x, y, width, ...runs] of page.main) {
+  for (const [n, [x, y, width, ...runs]] of page.main.entries()) {
     const words = gemaraWords(runs);
     if (!words) return null;
-    out.push({ zone: "main", x, y, width, words });
+    out.push({ zone: "main", x, y, width, words: asBook(0, n, words) });
   }
   for (const [x, y, width, height, passage, word, count, zone] of page.closing ?? []) {
     if (zone) continue;
@@ -287,7 +316,7 @@ export function dafLines(
   };
   for (const zone of ["rashi", "tosafot"] as const) {
     if (!meforshim?.get(amud)) continue;
-    for (const [x, y, width, ...runs] of page[zone]) {
+    for (const [n, [x, y, width, ...runs]] of page[zone].entries()) {
       const words: DafWord[] = [];
       for (const [passage, from, count, other] of runs) {
         const source = wordsOf(zone, other ?? amud)?.[passage];
@@ -314,7 +343,7 @@ export function dafLines(
             words.push(other === undefined ? word : { ...word, passage: -1, comment: -1 });
         }
       }
-      out.push({ zone, x, y, width, words });
+      out.push({ zone, x, y, width, words: asBook(zone === "rashi" ? 1 : 2, n, words) });
     }
   }
   // La clôture sous Rachi et sous Tossafot, écrite à part comme sous la guemara.
@@ -343,11 +372,15 @@ export function dafLines(
       .map((w) => ({ text: w.text, lead: false, passage: -1 }));
     if (words.length) out.push({ zone, kind: "closing", x, y, width, height, words });
   }
-  for (const [z, x, y, width, text, lead, height] of page.fill ?? []) {
-    const words = text
-      .split(" ")
-      .filter(Boolean)
-      .map((word, k) => ({ text: word, lead: k < lead, passage: -1 }));
+  for (const [n, [z, x, y, width, text, lead, height]] of (page.fill ?? []).entries()) {
+    const words = asBook(
+      3,
+      n,
+      text
+        .split(" ")
+        .filter(Boolean)
+        .map((word, k) => ({ text: word, lead: k < lead, passage: -1 })),
+    );
     // Une hauteur : le bloc du pied de page, dans un corps plus petit.
     if (words.length)
       out.push({

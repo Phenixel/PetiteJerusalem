@@ -215,7 +215,9 @@ change without changing the folder).
 - `pages[a]`: the page of amoud `from + a` (`null` if it has no lines).
   Everything there is counted in **ten-thousandths of the page width**,
   guemara and commentaries included, margins excluded. `height`: its height;
-  `pitch`: the line spacing of the guemara, then that of the commentaries.
+  `pitch`: the line spacing of the guemara, then that of the commentaries. A
+  third number is that of Tossafot, on the pages that print it smaller at
+  their foot (Horayot).
 - A line is `[x, y, width, piece, piece…]`: its left edge, the middle of its
   height, its width, then the pieces of our text that it carries.
 - A piece is `[passage, word, count]`. The passage is that of the guemara
@@ -248,7 +250,15 @@ text]` (zone 0 for the guemara, 1 for Rachi, 2 for Tossafot; a sixth number
   `[zone, x, y, width, text, dibbour]`, zone 1 for Rachi, 2 for Tossafot;
   `dibbour` says how many of the first words are the dibbour hamat'hil.
   These words come from the book, not from our files: they are not linked to
-  any passage.
+  any passage. A seventh number is the line spacing of a block set in a type
+  of its own (a title, a commentary at the foot of the page).
+- `bold` and `note` (optional, pages written by `scripts/layout/exact.py`):
+  the words the book sets in the square letters of a dibbour hamat'hil, and
+  those it sets in smaller type (a reference, an insertion of the printers).
+  `[zone, line, word, count]`: zone 0 for `main`, 1 for `rashi`, 2 for
+  `tosafot`, 3 for `fill`; the word is counted along the line as it is
+  written. Without `bold`, the dibbour is the one our texts mark, and the
+  words that `short` or `fill` put between square brackets are small.
 - `formula` (optional): « הדרן עלך … » when our texts store the formula on
   the neighboring page, `[x, y, width, height, text]`, with our words.
 - What the page prints and we don't have has no line: the catchwords,
