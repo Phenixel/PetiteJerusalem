@@ -73,7 +73,7 @@ export function studioLinkExpired(link: { expiresAt?: unknown }, now = Date.now(
   return at !== null && at <= now;
 }
 
-export interface StudioLessons {
+interface StudioLessons {
   chiourim: ChiourDoc[];
   /** The drafts could not be read: `chiourim` only holds the published lessons. */
   draftsMissing: boolean;
