@@ -17,9 +17,11 @@ const lesson = (slug: string, name: string, published: boolean) => ({
   categories: [],
 });
 const calls = vi.hoisted(() => ({ listDrafts: vi.fn() }));
+/** What Firestore holds, by collection. */
+let content: Record<string, { slug?: string; id?: string }[]> = {};
 vi.mock("../firebase/serverDocs", () => ({
   serverDocs: async (name: string) => ({
-    docs: name === "chiourim" ? [{ id: "a", data: () => lesson("a", "Cours en ligne", true) }] : [],
+    docs: (content[name] ?? []).map((data) => ({ id: data.slug ?? data.id, data: () => data })),
   }),
 }));
 vi.mock("firebase/functions", async (original) => ({
@@ -60,6 +62,7 @@ async function open(): Promise<HTMLElement> {
 
 beforeEach(() => {
   sessionStorage.clear();
+  content = { chiourim: [lesson("a", "Cours en ligne", true)] };
   vi.spyOn(console, "error").mockImplementation(() => {});
   calls.listDrafts.mockReset().mockResolvedValue({ data: { drafts: [draft], views: {} } });
 });
@@ -88,4 +91,35 @@ it("opens on the published lessons without the function, says so, and tries agai
   await flush();
   expect(host.textContent).toContain("Cours à venir");
   expect(host.textContent).not.toContain(fr.studio.draftsMissing);
+});
+
+it("does not let the author move the episodes over drafts they do not see", async () => {
+  const episode = (slug: string, n: number) => ({
+    ...lesson(slug, `Cours ${n}`, true),
+    serieId: "s",
+    episode: n,
+  });
+  content = {
+    chiourim: [episode("a", 1), episode("c", 3)],
+    series: [{ id: "s", name: "Ma série", auteurId: "rav" } as { id: string }],
+  };
+  const arrows = (host: HTMLElement) =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
+      [fr.studio.serieView.moveUp, fr.studio.serieView.moveDown].includes(b.ariaLabel ?? ""),
+    );
+  const openSerie = async (host: HTMLElement) => {
+    [...host.querySelectorAll<HTMLElement>("button")]
+      .find((b) => b.textContent?.includes("Ma série"))!
+      .click();
+    await flush();
+  };
+  calls.listDrafts.mockRejectedValueOnce(new Error("unavailable"));
+  const host = await open();
+  await openSerie(host);
+  expect(arrows(host).map((b) => b.disabled)).toEqual([true, true, true, true]);
+
+  host.querySelector<HTMLButtonElement>("[role=status] button")!.click();
+  await flush();
+  if (!arrows(host).length) await openSerie(host);
+  expect(arrows(host).map((b) => b.disabled)).toEqual([true, false, false, true]);
 });

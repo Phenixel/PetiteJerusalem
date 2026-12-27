@@ -38,7 +38,10 @@ const categorySuggestions = ref<string[]>([]);
 // Navigation interne : accueil, page d'une série, ou formulaire.
 // editing : undefined = fermé, null = ajout, ChiourDoc = édition.
 const editing = ref<ChiourDoc | null | undefined>(undefined);
-/** Only the published lessons are there: said above the lists. */
+/**
+ * Only the published lessons are there: said above the lists. The episodes are
+ * then neither moved nor numbered, which would be done over the drafts.
+ */
 const draftsMissing = ref(false);
 const openSerieId = ref<string | null>(null);
 const formPresetSerieId = ref<string | null>(null);
@@ -320,7 +323,9 @@ async function removeChiour(chiour: ChiourDoc) {
           :category-suggestions="categorySuggestions"
           :chiour="editing"
           :preset-serie-id="formPresetSerieId"
-          :preset-episode="formPresetSerieId ? nextEpisodeNumber(serieEpisodes) : null"
+          :preset-episode="
+            formPresetSerieId && !draftsMissing ? nextEpisodeNumber(serieEpisodes) : null
+          "
           @saved="onSaved"
           @cancel="closeForm"
         />
@@ -371,7 +376,7 @@ async function removeChiour(chiour: ChiourDoc) {
             <div class="flex flex-col gap-0.5 shrink-0">
               <button
                 class="icon-btn !p-1 disabled:opacity-30"
-                :disabled="index === 0 || isReordering"
+                :disabled="index === 0 || isReordering || draftsMissing"
                 :aria-label="t('studio.serieView.moveUp')"
                 :title="t('studio.serieView.moveUp')"
                 @click="moveEpisode(index, -1)"
@@ -380,7 +385,7 @@ async function removeChiour(chiour: ChiourDoc) {
               </button>
               <button
                 class="icon-btn !p-1 disabled:opacity-30"
-                :disabled="index === serieEpisodes.length - 1 || isReordering"
+                :disabled="index === serieEpisodes.length - 1 || isReordering || draftsMissing"
                 :aria-label="t('studio.serieView.moveDown')"
                 :title="t('studio.serieView.moveDown')"
                 @click="moveEpisode(index, 1)"
