@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from "vue";
 import type { ZmanKey } from "../services/zmanimService";
+import { exactAlarmsAllowed } from "../services/localReminders";
 import { isNativeApp } from "./useNativeApp";
 
 /**
@@ -156,14 +157,7 @@ export async function refreshPermission(): Promise<NotificationPermission> {
   try {
     const { LocalNotifications } = await import("@capacitor/local-notifications");
     permission.value = readPermission((await LocalNotifications.checkPermissions()).display);
-    try {
-      // Android 12+ : sans « alarmes et rappels », le système décale la
-      // notification de quelques minutes. Ailleurs (iOS), rien à demander.
-      exactAlarms.value =
-        (await LocalNotifications.checkExactNotificationSetting()).exact_alarm !== "denied";
-    } catch {
-      exactAlarms.value = true; // Réglage inconnu de la plateforme : rien à signaler.
-    }
+    exactAlarms.value = await exactAlarmsAllowed(LocalNotifications);
   } catch {
     // Plugin absent (vieux binaire) : on ne conclut rien.
   }

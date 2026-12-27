@@ -253,6 +253,22 @@ test.describe("rules: one document per booking", () => {
     expect(await together(GUEST, batch(second.path, byGuest(sarah), proof(sarah))), "a guest").toBe(
       ALLOWED,
     );
+    // The largest write there is: the email the guest leaves comes on top. The
+    // rule on contacts reads the end of the list.
+    const third = await seedSession();
+    const contact = creation(
+      `${third.path}/guestContacts/${sarah.id}`,
+      { ownerId: third.owner, guestId: sarah.id, email: "rivka@example.org" },
+      { serverTime: ["createdAt"] },
+    );
+    const entries = Array.from({ length: 99 }, () => ({ id: uniqueId(), ...byGuest(sarah) }));
+    const withEmail = [
+      change(third.path, { reservations: entries }, ["reservations"]),
+      ...entries.map((entry) => creation(`${third.path}/reservations/${entry.id}`, entry)),
+      proof(sarah),
+      contact,
+    ];
+    expect(await together(GUEST, withEmail), "a guest who leaves an email").toBe(ALLOWED);
     const hidden = await seedSession({ hidden: true });
     expect(await together(uid, batch(hidden.path, byAccount(uid))), "hidden").toBe(DENIED);
   });

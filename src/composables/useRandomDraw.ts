@@ -61,6 +61,8 @@ export interface RandomDraw {
   drawAnother: () => Promise<void>;
   /** To say that the text drawn went to someone else. */
   sayLost: () => void;
+  /** Whether the reader is still in front of the text an action left from. */
+  stillReading: (startedOnTextId: string) => boolean;
 }
 
 /**
@@ -438,5 +440,6 @@ export function useRandomDraw(options: RandomDrawOptions): RandomDraw {
     },
     drawAnother,
     sayLost,
+    stillReading,
   };
 }

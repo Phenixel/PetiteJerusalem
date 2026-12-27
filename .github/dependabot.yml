@@ -28,6 +28,7 @@ updates:
     ignore:
       # Pinned to the exact version its patch targets (patches/).
       - dependency-name: "@hebcal/core"
+      - dependency-name: "@capacitor/geolocation"
       # Majors are migrations, decided and done by hand.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

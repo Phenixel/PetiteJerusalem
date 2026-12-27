@@ -116,7 +116,11 @@ const warmBook: NavigationGuardWithThis<undefined> = (to) => {
   return true;
 };
 
-/** Les sections traduites, et la vue qui les rend. */
+/** The home page is drawn once its parts are there, in one pass (homeParts). */
+const enterHome = (_to: unknown, from: RouteLocationNormalized): Promise<void> =>
+  loadHomePage(from.matched.length > 0);
+
+/** The translated sections, and the view that draws them. */
 type LocalizedSection = {
   section: SeoSection;
   component: RouteRecordSingleView["component"];
@@ -125,7 +129,7 @@ type LocalizedSection = {
 };
 
 const LOCALIZED_SECTIONS: LocalizedSection[] = [
-  { section: "home", component: HomeView, beforeEnter: () => loadHomePage() },
+  { section: "home", component: HomeView, beforeEnter: enterHome },
   { section: "horaires", component: ZmanimPage, child: ":ville" },
   { section: "calendrier", component: CalendarPage, child: ":fete" },
   { section: "zmanim", component: SeoGuidePage },
@@ -182,8 +186,7 @@ export default [
     name: "home",
     meta: { offlineOk: true },
     component: HomeView,
-    // The page is drawn once its parts are there, in one pass (homeParts).
-    beforeEnter: () => loadHomePage(),
+    beforeEnter: enterHome,
   },
   {
     path: "/login",
