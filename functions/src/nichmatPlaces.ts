@@ -11,7 +11,8 @@ const TEXT_ID = "686";
 const PLACES = 40;
 const DAYS = 40;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_RECORD = /^686\/(\d{1,2})$/;
+/** A day read: « 686/<day> ». It carries nobody, and goes with its place. */
+export const DAY_READ = /^686\/(\d{1,2})$/;
 const DAY_MS = 24 * 3600 * 1000;
 
 interface Entry {
@@ -32,7 +33,7 @@ export function placeHeld(entry: unknown): number | null {
 /** The place a day read belongs to, or null when the entry is not one. */
 export function placeOfDayRead(entry: unknown): number | null {
   const { textStudyId, section } = (entry ?? {}) as Entry;
-  const day = typeof textStudyId === "string" ? DAY_RECORD.exec(textStudyId) : null;
+  const day = typeof textStudyId === "string" ? DAY_READ.exec(textStudyId) : null;
   if (!day || Number(day[1]) < 1 || Number(day[1]) > DAYS) return null;
   return isPlaceNumber(section) ? section : null;
 }
