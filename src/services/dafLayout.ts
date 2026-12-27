@@ -143,7 +143,15 @@ export interface DafLayoutPage {
    * sets in to make room for it.
    */
   large?: [zone: number, line: number, word: number, count: number][];
+  /**
+   * The misprints of the book that the page keeps: `[zone, line, word, printed,
+   * right word]`, the word counted like `bold`. The page marks it, and the
+   * right word is said under the page.
+   */
+  errata?: DafErratum[];
 }
+
+export type DafErratum = [zone: number, line: number, word: number, printed: string, right: string];
 
 export interface DafLayoutChunk {
   edition: string;
@@ -166,6 +174,8 @@ export interface DafWord {
    * opens a Tosafot).
    */
   big?: boolean;
+  /** A misprint of the book: the mark that leads to its note, under the page. */
+  mark?: string;
   /** Le rang de son commentaire dans la colonne de la page (dafLinks.ts). */
   comment?: number;
 }
@@ -183,6 +193,9 @@ export interface DafLine {
   kind?: "initial" | "closing";
   height?: number;
 }
+
+/** The mark of the nth misprint of a page, on its word and before its note. */
+export const erratumMark = (n: number): string => "*".repeat(n + 1);
 
 /** Les mots qui annoncent la michna et la guemara, en gras sur la page. */
 const HEADS = new Set(["מתני׳", "גמ׳", "מתני'", "גמ'"]);
@@ -269,18 +282,22 @@ export function dafLines(
   const large = new Set<string>();
   for (const [zone, line, from, count] of page.large ?? [])
     for (let k = from; k < from + count; k++) large.add(`${zone}:${line}:${k}`);
+  const marks = new Map(
+    (page.errata ?? []).map(([zone, line, word], n) => [`${zone}:${line}:${word}`, erratumMark(n)]),
+  );
   const asBook = (zone: number, line: number, words: DafWord[]): DafWord[] =>
-    bold
-      ? words.map((word, k) => {
-          const at = `${zone}:${line}:${k}`;
-          return {
-            ...word,
-            lead: bold.has(at),
-            note: note.has(at) || undefined,
-            big: word.big || large.has(at) || undefined,
-          };
-        })
-      : words;
+    words.map((word, k) => {
+      const at = `${zone}:${line}:${k}`;
+      const mark = marks.get(at);
+      if (!bold) return mark ? { ...word, mark } : word;
+      return {
+        ...word,
+        lead: bold.has(at),
+        note: note.has(at) || undefined,
+        big: word.big || large.has(at) || undefined,
+        ...(mark ? { mark } : {}),
+      };
+    });
   const big = new Set<string>();
   for (const [passage, from, count] of page.big ?? [])
     for (let k = from; k < from + count; k++) big.add(`${passage}:${k}`);

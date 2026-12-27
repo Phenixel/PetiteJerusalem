@@ -2774,7 +2774,8 @@ Hebrew.
 
 **The daf page** (`TalmudDafPages.vue`, `TalmudPage.vue`): one amoud per
 page, under its « Daf 2a » marker (the reading menu's anchor). The gemara is
-in the center, without vowels or modern punctuation, in square letters
+in the center, without vowels, with full stops and colons but no other
+modern punctuation, in square letters
 (`--font-hebrew`); Rachi is on the binding side (on the right on amoud a,
 the left-hand page of the open book, on the left on amoud b), Tossafot on
 the edge side, in Rachi script. The commentaries share the first four lines,
@@ -2803,10 +2804,13 @@ commentaries leave above the gemara, without a frame; « מתני׳ », « גמ�
 the first word of a chapter beginning mid-page are in bold within their
 line; **the word that opens each Tossafot** is 1.4 times the size of the
 dibbour, as in the book, whose second line steps in to make room for it;
-« הדרן עלך … » is centered, in bold, at the end of the chapter. **A
-line stays readable**: where our text spells out in full what the book
-abbreviates, to the point that the line would be crushed, the page writes
-the book's abbreviation (« המע"ה »); everywhere else our words stay whole.
+« הדרן עלך … » is centered, in bold, at the end of the chapter. **The words
+are the book's**, abbreviations included (« המע"ה »); the full stops and
+colons that part the sentences of the gemara are ours, for the book has
+almost none and is hard to read without them. **A misprint of the book stays
+on the page**: a small mark in the primary color stands before the word,
+and one line under the page says the right one, in the size of the
+interface's text. The text form has the right word, without a note.
 Only the pages near the screen are written: a thirty-page chapter opens as
 fast as a single page. The
 dibbour hamat'hil is

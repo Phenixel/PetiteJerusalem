@@ -148,6 +148,23 @@ describe("lignes de la page de Vilna", () => {
         for (const [zone, line, word, count] of told)
           if (!lines[zone]?.[line] || word < 0 || !(count >= 1))
             faults.push(`amoud ${amud}: bold, note or large ${zone}, ${line}, ${word}, ${count}`);
+        // A misprint kept on the page: what the book prints there is told by
+        // `short`, and our text has the right word.
+        for (const [zone, line, , printed, right] of page.errata ?? []) {
+          const kept = (page.short ?? []).filter(
+            ([z, , , , text]) => z === zone && text.includes(printed),
+          );
+          const ours = kept.map(([z, p, w, count, , other]) =>
+            (z === 0
+              ? words[p]
+              : commentWords(comments(z === 1 ? "rashi" : "tosafot", other ?? amud)[p] ?? [])
+            )
+              .slice(w, w + count)
+              .join(" "),
+          );
+          if (!lines[zone]?.[line] || ours.length !== 1 || !ours[0].includes(right))
+            faults.push(`amoud ${amud}: misprint ${printed}, ${right}, ours ${ours.join(", ")}`);
+        }
         for (const [x, y, width, height, p, w, count, zone] of page.closing ?? []) {
           if (x < 0 || x + width > DAF_UNITS + 2 || y < 0 || y > page.height || !(height > 0))
             faults.push(`amoud ${amud} : clôture hors de la page`);

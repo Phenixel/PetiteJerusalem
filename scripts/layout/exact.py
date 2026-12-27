@@ -2797,6 +2797,90 @@ def reading(rows: list[Row]) -> list[Row]:
 # ---- The files -------------------------------------------------------------------
 
 
+STOP = re.compile("[.:][)\\]]?$")
+
+
+def abbreviates(short: str, words: list[str]) -> bool:
+    """« א"ל » for « אמר ליה »: the letters are the first ones of each word."""
+    if not words:
+        return not short
+    return any(words[0].startswith(short[:n]) and abbreviates(short[n:], words[1:]) for n in range(1, len(short) - len(words) + 2))
+
+
+def beside(book: list[str], ours: list[str]) -> dict[int, int]:
+    """For each word of ours that ends one of the book's, the rank of that word."""
+    said, mine = [letters(w) for w in book], [letters(w) for w in ours]
+    best: dict[tuple[int, int], tuple[float, tuple | None]] = {(0, 0): (0.0, None)}
+    for b in range(len(book) + 1):
+        for o in range(len(ours) + 1):
+            if (b, o) not in best:
+                continue
+            score = best[b, o][0]
+            steps = [(b + 1, o, -0.3), (b, o + 1, -0.3)]
+            if b < len(book) and o < len(ours):
+                steps.append((b + 1, o + 1, alike(book[b], ours[o]) or -0.5))
+                if '"' in book[b] or "'" in book[b]:
+                    steps += [(b + 1, o + n, 0.9 * n) for n in range(2, len(said[b]) + 1)
+                              if o + n <= len(ours) and abbreviates(said[b], mine[o:o + n])]
+            for nb, no, gain in steps:
+                if nb <= len(book) and no <= len(ours) and score + gain > best.get((nb, no), (-1e9, None))[0]:
+                    best[nb, no] = (score + gain, (b, o))
+    out, at = {}, (len(book), len(ours))
+    while best[at][1] is not None:
+        b, o = best[at][1]
+        if at[0] == b + 1 and at[1] > o:
+            out[at[1] - 1] = b
+        at = (b, o)
+    return out
+
+
+def with_stops(tractate: Tractate, amud: int, page: dict) -> int:
+    """Puts back in the gemara the stops of our text, which the book does not
+    print: its sentences are easier to part with them (the owner's choice). A
+    stop the book has stays as it prints it. Returns how many were put back."""
+    text = {(t.passage, t.word): t.text for t in tractate.tokens("main", amud)}
+    kept, count = [], 0
+    for entry in page.get("short", []):
+        zone, passage, word, n, said = entry[:5]
+        if zone != 0:
+            kept.append(entry)
+            continue
+        ours = [text.get((passage, word + d), "") for d in range(n)]
+        book = said.split()
+        ends = [d for d, w in enumerate(ours) if STOP.search(w)]
+        if ends and book:
+            at = beside(book, ours)
+            for d in ends:
+                b = at.get(d)
+                if b is None:
+                    # A word the book lacks: its stop goes to the word before the next one they share.
+                    after = min((at[k] for k in at if k > d), default=len(book))
+                    b = after - 1
+                if b >= 0 and not STOP.search(book[b]):
+                    book[b] += re.search("[.:]", ours[d][-2:])[0]
+                    count += 1
+        said = " ".join(book)
+        if n == 1 and said == ours[0]:
+            continue
+        kept.append([zone, passage, word, n, said])
+    if "short" in page:
+        page["short"] = kept
+        if not kept:
+            del page["short"]
+    return count
+
+
+def errata(tractate: Tractate, amud: int, page: dict, orders: dict) -> None:
+    """The misprints of the book that the page keeps, each with the right word:
+    the app says it under the page. `[zone, line, word, printed, right word]`."""
+    page.pop("errata", None)
+    for zone, printed, right in orders.get("errata", []):
+        found = [(n, k) for n, line in enumerate(page[zone]) for k, w in enumerate(line_text(page, zone, line, tractate, amud))
+                 if letters(w) == letters(printed)]
+        assert len(found) == 1, (tractate.slug, amud, printed, found)
+        page.setdefault("errata", []).append([ZONES.index(zone), *found[0], printed, right])
+
+
 def said_once(tractate: Tractate, pages: dict[int, dict]) -> list[str]:
     """A word of our comments stands on one line of the tractate. A page is read
     without the final state of its neighbours, and the book may print a passage
@@ -2930,7 +3014,7 @@ def corrections() -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("tractate")
-    parser.add_argument("pages", nargs="*", help="106a 92b; none: the whole tractate is checked for words that stand on two lines")
+    parser.add_argument("pages", nargs="*", help="106a 92b; none: the last steps on the whole tractate (words that stand on two lines, stops, errata)")
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--survey", action="store_true", help="find the lines again instead of taking those of the file")
     args = parser.parse_args()
@@ -2940,6 +3024,10 @@ def main() -> None:
         pages = {amud: page for amud, page in load(slug, range(len(tractate))).items() if page}
         before = {amud: json.dumps(page) for amud, page in pages.items()}
         print("\n".join(said_once(tractate, pages)) or f"{slug}: every word stands on one line")
+        orders = corrections().get(slug, {})
+        print(f"{slug}: {sum(with_stops(tractate, amud, page) for amud, page in pages.items())} stops put back in the gemara")
+        for amud, page in pages.items():
+            errata(tractate, amud, page, orders.get(vilna.amud_name(amud), {}))
         for amud, page in pages.items():
             if args.write and json.dumps(page) != before[amud]:
                 save(slug, amud, page)

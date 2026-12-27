@@ -197,7 +197,8 @@ cross-reference that the line read does not close, a word one letter away
 from ours. A word that moves from one line to its neighbor only moves if
 it leaves from one side and arrives from the other; otherwise the break
 stays ours. At this step the punctuation that Sefaria adds to the guemara
-stays where the words are the same; `exact.py`, below, takes it out.
+stays where the words are the same; `exact.py`, below, puts it back on the
+words the book writes otherwise.
 
 For the guemara, a second witness removes this doubt: the Vilna text from
 Wikisource, which Sefaria publishes under CC-BY-SA (`witness.py`, in the
@@ -252,7 +253,8 @@ the book: our texts only say which passage each word opens.
 - **What no rule settles** is in `corrections.json`, by tractate and amoud,
   after the page was looked at: `drop` (a line that is not one), `add` (a line
   the rules miss), `zone` (whose line it is), `leave` (a block of the editors
-  set among the columns), `read` (what the eye reads).
+  set among the columns), `read` (what the eye reads), `errata` (a misprint
+  the page keeps, and the right word).
 - **The original has the last word on Rachi and Tossafot.** The PDFs are a new
   setting of the Vilna page, with misprints and spellings of its own (« תטא »
   for « חטא », Yoma 86b). Wherever a word of a commentary differs from our
@@ -274,8 +276,14 @@ the book: our texts only say which passage each word opens.
   The rule parts by itself three words or more run together, and two words
   with a bracket between them; for two words that only touch, the original was
   looked at, and the ten that it parts are in `original.json`.
-- **The guemara has the stops of the book, not ours**: the book prints almost
-  none, and the 200,000 full stops and colons that Sefaria adds are left out.
+- **The guemara keeps the stops of our text** (the owner's choice): the book
+  prints almost none, and its sentences are hard to part without the 212,000
+  full stops and colons that Sefaria adds. The words are the book's, the stops
+  are added to them (`with_stops`); a stop the book prints stays as it is.
+  Rachi and Tossafot have the book's own.
+- **A misprint of the book stays on the page, with a note under it**
+  (« בפשיט » for « בפטיש », Shabbat 74b): `errata` in `corrections.json`, once
+  the owner has seen it. The text form says the right word.
 - **What was not compared with the original**: the places where the PDF has
   one word more or one fewer than our text. The PDF is followed there.
 

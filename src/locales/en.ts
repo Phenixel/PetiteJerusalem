@@ -1806,6 +1806,7 @@ const en: LocaleMessages = {
       scrollHint: "As in a Torah scroll: no vowels, with the open and closed sections",
       meforshimUnavailable:
         "Rashi and Tosafot could not be loaded: the page shows the Gemara alone.",
+      erratum: "A misprint of the book: it prints “{printed}”, the right word is “{right}”.",
     },
     commentaries: {
       open: "Commentaries",

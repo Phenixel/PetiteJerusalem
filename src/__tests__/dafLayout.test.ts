@@ -227,6 +227,24 @@ describe("dafLines, a page read letter by letter", () => {
   });
 });
 
+describe("dafLines, the misprints of the book", () => {
+  // The page keeps « שעמ », our text says « שמע ».
+  const page: DafLayoutPage = {
+    ...PAGE,
+    short: [[0, 0, 2, 1, "שעמ"]],
+    errata: [[0, 0, 2, "שעמ", "שמע"]],
+  };
+
+  it("keeps the word as printed and marks it, alone on its page", () => {
+    for (const bold of [undefined, [] as [number, number, number, number][]]) {
+      const words = dafLines({ ...page, bold }, 5, LINES, PASSAGES, MEFORSHIM)!.flatMap(
+        (line) => line.words,
+      );
+      expect(words.filter((w) => w.mark).map((w) => [w.text, w.mark])).toEqual([["שעמ", "*"]]);
+    }
+  });
+});
+
 describe("dafLines, les abréviations du livre", () => {
   const page: DafLayoutPage = {
     ...PAGE,

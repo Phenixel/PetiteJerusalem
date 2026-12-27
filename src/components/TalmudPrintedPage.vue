@@ -254,7 +254,14 @@ function natural(line: DafLine): number {
 interface Run {
   passage: number;
   comment: number | undefined;
-  parts: { text: string; lead: boolean; marked: boolean; big: boolean; note: boolean }[];
+  parts: {
+    text: string;
+    lead: boolean;
+    marked: boolean;
+    big: boolean;
+    note: boolean;
+    mark?: string;
+  }[];
 }
 interface Row {
   zone: DafLine["zone"];
@@ -349,13 +356,23 @@ const rows = computed<Row[]>(() => {
       const isNote = word.note ?? false;
       if (
         last &&
+        !last.mark &&
+        !word.mark &&
         last.lead === word.lead &&
         last.marked === isMarked &&
         last.big === isBig &&
         last.note === isNote
       )
         last.text += text;
-      else run.parts.push({ text, lead: word.lead, marked: isMarked, big: isBig, note: isNote });
+      else
+        run.parts.push({
+          text,
+          lead: word.lead,
+          marked: isMarked,
+          big: isBig,
+          note: isNote,
+          ...(word.mark ? { mark: word.mark } : {}),
+        });
     });
     return {
       zone: line.zone,
@@ -442,6 +459,7 @@ function isLinkable(row: Row, run: Run): boolean {
           :data-passage="run.passage >= 0 ? run.passage : undefined"
           @click="touch(row, run)"
           ><template v-for="(part, p) in run.parts" :key="p"
+            ><sup v-if="part.mark" class="daf-mark">{{ part.mark }}</sup
             ><b v-if="part.lead" class="daf-lead" :class="{ 'daf-opening': part.big }">{{
               part.text
             }}</b
@@ -545,6 +563,18 @@ function isLinkable(row: Row, run: Run): boolean {
 /* A reference, which the book sets in smaller type (NOTE). */
 .daf-note {
   font-size: 0.8em;
+}
+
+/* The mark of a misprint, whose right word is under the page: it takes no room,
+   the line keeps its width. */
+.daf-mark {
+  position: absolute;
+  top: 0.1em;
+  color: var(--color-primary);
+  font-family: var(--font-hebrew);
+  font-size: 0.8em;
+  line-height: 1.25;
+  transform: translateX(85%);
 }
 
 /* « גמ׳ », « מתני׳ », le premier mot d'un chapitre commencé en milieu de page. */
