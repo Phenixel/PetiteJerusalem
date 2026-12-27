@@ -83,7 +83,7 @@ jobs:
       PJ_ENV: ${{ inputs.environment == 'staging' && 'staging' || '' }}
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Historique complet : `git describe` doit retrouver le dernier tag
           # lors d'un lancement manuel.
@@ -108,7 +108,7 @@ jobs:
           fi
 
       - name: Use Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -116,7 +116,7 @@ jobs:
       # Gradle/AGP de Capacitor 8 requièrent le JDK 21 (comme en local).
       # Pas de `cache: gradle` : android/ est git-ignoré et n'est régénéré
       - name: Use JDK 21
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -226,7 +226,7 @@ jobs:
       # L'AAB signé reste téléchargeable 90 jours depuis l'onglet Actions,
       # même si la publication Play échoue.
       - name: Archiver les AAB
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-release-${{ steps.version.outputs.name }}${{ inputs.environment == 'staging' && format('-staging-{0}', steps.version.outputs.code) || '' }}
           path: |
@@ -316,7 +316,7 @@ jobs:
       # whatsnew-fr-FR (la phrase par défaut).
       - name: Créer la release GitHub
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           name: v${{ steps.version.outputs.name }}
           # Release déjà rédigée à la main : sans `body`, l'action conserve son
@@ -344,10 +344,10 @@ jobs:
       actions: read
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Use Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
