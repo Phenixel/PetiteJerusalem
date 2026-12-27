@@ -5,6 +5,8 @@
  * together by `src/__tests__/nichmatPlaces.test.ts`.
  */
 
+import { timeOf } from "./dates";
+
 const TEXT_ID = "686";
 const PLACES = 40;
 const DAYS = 40;
@@ -35,13 +37,9 @@ export function placeOfDayRead(entry: unknown): number | null {
   return isPlaceNumber(section) ? section : null;
 }
 
-/** An ISO string, or a Firestore date. */
-function timeOf(value: unknown): number {
-  if (typeof value === "string") return Date.parse(value);
-  if (value instanceof Date) return value.getTime();
-  const toMillis = (value as { toMillis?: () => number } | null | undefined)?.toMillis;
-  return typeof toMillis === "function" ? toMillis.call(value) : NaN;
-}
+/** When a place was taken: an ISO string in the bookings, or a Firestore date. */
+const takenAt = (value: unknown): number =>
+  typeof value === "string" ? Date.parse(value) : (timeOf(value) ?? NaN);
 
 const addDays = (day: string, count: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
@@ -74,7 +72,7 @@ export function startToRecord(session: {
   const taken = new Map<number, number>();
   for (const entry of session.reservations as unknown[]) {
     const place = placeHeld(entry);
-    if (place !== null && !taken.has(place)) taken.set(place, timeOf((entry as Entry).createdAt));
+    if (place !== null && !taken.has(place)) taken.set(place, takenAt((entry as Entry).createdAt));
   }
   const times = [...taken.values()].filter(Number.isFinite);
   if (times.length < PLACES) return null;

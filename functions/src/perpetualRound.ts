@@ -7,6 +7,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { timeOf } from "./dates";
 
 /** Une réservation telle que le document de session la garde. */
 export interface RoundReservation {
@@ -175,14 +176,6 @@ export const MIN_ROUND_READING_MS = 60 * 60 * 1000;
  */
 export const MIN_ROUND_ELAPSED_MS = 5 * 60 * 1000;
 
-const isDateLike = (value: unknown): value is { toMillis(): number } | Date =>
-  value instanceof Date || typeof (value as { toMillis?: unknown } | null)?.toMillis === "function";
-
-function millisOf(value: unknown): number | null {
-  if (!isDateLike(value)) return null;
-  return value instanceof Date ? value.getTime() : value.toMillis();
-}
-
 /**
  * Why a complete round cannot have been read, or null. Without a start date
  * there is nothing to say, and the round counts.
@@ -191,7 +184,7 @@ export function implausibleRound(
   session: { reservations?: unknown; cycleStartedAt?: unknown },
   nowMs: number,
 ): string | null {
-  const startedAt = millisOf(session.cycleStartedAt);
+  const startedAt = timeOf(session.cycleStartedAt);
   if (startedAt === null) return null;
   const elapsed = nowMs - startedAt;
   const readers = roundParticipants(session.reservations);
