@@ -173,8 +173,16 @@ function bookmarked(line: number): boolean {
     >
       {{ t("textReading.labels.daf", { daf: block.daf }) }}
     </p>
+    <!-- A page of the book without gemara (Nazir 33b): what it prints is said. -->
+    <p
+      v-if="block.comments"
+      class="text-sm text-text-secondary"
+      :class="variant === 'daily' ? 'text-center' : ''"
+    >
+      {{ t("textReading.pageForm.tosafotOnly", block.comments) }}
+    </p>
     <!-- Avec la traduction : passage par passage, l'hébreu puis sa traduction. -->
-    <div v-if="translationByDaf" class="space-y-5">
+    <div v-else-if="translationByDaf" class="space-y-5">
       <div
         v-for="(line, lineIndex) in block.lines"
         :key="lineIndex"

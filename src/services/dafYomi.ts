@@ -4,6 +4,8 @@ import unitsJson from "../datas/parcoursUnits.json";
 import type { TextStudyJsonEntry } from "../models/models";
 import { hebrewName, latinTexteName, texteRoute } from "./chiourTexte";
 import { toHebrewNumeral } from "./hebrewNumerals";
+import { dafIndex } from "./text/dafNumbering";
+import { tractateSlug } from "./text/paths";
 
 /**
  * The Daf Yomi: one daf of the Babylonian Talmud a day, the whole Shas in
@@ -16,9 +18,9 @@ import { toHebrewNumeral } from "./hebrewNumerals";
  * with Berakhot 2 and ends on 7 June 2027 with Niddah 73.
  *
  * The daf is numbered as the printed Shas numbers it (Kinnim 23 to 25, Tamid
- * 26 to 34, Middot 34 to 36: these three follow Meilah in the same volume).
- * The reader numbers every tractate from 2a: the reading place (`readerDaf`)
- * counts from the start of the tractate.
+ * 26 to 33, Middot 34 to 37: these three follow Meilah in the same volume).
+ * hebcal counts nine days for Tamid and three for Middot; the printed Shas and
+ * Sefaria's calendar end Tamid on 33b and Middot on 37b, eight days and four.
  */
 
 /** The tractates in Daf Yomi order, by their Sefaria slug, with their last daf. */
@@ -60,18 +62,18 @@ const SHAS: readonly (readonly [slug: string, last: number])[] = [
   ["Keritot", 28],
   ["Meilah", 22],
   ["Kinnim", 4],
-  ["Tamid", 10],
-  ["Middot", 4],
+  ["Tamid", 9],
+  ["Middot", 5],
   ["Niddah", 73],
 ];
 
 /**
  * The tractates whose daf has no place to land on in the reader, which opens
  * their chapter list: Shekalim (the Jerusalem Talmud, read chapter by
- * chapter), and Kinnim, Tamid and Middot, whose chapters the catalog counts
- * as one unit each rather than by side, so a daf cannot be found in them.
+ * chapter), and Kinnim and Middot (the Mishna alone), whose files are cut by
+ * chapter, so a daf cannot be found in them.
  */
-const CHAPTER_LIST_ONLY = new Set(["Shekalim", "Kinnim", "Tamid", "Middot"]);
+const CHAPTER_LIST_ONLY = new Set(["Shekalim", "Kinnim", "Middot"]);
 
 /** Kinnim, Tamid and Middot are printed after Meilah: the Shas numbers them on from there. */
 const PRINTED_OFFSET: Record<string, number> = { Kinnim: 21, Tamid: 24, Middot: 32 };
@@ -101,8 +103,6 @@ export interface DafYomi {
   entry: TextStudyJsonEntry;
   /** The daf as the printed Shas numbers it (Tamid 27). */
   daf: number;
-  /** The same daf counted from the start of the tractate, as the reader numbers it (Tamid 3). */
-  readerDaf: number;
 }
 
 /** The daf of a civil date, or null before the eighth cycle or for a tractate the catalog lacks. */
@@ -116,8 +116,7 @@ export function dafYomiOn(date: Date): DafYomi | null {
     if (rest < count) {
       const entry = talmud.get(slug);
       if (!entry) return null;
-      const readerDaf = rest + 2;
-      return { cycle, entry, daf: readerDaf + (PRINTED_OFFSET[slug] ?? 0), readerDaf };
+      return { cycle, entry, daf: rest + 2 + (PRINTED_OFFSET[slug] ?? 0) };
     }
     rest -= count;
   }
@@ -143,8 +142,10 @@ export function dafYomiRoute(daf: DafYomi): { path: string; query?: Record<strin
   }
   const { sizes, first } = units as AmudUnits;
   const total = sizes.reduce((sum, n) => sum + n, 0);
-  // The side "a" of the daf, counted from 2a; past the last side, the last.
-  const amud = Math.min(Math.max(0, (daf.readerDaf - 2) * 2 - first), total - 1);
+  // The side "a" of the daf among those of the tractate; past the last side, the last.
+  const side = `${daf.daf}a`;
+  const index = dafIndex(tractateSlug(slugOf(daf.entry)), side) ?? total - 1 + first;
+  const amud = Math.min(Math.max(0, index - first), total - 1);
   let rest = amud;
   let chapter = sizes.length;
   for (let i = 0; i < sizes.length; i++) {
@@ -155,5 +156,5 @@ export function dafYomiRoute(daf: DafYomi): { path: string; query?: Record<strin
     rest -= sizes[i];
   }
   const route = texteRoute(daf.entry, chapter);
-  return { ...route, query: { ...route.query, daf: `${daf.readerDaf}a` } };
+  return { ...route, query: { ...route.query, daf: side } };
 }

@@ -10,6 +10,7 @@ import {
   type ScrollRow,
 } from "../services/scrollLayout";
 import { MEFORSHIM_CHUNK, cleanText, parseRashiComment } from "../services/textService";
+import { pagesWithoutGemara } from "../services/text/dafNumbering";
 
 /**
  * Les coupures de ligne du livre imprimé (public/texts/talmud-layout et
@@ -74,6 +75,22 @@ describe("lignes de la page de Vilna", () => {
     const pages = chunks.flatMap(({ data }) =>
       data.pages.flatMap((page, i) => (page ? [{ amud: data.from + i, page }] : [])),
     );
+    // The pages of the book without gemara, by the amud they follow.
+    const between = chunks.flatMap(({ data }) =>
+      Object.entries(data.between ?? {}).map(([after, page]) => ({ amud: Number(after), page })),
+    );
+
+    it(`${slug}: the pages without gemara are those of the numbering`, () => {
+      expect(between.map(({ amud }) => amud)).toEqual(
+        gemara.flatMap((_, i) => pagesWithoutGemara(slug, i).map(({ after }) => after)),
+      );
+      for (const { page } of between) {
+        expect(page.main).toEqual([]);
+        // Each of its words is of a comment of another amud, and says which.
+        for (const [, , , ...runs] of [...page.rashi, ...page.tosafot])
+          for (const run of runs) expect(run).toHaveLength(4);
+      }
+    });
 
     it(`${slug} : des tranches de vingt amoudim, comme les commentaires`, () => {
       expect(DAF_LAYOUT_CHUNK).toBe(MEFORSHIM_CHUNK);
@@ -87,7 +104,7 @@ describe("lignes de la page de Vilna", () => {
     // Des millions de mots : on compte les fautes, on n'affirme qu'à la fin.
     it(`${slug} : chaque ligne tient dans sa page`, () => {
       const faults: string[] = [];
-      for (const { amud, page } of pages) {
+      for (const { amud, page } of [...pages, ...between]) {
         if (!(page.height > 0)) faults.push(`amoud ${amud} : sans hauteur`);
         for (const zone of ["main", "rashi", "tosafot"] as const) {
           for (const [x, y, width] of page[zone]) {
@@ -223,7 +240,7 @@ describe("lignes de la page de Vilna", () => {
           return cache.get(key)!;
         };
         let total = 0;
-        for (const { amud, page } of pages) {
+        for (const { amud, page } of [...pages, ...between]) {
           for (const [, , , ...runs] of page[zone]) {
             for (const [p, w, count, other] of runs) {
               const at = other ?? amud;
@@ -236,8 +253,9 @@ describe("lignes de la page de Vilna", () => {
               }
             }
           }
-          total += comments(zone, amud).reduce((n, list) => n + commentWords(list).length, 0);
         }
+        for (const { amud } of pages)
+          total += comments(zone, amud).reduce((n, list) => n + commentWords(list).length, 0);
         expect(faults.slice(0, 5)).toEqual([]);
         // Ce qui manque est ce que notre fichier porte et que la page n'imprime
         // pas : un doublon, un ajout entre crochets.

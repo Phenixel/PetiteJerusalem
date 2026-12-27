@@ -157,6 +157,11 @@ export interface DafLayoutChunk {
   edition: string;
   from: number;
   pages: (DafLayoutPage | null)[];
+  /**
+   * The pages of the book without gemara, by the index of the amud they follow
+   * (Nazir 33b): their words are those of the comments of other amudim.
+   */
+  between?: Record<string, DafLayoutPage>;
 }
 
 /** Un mot à écrire, et d'où il vient. */
@@ -450,6 +455,19 @@ const chunks = new Map<string, Promise<DafLayoutChunk | null>>();
  * notre façon (TalmudPage.vue).
  */
 export async function loadDafLayout(slug: string, amud: number): Promise<DafLayoutPage | null> {
+  const chunk = await loadChunk(slug, amud);
+  return chunk?.pages[amud - chunk.from] ?? null;
+}
+
+/** The page without gemara that follows an amud (Nazir 33b), or null. */
+export async function loadDafLayoutAfter(
+  slug: string,
+  amud: number,
+): Promise<DafLayoutPage | null> {
+  return (await loadChunk(slug, amud))?.between?.[amud] ?? null;
+}
+
+function loadChunk(slug: string, amud: number): Promise<DafLayoutChunk | null> {
   const n = Math.floor(amud / DAF_LAYOUT_CHUNK);
   const key = `${slug}/${n}`;
   let pending = chunks.get(key);
@@ -463,6 +481,5 @@ export async function loadDafLayout(slug: string, amud: number): Promise<DafLayo
       });
     chunks.set(key, pending);
   }
-  const chunk = await pending;
-  return chunk?.pages[amud - chunk.from] ?? null;
+  return pending;
 }

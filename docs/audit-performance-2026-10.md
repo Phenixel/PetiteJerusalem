@@ -192,7 +192,8 @@ the September reviews (`audit-review-2026-09.md`,
 
 1. **Tamid's daf labels** start at 2a; in the Vilna Shas the tractate runs
    from 25b. The label comes from the index everywhere (`textService`,
-   Mon parcours' `unitLabel`), so a per-tractate offset is needed.
+   Mon parcours' `unitLabel`), so a per-tractate offset is needed. (Done:
+   `src/datas/dafNumbering.json`, with the end of Nazir.)
 2. `talmud-chapters.json` is `authoritative` in the app (read from the
    binary): a correction such as this one waits for an app release.
    Moving it to `revalidated` would let the app pick it up from the site.

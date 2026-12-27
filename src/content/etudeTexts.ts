@@ -321,7 +321,9 @@ function sectionTextHtml(section: TextSection, numbered: boolean): string {
       .map(
         (block) =>
           (block.daf ? `<h3 class="daf-label">Daf ${esc(block.daf)}</h3>\n` : "") +
-          `      <ol class="reading-lines">\n      ${linesHtml(block.lines, false)}\n      </ol>`,
+          (block.comments
+            ? `      <p>${esc(`Le livre n'imprime ici que des Tossafot, sur les dafim ${block.comments.from} à ${block.comments.to}.`)}</p>`
+            : `      <ol class="reading-lines">\n      ${linesHtml(block.lines, false)}\n      </ol>`),
       )
       .join("\n      ");
   }
