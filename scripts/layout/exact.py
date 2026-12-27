@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 
 import vilna
 from texts import TEXTS, Token, Tractate
+from witness import letters
 
 warnings.filterwarnings("ignore")
 
@@ -563,10 +564,6 @@ class Row:
 
 
 VOWELS = re.compile("[\u05b0-\u05c7]")
-
-
-def letters(word: str) -> str:
-    return re.sub("[^א-ת]", "", word)
 
 
 def line_text(page: dict, zone: str, line: list, tractate: Tractate, amud: int) -> list[str]:
@@ -2410,7 +2407,6 @@ def settle(rows: list[Row], ours: list[Token], zone: str) -> tuple[list[tuple[Ro
     for r in rows:
         items: list[tuple[list[int], str]] = []
         """The line as (our words, what the book writes for them)."""
-        lonely: list[str] = []
         i = 0
         while i < len(r.words):
             n = place[id(r), i]
