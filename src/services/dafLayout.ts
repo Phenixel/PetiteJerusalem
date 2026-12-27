@@ -261,6 +261,14 @@ function bookWords(text: string): { text: string; note?: boolean }[] {
     });
 }
 
+/** The words told by `bold`, `note` or `large`, one by one: "zone:line:word". */
+function wordPlaces(list: DafLayoutPage["bold"] = []): Set<string> {
+  const places = new Set<string>();
+  for (const [zone, line, from, count] of list)
+    for (let k = from; k < from + count; k++) places.add(`${zone}:${line}:${k}`);
+  return places;
+}
+
 export function dafLines(
   page: DafLayoutPage,
   amud: number,
@@ -278,15 +286,9 @@ export function dafLines(
   for (const [zone, passage, word, count, text, other] of page.short ?? [])
     short.set(`${zone}:${other ?? amud}:${passage}:${word}`, { count, text });
   // The dibbour as the book marks it, when the file says so.
-  const bold = page.bold && new Set<string>();
-  for (const [zone, line, from, count] of page.bold ?? [])
-    for (let k = from; k < from + count; k++) bold!.add(`${zone}:${line}:${k}`);
-  const note = new Set<string>();
-  for (const [zone, line, from, count] of page.note ?? [])
-    for (let k = from; k < from + count; k++) note.add(`${zone}:${line}:${k}`);
-  const large = new Set<string>();
-  for (const [zone, line, from, count] of page.large ?? [])
-    for (let k = from; k < from + count; k++) large.add(`${zone}:${line}:${k}`);
+  const bold = page.bold && wordPlaces(page.bold);
+  const note = wordPlaces(page.note);
+  const large = wordPlaces(page.large);
   const marks = new Map(
     (page.errata ?? []).map(([zone, line, word], n) => [`${zone}:${line}:${word}`, erratumMark(n)]),
   );
