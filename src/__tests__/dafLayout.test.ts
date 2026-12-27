@@ -130,6 +130,14 @@ describe("dafLines, hors des lignes courantes", () => {
     expect(last.words.map((w) => w.text)).toEqual(["סוף"]);
   });
 
+  it("ends the closing line without the stop of our text, as the book does", () => {
+    const stopped = LINES.map((line) => line.replace("הראשונה", "הראשונה."));
+    const closed = dafLines(page, 5, stopped, PASSAGES, MEFORSHIM)!.find(
+      (l) => l.kind === "closing",
+    )!;
+    expect(closed.words.map((w) => w.text)).toEqual(["האשמורה", "הראשונה"]);
+  });
+
   it("refuse un mot d'ouverture qui n'existe pas", () => {
     expect(
       dafLines({ ...page, initial: [[0, 0, 10, 10, 9, 0, 1]] }, 5, LINES, PASSAGES, MEFORSHIM),
@@ -191,6 +199,7 @@ describe("dafLines, a page read letter by letter", () => {
       [0, 0, 3, 1],
       [3, 0, 2, 2],
     ],
+    large: [[3, 0, 0, 1]],
   };
   const lines = dafLines(page, 5, LINES, PASSAGES, MEFORSHIM)!;
   const told = (key: "lead" | "note", line: (typeof lines)[number]): string[] =>
@@ -201,6 +210,14 @@ describe("dafLines, a page read letter by letter", () => {
     expect(told("lead", rashi[0])).toEqual([]);
     expect(told("lead", rashi[1])).toEqual(["קורין"]);
     expect(told("lead", lines.filter((l) => l.zone === "tosafot").pop()!)).toEqual(["ואם", "תאמר"]);
+  });
+
+  it("sets larger the word that opens a Tosafot", () => {
+    const opening = lines.filter((l) => l.zone === "tosafot").pop()!.words;
+    expect(opening.filter((w) => w.big).map((w) => w.text)).toEqual(["ואם"]);
+    expect(lines.filter((l) => l.zone === "rashi").some((l) => l.words.some((w) => w.big))).toBe(
+      false,
+    );
   });
 
   it("sets in small type the words the book sets so, and only them", () => {

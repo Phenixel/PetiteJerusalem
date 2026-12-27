@@ -259,6 +259,10 @@ text]` (zone 0 for the guemara, 1 for Rachi, 2 for Tossafot; a sixth number
   `tosafot`, 3 for `fill`; the word is counted along the line as it is
   written. Without `bold`, the dibbour is the one our texts mark, and the
   words that `short` or `fill` put between square brackets are small.
+- `large` (optional, same pages, same form): the words of a commentary the
+  book sets larger than their line, that is the word that opens each
+  Tossafot. An app that does not know this list writes them at the size of
+  the line.
 - `formula` (optional): « הדרן עלך … » when our texts store the formula on
   the neighboring page, `[x, y, width, height, text]`, with our words.
 - What the page prints and we don't have has no line: the catchwords,
@@ -269,8 +273,11 @@ text]` (zone 0 for the guemara, 1 for Rachi, 2 for Tossafot; a sixth number
 Where these lines come from (`scripts/layout/vilna.py`): pages recomposed
 line for line after Vilna, as PDFs, where the text is real text. The font
 gives the zone, the position gives the line; the page's text is used to find
-the words of ours, and doesn't go into the repository. These files are heavy
-(about 5 KB per amoud): the app doesn't bundle them (`PRUNED_DIRS`), it gets
+the words of ours, and doesn't go into the repository. This new setting has
+misprints of its own in Rachi and Tossafot: there, a word that differs from
+ours was set beside the scan of the original (Romm, Vilna, 1882 to 1887,
+public domain), which decides (`scripts/layout/original.json`). These files are heavy
+(about 8 KB per amoud): the app doesn't bundle them (`PRUNED_DIRS`), it gets
 them from the website like the guemara.
 
 **The Sefer Torah columns**: `texts/torah-layout/<id>.json`, one file per

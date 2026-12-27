@@ -137,6 +137,12 @@ export interface DafLayoutPage {
    * book adds between square brackets are taken for such.
    */
   note?: [zone: number, line: number, word: number, count: number][];
+  /**
+   * The words of a commentary the book sets larger than their line, counted
+   * like `bold`: the one that opens each Tosafot, whose second line the book
+   * sets in to make room for it.
+   */
+  large?: [zone: number, line: number, word: number, count: number][];
 }
 
 export interface DafLayoutChunk {
@@ -155,7 +161,10 @@ export interface DafWord {
   short?: boolean;
   /** Un renvoi entre crochets, que le livre compose en plus petit dans la ligne. */
   note?: boolean;
-  /** Écrit plus grand dans sa ligne (« גמ׳ », le premier mot d'un chapitre). */
+  /**
+   * Set larger in its line (« גמ׳ », the first word of a chapter, the one that
+   * opens a Tosafot).
+   */
   big?: boolean;
   /** Le rang de son commentaire dans la colonne de la page (dafLinks.ts). */
   comment?: number;
@@ -257,11 +266,19 @@ export function dafLines(
   const note = new Set<string>();
   for (const [zone, line, from, count] of page.note ?? [])
     for (let k = from; k < from + count; k++) note.add(`${zone}:${line}:${k}`);
+  const large = new Set<string>();
+  for (const [zone, line, from, count] of page.large ?? [])
+    for (let k = from; k < from + count; k++) large.add(`${zone}:${line}:${k}`);
   const asBook = (zone: number, line: number, words: DafWord[]): DafWord[] =>
     bold
       ? words.map((word, k) => {
           const at = `${zone}:${line}:${k}`;
-          return { ...word, lead: bold.has(at), note: note.has(at) || undefined };
+          return {
+            ...word,
+            lead: bold.has(at),
+            note: note.has(at) || undefined,
+            big: word.big || large.has(at) || undefined,
+          };
         })
       : words;
   const big = new Set<string>();
@@ -395,6 +412,13 @@ export function dafLines(
   for (const [x, y, width, height, text] of page.formula ?? []) {
     const words = text.split(" ").map((word) => ({ text: word, lead: false, passage: -1 }));
     out.push({ zone: "main", kind: "closing", x, y, width, height, words });
+  }
+  // The book ends « הדרן עלך … » without a stop, our text often with one.
+  for (const line of out) {
+    if (line.kind !== "closing") continue;
+    line.words = line.words.map((word, k) =>
+      k < line.words.length - 1 ? word : { ...word, text: word.text.replace(/[.:]$/, "") },
+    );
   }
   return out;
 }

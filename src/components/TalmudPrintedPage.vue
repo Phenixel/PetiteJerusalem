@@ -227,6 +227,8 @@ onBeforeUnmount(() => observer?.disconnect());
 const WIDEN = 1.08;
 /** The size of a reference, as a share of its line's: 0.80 to 0.84 in the book. */
 const NOTE = 0.8;
+/** The size of the word that opens a Tosafot, as a share of its line's dibbour: 1.3 to 1.47 in the book. */
+const OPENING = 1.4;
 /** La hauteur d'une lettre carrée, en part de son corps. */
 const LETTER = 0.66;
 
@@ -238,7 +240,10 @@ function natural(line: DafLine): number {
   const space = widthOf(" ", line.zone === "main" ? "main" : "side");
   return (
     line.words.reduce(
-      (total, word) => total + widthOf(word.text, faceOf(line, word)) * (word.note ? NOTE : 1),
+      (total, word) =>
+        total +
+        widthOf(word.text, faceOf(line, word)) *
+          (word.note ? NOTE : word.big && word.lead ? OPENING : 1),
       0,
     ) +
     Math.max(0, line.words.length - 1) * space
@@ -437,7 +442,9 @@ function isLinkable(row: Row, run: Run): boolean {
           :data-passage="run.passage >= 0 ? run.passage : undefined"
           @click="touch(row, run)"
           ><template v-for="(part, p) in run.parts" :key="p"
-            ><b v-if="part.lead" class="daf-lead">{{ part.text }}</b
+            ><b v-if="part.lead" class="daf-lead" :class="{ 'daf-opening': part.big }">{{
+              part.text
+            }}</b
             ><b v-else-if="part.big" class="daf-big" :class="{ 'daf-cited': part.marked }">{{
               part.text
             }}</b
@@ -513,6 +520,13 @@ function isLinkable(row: Row, run: Run): boolean {
 
 .daf-row-side .daf-lead {
   font-size: 0.94em;
+}
+
+/* The word that opens a Tosafot: larger, and a little lower, in the room its
+   second line leaves it (OPENING). */
+.daf-row-side .daf-opening {
+  font-size: 1.32em;
+  line-height: 0;
 }
 
 /* Le mot d'ouverture d'un traité ou d'un chapitre, en très grand dans le
