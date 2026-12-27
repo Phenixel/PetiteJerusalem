@@ -3250,6 +3250,8 @@ const en: LocaleMessages = {
       "For safety, the studio's address does not keep your link. Open again the link you received.",
     unreachable: "The studio could not load",
     unreachableHint: "Check your internet connection, then try again.",
+    draftsMissing:
+      "Your chiourim awaiting publication could not be read. They are still saved: try again in a few minutes.",
     linkExpiresSoon: "Your link works until {date}. Ask the administrator to extend it.",
     yourChiourim: "Your chiourim",
     yourSeries: "Your series",

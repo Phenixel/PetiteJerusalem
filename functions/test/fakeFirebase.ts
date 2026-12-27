@@ -65,6 +65,17 @@ export class FakeFirestore {
     return refs.map((ref) => this.snap(ref.path));
   }
 
+  batch() {
+    const writes: (() => Promise<void>)[] = [];
+    return {
+      update: (ref: { path: string }, data: Data) =>
+        void writes.push(async () => this.update(ref.path, data)),
+      commit: async () => {
+        for (const write of writes) await write();
+      },
+    };
+  }
+
   runTransaction<T>(work: (tx: unknown) => Promise<T>): Promise<T> {
     const run = this.last.then(async () => {
       const writes: (() => void)[] = [];

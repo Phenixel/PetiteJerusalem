@@ -3361,6 +3361,8 @@ const fr = {
       "Par sécurité, l'adresse du studio ne garde pas votre lien. Rouvrez le lien que vous avez reçu.",
     unreachable: "Le studio n'a pas pu se charger",
     unreachableHint: "Vérifiez votre connexion internet, puis réessayez.",
+    draftsMissing:
+      "Vos chiourim en attente de publication n'ont pas pu être lus. Ils sont toujours enregistrés : réessayez dans quelques minutes.",
     linkExpiresSoon:
       "Votre lien fonctionne jusqu'au {date}. Demandez à l'administrateur de le prolonger.",
     yourChiourim: "Vos chiourim",
