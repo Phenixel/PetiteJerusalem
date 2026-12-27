@@ -32,7 +32,7 @@ export interface ReminderChannel {
  * allows exact alarms. A reminder is exact or not from the moment it is
  * scheduled, so once they are allowed the same plan must be handed over again.
  */
-function signatureOf(channel: ReminderChannel, reminders: LocalReminder[], exact: string): string {
+function signatureOf(channel: ReminderChannel, reminders: LocalReminder[], exact: boolean): string {
   return JSON.stringify([
     channel,
     exact,
@@ -70,7 +70,7 @@ export class ReminderSet {
     const pending = new Set(notifications.map(({ id }) => id).filter(this.owns));
     const wanted = new Set(reminders.map(({ id }) => id));
 
-    const exact = await exactAlarms(LocalNotifications);
+    const exact = await exactAlarmsAllowed(LocalNotifications);
     const signature = signatureOf(channel, reminders, exact);
     if (
       signature === this.scheduled &&
@@ -99,12 +99,18 @@ export class ReminderSet {
   }
 }
 
-/** Whether Android allows exact alarms; empty where it is not a question (iOS). */
-async function exactAlarms(notifications: LocalNotificationsPlugin): Promise<string> {
+/**
+ * Whether reminders ring on time. From Android 12 on, without « Alarms &
+ * reminders », the system moves them by a few minutes; elsewhere (iOS), the
+ * setting does not exist and there is nothing to ask for.
+ */
+export async function exactAlarmsAllowed(
+  notifications: LocalNotificationsPlugin,
+): Promise<boolean> {
   try {
-    return (await notifications.checkExactNotificationSetting()).exact_alarm;
+    return (await notifications.checkExactNotificationSetting()).exact_alarm !== "denied";
   } catch {
-    return "";
+    return true;
   }
 }
 
