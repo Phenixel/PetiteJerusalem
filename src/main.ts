@@ -2,6 +2,7 @@ import "./assets/main.css";
 
 import { createApp, watch } from "vue";
 import App from "./App.vue";
+import { isWarming } from "./components/pageParts";
 import router from "./router";
 import { preloadAuthPopup } from "./firebase/core";
 import { readPendingVerification } from "./services/emailVerificationMark";
@@ -100,6 +101,9 @@ function handleChunkLoadError(error: unknown, source: string): boolean {
 }
 
 window.addEventListener("vite:preloadError", (event) => {
+  // The parts of a page not asked for yet. A chunk really needed meanwhile
+  // still comes back through one of the three others.
+  if (isWarming()) return;
   // On n'étouffe l'erreur que si on la traite : au 2e échec d'affilée, elle
   // doit redevenir visible (Error tracking) plutôt que disparaître.
   if (handleChunkLoadError(event.payload, "vite_preload")) event.preventDefault();
