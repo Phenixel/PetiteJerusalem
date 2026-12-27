@@ -3,6 +3,8 @@
  * rule only, applied by accountCleanup.ts.
  */
 
+import { placeHeld, placeOfDayRead } from "./nichmatPlaces";
+
 /** Who left: `email` only when the account had proved it was theirs. */
 export interface DepartedAccount {
   uid: string;
@@ -37,6 +39,9 @@ export function isTheirs(booking: Booking, { uid, email, guestIds }: DepartedAcc
  *   `reader`, a random identifier that only keeps the count of readers right.
  * - What they had booked and not read becomes free again: nobody would come
  *   and read it, and the chain would wait for it.
+ * - A place of a Nichmat 40 chain is never "read": it becomes free, and takes
+ *   its day reads with it. They carry no identity, and whoever takes the place
+ *   next would inherit them (the app does the same, `deleteReservations`).
  */
 export function withoutAccount(
   reservations: unknown,
@@ -45,6 +50,7 @@ export function withoutAccount(
 ): unknown[] | null {
   if (!Array.isArray(reservations)) return null;
   let changed = false;
+  const freed = new Set<number>();
   const next: unknown[] = [];
   for (const entry of reservations as unknown[]) {
     const booking = entry as Booking | null;
@@ -53,13 +59,21 @@ export function withoutAccount(
       continue;
     }
     changed = true;
+    const place = placeHeld(booking);
+    if (place !== null) {
+      freed.add(place);
+      continue;
+    }
     if (booking.isCompleted !== true) continue;
     const kept = { ...booking, chosenByGuestId: reader };
     delete kept.chosenById;
     delete kept.chosenByName;
     next.push(kept);
   }
-  return changed ? next : null;
+  if (!changed) return null;
+  // Two entries can share a place: it stays taken by the other one.
+  for (const entry of next) freed.delete(placeHeld(entry) ?? 0);
+  return next.filter((entry) => !freed.has(placeOfDayRead(entry) ?? 0));
 }
 
 /**

@@ -7,6 +7,7 @@
  *
  * Voir docs/feedback.md.
  */
+import { timeOf } from "./dates";
 import { withoutStudioKey } from "./studioLink";
 
 /** Les valeurs acceptées du client, et leur libellé (journaux, backoffice). */
@@ -309,13 +310,8 @@ export function userReplyPatch(
   };
 }
 
-/** Une date Firestore (Timestamp), une Date, ou rien : en millisecondes. */
-export function millisOf(value: unknown): number {
-  if (value instanceof Date) return value.getTime();
-  const maybe = value as { toMillis?: () => number } | null | undefined;
-  if (typeof maybe?.toMillis === "function") return maybe.toMillis();
-  return 0;
-}
+/** A Firestore date (Timestamp), a Date, or nothing: in milliseconds. */
+export const millisOf = (value: unknown): number => timeOf(value) ?? 0;
 
 /** Un fil vu par la personne : ni la note de l'équipe, ni les clés, ni les jetons. */
 export interface PublicThread {
