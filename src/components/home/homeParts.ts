@@ -112,6 +112,9 @@ export function neededParts(dashboard: boolean): PagePart[] {
   return [...holiday, announcements, parcours, lamp, hebrewDate, ...blocks];
 }
 
+/** Before the account is read: whether one is expected tells which page comes. */
+const partsForThisReader = () => neededParts(isNativeApp || accountExpected());
+
 /**
  * The wait of a reader who taps « Accueil » from another page. Nothing moves
  * on the screen meanwhile, and past half a second the tap seems lost: on a
@@ -127,7 +130,7 @@ const FROM_A_PAGE_WAIT_MS = 500;
  */
 export function loadHomePage(fromAPage = false): Promise<void> {
   return loadParts(
-    neededParts(isNativeApp || accountExpected()),
+    partsForThisReader(),
     [useAnnouncements().prepareHome()],
     fromAPage ? FROM_A_PAGE_WAIT_MS : undefined,
   );
@@ -141,5 +144,5 @@ export function loadHomePage(fromAPage = false): Promise<void> {
 export function warmHomePage(): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return;
-  for (const part of neededParts(isNativeApp || accountExpected())) part.warm().catch(() => {});
+  for (const part of partsForThisReader()) part.warm().catch(() => {});
 }
