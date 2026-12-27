@@ -438,10 +438,34 @@ def words_of(glyphs: list[Glyph], opened: bool = False) -> list[Word]:
     return unstuck(before_bracket(best[1]))
 
 
+def at_opening(piece: list[Glyph]) -> list[list[Glyph]]:
+    """The large word that opens a comment touches the stop of the comment before
+    it (« למנין:איבעית »): two words, each with its own type."""
+    for n in range(2, len(piece)):
+        if piece[n - 1].c in ":." and "א" <= piece[n].c <= "ת" and piece[n].size > 1.2 * statistics.median(g.size for g in piece[:n]):
+            return [piece[:n], piece[n:]]
+    return [piece]
+
+
+def stop_first(glyphs: list[Glyph]) -> list[Glyph]:
+    """The first letter of that large word may even step over the stop
+    (« קבועס:ילוקו »): the stop goes back before it."""
+    out = list(glyphs)
+    for n in range(1, len(out) - 2):
+        a, b, c, d = out[n - 1: n + 3]
+        if c.c in ":." and b.size == d.size > 1.2 * max(a.size, c.size) and all("א" <= g.c <= "ת" for g in (a, b, d)):
+            out[n], out[n + 1] = c, b
+    return out
+
+
+def opens_after(word: Word, piece: list[Glyph]) -> bool:
+    return bool(re.search("[א-ת].*[:.]$", word.text)) and statistics.median(g.size for g in piece) > 1.2 * word.size
+
+
 def join(glyphs: list[Glyph], gap: float, body: float, opened: bool) -> list[Word]:
     kept: list[list[Glyph]] = []
     base = statistics.median(g.y for g in glyphs) if glyphs else 0
-    pieces = cut(glyphs, gap, body)
+    pieces = [part for piece in cut(stop_first(glyphs), gap, body) for part in at_opening(piece)]
     after = ["".join(g.c for g in piece) for piece in pieces[1:]] + [""]
     for piece, follows in zip(pieces, after):
         text = "".join(g.c for g in piece)
@@ -459,7 +483,7 @@ def join(glyphs: list[Glyph], gap: float, body: float, opened: bool) -> list[Wor
     for piece in kept:
         text = spell(piece)
         x0, x1 = min(g.x0 for g in piece), max(g.x1 for g in piece)
-        if out and last_x is not None and last_x - x1 < gap and not piece[0].after_space:
+        if out and last_x is not None and last_x - x1 < gap and not piece[0].after_space and not opens_after(out[-1], piece):
             if not letters(out[-1].text) and letters(text):
                 # (What stood before it was the number of a note.)
                 out[-1].size, out[-1].font = statistics.median(g.size for g in piece), piece[-1].font
