@@ -45,37 +45,21 @@ export function usePageForm() {
 }
 
 /**
- * Le nom et l'explication de chaque forme, en clés écrites en clair : le test
- * des clés de traduction (i18nUsage.test.ts) les cherche telles quelles.
- * `beta` : la forme n'est pas encore sûre partout (des pages de Vilna restent
- * à relire), le bouton le dit par une pastille.
+ * The name and the explanation of each form, as keys written out in full: the
+ * test of the translation keys (i18nUsage.test.ts) looks for them as they are.
  */
 export const PAGE_FORM_LABELS = {
   daf: {
     label: "textReading.pageForm.daf",
     hint: "textReading.pageForm.dafHint",
     icon: "book-open",
-    beta: "textReading.pageForm.beta",
   },
   scroll: {
     label: "textReading.pageForm.scroll",
     hint: "textReading.pageForm.scrollHint",
     icon: "scroll",
-    beta: null,
   },
 } as const;
-
-/**
- * Le nom de la forme pour les lecteurs d'écran : la pastille « bêta » est
- * dans le bouton, mais son aria-label la masquerait.
- */
-export function pageFormAriaLabel(
-  kind: keyof typeof PAGE_FORM_LABELS,
-  t: (key: string) => string,
-): string {
-  const { label, beta } = PAGE_FORM_LABELS[kind];
-  return beta ? `${t(label)} (${t(beta)})` : t(label);
-}
 
 /**
  * Hebrew, the form of the page, phonetic: three ways to show the same text,
@@ -95,11 +79,12 @@ export function readingModeOptions(
   const options = [named("hebrew", t("textReading.hebrew"), "א")];
   if (pageForm) {
     // Abbreviated, the form is drawn by its icon alone (the `option` slot).
+    const name = t(PAGE_FORM_LABELS[pageForm].label);
     options.push({
       id: "page",
-      label: short ? "" : t(PAGE_FORM_LABELS[pageForm].label),
-      ariaLabel: pageFormAriaLabel(pageForm, t),
-      title: short ? pageFormAriaLabel(pageForm, t) : t(PAGE_FORM_LABELS[pageForm].hint),
+      label: short ? "" : name,
+      ariaLabel: name,
+      title: short ? name : t(PAGE_FORM_LABELS[pageForm].hint),
     });
   }
   if (phonetic) options.push(named("phonetic", t("textReading.phonetic"), "Aa"));

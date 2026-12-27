@@ -1260,11 +1260,6 @@ watch(textId, () => void loadContent());
                   option.id === "hebrew" ? "א" : "Aa"
                 }}</span>
                 <span :class="on ? '' : 'hidden sm:inline'">{{ option.label }}</span>
-                <span
-                  v-if="option.id === 'page' && pageFormKind && PAGE_FORM_LABELS[pageFormKind].beta"
-                  class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
-                  >{{ t(PAGE_FORM_LABELS[pageFormKind].beta!) }}</span
-                >
               </span>
             </template>
           </SegmentedControl>
