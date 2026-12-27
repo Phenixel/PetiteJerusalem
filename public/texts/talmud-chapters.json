@@ -1006,35 +1006,35 @@
     {
       "chapter": 5,
       "startDaf": "30b",
-      "endDaf": "33a",
+      "endDaf": "33b",
       "startIdx": 57,
       "endIdx": 62
     },
     {
       "chapter": 6,
-      "startDaf": "33b",
-      "endDaf": "46a",
+      "startDaf": "34a",
+      "endDaf": "46b",
       "startIdx": 63,
       "endIdx": 88
     },
     {
       "chapter": 7,
-      "startDaf": "46b",
-      "endDaf": "56a",
+      "startDaf": "47a",
+      "endDaf": "56b",
       "startIdx": 89,
       "endIdx": 108
     },
     {
       "chapter": 8,
-      "startDaf": "56b",
-      "endDaf": "60a",
+      "startDaf": "57a",
+      "endDaf": "60b",
       "startIdx": 109,
       "endIdx": 116
     },
     {
       "chapter": 9,
-      "startDaf": "60b",
-      "endDaf": "66a",
+      "startDaf": "61a",
+      "endDaf": "66b",
       "startIdx": 117,
       "endIdx": 128
     }
@@ -2186,50 +2186,50 @@
   "tamid": [
     {
       "chapter": 1,
-      "startDaf": "2a",
-      "endDaf": "4b",
+      "startDaf": "25b",
+      "endDaf": "28a",
       "startIdx": 0,
       "endIdx": 5
     },
     {
       "chapter": 2,
-      "startDaf": "5a",
-      "endDaf": "6a",
+      "startDaf": "28b",
+      "endDaf": "29b",
       "startIdx": 6,
       "endIdx": 8
     },
     {
       "chapter": 3,
-      "startDaf": "6b",
-      "endDaf": "6b",
+      "startDaf": "30a",
+      "endDaf": "30a",
       "startIdx": 9,
       "endIdx": 9
     },
     {
       "chapter": 4,
-      "startDaf": "7a",
-      "endDaf": "8b",
+      "startDaf": "30b",
+      "endDaf": "32a",
       "startIdx": 10,
       "endIdx": 13
     },
     {
       "chapter": 5,
-      "startDaf": "9a",
-      "endDaf": "9a",
+      "startDaf": "32b",
+      "endDaf": "32b",
       "startIdx": 14,
       "endIdx": 14
     },
     {
       "chapter": 6,
-      "startDaf": "9b",
-      "endDaf": "9b",
+      "startDaf": "33a",
+      "endDaf": "33a",
       "startIdx": 15,
       "endIdx": 15
     },
     {
       "chapter": 7,
-      "startDaf": "10a",
-      "endDaf": "10a",
+      "startDaf": "33b",
+      "endDaf": "33b",
       "startIdx": 16,
       "endIdx": 16
     }

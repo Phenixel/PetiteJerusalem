@@ -2813,7 +2813,10 @@ colons that part the sentences of the gemara are ours, for the book has
 almost none and is hard to read without them. **A misprint of the book stays
 on the page**: a small mark in the primary color stands before the word,
 and one line under the page says the right one, in the size of the
-interface's text. The text form has the right word, without a note.
+interface's text. The text form has the right word, without a note. **A page
+without gemara** (Nazir 33b, two columns of Tossafot) has its place among the
+others; the text form keeps its marker and says in one line what the book
+prints there.
 Only the pages near the screen are written: a thirty-page chapter opens as
 fast as a single page. The
 dibbour hamat'hil is

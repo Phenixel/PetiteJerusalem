@@ -1,7 +1,8 @@
 /**
  * Generates public/texts/talmud-chapters.json: where each chapter (perek) of
  * each Bavli tractate starts and ends, as indices of public/texts/talmud/
- * (index 0 = 2a, 1 = 2b, 2 = 3a...).
+ * (index 0 = 2a, 1 = 2b, 2 = 3a...; Tamid and Nazir have numbers of their own,
+ * src/datas/dafNumbering.json).
  *
  * Run with: node scripts/generate-talmud-chapters.mjs
  *           node scripts/generate-talmud-chapters.mjs --check  (CI: is the file up to date?)
@@ -38,6 +39,9 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TALMUD_DIR = path.join(ROOT, "public/texts/talmud");
 const MISHNA_DIR = path.join(ROOT, "public/texts/mishna");
 const OUTPUT = path.join(ROOT, "public/texts/talmud-chapters.json");
+const NUMBERING = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "src/datas/dafNumbering.json"), "utf8"),
+);
 
 /** The tractates, in the order of the file (that of the Shas). */
 const TRACTATES = [
@@ -98,8 +102,16 @@ function amudLines(amud) {
   return Array.isArray(amud) ? amud.flat(Infinity).map(plain) : [];
 }
 
-function dafLabel(index) {
+/** The number of an amud: the same rule as src/services/text/dafNumbering.ts. */
+function dafLabel(slug, amud) {
+  const shift = (NUMBERING.shifts[slug] ?? []).filter(([from]) => amud >= from).pop();
+  const index = amud + (shift?.[1] ?? 0);
   return `${Math.floor(index / 2) + 2}${index % 2 === 0 ? "a" : "b"}`;
+}
+
+/** The page without gemara that the book prints after an amud: it ends the chapter. */
+function pageAfter(slug, amud) {
+  return (NUMBERING.withoutGemara[slug] ?? []).find((page) => page.after === amud)?.daf;
 }
 
 /** Where chapters 2 and following start, from the « הדרן עלך » markers. */
@@ -162,8 +174,8 @@ function chapterRanges(slug) {
     const endIdx = i + 1 < sorted.length ? sorted[i + 1] - 1 : amudim.length - 1;
     return {
       chapter: i + 1,
-      startDaf: dafLabel(startIdx),
-      endDaf: dafLabel(endIdx),
+      startDaf: dafLabel(slug, startIdx),
+      endDaf: pageAfter(slug, endIdx) ?? dafLabel(slug, endIdx),
       startIdx,
       endIdx,
     };

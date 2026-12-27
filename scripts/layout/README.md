@@ -218,6 +218,7 @@ files do not arrange by amoud. The « תוספות » at the foot of the page
 ```bash
 python3 scripts/layout/exact.py bava-kamma 106a 92b          # what would change
 python3 scripts/layout/exact.py bava-kamma 106a 92b --write  # rewrites these pages
+python3 scripts/layout/exact.py nazir 33b --write            # a page without gemara (dafNumbering.json)
 python3 scripts/layout/exact.py bava-kamma --write           # last: each of our words on one line only
 ```
 

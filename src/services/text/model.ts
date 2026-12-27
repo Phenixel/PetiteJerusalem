@@ -20,6 +20,13 @@ export interface DafBlock {
    */
   amud?: number;
   /**
+   * A page of the book without gemara (Nazir 33b): it has no line and no index
+   * of its own, only that of the amud it follows, and the dafim whose comments
+   * it prints.
+   */
+  follows?: number;
+  comments?: { from: string; to: string };
+  /**
    * Le passage source de chaque ligne dans l'amoud (Sefaria compte aussi les
    * passages vides, que `lines` saute) : l'index des commentaires d'un passage.
    */

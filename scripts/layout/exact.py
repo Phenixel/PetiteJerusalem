@@ -986,11 +986,11 @@ def gather(page: dict, frame: tuple, glyphs: list[Glyph], notes: list[str], orde
     small_type = page["types"][1] if "types" in page else statistics.median(
         [g.size for g in glyphs for line in (page["rashi"] or page["tosafot"])[:40]
          if abs(g.y - y0 - k * line[1]) < 6 and x0 + k * line[0] <= g.x0 <= x0 + k * (line[0] + line[2])] or [0.8 * body])
-    column = (min(x0 + k * line[0] for line in inside), max(x0 + k * (line[0] + line[2]) for line in inside))
+    column = (min((x0 + k * line[0] for line in inside), default=0), max((x0 + k * (line[0] + line[2]) for line in inside), default=0))
     floors = {zone: [y0 + k * line[1] for line in page[zone]] for zone in ZONES}
     # (Tosafot printed at the foot only is under that floor, not above it.)
     floor = max(y for zone in ZONES for y in floors[zone]
-                if zone != "tosafot" or min(floors[zone]) < max(floors["main"])) + 5
+                if zone != "tosafot" or not inside or min(floors[zone]) < max(floors["main"])) + 5
     ceiling = min(y0 + k * line[1] for zone in ZONES for line in page[zone])
     lefts = [x0 + k * line[0] for zone in ZONES for line in page[zone]]
     rights = [x0 + k * (line[0] + line[2]) for zone in ZONES for line in page[zone]]
@@ -2129,7 +2129,8 @@ def edges_of(tractate: Tractate, amud: int, pages: dict[int, dict]) -> tuple[flo
     return statistics.median(f[0] for f in found), statistics.median(f[1] for f in found)
 
 
-def survey(tractate: Tractate, amud: int, glyphs: list[Glyph], sides: tuple[float, float] | None, notes: list[str]) -> dict | None:
+def survey(tractate: Tractate, amud: int, glyphs: list[Glyph], sides: tuple[float, float] | None, notes: list[str],
+           alone: str | None = None) -> dict | None:
     """The lines of a page that vilna.py set aside, found from the letters: the
     gemara by its type, the commentaries by their type and by their words. The
     result has the shape of a page of the file, in units of the sheet."""
@@ -2153,6 +2154,8 @@ def survey(tractate: Tractate, amud: int, glyphs: list[Glyph], sides: tuple[floa
     at = lambda p: statistics.median(g.y for g in p)  # noqa: E731
     gemara = [p for p, hits, n in pieces if hits["main"] >= 2 and hits["main"] >= 0.4 * n
               and hits["main"] > max(hits["rashi"], hits["tosafot"])]
+    if not gemara and alone:
+        return survey_alone(pieces, alone)
     if not gemara:
         # Two lines of gemara that both commentaries quote: the largest type.
         tied = [p for p, hits, n in pieces if hits["main"] >= 2 and hits["main"] >= 0.4 * n]
@@ -2252,6 +2255,27 @@ def survey(tractate: Tractate, amud: int, glyphs: list[Glyph], sides: tuple[floa
 
 
 # ---- Which of our words ----------------------------------------------------------
+
+
+def survey_alone(pieces: list[tuple[list[Glyph], dict[str, int], int]], zone: str) -> dict | None:
+    """The lines of a page that has one commentary and nothing else (Nazir 33b,
+    two columns of Tosafot), in the shape `survey` gives them."""
+    known = [p for p, hits, n in pieces if hits[zone] >= 2 and hits[zone] >= 0.4 * n]
+    if not known:
+        return None
+    side = statistics.median(statistics.median(g.size for g in p) for p in known)
+    left, right = min(g.x0 for p in known for g in p) - 2, max(g.x1 for p in known for g in p) + 2
+    high, low = min(g.y for p in known for g in p) - 4, max(g.y for p in known for g in p) + 4
+    lines = []
+    for p, _, _ in pieces:
+        a, b, y = min(g.x0 for g in p), max(g.x1 for g in p), statistics.median(g.y for g in p)
+        if left <= a and b <= right and high <= y <= low and statistics.median(g.size for g in p) > 0.86 * side:
+            lines.append([a, y, b - a])
+    steps = sorted(b[1] - a[1] for a in lines for b in lines if 2 < b[1] - a[1] < 2.2 * side and min(a[0] + a[2], b[0] + b[2]) > max(a[0], b[0]))
+    pitch = statistics.median(steps[: max(1, len(steps) // 2)])
+    page: dict = {"main": [], "rashi": [], "tosafot": []}
+    page[zone] = lines
+    return page | {"titles": [], "pitch": [pitch / 0.88, pitch], "types": (side / 0.8, side), "surveyed": True}
 
 
 def loose(word: str) -> str:
@@ -2466,7 +2490,7 @@ def settle(rows: list[Row], ours: list[Token], zone: str) -> tuple[list[tuple[Ro
     return out, brief, orphans
 
 
-def elsewhere(pages: dict[int, dict], amud: int, zone: str) -> set[tuple[int, int, int]]:
+def elsewhere(pages: dict[int, dict], amud: float, zone: str) -> set[tuple[int, int, int]]:
     """Our words of a commentary that a neighbouring page already carries."""
     out = set()
     for other, page in pages.items():
@@ -2493,10 +2517,11 @@ def square_fonts(rows: list[Row], more: list[Glyph]) -> set[str]:
         if "א" <= g.c <= "ת":
             widths[g.font][g.c].append((g.x1 - g.x0) / g.size)
     shape = {f: {c: statistics.median(v) for c, v in by.items()} for f, by in widths.items()}
-    if not count["side"] or not count["main"]:
+    if not count["side"]:
         return set()
     script = max(count["side"], key=count["side"].get)
-    gemara = max(count["main"], key=count["main"].get)
+    # (Without gemara on the page, the script alone tells the square letters.)
+    gemara = max(count["main"], key=count["main"].get, default=None)
 
     def apart(a: str, b: str) -> float | None:
         both = [c for c in shape[a] if c in shape[b]]
@@ -2504,7 +2529,7 @@ def square_fonts(rows: list[Row], more: list[Glyph]) -> set[str]:
             return None
         scale = sum(shape[a][c] * shape[b][c] for c in both) / sum(shape[b][c] ** 2 for c in both)
         return (sum((shape[a][c] - scale * shape[b][c]) ** 2 for c in both) / sum(shape[a][c] ** 2 for c in both)) ** 0.5
-    out = {gemara}
+    out = {gemara} - {None}
     body = statistics.median([g.size for r in rows if r.zone != "main" for g in r.glyphs])
     for f in shape:
         if f in (script, gemara):
@@ -2564,13 +2589,17 @@ def larger(row: Row, body: float) -> list[list[int]]:
 def rewrite(tractate: Tractate, amud: int, pages: dict[int, dict], base: dict | None, pdf: str, orders: dict,
             notes: list[str]) -> dict | None:
     learn(tractate)
+    # A page without gemara stands between this amud and the next one.
+    alone = orders.get("alone")
+    here = amud + 0.5 if alone else amud
+    own = None if alone else amud
     glyphs, _ = read_glyphs(pdf)
     for a, b, high, low in orders.get("leave", []):
         # What the editors set among the columns: [left, right, top, bottom] in points of the sheet.
         glyphs = [g for g in glyphs if not (a <= g.x0 and g.x1 <= b and high <= g.y <= low)]
     reference_faces(glyphs)
     if base is None:
-        base = survey(tractate, amud, glyphs, edges_of(tractate, amud, pages), notes)
+        base = survey(tractate, amud, glyphs, edges_of(tractate, amud + 1 if alone else amud, pages), notes, alone)
         if base is None:
             notes.append("this sheet is not our page")
             return None
@@ -2681,7 +2710,7 @@ def rewrite(tractate: Tractate, amud: int, pages: dict[int, dict], base: dict | 
             used_apart = out_of
             ours = [t for t in tractate.tokens("main", amud) if (t.passage, t.word) not in out_of]
         else:
-            out_of = elsewhere(pages, amud, zone) | {
+            out_of = elsewhere(pages, here, zone) | {
                 (e[8] if len(e) > 8 else amud, e[4], e[5] + d) for e in base.get("closing", [])
                 if len(e) > 7 and e[7] == z for d in range(e[6])}
             ours = [t for a in [*range(max(0, amud - 6), amud), amud, amud + 1] if a < len(tractate)
@@ -2690,7 +2719,7 @@ def rewrite(tractate: Tractate, amud: int, pages: dict[int, dict], base: dict | 
         lines, brief, orphans = settle(reading(mine), ours, zone)
         held[zone] = [
             [X(r.left), Y(middle(r)), min(UNITS - X(r.left), round((r.right - r.left) * scale))]
-            + [[ours[j].passage, ours[j].word, n] + ([ours[j].unit] if ours[j].unit != amud else []) for j, n in runs]
+            + [[ours[j].passage, ours[j].word, n] + ([ours[j].unit] if ours[j].unit != own else []) for j, n in runs]
             for r, runs in lines]
         for n, (r, _) in enumerate(lines):
             note += [[z, n, *run] for run in smaller(r, pitch[zone])]
@@ -2700,7 +2729,7 @@ def rewrite(tractate: Tractate, amud: int, pages: dict[int, dict], base: dict | 
                 large += [[z, n, *run] for run in larger(r, pitch[zone])]
         for j, n, text in brief:
             t = ours[j]
-            short.append([z, t.passage, t.word, n, text] + ([t.unit] if t.unit != amud else []))
+            short.append([z, t.passage, t.word, n, text] + ([t.unit] if t.unit != own else []))
         # The vowels of a word are the book's: ours have some the book does not print, and lack others.
         told = {(s[1], s[2], s[5] if len(s) > 5 else amud): s for s in short if s[0] == z}
         for r in mine:
@@ -2718,7 +2747,7 @@ def rewrite(tractate: Tractate, amud: int, pages: dict[int, dict], base: dict | 
                     entry[4] = said
                 elif not entry and (said != w.text or VOWELS.search(t.text)):
                     said = said if said != w.text else VOWELS.sub("", t.text)
-                    short.append([z, t.passage, t.word, 1, said] + ([t.unit] if t.unit != amud else []))
+                    short.append([z, t.passage, t.word, 1, said] + ([t.unit] if t.unit != own else []))
         for r in orphans:
             text = " ".join(w.text for w in r.words)
             if zone == "main":
@@ -2935,7 +2964,7 @@ def said_once(tractate: Tractate, pages: dict[int, dict]) -> list[str]:
                 items.append([kept, at, run[0], k, count, text])
                 k += count
         before = line_text(page, zone, line, tractate, amud)
-        notes.append(f"{vilna.amud_name(amud)} {zone}, words that stand on another line too: {' '.join(before)}")
+        notes.append(f"{vilna.amud_name(tractate.slug, int(amud))}{" (the page after)" if amud != int(amud) else ""} {zone}, words that stand on another line too: {' '.join(before)}")
         if not any(i[0] for i in items):
             whole[amud, zone].append(n)
             continue
@@ -2997,19 +3026,25 @@ def load(slug: str, amuds: range) -> dict[int, dict]:
             chunk = json.load(f)
         for k, page in enumerate(chunk["pages"]):
             out[chunk["from"] + k] = page
+        for after, page in chunk.get("between", {}).items():
+            out[int(after) + 0.5] = page
     return out
 
 
-def save(slug: str, amud: int, page: dict) -> None:
-    path = chunk_path(slug, amud)
+def save(slug: str, amud: float, page: dict) -> None:
+    """Amud 62.5: the page without gemara that the book prints after amud 62."""
+    path = chunk_path(slug, int(amud))
     if os.path.exists(path):
         with open(path, encoding="utf8") as f:
             chunk = json.load(f)
     else:
         with open(chunk_path(slug, 0), encoding="utf8") as f:
             chunk = {**json.load(f), "from": amud // vilna.CHUNK * vilna.CHUNK, "pages": []}
-    chunk["pages"] += [None] * (amud - chunk["from"] + 1 - len(chunk["pages"]))
-    chunk["pages"][amud - chunk["from"]] = page
+    if amud != int(amud):
+        chunk.setdefault("between", {})[str(int(amud))] = page
+    else:
+        chunk["pages"] += [None] * (amud - chunk["from"] + 1 - len(chunk["pages"]))
+        chunk["pages"][amud - chunk["from"]] = page
     with open(path, "w", encoding="utf8") as f:
         json.dump(chunk, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
@@ -3045,17 +3080,20 @@ def main() -> None:
         before = {amud: json.dumps(page) for amud, page in pages.items()}
         print("\n".join(said_once(tractate, pages)) or f"{slug}: every word stands on one line")
         orders = corrections().get(slug, {})
-        print(f"{slug}: {sum(with_stops(tractate, amud, page) for amud, page in pages.items())} stops put back in the gemara")
+        print(f"{slug}: {sum(with_stops(tractate, amud, page) for amud, page in pages.items() if page["main"])} stops put back in the gemara")
         for amud, page in pages.items():
-            errata(tractate, amud, page, orders.get(vilna.amud_name(amud), {}))
+            if amud != int(amud):
+                continue
+            errata(tractate, amud, page, orders.get(vilna.amud_name(slug, amud), {}))
         for amud, page in pages.items():
             if args.write and json.dumps(page) != before[amud]:
                 save(slug, amud, page)
     for name in args.pages:
-        amud = vilna.parse_amud(name)
+        after = vilna.page_after(slug, name)
+        amud = vilna.parse_amud(slug, name) if after is None else after
         near = load(slug, range(amud - 6, amud + 8))
-        base = None if args.survey else near.get(amud)
-        orders = corrections().get(slug, {}).get(name, {})
+        base = None if args.survey or after is not None else near.get(amud)
+        orders = corrections().get(slug, {}).get(name, {}) | ({} if after is None else {"alone": "tosafot"})
         page = None
         for shift in (0, 1, -1, 2, -2):
             pdf = vilna.pdf_path(slug, amud + shift)
@@ -3069,7 +3107,7 @@ def main() -> None:
         for note in notes:
             print("   ", note)
         if page and args.write:
-            save(slug, amud, page)
+            save(slug, amud if after is None else amud + 0.5, page)
 
 
 if __name__ == "__main__":

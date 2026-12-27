@@ -1858,6 +1858,7 @@ const fr = {
       scrollHint: "Comme dans le Sefer Torah : sans voyelles, avec les petou'hot et les setoumot",
       meforshimUnavailable:
         "Rachi et Tossafot n'ont pas pu être chargés : la page montre la guemara seule.",
+      tosafotOnly: "Le livre n'imprime ici que des Tossafot, sur les dafim {from} à {to}.",
       erratum: "Coquille du livre : il imprime « {printed} », le mot juste est « {right} ».",
     },
     commentaries: {

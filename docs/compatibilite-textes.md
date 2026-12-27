@@ -218,6 +218,14 @@ change without changing the folder).
   `pitch`: the line spacing of the guemara, then that of the commentaries. A
   third number is that of Tossafot, on the pages that print it smaller at
   their foot (Horayot).
+- `between` (optional): the pages of the book without gemara, which our files
+  do not count, by the index of the amoud they follow (`"62"` for Nazir 33b,
+  two columns of Tossafot). Same shape; every piece names its amoud. An app
+  that does not know this field goes from 33a to the next page.
+- The number of an amoud is not always its index: Tamid starts at 25b, and
+  Nazir is one amoud further from 34a on (`src/datas/dafNumbering.json`, read
+  by the app and by the scripts). **An index never changes**: reading places,
+  bookmarks and programs are kept by it.
 - A line is `[x, y, width, piece, piece…]`: its left edge, the middle of its
   height, its width, then the pieces of our text that it carries.
 - A piece is `[passage, word, count]`. The passage is that of the guemara
