@@ -68,13 +68,33 @@ it("tries again a read that failed, at the next pause and not at each key", asyn
   expect(hasMore.value).toBe(false);
 });
 
+it("tries again for a word finished while the read that failed was under way", async () => {
+  online = false;
+  await type("t", 10);
+  await type("tehilim", 10);
+  await vi.advanceTimersByTimeAsync(100);
+  online = true;
+  await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+  expect(readRest).toHaveBeenCalledTimes(2);
+});
+
+it("reads at once for a new search, whatever happened to the one before", async () => {
+  online = false;
+  await type("t", 100);
+  await type("", 10);
+  await type("m", 10);
+  expect(readRest).toHaveBeenCalledTimes(2);
+});
+
 it("asks for nothing once the search is cleared, or the page left", async () => {
   online = false;
   await type("t", 100);
   await type("", 1_000);
   expect(readRest).toHaveBeenCalledTimes(1);
-  await type("te", 100);
+  // The page is left while a read is under way, with a word typed meanwhile.
+  await type("te", 10);
+  await type("teh", 10);
   scope.stop();
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(readRest).toHaveBeenCalledTimes(1);
+  expect(readRest).toHaveBeenCalledTimes(2);
 });

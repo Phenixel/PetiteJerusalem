@@ -22,20 +22,39 @@ export function useWholeListSearch(options: {
 }): void {
   let reading = false;
   let failed = false;
+  /** The search changed while the list was being read: a failure is not the end. */
+  let changed = false;
+  let left = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
   async function read(): Promise<void> {
-    if (reading || !options.active.value || !options.hasMore.value) return;
+    if (!options.active.value || !options.hasMore.value) return;
+    if (reading) {
+      changed = true;
+      return;
+    }
     reading = true;
+    changed = false;
     failed = !(await options.readRest());
     reading = false;
+    if (failed && changed && !left) readLater();
+  }
+
+  function readLater(): void {
+    clearTimeout(retry);
+    retry = setTimeout(() => void read(), RETRY_AFTER_MS);
   }
 
   // `hasMore` too: a search can start before the first page of the list is in.
   watch([...options.search, options.hasMore], () => {
     clearTimeout(retry);
-    if (failed) retry = setTimeout(() => void read(), RETRY_AFTER_MS);
+    // A search begun anew does not wait for the failure of the one before.
+    if (!options.active.value) failed = false;
+    if (failed) readLater();
     else void read();
   });
-  onScopeDispose(() => clearTimeout(retry));
+  onScopeDispose(() => {
+    left = true;
+    clearTimeout(retry);
+  });
 }
