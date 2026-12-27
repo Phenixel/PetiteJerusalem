@@ -199,6 +199,7 @@ describe("the parts of the home page", () => {
 
   it("come in ahead of the tap, not for those who save data, and can fail quietly", async () => {
     const { neededParts, warmHomePage } = await import("../components/home/homeParts");
+    const { isWarming } = await import("../components/pageParts");
     const asked = neededParts(false).map((part) =>
       vi.spyOn(part, "warm").mockRejectedValue(new Error("offline")),
     );
@@ -209,7 +210,10 @@ describe("the parts of the home page", () => {
       expect(asked.some((warm) => warm.mock.calls.length > 0)).toBe(false);
       connection.saveData = false;
       warmHomePage();
+      // Meanwhile, a failure does not reload the page being read (main.ts).
+      expect(isWarming()).toBe(true);
       expect(asked.every((warm) => warm.mock.calls.length === 1)).toBe(true);
+      await vi.waitFor(() => expect(isWarming()).toBe(false));
     } finally {
       vi.unstubAllGlobals();
     }

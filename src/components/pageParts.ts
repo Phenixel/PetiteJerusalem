@@ -28,6 +28,22 @@ export function pagePart<L extends Loader>(name: string, loader: L) {
   return { name, component, load, warm: loader };
 }
 
+let warming = 0;
+/** Whether parts are being brought in ahead of time (see warmParts). */
+export const isWarming = (): boolean => warming > 0;
+
+/**
+ * Brings parts in for a page the reader may open next. It can fail without
+ * them knowing: Vite announces every import that fails, and the app answers
+ * by reloading the page (main.ts), which here would take away the one they
+ * are reading for one they have not asked for.
+ */
+export async function warmParts(parts: readonly PagePart[]): Promise<void> {
+  warming++;
+  await Promise.allSettled(parts.map(({ warm }) => warm()));
+  warming--;
+}
+
 /**
  * On a slow network the page does not wait for ever: past this, it is drawn
  * with what is there, and the rest comes in afterwards.

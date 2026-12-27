@@ -5,7 +5,7 @@ import { useHomeLayout, type HomeBlock } from "../../composables/useHomeLayout";
 import { isNativeApp } from "../../composables/useNativeApp";
 import { withMessages } from "../../i18n";
 import { authService } from "../../services/authService";
-import { loadParts, pagePart, type PagePart } from "../pageParts";
+import { loadParts, pagePart, type PagePart, warmParts } from "../pageParts";
 
 /**
  * The parts of the home page, each in its own chunk: they pull the times
@@ -144,5 +144,5 @@ export function loadHomePage(fromAPage = false): Promise<void> {
 export function warmHomePage(): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return;
-  for (const part of partsForThisReader()) part.warm().catch(() => {});
+  void warmParts(partsForThisReader());
 }
