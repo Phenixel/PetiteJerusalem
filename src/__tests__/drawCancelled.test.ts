@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { computed, ref } from "vue";
+import { computed, createApp, ref } from "vue";
 
 /**
  * Giving up a drawn text brings the reader back to the chain. The answer of
@@ -9,18 +9,18 @@ const { server } = vi.hoisted(() => ({
   server: { answer: null as ((cancelled: boolean) => void) | null },
 }));
 
-vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("vue-i18n", async (original) => ({
+  ...(await original<object>()),
+  useI18n: () => ({ t: (key: string) => key }),
+}));
+vi.mock("vue-router", async (original) => ({
+  ...(await original<object>()),
+  onBeforeRouteLeave: vi.fn(),
+}));
 vi.mock("../composables/useConfirm", () => ({ useConfirm: () => ({ confirm: async () => true }) }));
 vi.mock("../services/analyticsService", () => ({
   analyticsService: { capture: vi.fn(), captureException: vi.fn() },
 }));
-vi.mock("../composables/useRandomDraw", async () => {
-  const { ref } = await import("vue");
-  const known: Record<string, unknown> = { isClaiming: ref(false) };
-  return {
-    useRandomDraw: () => new Proxy(known, { get: (o, key) => o[String(key)] ?? vi.fn() }),
-  };
-});
 vi.mock("../services/sessionService", () => ({
   sessionService: {
     getCurrentUser: async () => null,
@@ -47,27 +47,38 @@ vi.mock("../composables/useSessionReservation", async () => {
 import { useChainReading } from "../views/TextReading/useChainReading";
 
 it.each([
-  { stays: true, cancelled: true, exits: 1 },
-  { stays: true, cancelled: false, exits: 0 },
-  { stays: false, cancelled: true, exits: 0 },
-])("a drawn text given up: %o", async ({ stays, cancelled, exits }) => {
+  { then: "stays", cancelled: true, exits: 1 },
+  { then: "stays", cancelled: false, exits: 0 },
+  { then: "leaves the reader", cancelled: true, exits: 0 },
+  { then: "opens the next text", cancelled: true, exits: 0 },
+])("a drawn text given up: %o", async ({ then, cancelled, exits }) => {
   server.answer = null;
   const here = ref(true);
+  const textId = ref("1");
   const exit = vi.fn();
-  const chain = useChainReading({
-    sessionSlug: ref("s"),
-    drawn: ref(true),
-    here,
-    textId: ref("1"),
-    unit: computed(() => 1),
-    openText: vi.fn(),
-    exit,
+  let chain!: ReturnType<typeof useChainReading>;
+  const app = createApp({
+    setup() {
+      chain = useChainReading({
+        sessionSlug: ref("s"),
+        drawn: ref(true),
+        here,
+        textId,
+        unit: computed(() => 1),
+        openText: vi.fn(),
+        exit,
+      });
+      return () => null;
+    },
   });
+  app.mount(document.createElement("div"));
   await chain.load();
   const cancelling = chain.cardProps.value!.onCancel();
   await vi.waitFor(() => expect(server.answer).not.toBeNull());
-  here.value = stays;
+  here.value = then !== "leaves the reader";
+  if (then === "opens the next text") textId.value = "2";
   server.answer!(cancelled);
   await cancelling;
   expect(exit).toHaveBeenCalledTimes(exits);
+  app.unmount();
 });
