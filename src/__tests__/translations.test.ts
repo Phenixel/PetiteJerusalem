@@ -278,7 +278,9 @@ describe("traductions des textes", () => {
       expect(nach.lines, `${lang}`).toBeGreaterThan(20_000);
       expect(nach.translated / nach.lines, `Rashi on the Nach, ${lang}`).toBeGreaterThan(0.98);
       expect(bartenura.lines, `${lang}`).toBeGreaterThan(11_000);
-      expect(bartenura.translated / bartenura.lines, `Bartenura, ${lang}`).toBeGreaterThan(0.9);
+      // One comment in seven stays in Hebrew: its English misleads
+      // (data/traductions-ecartees.json).
+      expect(bartenura.translated / bartenura.lines, `Bartenura, ${lang}`).toBeGreaterThan(0.83);
     }
   });
 

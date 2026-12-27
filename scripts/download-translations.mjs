@@ -303,6 +303,14 @@ const VERSIONS = {
  */
 const REJECTED = JSON.parse(readFileSync(join(ROOT, "data", "traductions-ecartees.json"), "utf8"));
 
+// A reason alone sets the comment aside in every language; { "en": reason }
+// only in English, where the French, read against the Hebrew, is right.
+const onlyEnglishIsWrong = (rel, key) => typeof REJECTED[rel]?.[key] === "object";
+const isRejected = (rel, key, lang) => {
+  const entry = REJECTED[rel]?.[key];
+  return typeof entry === "object" ? lang in entry : Boolean(entry);
+};
+
 /**
  * Le dépôt des traductions françaises assistées par IA (voir
  * scripts/translate-ia.mjs et docs/traduction-ia.md), par fichier, à la clé
@@ -872,7 +880,7 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
         const p = segs[i];
         if (!letters(line.text)) return;
         totalLines++;
-        if (p < 0 || REJECTED[rel]?.[line.path.join("/")]) return;
+        if (p < 0 || isRejected(rel, line.path.join("/"), lang)) return;
         const seg = sequence.seq[p];
         // Un segment coupé en plusieurs lignes (le moussar) : sa traduction
         // va à la première, les suivantes restent vides.
@@ -901,7 +909,8 @@ for (const [corpusName, corpus] of Object.entries(CORPORA)) {
         for (const line of lines) {
           const key = line.path.join("/");
           if (!letters(line.text) || byPath.has(key) || !ia[key]) continue;
-          if (REJECTED[rel]?.[key] || !kept.has(key)) continue;
+          if (isRejected(rel, key, lang)) continue;
+          if (!kept.has(key) && !onlyEnglishIsWrong(rel, key)) continue;
           byPath.set(key, ia[key]);
           iaLines++;
           totalTranslated++;

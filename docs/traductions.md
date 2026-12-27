@@ -154,8 +154,8 @@ texts.
 
 | Commentary                           | Hebrew words |  English | French |
 | ------------------------------------ | -----------: | -------: | -----: |
-| Rashi on the Neviim and the Ketouvim |      335,647 |      99% |   (AI) |
-| Bartenura on the Mishna              |      500,257 |      48% |   (AI) |
+| Rashi on the Neviim and the Ketouvim |      335,647 |      97% |   (AI) |
+| Bartenura on the Mishna              |      500,257 |      43% |   (AI) |
 | Tosafot Yom Tov on the Mishna        |    1,000,720 |       3% |   (AI) |
 | Mishna Berura                        |      664,875 |     5.8% |   (AI) |
 | The other ten of the Shulchan Arukh  |    5,970,219 | under 1% |   (AI) |
@@ -179,22 +179,27 @@ The versions, all under a free license:
   no-break space: the script compares titles with their spaces evened out.
   It is the same translator and the same work: a word
   from him, or from Sefaria, would open them (see "Going further").
-- **Alpert's Bartenura was reread against the Hebrew**, comment by comment
-  (11,509 of them, by AI agents), because the English is often mistaken: a
-  negation lost, « these are not food » become « these do not consume »,
-  « the cellar where 'hamets is brought must be searched » become its
-  opposite. The 962 comments found to mislead (8.4%) stay in Hebrew.
-- **Three more reviews, crossed** (December 2026), read samples again and all
-  the comments of the Shulchan Arukh. What misled was set aside too: 86 of
-  the comments of the Shulchan Arukh, 7 of Rashi on the Nach.
-- **What is left**, by the samples of 1,200: about 3 misleading comments in a
-  hundred in the Bartenura (300 to 400 in all, most of them not located), 1 in
-  200 in Rashi on the Nach (about 100). Only a second full reading against
-  the Hebrew would find them.
+- **The commentaries of others than the Shulchan Arukh were read whole,
+  twice, against the Hebrew** (December 2026, by AI agents), after a first
+  reread of the Bartenura: Alpert's English is often mistaken (a negation
+  lost, « these are not food » become « these do not consume », « the cellar
+  where 'hamets is brought must be searched » become its opposite). Five
+  sessions read all 31,142 comments, then each read again, without its
+  results, the part of another. In all, 1,695 comments of the Bartenura
+  (15% of the 11,509) are set aside, 8 of the Tosafot Yom Tov, and 172 of
+  Rashi on the Nach (0.8%), beside those that Sefaria misplaces.
+- **The comments of the Shulchan Arukh** were read whole once, then checked
+  by sample: 86 were set aside.
+- **What is left.** Comparing the two readings (Lincoln-Petersen) gives about
+  90 misleading comments still shown in the Mishna and 40 in Rashi, under 1
+  in 200 in all. It is a floor: both readings were made by the same kind of
+  reader.
 - **`data/traductions-ecartees.json`** holds every comment set aside, with its
   reason, together with the lines that Sefaria puts under the wrong comment
-  (Rosenberg swaps two of them in some verses of Psalms and Proverbs). To set
-  another one aside, add its key there and run the script again.
+  (Rosenberg swaps two of them in some verses of Psalms and Proverbs). A
+  reason alone sets the comment aside in both languages; `{ "en": reason }`
+  in English only, where the French is right. To set another one aside, add
+  its key there and run the script again.
 - **The community translation** is taken for the commentaries of the
   Shulchan Arukh as for the Shulchan Arukh itself, and nowhere else. A
   comment whose English is too short to be the whole of it, or is a note of
