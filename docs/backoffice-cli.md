@@ -207,7 +207,10 @@ them back (`functions/src/lessonStore.js`, shared with the functions).
 
 `chiour:ranger-brouillons` is a one-time migration: it takes the drafts made
 before that out of the public collection. Without `--confirmer`, it lists
-them.
+them. Run it once the version after 4.2.0 is in the stores: the app installed
+until then reads the drafts in the public collection only, and its studio no
+longer shows an author those that moved. Until they have the new version, they
+see everything by opening their link in the browser.
 
 A lesson that cannot be moved does not hold back the others: the command
 prints what moved, then one `ÉCHEC <slug> : <reason>` line each, and ends in

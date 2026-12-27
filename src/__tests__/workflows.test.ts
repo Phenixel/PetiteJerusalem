@@ -138,6 +138,12 @@ describe("GitHub Actions workflows", () => {
     }
   });
 
+  // One bad minute of an API must not leave the site online without what it calls.
+  it("deploys the backend through the script that tries again", () => {
+    const alone = workflows.filter(({ text }) => /^[^#\n]*\bfirebase deploy\b/m.test(text));
+    expect(alone.map(({ name }) => name)).toEqual([]);
+  });
+
   // The shell of a step stops on an error (`-e`) but has no `pipefail`: in
   // `firebase deploy | tee log`, a failed release looked green.
   it("lets no pipe hide a failed command", () => {

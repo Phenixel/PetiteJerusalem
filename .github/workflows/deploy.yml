@@ -178,19 +178,20 @@ jobs:
         continue-on-error: true
         run: node scripts/indexnow.mjs
 
-      # Déployé à part de Firestore : firebase-tools commence par lire le bucket
-      # par défaut, et tant que ce droit manquait, le 403 emportait aussi les
-      # règles Firestore de la même commande. Les droits nécessaires au service
-      # account sont documentés dans docs/firebase-ci-cd.md.
+      # Apart from Firestore: firebase-tools first reads the default bucket,
+      # and while that right was missing, the 403 also took away the Firestore
+      # rules of the same command. The rights the service account needs are in
+      # docs/firebase-ci-cd.md. Tried again like the rest: a failure here
+      # stops the functions, which the site already online calls.
       - name: Deploy Storage rules
-        run: |
-          firebase deploy --only storage \
-            --project petite-jerusalem-dev --non-interactive
+        run: bash scripts/firebase-deploy.sh storage petite-jerusalem-dev
 
       # After hosting: a functions error never blocks the front release. Tried
       # again for a transient 409 "unable to queue the operation" (concurrent
-      # operation on the function).
+      # operation on the function). When a function that retries cannot be
+      # deployed, the others still are, and the step fails.
       - name: Deploy functions
+        id: functions
         run: bash scripts/firebase-deploy.sh functions petite-jerusalem-dev
 
       # Hosting saves a rewrite to a function that does not exist yet in a
@@ -201,6 +202,7 @@ jobs:
       # a function behind a rewrite, the site is released once more, now that
       # the function exists, and the rewrite points at its Cloud Run service.
       # The files are already uploaded: only the configuration changes.
+      # Also when a function failed: the one behind the rewrite may be there.
       - name: Re-release hosting for new functions
-        if: steps.hosting.outputs.rerelease == 'true'
+        if: ${{ !cancelled() && steps.functions.outcome != 'skipped' && steps.hosting.outputs.rerelease == 'true' }}
         run: bash scripts/deploy-hosting.sh petite-jerusalem-dev --functions-deployed

@@ -1,3 +1,4 @@
+import { warmHomePage } from "../components/home/homeParts";
 import { createRouter, createWebHistory } from "vue-router";
 import routes from "./routes";
 import { authService } from "../services/authService";
@@ -113,6 +114,15 @@ router.beforeResolve(async (to) => {
 // without waiting for them. A failure is nobody's yet, the page asks again.
 router.afterEach((to) => {
   if (!needsRestMessages(to.name)) setTimeout(() => loadRestMessages().catch(() => {}), 1_500);
+});
+
+// And the other way round: opened on another page, the site brings in the parts
+// of the home page once that page is up, so that « Accueil » answers at once.
+let homeWarmed = false;
+router.afterEach((to) => {
+  if (homeWarmed || isHomeRouteName(to.name)) return;
+  homeWarmed = true;
+  setTimeout(warmHomePage, 2_500);
 });
 
 // Les routes marquées requiresAuth redirigent vers /login AVANT le montage de
