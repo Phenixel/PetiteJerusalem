@@ -203,7 +203,6 @@ export function useCompassHeading(options: { accuracy?: boolean } = {}): {
         return;
       }
     }
-    if (listening) return;
     tilt.value = null;
     accuracy.value = "unknown";
     accuracyDegrees.value = null;

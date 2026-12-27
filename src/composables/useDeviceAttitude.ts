@@ -250,7 +250,6 @@ export function useDeviceAttitude(place: () => { latitude: number; longitude: nu
         return;
       }
     }
-    if (listening) return;
     forget();
     window.addEventListener("deviceorientationabsolute", onOrientation);
     window.addEventListener("deviceorientation", onOrientation);
