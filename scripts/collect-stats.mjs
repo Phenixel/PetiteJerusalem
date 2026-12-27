@@ -249,11 +249,13 @@ await source("reviewsAndroid", PLAY, async () => {
   let failure = null;
   try {
     // The current month has no file on its first days: look one month back.
+    let rating = null;
     for (const month of monthsBetween(daysAgo(35), isoDay(today))) {
       const report = await playReport("ratings", month, "overview");
-      const rating = report && playRating(report);
-      if (rating) fields.rating = rating;
+      rating = (report && playRating(report)) || rating;
     }
+    // Once both are read: last month's alone would replace a newer one.
+    if (rating) fields.rating = rating;
   } catch (error) {
     failure = error;
   }
