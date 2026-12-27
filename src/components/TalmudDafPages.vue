@@ -3,7 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useReadingColumn } from "../composables/useReadingColumn";
 import { usePageFormShown } from "../composables/useReadingSize";
-import { loadDafLayout, type DafLayoutPage } from "../services/dafLayout";
+import { erratumMark, loadDafLayout, type DafLayoutPage } from "../services/dafLayout";
 import { linkedMeforshim, nextLink, type DafLink } from "../services/dafLinks";
 import { MIN_DAF_PAGE, pageZoomFrame } from "../services/pageZoom";
 import type { DafBlock, DafMeforshim } from "../services/textService";
@@ -222,6 +222,15 @@ function offsetOf(index: number): number {
         />
       </div>
     </div>
+    <!-- A misprint the page keeps as the book has it: the right word, below. -->
+    <p
+      v-for="([, , , said, right], n) in printed.get(index)?.errata ?? []"
+      :key="`erratum-${n}`"
+      class="daf-erratum mt-3 text-sm text-text-secondary"
+    >
+      <span class="text-primary" aria-hidden="true">{{ erratumMark(n) }}</span>
+      {{ t("textReading.pageForm.erratum", { printed: said, right }) }}
+    </p>
   </template>
 </template>
 

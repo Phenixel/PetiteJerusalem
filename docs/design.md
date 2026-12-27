@@ -2777,7 +2777,8 @@ Hebrew.
 
 **The daf page** (`TalmudDafPages.vue`, `TalmudPage.vue`): one amoud per
 page, under its « Daf 2a » marker (the reading menu's anchor). The gemara is
-in the center, without vowels or modern punctuation, in square letters
+in the center, without vowels, with full stops and colons but no other
+modern punctuation, in square letters
 (`--font-hebrew`); Rachi is on the binding side (on the right on amoud a,
 the left-hand page of the open book, on the left on amoud b), Tossafot on
 the edge side, in Rachi script. The commentaries share the first four lines,
@@ -2804,10 +2805,15 @@ is read on screen once written, not estimated. **The opening word** of a
 tractate or a chapter is written very large, in bold, in the blank the
 commentaries leave above the gemara, without a frame; « מתני׳ », « גמ׳ » and
 the first word of a chapter beginning mid-page are in bold within their
-line; « הדרן עלך … » is centered, in bold, at the end of the chapter. **A
-line stays readable**: where our text spells out in full what the book
-abbreviates, to the point that the line would be crushed, the page writes
-the book's abbreviation (« המע"ה »); everywhere else our words stay whole.
+line; **the word that opens each Tossafot** is 1.4 times the size of the
+dibbour, as in the book, whose second line steps in to make room for it;
+« הדרן עלך … » is centered, in bold, at the end of the chapter. **The words
+are the book's**, abbreviations included (« המע"ה »); the full stops and
+colons that part the sentences of the gemara are ours, for the book has
+almost none and is hard to read without them. **A misprint of the book stays
+on the page**: a small mark in the primary color stands before the word,
+and one line under the page says the right one, in the size of the
+interface's text. The text form has the right word, without a note.
 Only the pages near the screen are written: a thirty-page chapter opens as
 fast as a single page. The
 dibbour hamat'hil is
@@ -2815,8 +2821,11 @@ in bold square letters, including when the file does not mark it (it then
 ends at the first period). **Where our text has nothing and the book has lines** (a word, a
 paragraph Sefaria does not provide), the page writes the book's text, in
 its column's script: it has no hole. What the book prints and we do not
-have is not invented: not the catchwords, not the marginal notes, not a
-commentary we do not have (its place stays blank). A page whose lines have
+have is not invented: not the catchwords, not the marginal notes, even
+where they run on under the page, not a commentary we do not have (its place
+stays blank). A block the book sets wider than its page (the Tossafot at the
+foot of six pages of Nedarim) is brought to the page's width, in smaller
+letters. A page whose lines have
 not been recorded is laid out our way, in the same form
 (`TalmudPage.vue`).
 

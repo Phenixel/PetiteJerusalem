@@ -44,7 +44,7 @@ export interface DafLayoutPage {
   /** La hauteur de la page, dans la même unité. */
   height: number;
   /** L'interligne de la guemara et celui des commentaires. */
-  pitch: [number, number];
+  pitch: [main: number, side: number, foot?: number];
   main: DafLayoutLine[];
   rashi: DafLayoutLine[];
   tosafot: DafLayoutLine[];
@@ -122,7 +122,36 @@ export interface DafLayoutPage {
     text: string,
     amud?: number,
   ][];
+  /**
+   * The words the book sets in the square letters of a dibbour hamat'hil, for
+   * a page read letter by letter (scripts/layout/exact.py): `[zone, line,
+   * word, count]`, the word counted along the line as it is written. Zone 1
+   * for the lines of `rashi`, 2 for those of `tosafot`, 3 for those of
+   * `fill`. Without it, the dibbour is the one our texts mark.
+   */
+  bold?: [zone: number, line: number, word: number, count: number][];
+  /**
+   * The words the book sets in smaller type (a reference, an insertion of the
+   * printers), counted like `bold`; zone 0 for the lines of `main`. When the
+   * page has `bold`, this list is the whole of them; otherwise the words the
+   * book adds between square brackets are taken for such.
+   */
+  note?: [zone: number, line: number, word: number, count: number][];
+  /**
+   * The words of a commentary the book sets larger than their line, counted
+   * like `bold`: the one that opens each Tosafot, whose second line the book
+   * sets in to make room for it.
+   */
+  large?: [zone: number, line: number, word: number, count: number][];
+  /**
+   * The misprints of the book that the page keeps: `[zone, line, word, printed,
+   * right word]`, the word counted like `bold`. The page marks it, and the
+   * right word is said under the page.
+   */
+  errata?: DafErratum[];
 }
+
+export type DafErratum = [zone: number, line: number, word: number, printed: string, right: string];
 
 export interface DafLayoutChunk {
   edition: string;
@@ -140,8 +169,13 @@ export interface DafWord {
   short?: boolean;
   /** Un renvoi entre crochets, que le livre compose en plus petit dans la ligne. */
   note?: boolean;
-  /** Écrit plus grand dans sa ligne (« גמ׳ », le premier mot d'un chapitre). */
+  /**
+   * Set larger in its line (« גמ׳ », the first word of a chapter, the one that
+   * opens a Tosafot).
+   */
   big?: boolean;
+  /** A misprint of the book: the mark that leads to its note, under the page. */
+  mark?: string;
   /** Le rang de son commentaire dans la colonne de la page (dafLinks.ts). */
   comment?: number;
 }
@@ -159,6 +193,9 @@ export interface DafLine {
   kind?: "initial" | "closing";
   height?: number;
 }
+
+/** The mark of the nth misprint of a page, on its word and before its note. */
+export const erratumMark = (n: number): string => "*".repeat(n + 1);
 
 /** Les mots qui annoncent la michna et la guemara, en gras sur la page. */
 const HEADS = new Set(["מתני׳", "גמ׳", "מתני'", "גמ'"]);
@@ -219,6 +256,14 @@ function bookWords(text: string): { text: string; note?: boolean }[] {
     });
 }
 
+/** The words told by `bold`, `note` or `large`, one by one: "zone:line:word". */
+function wordPlaces(list: DafLayoutPage["bold"] = []): Set<string> {
+  const places = new Set<string>();
+  for (const [zone, line, from, count] of list)
+    for (let k = from; k < from + count; k++) places.add(`${zone}:${line}:${k}`);
+  return places;
+}
+
 export function dafLines(
   page: DafLayoutPage,
   amud: number,
@@ -235,6 +280,26 @@ export function dafLines(
   const short = new Map<string, { count: number; text: string }>();
   for (const [zone, passage, word, count, text, other] of page.short ?? [])
     short.set(`${zone}:${other ?? amud}:${passage}:${word}`, { count, text });
+  // The dibbour as the book marks it, when the file says so.
+  const bold = page.bold && wordPlaces(page.bold);
+  const note = wordPlaces(page.note);
+  const large = wordPlaces(page.large);
+  const marks = new Map(
+    (page.errata ?? []).map(([zone, line, word], n) => [`${zone}:${line}:${word}`, erratumMark(n)]),
+  );
+  const asBook = (zone: number, line: number, words: DafWord[]): DafWord[] =>
+    words.map((word, k) => {
+      const at = `${zone}:${line}:${k}`;
+      const mark = marks.get(at);
+      if (!bold) return mark ? { ...word, mark } : word;
+      return {
+        ...word,
+        lead: bold.has(at),
+        note: note.has(at) || undefined,
+        big: word.big || large.has(at) || undefined,
+        ...(mark ? { mark } : {}),
+      };
+    });
   const big = new Set<string>();
   for (const [passage, from, count] of page.big ?? [])
     for (let k = from; k < from + count; k++) big.add(`${passage}:${k}`);
@@ -263,10 +328,10 @@ export function dafLines(
     if (!words) return null;
     out.push({ zone: "main", kind: "initial", x, y, width, height, words });
   }
-  for (const [x, y, width, ...runs] of page.main) {
+  for (const [n, [x, y, width, ...runs]] of page.main.entries()) {
     const words = gemaraWords(runs);
     if (!words) return null;
-    out.push({ zone: "main", x, y, width, words });
+    out.push({ zone: "main", x, y, width, words: asBook(0, n, words) });
   }
   for (const [x, y, width, height, passage, word, count, zone] of page.closing ?? []) {
     if (zone) continue;
@@ -287,7 +352,7 @@ export function dafLines(
   };
   for (const zone of ["rashi", "tosafot"] as const) {
     if (!meforshim?.get(amud)) continue;
-    for (const [x, y, width, ...runs] of page[zone]) {
+    for (const [n, [x, y, width, ...runs]] of page[zone].entries()) {
       const words: DafWord[] = [];
       for (const [passage, from, count, other] of runs) {
         const source = wordsOf(zone, other ?? amud)?.[passage];
@@ -314,7 +379,7 @@ export function dafLines(
             words.push(other === undefined ? word : { ...word, passage: -1, comment: -1 });
         }
       }
-      out.push({ zone, x, y, width, words });
+      out.push({ zone, x, y, width, words: asBook(zone === "rashi" ? 1 : 2, n, words) });
     }
   }
   // La clôture sous Rachi et sous Tossafot, écrite à part comme sous la guemara.
@@ -343,11 +408,15 @@ export function dafLines(
       .map((w) => ({ text: w.text, lead: false, passage: -1 }));
     if (words.length) out.push({ zone, kind: "closing", x, y, width, height, words });
   }
-  for (const [z, x, y, width, text, lead, height] of page.fill ?? []) {
-    const words = text
-      .split(" ")
-      .filter(Boolean)
-      .map((word, k) => ({ text: word, lead: k < lead, passage: -1 }));
+  for (const [n, [z, x, y, width, text, lead, height]] of (page.fill ?? []).entries()) {
+    const words = asBook(
+      3,
+      n,
+      text
+        .split(" ")
+        .filter(Boolean)
+        .map((word, k) => ({ text: word, lead: k < lead, passage: -1 })),
+    );
     // Une hauteur : le bloc du pied de page, dans un corps plus petit.
     if (words.length)
       out.push({
@@ -362,6 +431,13 @@ export function dafLines(
   for (const [x, y, width, height, text] of page.formula ?? []) {
     const words = text.split(" ").map((word) => ({ text: word, lead: false, passage: -1 }));
     out.push({ zone: "main", kind: "closing", x, y, width, height, words });
+  }
+  // The book ends « הדרן עלך … » without a stop, our text often with one.
+  for (const line of out) {
+    if (line.kind !== "closing") continue;
+    line.words = line.words.map((word, k) =>
+      k < line.words.length - 1 ? word : { ...word, text: word.text.replace(/[.:]$/, "") },
+    );
   }
   return out;
 }

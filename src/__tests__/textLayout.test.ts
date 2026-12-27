@@ -109,10 +109,10 @@ describe("lignes de la page de Vilna", () => {
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : mot d'ouverture ${p}, ${w}, ${count} n'existe pas`);
         }
-        // Ce que le livre écrit autrement que notre texte (une abréviation, une
-        // autre leçon) remplace des mots qui existent, par un texte court.
+        // What the book writes otherwise than our text (an abbreviation, another
+        // reading) stands for words that exist, and is no longer than a line.
         for (const [zone, p, w, count, text, other] of page.short ?? []) {
-          if (![0, 1, 2].includes(zone) || !(count >= 1) || !text || text.length > 120)
+          if (![0, 1, 2].includes(zone) || !(count >= 1) || !text || text.length > 160)
             faults.push(`amoud ${amud} : abréviation ${zone}, ${p}, ${w}, ${count}`);
           if (zone === 0 && other === undefined && w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : abréviation ${p}, ${w}, ${count} n'existe pas`);
@@ -130,16 +130,40 @@ describe("lignes de la page de Vilna", () => {
           if (!/[א-ת]{2}/.test(text) || /[^א-ת'"׳״.,:;()[\] -]/.test(text) || lead < 0)
             faults.push(`amoud ${amud} : texte du livre « ${text} »`);
         }
-        // La formule de clôture rangée à la page voisine : nos mots, rien d'autre.
-        for (const [x, y, width, height, text] of page.formula ?? []) {
+        // The closing formula our files keep on the next page: Hebrew words only.
+        // On two lines, the second one goes on (« בשלשה », « וסליקא מסכת … »).
+        for (const [n, [x, y, width, height, text]] of (page.formula ?? []).entries()) {
           if (x < 0 || x + width > DAF_UNITS + 2 || y < 0 || y > page.height || !(height > 0))
             faults.push(`amoud ${amud} : formule hors de la page`);
-          if (!/^הדרן עלך [א-ת'"׳״ ]+$/.test(text))
-            faults.push(`amoud ${amud} : formule « ${text} »`);
+          const said = n || page.closing?.length ? /^[א-ת'"׳״ ]+$/ : /^הדרן עלך [א-ת'"׳״ ]+$/;
+          if (!said.test(text)) faults.push(`amoud ${amud} : formule « ${text} »`);
         }
         for (const [p, w, count] of page.big ?? []) {
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : mot en grand ${p}, ${w}, ${count} n'existe pas`);
+        }
+        // The words told bold, small or large stand on a line of the page.
+        const lines = [page.main, page.rashi, page.tosafot, page.fill ?? []];
+        const told = [page.bold, page.note, page.large].flatMap((list) => list ?? []);
+        for (const [zone, line, word, count] of told)
+          if (!lines[zone]?.[line] || word < 0 || !(count >= 1))
+            faults.push(`amoud ${amud}: bold, note or large ${zone}, ${line}, ${word}, ${count}`);
+        // A misprint kept on the page: what the book prints there is told by
+        // `short`, and our text has the right word.
+        for (const [zone, line, , printed, right] of page.errata ?? []) {
+          const kept = (page.short ?? []).filter(
+            ([z, , , , text]) => z === zone && text.includes(printed),
+          );
+          const ours = kept.map(([z, p, w, count, , other]) =>
+            (z === 0
+              ? words[p]
+              : commentWords(comments(z === 1 ? "rashi" : "tosafot", other ?? amud)[p] ?? [])
+            )
+              .slice(w, w + count)
+              .join(" "),
+          );
+          if (!lines[zone]?.[line] || ours.length !== 1 || !ours[0].includes(right))
+            faults.push(`amoud ${amud}: misprint ${printed}, ${right}, ours ${ours.join(", ")}`);
         }
         for (const [x, y, width, height, p, w, count, zone] of page.closing ?? []) {
           if (x < 0 || x + width > DAF_UNITS + 2 || y < 0 || y > page.height || !(height > 0))
@@ -147,7 +171,8 @@ describe("lignes de la page de Vilna", () => {
           if (zone) continue;
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : clôture ${p}, ${w}, ${count} n'existe pas`);
-          else if (words[p][w] !== "הדרן")
+          // (On two lines, the second one opens with « וסליקא לה מסכת … ».)
+          else if (!["הדרן", "וסליקא"].includes(words[p][w]))
             faults.push(`amoud ${amud} : clôture « ${words[p][w]} »`);
         }
       }
