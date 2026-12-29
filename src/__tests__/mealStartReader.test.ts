@@ -27,8 +27,24 @@ async function reply(before: boolean): Promise<void> {
   await nextTick();
 }
 
-beforeEach(installBrowser);
+const options = Intl.DateTimeFormat.prototype.resolvedOptions;
+let deviceZone = "Europe/Paris";
+/** The time zone of the phone, whatever that of the machine (CI runs in UTC). */
+function livesIn(timeZone: string): void {
+  deviceZone = timeZone;
+}
+
+beforeEach(() => {
+  installBrowser();
+  livesIn("Europe/Paris");
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
+    this: Intl.DateTimeFormat,
+  ) {
+    return { ...options.call(this), timeZone: deviceZone };
+  });
+});
 afterEach(() => {
+  vi.mocked(Intl.DateTimeFormat.prototype.resolvedOptions).mockRestore();
   answer(false);
   unmountReader();
   vi.useRealTimers();
@@ -85,6 +101,20 @@ describe("Birkat Hamazon opened after Chabbat is over", () => {
     await reader.go(BIRKAT);
     expect(request.value).not.toBeNull();
     expect(reader.text()).not.toContain(RETSE);
+  });
+
+  // Without a place, the hours are those of Paris: elsewhere, the question
+  // named a sunset that was not theirs.
+  it("asks nothing with the hour of Paris on a phone that lives at another", async () => {
+    setClock(SUNSET + 40 * MINUTE);
+    livesIn("America/New_York");
+    await mountReader(BIRKAT);
+    expect(request.value).toBeNull();
+    unmountReader();
+    // Brussels has the hour of Paris.
+    livesIn("Europe/Brussels");
+    await mountReader(BIRKAT);
+    expect(request.value).not.toBeNull();
   });
 
   it("asks nothing for another text, nor by day", async () => {

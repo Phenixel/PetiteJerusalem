@@ -22,7 +22,7 @@ import { localDayFrom } from "../../services/dateService";
 import { addDays, daysBetween, weekOf } from "../../services/parcours/days";
 import type { ProgramObjective } from "../../services/parcours/model";
 import { portionMinutes } from "../../services/parcours/plan";
-import { placeOf, unitLabel, unitOf } from "../../services/parcours/texts";
+import { countedIn, placeOf, unitLabel, unitOf } from "../../services/parcours/texts";
 import { hebrewMonthName } from "../../services/zmanimService";
 import DeckArt from "./home/DeckArt.vue";
 import UnitCells from "./UnitCells.vue";
@@ -40,6 +40,7 @@ const labels = useWallLabels();
 
 const today = computed(() => store.today.value);
 const unit = computed(() => unitOf(props.program.corpus));
+const counted = computed(() => countedIn(props.program.corpus, props.program.texts));
 const plan = computed(() => store.context.value.plans.get(props.program.id));
 const state = computed(() => plan.value?.state(today.value) ?? null);
 const position = computed(() => plan.value?.positionAt(today.value) ?? 0);
@@ -106,7 +107,7 @@ const hero = computed(() => {
     title: views.portionText(task.value, props.program),
     meta: t("parcours.program.weekRead", {
       done: s.done,
-      total: views.unitsLabel(unit.value, Math.max(0, s.to - s.from)),
+      total: views.unitsLabel(counted.value, Math.max(0, s.to - s.from)),
     }),
   };
 });
@@ -150,7 +151,7 @@ const restLine = computed(() => {
   const rest = Math.max(0, s.to - s.from - s.done);
   if (rest === 0) return t("parcours.program.weekAllRead");
   return t("parcours.program.weekRest", {
-    units: views.unitsLabel(unit.value, rest),
+    units: views.unitsLabel(counted.value, rest),
     minutes: portionMinutes(unit.value, rest),
   });
 });
@@ -196,7 +197,7 @@ const endLabel = computed(() =>
       {{
         t("parcours.program.weeklyCount", {
           done: position,
-          total: views.unitsLabel(unit, program.total),
+          total: views.unitsLabel(counted, program.total),
           here,
         })
       }}
@@ -265,7 +266,7 @@ const endLabel = computed(() =>
     >
       <p class="text-[15px] leading-snug">
         <span class="font-bold">{{
-          t("parcours.program.behind", { units: views.unitsLabel(unit, state.behind) })
+          t("parcours.program.behind", { units: views.unitsLabel(counted, state.behind) })
         }}</span>
         <br />
         <span class="text-text-secondary">{{

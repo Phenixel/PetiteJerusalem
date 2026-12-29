@@ -1241,6 +1241,30 @@ A second tap during the batch restarts nothing (`useBookDownload`). Held by
 `src/__tests__/libraryOffline.test.ts` and
 `src/__tests__/offlineDownloadAll.test.ts`.
 
+### What joins a downloaded book is offered, not hidden
+
+A book is downloaded once. A translation or a commentary that arrives later
+was only seen by those who read online, and nothing told the others. It is now
+put forward in two places:
+
+- **a window at the foot of the screen**, « De nouvelles traductions sont
+  prêtes » ("New translations are ready", `AdditionsSheet.vue`), the same
+  sheet as the update one: how many books, what it weighs, « Télécharger »
+  and « Plus tard ». It opens on a calm page, after the update window, never
+  without a connection nor on a day the app has already asked for something
+  else. Whatever closes it counts as « Plus tard », which holds for these
+  files: it comes back for others only (`useAdditionsPrompt.ts`);
+- **a row above « Tout télécharger »**, « Nouvelles traductions », which stays
+  as long as something is missing. When nothing else is left to download,
+  there is only this row, and it carries that title.
+
+Nothing downloads on its own: the weight can be tens of megabytes, on
+somebody's mobile plan. The book keeps opening offline meanwhile, without
+its translation, and does not wait for it: a few seconds at most
+(`fetchCompanionResponse`). The size counts only what is missing. Held by
+`src/__tests__/additionsPrompt.test.ts`, `libraryOffline.test.ts` and
+`offlineCompanions.test.ts`.
+
 ### Motion answers a gesture
 
 The app is allowed to move, on one condition: that it is in response to

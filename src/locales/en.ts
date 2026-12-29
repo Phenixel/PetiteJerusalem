@@ -2238,6 +2238,16 @@ const en: LocaleMessages = {
     deleteAllExplain:
       "The downloaded book will be removed from this device. Texts stay readable online, and can be downloaded again at any time. | The {count} downloaded books will be removed from this device. Texts stay readable online, and can be downloaded again at any time.",
     deleteAllDone: "Downloads deleted.",
+    // What joined the downloaded books since (AdditionsSheet, LibraryOfflineRow).
+    additions: {
+      sheetTitle: "New translations are ready",
+      sheetText:
+        "Some of the books you downloaded now have a translation, or translated commentaries. Download them too, to read them without a connection.",
+      title: "New translations",
+      line: "{count} book, about {size} | {count} books, about {size}",
+      started: "Download under way: the library shows how far it is.",
+      done: "New translations downloaded.",
+    },
     deleteError: "Could not delete. Please try again.",
     error: "Download failed. Check your connection.",
     permissionDenied:

@@ -736,6 +736,22 @@ books would all fail: offline at the first failure, storage permission denied
 unreachable). See `composables/useBookDownload.ts` and
 `src/__tests__/offlineDownloadAll.test.ts`.
 
+### Offline library: new translations of the downloaded books
+
+The app offers what joined the downloaded books since: a translation, a
+translated commentary (`composables/useAdditionsPrompt.ts`).
+
+| Event                        | Property      | Values                                                        | Status  |
+| ---------------------------- | ------------- | ------------------------------------------------------------- | ------- |
+| `offline_additions_shown`    | `books_count` | the books that have something new                             | **new** |
+| `offline_additions_shown`    | `size_bytes`  | the estimated weight of what is missing                       | **new** |
+| `offline_additions_answered` | `answer`      | `download`, or `later` (the button, the cross, a swipe, back) | **new** |
+| `offline_additions_answered` | `books_count` | as above                                                      | **new** |
+
+The download that follows, from the window as from the « Nouvelles
+traductions » row, sends the events of the batch (`scope: all`) with
+`tab: additions`: that is what tells it from « Tout télécharger ».
+
 ### Reading: `text_opened` (existing)
 
 | Property | Values                                                                                                                                                                                         | Status                                                                                             |

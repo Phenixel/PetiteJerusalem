@@ -29,7 +29,7 @@ import {
   type Rhythm,
 } from "../../../services/parcours/model";
 import { endForRate, MINUTES_PER_UNIT, studySlots } from "../../../services/parcours/plan";
-import { resolveParts, totalOf, unitOf } from "../../../services/parcours/texts";
+import { countedIn, resolveParts, totalOf, unitOf } from "../../../services/parcours/texts";
 import AppDateField from "../../AppDateField.vue";
 import ProgramVolume from "../ProgramVolume.vue";
 import AnchorTrack from "../pickers/AnchorTrack.vue";
@@ -50,7 +50,9 @@ const views = useParcoursViews();
 
 const today = computed(() => store.today.value);
 const unit = computed(() => unitOf(props.corpus));
-const units = computed(() => totalOf(resolveParts(props.corpus, props.parts)));
+const texts = computed(() => resolveParts(props.corpus, props.parts));
+const counted = computed(() => countedIn(props.corpus, texts.value));
+const units = computed(() => totalOf(texts.value));
 const program = computed(
   () => ({ kind: "program", corpus: props.corpus, parts: props.parts }) as ProgramObjective,
 );
@@ -151,9 +153,9 @@ const pace = computed(() => {
   const avg = average.value;
   const lo = Math.max(1, Math.floor(avg));
   const frac = avg - Math.floor(avg);
-  if (choice.value === "pace" || frac < 0.15) return views.unitsLabel(unit.value, lo);
-  if (frac > 0.85) return views.unitsLabel(unit.value, lo + 1);
-  return t("parcours.create.paceOr", { a: lo, b: views.unitsLabel(unit.value, lo + 1) });
+  if (choice.value === "pace" || frac < 0.15) return views.unitsLabel(counted.value, lo);
+  if (frac > 0.85) return views.unitsLabel(counted.value, lo + 1);
+  return t("parcours.create.paceOr", { a: lo, b: views.unitsLabel(counted.value, lo + 1) });
 });
 
 /** « 12 min », « 1 h 10 ». */
@@ -259,7 +261,7 @@ const cardLine = computed(() => {
           −
         </button>
         <span class="min-w-[7ch] text-center text-[15px] font-bold tabular-nums">
-          {{ views.unitsLabel(unit, perSlot) }}
+          {{ views.unitsLabel(counted, perSlot) }}
         </span>
         <button
           type="button"

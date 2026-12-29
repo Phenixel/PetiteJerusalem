@@ -92,7 +92,7 @@ const momentName = computed(() =>
 const paces = computed(() =>
   program.value
     ? views.paceLabels(
-        program.value.corpus,
+        program.value,
         program.value.total - position.value,
         store.today.value,
         end.value,

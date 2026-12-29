@@ -18,7 +18,7 @@ import { milestoneEve, type Milestone } from "../../services/parcours/calendar";
 import { addDays } from "../../services/parcours/days";
 import type { ProgramObjective } from "../../services/parcours/model";
 import { portionMinutes } from "../../services/parcours/plan";
-import { placeOf, unitLabel, unitOf } from "../../services/parcours/texts";
+import { countedIn, placeOf, unitLabel, unitOf } from "../../services/parcours/texts";
 import { useSwipedPortion } from "../../composables/useSwipedPortion";
 import ProgramTimeline from "./ProgramTimeline.vue";
 import ProgramVolume from "./ProgramVolume.vue";
@@ -36,6 +36,7 @@ const week = useProgramWeek();
 
 const today = computed(() => store.today.value);
 const unit = computed(() => unitOf(props.program.corpus));
+const counted = computed(() => countedIn(props.program.corpus, props.program.texts));
 const plan = computed(() => store.context.value.plans.get(props.program.id));
 const state = computed(() => plan.value?.state(today.value) ?? null);
 const position = computed(() => plan.value?.positionAt(today.value) ?? 0);
@@ -89,7 +90,7 @@ const portion = computed(() => {
     kicker: v.kicker,
     title: views.portionText(task.value, props.program),
     sub: t("parcours.program.portionSub", {
-      units: views.unitsLabel(unit.value, units),
+      units: views.unitsLabel(counted.value, units),
       minutes: portionMinutes(unit.value, units),
     }),
   };
@@ -152,7 +153,7 @@ const endLabel = computed(() => {
       {{
         t("parcours.program.position", {
           done: position,
-          total: views.unitsLabel(unit, program.total),
+          total: views.unitsLabel(counted, program.total),
         })
       }}
     </p>
@@ -200,7 +201,7 @@ const endLabel = computed(() => {
     >
       <p class="text-[15px] leading-snug">
         <span class="font-bold">{{
-          t("parcours.program.behind", { units: views.unitsLabel(unit, state.behind) })
+          t("parcours.program.behind", { units: views.unitsLabel(counted, state.behind) })
         }}</span>
         <br />
         <span class="text-text-secondary">{{

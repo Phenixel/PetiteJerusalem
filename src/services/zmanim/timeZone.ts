@@ -42,6 +42,13 @@ export function deviceTimeZone(): string {
   return (tzid && knownTimeZone(tzid)) || LAST_RESORT;
 }
 
+/** Whether the device's clock shows the hour of this zone at that moment. */
+export function isDeviceClock(tzid: string, at: Date): boolean {
+  const clock = (timeZone: string) =>
+    at.toLocaleString("en-US", { timeZone, dateStyle: "short", timeStyle: "short" });
+  return clock(deviceTimeZone()) === clock(usableTimeZone(tzid));
+}
+
 /** A zone that can always be written in: its own, or else the device's. */
 export function usableTimeZone(tzid: string): string {
   return knownTimeZone(tzid) ?? deviceTimeZone();

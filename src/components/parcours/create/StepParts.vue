@@ -23,6 +23,7 @@ import type {
 } from "../../../services/parcours/model";
 import {
   SEDARIM,
+  countedIn,
   programTexts,
   resolveParts,
   sederOf,
@@ -30,7 +31,6 @@ import {
   textName,
   textTotal,
   totalOf,
-  unitOf,
   type SederId,
 } from "../../../services/parcours/texts";
 import CatalogSearchField from "../../CatalogSearchField.vue";
@@ -163,7 +163,10 @@ const results = computed(() => {
           ? t("parcours.create.takenPart")
           : inSeder
             ? t("parcours.create.inSeder", { seder: seder ? t(`parcours.sedarim.${seder}`) : "" })
-            : views.unitsLabel(unitOf(props.corpus), textTotal(Number(entry.id))),
+            : views.unitsLabel(
+                countedIn(props.corpus, [Number(entry.id)]),
+                textTotal(Number(entry.id)),
+              ),
       };
     });
 });
@@ -187,7 +190,7 @@ const summary = computed(() => {
   const draft = { kind: "program", corpus: props.corpus, parts: model.value } as ProgramObjective;
   return {
     title: views.objectiveTitle(draft),
-    detail: views.unitsLabel(unitOf(props.corpus), totalOf(texts)),
+    detail: views.unitsLabel(countedIn(props.corpus, texts), totalOf(texts)),
   };
 });
 </script>

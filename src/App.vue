@@ -26,6 +26,7 @@ import { isWhatsNewOpen } from "./composables/useWhatsNew";
 import { isFeedbackOpen } from "./composables/useFeedback";
 import { readingPassage } from "./composables/useReadingSelection";
 import { recordUsageDay, restoreFeedbackNudge } from "./services/feedbackNudge";
+import { additionsSheet, useAdditionsPrompt } from "./composables/useAdditionsPrompt";
 import { useStoreReviewPrompt } from "./composables/useStoreReviewPrompt";
 import { updateRequired, updateSheet, useUpdatePrompt } from "./composables/useUpdatePrompt";
 import { useModalKeyboard } from "./composables/useModalKeyboard";
@@ -85,6 +86,10 @@ const AppUpdateBanner = defineAsyncComponent(
 // app opens (useUpdatePrompt), mounted once it has something to say.
 const AppUpdateSheet = defineAsyncComponent(
   withMessages(() => import("./components/AppUpdateSheet.vue")),
+);
+// The one that offers what joined the downloaded books (useAdditionsPrompt).
+const AdditionsSheet = defineAsyncComponent(
+  withMessages(() => import("./components/AdditionsSheet.vue")),
 );
 const AppUpdateRequired = defineAsyncComponent(
   withMessages(() => import("./components/AppUpdateRequired.vue")),
@@ -302,6 +307,14 @@ watch(updateSheet, (mode) => {
   if (mode) updateSheetMounted.value = true;
 });
 
+// The new translations of the books already downloaded, offered once on a calm
+// page. App only.
+useAdditionsPrompt(router);
+const additionsSheetMounted = ref(false);
+watch(additionsSheet, (books) => {
+  if (books) additionsSheetMounted.value = true;
+});
+
 // authService, et non onAuthStateChanged directement : avant le premier
 // verdict de Firebase, il rejoue le dernier compte connu, si bien que le
 // thème et les polices du compte (servis par leur copie locale) s'appliquent
@@ -367,6 +380,7 @@ authService.onAuthChanged((user) => {
       <WhatsNewVideo v-if="isWhatsNewOpen && !isOnboardingOpen" />
       <FeedbackModal v-if="feedbackMounted" />
       <AppUpdateSheet v-if="isNativeApp && updateSheetMounted" />
+      <AdditionsSheet v-if="isNativeApp && additionsSheetMounted" />
       <AppUpdateRequired v-if="isNativeApp && updateRequired" />
       <ReadingSelectionMenu v-if="selectionMounted" />
       <!-- La table d'étude : la place de sa barre au bas de la page, pour que

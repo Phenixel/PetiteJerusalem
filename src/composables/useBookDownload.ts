@@ -4,13 +4,12 @@ import type { TextStudyJsonEntry } from "../models/models";
 import { isNativeApp } from "./useNativeApp";
 import { useToast } from "./useToast";
 import {
-  approxBytesOfBook,
-  approxBytesOfBooks,
   bookForEntry,
   downloadBook,
   downloadingPaths,
   isBookBundled,
   isBookDownloaded,
+  remainingBytesOfBook,
   removeBook,
   type OfflineBook,
 } from "../services/offlineLibraryService";
@@ -28,7 +27,7 @@ export function downloadErrorKey(error: unknown): "downloads.permissionDenied" |
 
 /**
  * Le lot « Tout télécharger » en cours, que la bibliothèque suit : combien de
- * livres, et combien d'octets (estimés, voir approxBytesOfBook), sont passés.
+ * livres, et combien d'octets (estimés, voir remainingBytesOfBook), sont passés.
  * De quoi afficher le pourcentage et le temps restant, et refuser un second
  * lot lancé par un second appui pendant le premier.
  */
@@ -153,6 +152,8 @@ export function useBookDownload() {
     // téléchargeaient deux fois.
     if (bulk.active) return;
     const pending = books.filter((book) => !isBookDownloaded(book));
+    // Weighed before: a book that has arrived has nothing left to download.
+    const weights = new Map(pending.map((book) => [book, remainingBytesOfBook(book)]));
     analyticsService.capture("offline_download_started", {
       scope: "all",
       tab,
@@ -163,18 +164,19 @@ export function useBookDownload() {
       total: pending.length,
       done: 0,
       failed: 0,
-      bytesTotal: approxBytesOfBooks(pending),
+      bytesTotal: [...weights.values()].reduce((sum, bytes) => sum + bytes, 0),
       bytesDone: 0,
       startedAt: Date.now(),
     });
     try {
-      await batchIndexWrites(() => runBatch(pending, tab));
+      await batchIndexWrites(() => runBatch(weights, tab));
     } finally {
       bulk.active = false;
     }
   }
 
-  async function runBatch(pending: OfflineBook[], tab: string): Promise<void> {
+  async function runBatch(weights: Map<OfflineBook, number>, tab: string): Promise<void> {
+    const pending = [...weights.keys()];
     let next = 0;
     let downloaded = 0;
     let failed = 0;
@@ -188,11 +190,11 @@ export function useBookDownload() {
         downloaded++;
         consecutiveFailures = 0;
         bulk.done++;
-        bulk.bytesDone += approxBytesOfBook(book);
+        bulk.bytesDone += weights.get(book) ?? 0;
       } catch (e) {
         failed++;
         bulk.failed++;
-        bulk.bytesDone += approxBytesOfBook(book);
+        bulk.bytesDone += weights.get(book) ?? 0;
         // Sortie négative du lot : `offline_download_started` restait sans
         // suite, exactement comme un utilisateur qui quitte la page. Ces deux
         // cas ne se distinguaient pas, alors qu'un « Tout télécharger » coupé

@@ -540,6 +540,19 @@ async function staleCopy(webPath: string): Promise<Response | null> {
   return isDownloaded(webPath) ? await readLocalCopy(webPath) : null;
 }
 
+/**
+ * What comes with a text (the translation of a commentary), when the text can
+ * do without. With the text on the device and not this, the network has as
+ * long as it has to beat an older copy: past it, the text is read alone.
+ */
+export async function fetchCompanionResponse(webPath: string, of: string): Promise<Response> {
+  await ensureManifestLoaded();
+  const asked = fetchTextResponse(webPath);
+  return isDownloaded(of) && !isDownloaded(webPath)
+    ? withTimeout(asked, PATIENCE_WITH_A_COPY_MS, webPath)
+    : asked;
+}
+
 export async function fetchTextResponse(webPath: string): Promise<Response> {
   await ensureManifestLoaded();
 

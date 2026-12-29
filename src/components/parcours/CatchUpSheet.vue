@@ -17,7 +17,7 @@ import {
   type ProgramObjective,
 } from "../../services/parcours/model";
 import { applyCatchUp, programPlan } from "../../services/parcours/plan";
-import { unitOf } from "../../services/parcours/texts";
+import { countedIn } from "../../services/parcours/texts";
 import BottomSheet from "./BottomSheet.vue";
 import ToggleSwitch from "../ToggleSwitch.vue";
 import ChoicePill from "./pickers/ChoicePill.vue";
@@ -48,7 +48,7 @@ const behind = computed(
     programPlan(props.program, store.data.value.days, store.isRest.value).state(store.today.value)
       .behind,
 );
-const unit = computed(() => unitOf(props.program.corpus));
+const counted = computed(() => countedIn(props.program.corpus, props.program.texts));
 
 /** Le programme tel qu'il serait avec ce choix : de quoi dessiner la semaine. */
 const preview = computed(() =>
@@ -64,7 +64,7 @@ const bars = computed(() =>
   week.bars(preview.value, store.data.value.days, store.isRest.value, store.today.value),
 );
 const result = computed(() => {
-  const units = views.unitsLabel(unit.value, behind.value);
+  const units = views.unitsLabel(counted.value, behind.value);
   if (choice.value === "pushEnd")
     return t("parcours.catchUp.results.pushEnd", { units, end: views.dayLabel(preview.value.end) });
   return t(`parcours.catchUp.results.${choice.value}`, { units });
@@ -85,7 +85,7 @@ function apply(): void {
 <template>
   <BottomSheet :open="open" :label="t('parcours.catchUp.title')" @close="emit('close')">
     <p class="font-display text-[26px] font-bold leading-tight">
-      {{ t("parcours.catchUp.heading", { units: views.unitsLabel(unit, behind) }) }}
+      {{ t("parcours.catchUp.heading", { units: views.unitsLabel(counted, behind) }) }}
     </p>
     <p class="mt-1 text-sm text-text-secondary">{{ t("parcours.catchUp.hint") }}</p>
     <div class="mt-4 flex flex-wrap gap-2" role="group" :aria-label="t('parcours.catchUp.title')">

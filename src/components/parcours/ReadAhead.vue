@@ -11,7 +11,7 @@ import { useI18n } from "vue-i18n";
 import { useParcours } from "../../composables/useParcours";
 import { useParcoursViews } from "../../composables/useParcoursViews";
 import type { ProgramObjective } from "../../services/parcours/model";
-import { unitOf } from "../../services/parcours/texts";
+import { countedIn } from "../../services/parcours/texts";
 
 const props = defineProps<{
   program: ProgramObjective;
@@ -43,7 +43,9 @@ const nextText = computed(() =>
   <div v-if="ahead > 0 || target" class="read-ahead">
     <p v-if="ahead > 0" class="text-[15px] leading-snug">
       <span class="font-bold">{{
-        t("parcours.program.ahead", { units: views.unitsLabel(unitOf(program.corpus), ahead) })
+        t("parcours.program.ahead", {
+          units: views.unitsLabel(countedIn(program.corpus, program.texts), ahead),
+        })
       }}</span>
       <br />
       <span class="text-text-secondary">{{ t("parcours.program.aheadSub") }}</span>

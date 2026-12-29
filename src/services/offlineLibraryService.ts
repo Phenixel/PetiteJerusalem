@@ -219,9 +219,20 @@ export function approxBytesOfBook(book: OfflineBook): number {
   return downloadable === 0 ? 0 : corpus.approxBytes / downloadable;
 }
 
-/** Le poids approximatif d'une liste de livres (voir approxBytesOfBook). */
-export function approxBytesOfBooks(books: OfflineBook[]): number {
-  return books.reduce((sum, book) => sum + approxBytesOfBook(book), 0);
+/**
+ * What is left to download of a book, in bytes: all of it, or only the
+ * companions that joined it since it was downloaded.
+ */
+export function remainingBytesOfBook(book: OfflineBook): number {
+  if (!isDownloaded(book.path)) return approxBytesOfBook(book);
+  return companionFilesOf(book)
+    .filter((file) => !isDownloaded(file.path))
+    .reduce((sum, file) => sum + file.bytes, 0);
+}
+
+/** What is left to download of these books (see remainingBytesOfBook). */
+export function remainingBytesOfBooks(books: OfflineBook[]): number {
+  return books.reduce((sum, book) => sum + remainingBytesOfBook(book), 0);
 }
 
 /** What these books weigh on the device, with their companions in every language. */
@@ -283,6 +294,22 @@ export const totalDownloadedSize = computed(() =>
  */
 export function isBookDownloaded(book: OfflineBook): boolean {
   return isDownloaded(book.path) && companionPathsOf(book).every((path) => isDownloaded(path));
+}
+
+/**
+ * The downloaded books that have something new to fetch: a translation, a
+ * commentary that did not exist when they were downloaded, or in a reading
+ * language chosen since. They read offline without it.
+ */
+export function booksWithAdditions(books: OfflineBook[] = offlineBooks): OfflineBook[] {
+  return books.filter(
+    (book) => !isBookBundled(book) && isDownloaded(book.path) && !isBookDownloaded(book),
+  );
+}
+
+/** The files these books lack (see booksWithAdditions). */
+export function additionPathsOf(books: OfflineBook[]): string[] {
+  return books.flatMap((book) => companionPathsOf(book).filter((path) => !isDownloaded(path)));
 }
 
 /**

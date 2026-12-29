@@ -23,13 +23,15 @@ import AppIcon from "./icons/AppIcon.vue";
 import SwapIcon from "./icons/SwapIcon.vue";
 import { bulkDownload, useBookDownload } from "../composables/useBookDownload";
 import { useConfirm } from "../composables/useConfirm";
+import { useDownloadSize } from "../composables/useDownloadSize";
 import { useToast } from "../composables/useToast";
 import { prefersLessMotion } from "../composables/useMotion";
 import {
-  approxBytesOfBooks,
+  booksWithAdditions,
   downloadedBytesOf,
   isBookDownloaded,
   isBookOnDevice,
+  remainingBytesOfBooks,
   removeBooks,
   type OfflineBook,
 } from "../services/offlineLibraryService";
@@ -47,7 +49,8 @@ const props = defineProps<{
   alsoRemovable?: OfflineBook[];
 }>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
+const size = useDownloadSize();
 const { confirm } = useConfirm();
 const toast = useToast();
 const { downloadAll } = useBookDownload();
@@ -55,19 +58,22 @@ const { downloadAll } = useBookDownload();
 const missing = computed(() => props.books.filter((book) => !isBookDownloaded(book)));
 const removable = computed(() => [...props.books, ...(props.alsoRemovable ?? [])]);
 const usedBytes = computed(() => downloadedBytesOf(removable.value));
-const remainingBytes = computed(() => approxBytesOfBooks(missing.value));
+const remainingBytes = computed(() => remainingBytesOfBooks(missing.value));
 
 const running = computed(() => bulkDownload.active);
 const allDone = computed(() => !running.value && missing.value.length === 0);
 
-/** « 12,3 Mo » dans la langue de l'app, l'unité collée au nombre. */
-function size(bytes: number): string {
-  const mb = bytes / (1024 * 1024);
-  const format = (n: number, digits: number) =>
-    new Intl.NumberFormat(locale.value, { maximumFractionDigits: digits }).format(n);
-  if (mb >= 1) return t("study.offline.mb", { n: format(mb, mb < 10 ? 1 : 0) });
-  return t("study.offline.kb", { n: format(Math.max(1, bytes / 1024), 0) });
-}
+/** The downloaded books that something has joined since: a row of their own. */
+const additions = computed(() => booksWithAdditions(props.books));
+const additionsLine = computed(() =>
+  t(
+    "downloads.additions.line",
+    { count: additions.value.length, size: size(remainingBytesOfBooks(additions.value)) },
+    additions.value.length,
+  ),
+);
+/** Nothing else is missing: « Tout télécharger » would do the same. */
+const onlyAdditions = computed(() => additions.value.length === missing.value.length);
 
 const idleLine = computed(() =>
   usedBytes.value > 0
@@ -127,13 +133,13 @@ watch(running, (active, was) => {
   }
 });
 
-function start() {
+function start(books: OfflineBook[], tab: string) {
   if (running.value) return;
   if (!prefersLessMotion()) {
     pressed.value = true;
     setTimeout(() => (pressed.value = false), 450);
   }
-  void downloadAll(missing.value, "Tout");
+  void downloadAll(books, tab);
 }
 
 const removing = ref(false);
@@ -230,31 +236,56 @@ async function removeAll() {
           </button>
         </div>
 
-        <!-- Avant : la ligne entière lance le téléchargement. -->
-        <div v-else key="idle" class="flex items-center">
-          <button type="button" class="offline-row press-feedback flex-1 text-start" @click="start">
-            <span
-              class="offline-arrow shrink-0 text-primary"
-              :class="{ 'offline-arrow-drop': pressed }"
-            >
-              <AppIcon name="download" :size="21" />
-            </span>
-            <span class="flex flex-col gap-0.5 min-w-0">
-              <span class="font-semibold text-text-primary">{{ t("downloads.downloadAll") }}</span>
-              <span class="text-sm text-text-secondary">{{ idleLine }}</span>
-            </span>
-          </button>
+        <!-- Before: the whole row starts the download. What has joined the
+             downloaded books since comes first, on a row of its own. -->
+        <div v-else key="idle">
           <button
-            v-if="usedBytes > 0"
+            v-if="additions.length > 0 && !onlyAdditions"
             type="button"
-            class="icon-btn me-2 hover:text-red-600 dark:hover:text-red-400"
-            :disabled="removing"
-            :title="t('downloads.deleteAll')"
-            :aria-label="t('downloads.deleteAll')"
-            @click="removeAll"
+            class="offline-row offline-additions press-feedback w-full text-start"
+            @click="start(additions, 'additions')"
           >
-            <SwapIcon :name="removing ? 'spinner' : 'trash'" :size="16" />
+            <span class="shrink-0 text-primary"><AppIcon name="languages" :size="21" /></span>
+            <span class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-semibold text-text-primary">
+                {{ t("downloads.additions.title") }}
+              </span>
+              <span class="text-sm text-text-secondary">{{ additionsLine }}</span>
+            </span>
           </button>
+          <div class="flex items-center">
+            <button
+              type="button"
+              class="offline-row press-feedback flex-1 text-start"
+              @click="start(missing, onlyAdditions ? 'additions' : 'Tout')"
+            >
+              <span
+                class="offline-arrow shrink-0 text-primary"
+                :class="{ 'offline-arrow-drop': pressed }"
+              >
+                <AppIcon name="download" :size="21" />
+              </span>
+              <span class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-semibold text-text-primary">
+                  {{ onlyAdditions ? t("downloads.additions.title") : t("downloads.downloadAll") }}
+                </span>
+                <span class="text-sm text-text-secondary">
+                  {{ onlyAdditions ? additionsLine : idleLine }}
+                </span>
+              </span>
+            </button>
+            <button
+              v-if="usedBytes > 0"
+              type="button"
+              class="icon-btn me-2 hover:text-red-600 dark:hover:text-red-400"
+              :disabled="removing"
+              :title="t('downloads.deleteAll')"
+              :aria-label="t('downloads.deleteAll')"
+              @click="removeAll"
+            >
+              <SwapIcon :name="removing ? 'spinner' : 'trash'" :size="16" />
+            </button>
+          </div>
         </div>
       </Transition>
       <!-- La barre fine du lot, au pied de la carte. -->
@@ -272,6 +303,9 @@ async function removeAll() {
   gap: 0.875rem;
   min-height: 3.875rem;
   padding: 0.625rem 1rem;
+}
+.offline-additions {
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text-primary) 10%, transparent);
 }
 .offline-bar {
   transition: width 0.4s ease;

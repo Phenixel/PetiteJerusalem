@@ -222,6 +222,28 @@ describe("a site that does not answer", () => {
     expect(await reading).toBe(OLD);
   });
 
+  // A commentary downloaded before it was translated waited for a translation
+  // as long as a text that is not there at all.
+  it("reads a downloaded text without its translation after a few seconds", async () => {
+    onDevice(OLD, await fingerprint(OLD));
+    httpGet.mockReturnValue(new Promise(() => {}));
+    const { fetchCompanionResponse } = await launch();
+    vi.useFakeTimers();
+    const outcome = (of: string) =>
+      Promise.race([
+        fetchCompanionResponse("/texts/traductions/fr/talmud/berakhot.json", of).catch(
+          (error: Error) => error.name,
+        ),
+        new Promise((resolve) => setTimeout(() => resolve("still waiting"), 3000)),
+      ]);
+    const beside = outcome(BOOK);
+    const alone = outcome("/texts/talmud/chabbat.json");
+    await vi.advanceTimersByTimeAsync(3100);
+    vi.useRealTimers();
+    expect(await beside).toBe("TimeoutError");
+    expect(await alone).toBe("still waiting");
+  });
+
   it("gives up on a text that is not on the phone, instead of waiting for ever", async () => {
     httpGet.mockReturnValue(new Promise(() => {}));
     const { fetchTextResponse, ensureManifestLoaded } = await launch();

@@ -20,7 +20,7 @@ import { portionMinutes } from "../services/parcours/plan";
 import { habitAnchor } from "../services/parcours/create";
 import { inDailyBook } from "../services/parcours/dailyBook";
 import { TEFILOT_STEPS, liveObjectives, type TefilaStep } from "../services/parcours/schedule";
-import { unitOf } from "../services/parcours/texts";
+import { countedIn, unitOf } from "../services/parcours/texts";
 import { MOMENT_TEXTS } from "../services/sidourMoment";
 import { useCurrentMoment } from "./useCurrentMoment";
 import { useOfficeTimes } from "./useOfficeTimes";
@@ -235,7 +235,6 @@ export function useTodayDeck() {
 
   /** « Rattraper Moed » : un programme en retard, si l'on a un moment. */
   function catchUpCard(program: ProgramObjective, behind: number): DeckCard {
-    const unit = unitOf(program.corpus);
     return {
       key: `${today.value}:rattraper:${program.id}`,
       view: null,
@@ -246,8 +245,8 @@ export function useTodayDeck() {
       doneKicker: t("parcours.kickerDone.other"),
       title: t("parcours.hub.catchUpTitle", { name: views.coverLabel(program) }),
       meta: t("parcours.hub.catchUpMeta", {
-        units: views.unitsLabel(unit, behind),
-        minutes: portionMinutes(unit, behind),
+        units: views.unitsLabel(countedIn(program.corpus, program.texts), behind),
+        minutes: portionMinutes(unitOf(program.corpus), behind),
       }),
       route: { path: `/parcours/objectif/${program.id}`, query: { rattraper: "1" } },
       art: artOf(program, undefined),

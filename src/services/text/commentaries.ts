@@ -3,7 +3,7 @@
  * Choulhan Aroukh, and Rashi and Tossafot on the gemara.
  */
 import type { TextStudyJsonEntry } from "../../models/models";
-import { fetchTextResponse } from "../offlineTextStore";
+import { fetchCompanionResponse, fetchTextResponse } from "../offlineTextStore";
 import { cleanText } from "./lines";
 import { MissingTextFileError } from "./load";
 import { tractateFromLink, tractateSlug } from "./paths";
@@ -101,14 +101,14 @@ interface CommentaryTranslation {
 
 /**
  * The translation of a commentary file in a language, or nothing. It is a
- * bonus: without it (offline, language missing), the commentary is read in
- * Hebrew as before.
+ * bonus: without it (offline, slow network, language missing), the commentary
+ * is read in Hebrew as before.
  */
 async function readCommentaryTranslation(
   path: string,
   lang: string,
 ): Promise<CommentaryTranslation | undefined> {
-  const res = await fetchTextResponse(translationPath(path, lang)).catch(() => null);
+  const res = await fetchCompanionResponse(translationPath(path, lang), path).catch(() => null);
   if (!res?.ok) return undefined;
   return (await res.json().catch(() => undefined)) as CommentaryTranslation | undefined;
 }
