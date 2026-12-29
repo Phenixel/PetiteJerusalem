@@ -121,6 +121,31 @@ describe("replacing the pending reminders", () => {
     expect(plugin.schedule).toHaveBeenCalledTimes(2);
   });
 
+  // The plugin opens « Alarms & reminders » in the settings for an exact alarm
+  // Android does not allow: on every return to the app, nobody asked for it.
+  it("asks for an exact alarm only where Android allows it", async () => {
+    const asked = () =>
+      plugin.schedule.mock.lastCall![0].notifications.map(
+        (n: { isExactNotification: boolean }) => n.isExactNotification,
+      );
+    const service = await launch();
+    await service.schedule([reminder(0), reminder(1)], CHANNEL);
+    expect(asked()).toEqual([true, true]);
+    plugin.checkExactNotificationSetting.mockResolvedValue({ exact_alarm: "denied" });
+    await service.schedule([reminder(0), reminder(1)], CHANNEL);
+    expect(asked()).toEqual([false, false]);
+  });
+
+  // Android keeps listing a reminder that has rung until it is swiped away.
+  it("a reminder still in the notification shade does not schedule the plan again", async () => {
+    const service = await launch();
+    await service.schedule([reminder(0), reminder(1)], CHANNEL);
+    await service.schedule([reminder(1)], CHANNEL);
+    phone.pending.set(PARCOURS_ID_BASE, { id: PARCOURS_ID_BASE, at: 0, title: "rung" });
+    await service.schedule([reminder(1)], CHANNEL);
+    expect(plugin.schedule).toHaveBeenCalledTimes(2);
+  });
+
   it("a phone without that setting schedules all the same", async () => {
     plugin.checkExactNotificationSetting.mockRejectedValue(new Error("not implemented on ios"));
     const service = await launch();

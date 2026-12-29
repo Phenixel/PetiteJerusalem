@@ -444,6 +444,9 @@ class PushService {
             id: Date.now() % 2147483647,
             title: title ?? "",
             body: body ?? "",
+            // Shown at once: no alarm to set, and an exact one that is not
+            // allowed would open the phone's settings (see localReminders).
+            isExactNotification: false,
             // `source` : les rappels d'horaires (zmanReminderService) passent
             // par le même plugin et le même événement. Chacun ne traite que
             // ses propres notifications, sinon les deux écouteurs
