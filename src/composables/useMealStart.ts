@@ -9,7 +9,8 @@ import { useConfirm } from "./useConfirm";
  * evening whose text depends on it (services/mealStart). "Before" keeps the
  * text of the day that has just ended; "after", or the window closed without
  * an answer, leaves the evening's. The page then says which one it follows
- * (MealStartNote), and the question can be asked again from there.
+ * (MealStartNote), and the question can be asked again from there: closed
+ * without an answer that time, the window leaves the one already given.
  *
  * The answer is worth this opening only: another meal may follow in the same
  * evening. Nothing is stored.
@@ -48,6 +49,7 @@ export function useMealStart(
       message: t("textReading.meal.message"),
       confirmLabel: t("textReading.meal.before"),
       cancelLabel: t("textReading.meal.after"),
+      whenClosed: startedBefore.value ?? false,
     });
     // The page may have been left on the question.
     if (reading.value) answer.value = { tonight, before };

@@ -22,6 +22,8 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   /** Action destructrice : bouton rouge, et le clavier arrive sur « Annuler ». */
   danger?: boolean;
+  /** The answer when the window is closed without one. False by default. */
+  whenClosed?: boolean;
 }
 
 const request = ref<ConfirmRequest | null>(null);
@@ -32,6 +34,11 @@ function answer(accepted: boolean): void {
   const resolve = settle;
   settle = null;
   resolve?.(accepted);
+}
+
+/** The window closed without an answer: outside tap, Escape, Android back. */
+function dismiss(): void {
+  answer(request.value?.whenClosed ?? false);
 }
 
 export function useConfirm() {
@@ -54,6 +61,7 @@ export function useConfirm() {
 export function useConfirmHost(): {
   request: DeepReadonly<Ref<ConfirmRequest | null>>;
   answer: (accepted: boolean) => void;
+  dismiss: () => void;
 } {
-  return { request: readonly(request), answer };
+  return { request: readonly(request), answer, dismiss };
 }

@@ -4690,7 +4690,8 @@ an ordinary text to someone who had eaten by day.
   evening's text stays. Not at the end of Kippour.
 - **The page says which meal it follows.** Under the commands, « Repas
   commencé avant 17:02 » and « Modifier » ("Change"), which asks again: a
-  wrong touch must not leave the wrong text without a word.
+  wrong touch must not leave the wrong text without a word. Closed without an
+  answer that time, the window leaves the one already given.
 - **The answer is worth one opening.** Another meal may follow in the same
   evening; nothing is stored. Whoever is reading while the sun sets is not
   interrupted: they began before, and the text stays the one they are reading.
