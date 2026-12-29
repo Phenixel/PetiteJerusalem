@@ -13,7 +13,7 @@ const MINUTE = 60_000;
 const BIRKAT = "/bibliotheque/brahot/birkat-hamazon";
 const RETSE = "Retsé véhahalitsénou";
 
-const { request, answer } = useConfirmHost();
+const { request, answer, dismiss } = useConfirmHost();
 
 /** The clock and its ticks are ours; the loop of the test goes on. */
 function setClock(at: number): void {
@@ -57,6 +57,23 @@ describe("Birkat Hamazon opened after Chabbat is over", () => {
     expect(request.value).not.toBeNull();
     await reply(true);
     expect(reader.text()).toContain(RETSE);
+  });
+
+  it("closed without an answer, the window keeps the one already given", async () => {
+    setClock(SUNSET + 40 * MINUTE);
+    const reader = await mountReader(BIRKAT);
+    dismiss();
+    await reader.settle();
+    expect(reader.text()).toMatch(/Repas commencé après 17:\d\d/);
+
+    for (const before of [true, false]) {
+      await reader.click(reader.button("Modifier"));
+      await reply(before);
+      await reader.click(reader.button("Modifier"));
+      dismiss();
+      await reader.settle();
+      expect(reader.text().includes(RETSE)).toBe(before);
+    }
   });
 
   it("asks again at the next opening: another meal may have followed", async () => {

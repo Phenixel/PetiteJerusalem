@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Boîte de confirmation de l'app, montée une seule fois dans App.vue : elle
 // affiche la demande en cours de useConfirm (voir ce fichier pour le pourquoi).
-// L'enveloppe (voile, Échap, retour Android, fermeture à la navigation, qui
-// vaut ici « non ») est celle d'AppModal.
+// The frame (veil, Escape, Android back, closing on navigation, which means
+// "no" here unless the request says otherwise) is AppModal's.
 import { useI18n } from "vue-i18n";
 import { useConfirmHost } from "../composables/useConfirm";
 import AppModal from "./AppModal.vue";
 
 const { t } = useI18n();
-const { request, answer } = useConfirmHost();
+const { request, answer, dismiss } = useConfirmHost();
 </script>
 
 <template>
@@ -22,7 +22,7 @@ const { request, answer } = useConfirmHost();
     overlay-class="modal-overlay z-[65]"
     labelledby="confirm-dialog-title"
     :describedby="request?.message ? 'confirm-dialog-message' : undefined"
-    @close="answer(false)"
+    @close="dismiss"
   >
     <template v-if="request">
       <!-- No icon on the left: the title says what is asked, and the red
