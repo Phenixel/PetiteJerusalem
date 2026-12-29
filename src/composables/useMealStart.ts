@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { mealNight } from "../services/mealStart";
+import { isDeviceClock } from "../services/zmanim/timeZone";
 import { formatZmanTime, type ZmanimPlace } from "../services/zmanimService";
 import { useConfirm } from "./useConfirm";
 
@@ -14,6 +15,9 @@ import { useConfirm } from "./useConfirm";
  *
  * The answer is worth this opening only: another meal may follow in the same
  * evening. Nothing is stored.
+ *
+ * Nor is it asked with the sunset of Paris, taken for want of a place, on a
+ * phone that lives at another hour: the hour would be wrong.
  *
  * Whoever is reading while the sun sets began to eat before it: they are not
  * interrupted, and the text stays the one they are reading.
@@ -31,7 +35,12 @@ export function useMealStart(
   const { t, locale } = useI18n();
   const { confirm } = useConfirm();
 
-  const night = computed(() => (reading.value ? mealNight(place.value, now.value) : null));
+  const placed = computed(
+    () => place.value.source !== "default" || isDeviceClock(place.value.tzid, now.value),
+  );
+  const night = computed(() =>
+    reading.value && placed.value ? mealNight(place.value, now.value) : null,
+  );
   const answer = ref<{ tonight: number; before: boolean } | null>(null);
   /** Before sunset or not; null as long as there is nothing to ask or no answer. */
   const startedBefore = computed(() =>

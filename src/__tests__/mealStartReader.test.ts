@@ -87,6 +87,29 @@ describe("Birkat Hamazon opened after Chabbat is over", () => {
     expect(reader.text()).not.toContain(RETSE);
   });
 
+  // Without a place, the hours are those of Paris: elsewhere, the question
+  // named a sunset that was not theirs.
+  it("asks nothing with the hour of Paris on a phone that lives at another", async () => {
+    const options = Intl.DateTimeFormat.prototype.resolvedOptions;
+    const zone = (timeZone: string) =>
+      vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
+        this: Intl.DateTimeFormat,
+      ) {
+        return { ...options.call(this), timeZone };
+      });
+    setClock(SUNSET + 40 * MINUTE);
+    const elsewhere = zone("America/New_York");
+    await mountReader(BIRKAT);
+    expect(request.value).toBeNull();
+    unmountReader();
+    elsewhere.mockRestore();
+    // Brussels has the hour of Paris.
+    const near = zone("Europe/Brussels");
+    await mountReader(BIRKAT);
+    expect(request.value).not.toBeNull();
+    near.mockRestore();
+  });
+
   it("asks nothing for another text, nor by day", async () => {
     setClock(SUNSET + 40 * MINUTE);
     await mountReader("/bibliotheque/brahot/brakha-aharona");
