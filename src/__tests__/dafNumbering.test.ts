@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { catalogTexts } from "../services/catalog";
-import { unitLabel } from "../services/parcours/texts";
+import { countedIn, unitLabel } from "../services/parcours/texts";
 import { dafIndex, dafLabel, pagesWithoutGemara } from "../services/text/dafNumbering";
 import { parseTalmud } from "../services/text/talmud";
 
@@ -61,6 +61,45 @@ describe("the numbers of the pages", () => {
     expect(place("tamid", 1, 0)).toBe("25b");
     expect(place("nazir", 5, 5)).toBe("33a");
     expect(place("nazir", 6, 0)).toBe("34a");
+  });
+
+  // Their files are cut by chapter: counted as amudim, Middot had a page 2a.
+  it("are chapters in Mon parcours for the tractates held by chapter", () => {
+    const place = (slug: string, chapter: number, locale = "fr", withText = false) =>
+      unitLabel({ textId: Number(entryOf(slug).id), chapter, offset: 0 }, locale, withText);
+    const byChapter = Object.entries(
+      read<Record<string, { startDaf?: string }[]>>("talmud-chapters.json"),
+    )
+      .filter(([, chapters]) => !chapters[0].startDaf)
+      .map(([slug]) => slug);
+    expect(byChapter.sort()).toEqual(["kinnim", "middot", "shekalim"]);
+    for (const slug of byChapter) {
+      const id = Number(entryOf(slug).id);
+      expect(place(slug, 1)).toBe("chap. 1");
+      expect(countedIn("talmud", [id])).toBe("chapter");
+      expect(countedIn("talmud", [id, Number(entryOf("tamid").id)])).toBe("amud");
+    }
+    expect(place("middot", 3, "en")).toBe("ch. 3");
+    expect(place("middot", 3, "he")).toBe("פרק 3");
+    expect(place("kinnim", 2, "fr", true)).toMatch(/^\S+ chap\. 2$/);
+  });
+
+  // A chapters file kept from an older version still counts Tamid from 2a.
+  it("title the chapters from the index, not from the file", () => {
+    type Chapters = Record<string, { startDaf?: string; endDaf?: string }[]>;
+    const chapters = read<Chapters>("talmud-chapters.json");
+    const headings = (file: unknown, slug: string) =>
+      parseTalmud(entryOf(slug), read(`talmud/${slug}.json`), file as never).sections.map(
+        (s) => s.heading,
+      );
+    for (const [slug, ranges] of Object.entries(chapters)) {
+      if (!ranges[0].startDaf || !["tamid", "nazir", "berakhot"].includes(slug)) continue;
+      const old = { [slug]: ranges.map((r) => ({ ...r, startDaf: "2a", endDaf: "2b" })) };
+      expect(headings(old, slug)).toEqual(headings(chapters, slug));
+      expect(headings(chapters, slug)).toMatchObject(
+        ranges.map((r) => ({ from: r.startDaf, to: r.endDaf })),
+      );
+    }
   });
 });
 

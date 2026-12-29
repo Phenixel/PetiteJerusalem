@@ -32,6 +32,7 @@ import {
   type TaskProgress,
 } from "../services/parcours/schedule";
 import {
+  countedIn,
   partRef,
   placeOf,
   portionLabel,
@@ -414,9 +415,12 @@ export function useParcoursViews() {
         const slot = task.slot;
         if (!slot) return "";
         const units = Math.max(0, slot.to - slot.from);
+        const ends = [slot.from, Math.max(slot.from, slot.to - 1)].flatMap(
+          (position) => placeOf(objective.texts, position)?.textId ?? [],
+        );
         return t("parcours.portion.meta", {
           portion: portionText(task, objective),
-          units: unitsLabel(unitOf(objective.corpus), units),
+          units: unitsLabel(countedIn(objective.corpus, ends), units),
         });
       }
       case "habit":
@@ -527,17 +531,18 @@ export function useParcoursViews() {
    * réglages d'un programme le montrent sous chaque option.
    */
   function paceLabels(
-    corpus: ProgramObjective["corpus"],
+    { corpus, texts }: Pick<ProgramObjective, "corpus" | "texts">,
     units: number,
     start: DayKey,
     end: DayKey,
   ): Record<Rhythm, string> {
     const unit = unitOf(corpus);
+    const counted = countedIn(corpus, texts);
     const label = (rhythm: Rhythm): string => {
       const slots = Math.max(1, studySlots(rhythm, start, end, store.isRest.value).length);
       const per = Math.max(1, Math.ceil(units / slots));
       return t(`parcours.pace.${rhythm}`, {
-        units: unitsLabel(unit, per),
+        units: unitsLabel(counted, per),
         minutes: portionMinutes(unit, per),
       });
     };

@@ -89,6 +89,19 @@ export function unitOf(corpus: ProgramCorpus): UnitKind {
   }
 }
 
+/**
+ * What these texts are counted in: the unit of their corpus, but for the three
+ * tractates of the Talmud our files hold by chapter (Shekalim, Middot, Kinnim).
+ * Together with other tractates, they count along with the amudim.
+ */
+export function countedIn(corpus: ProgramCorpus, texts: number[]): UnitKind {
+  const units = new Set(texts.map((id) => UNITS[String(id)]?.unit ?? unitOf(corpus)));
+  return units.size === 1 ? [...units][0] : unitOf(corpus);
+}
+
+/** « chapter 3 », short, where a bare number would read as a page. */
+const CHAPTER_SHORT: Record<string, string> = { fr: "chap.", en: "ch.", he: "פרק" };
+
 /** Les unités d'un texte, chapitre par chapitre (un psaume : un seul chapitre d'une unité). */
 export function chapterSizes(textId: number): number[] {
   const units = UNITS[String(textId)];
@@ -165,19 +178,24 @@ export function textName(textId: number, locale: string): string {
 }
 
 /**
- * Une unité écrite comme on la cite : « Chabbat 7:1 » pour une michna,
- * « Berakhot 12a » pour un côté de daf, « Yeshayahu 5 » pour un chapitre,
- * « Tehilim 23 » pour un psaume. `withText` : faut-il redire le texte ?
+ * A unit written the way it is quoted: « Chabbat 7:1 » for a michna,
+ * « Berakhot 12a » for a side of a daf, « Yeshayahu 5 » for a chapter,
+ * « Middot chap. 3 » for a chapter of the Talmud, « Tehilim 23 » for a psalm.
+ * `withText`: is the text to be named again?
  */
 export function unitLabel(place: UnitPlace, locale: string, withText = true): string {
   const name = withText ? `${textName(place.textId, locale)} ` : "";
   const units = UNITS[String(place.textId)];
   if (!units) return textName(place.textId, locale);
   if (units.unit === "mishna") return `${name}${place.chapter}:${place.offset + 1}`;
-  if (units.unit === "chapter") return `${name}${place.chapter}`;
+  const entry = texteOf(place.textId);
+  if (units.unit === "chapter") {
+    const talmud = entry !== null && corpusOf(entry) === "talmud";
+    const chapter = talmud ? `${CHAPTER_SHORT[locale] ?? CHAPTER_SHORT.fr} ` : "";
+    return `${name}${chapter}${place.chapter}`;
+  }
   const before = units.sizes.slice(0, place.chapter - 1).reduce((sum, n) => sum + n, 0);
   const index = units.first + before + place.offset;
-  const entry = texteOf(place.textId);
   const slug = entry ? tractateSlug(tractateFromLink(entry.link)) : "";
   return `${name}${dafLabel(slug, index)}`;
 }

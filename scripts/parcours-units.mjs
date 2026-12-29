@@ -60,6 +60,12 @@ function construire() {
     } else if (entry.type === "Talmud Bavli") {
       const perakim = chapitresDuTalmud[slug(nomDuLien(entry.link))];
       if (!perakim?.length) continue;
+      // Shekalim, Middot and Kinnim: our files hold them by chapter, without
+      // the pages of the book. Counted as amudim, they were called 2a, 2b, 3a.
+      if (!perakim[0].startDaf) {
+        unites[id] = { unit: "chapter", count: perakim.length };
+        continue;
+      }
       unites[id] = {
         unit: "amud",
         first: perakim[0].startIdx,

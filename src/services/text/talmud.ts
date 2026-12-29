@@ -118,16 +118,17 @@ export function parseTalmud(
           });
         }
       }
-      const dafRange =
-        range.startDaf === range.endDaf
-          ? `Daf ${range.startDaf}`
-          : `Daf ${range.startDaf} à ${range.endDaf}`;
+      // From the index, not from the file: a copy downloaded with an older
+      // version still names the pages of Tamid from 2a.
+      const from = dafLabel(slug, range.startIdx);
+      const to = pagesWithoutGemara(slug, range.endIdx).at(-1)?.daf ?? dafLabel(slug, range.endIdx);
+      const dafRange = from === to ? `Daf ${from}` : `Daf ${from} à ${to}`;
       const label = `${chapterLabel(range.chapter)} · ${dafRange}`;
       const heading: SectionHeading = {
         kind: "chapterDaf",
         n: range.chapter,
-        from: range.startDaf,
-        to: range.endDaf,
+        from,
+        to,
       };
       return {
         index: range.chapter,
