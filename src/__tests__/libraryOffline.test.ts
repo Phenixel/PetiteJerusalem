@@ -13,7 +13,7 @@ import fr from "../locales/fr";
  * partie, rien sinon : l'étagère reste nue tant qu'on n'a rien téléchargé.
  */
 
-const { bulk, downloaded, confirm, removeBooks } = vi.hoisted(() => ({
+const { bulk, downloaded, incomplete, downloadAll, confirm, removeBooks } = vi.hoisted(() => ({
   bulk: {
     active: false,
     total: 0,
@@ -24,13 +24,16 @@ const { bulk, downloaded, confirm, removeBooks } = vi.hoisted(() => ({
     startedAt: 0,
   },
   downloaded: new Set<string>(),
+  /** On the phone, but something has joined them since. */
+  incomplete: new Set<string>(),
+  downloadAll: vi.fn(),
   confirm: vi.fn(),
   removeBooks: vi.fn(),
 }));
 
 vi.mock("../composables/useBookDownload", () => ({
   bulkDownload: bulk,
-  useBookDownload: () => ({ downloadAll: vi.fn() }),
+  useBookDownload: () => ({ downloadAll }),
 }));
 vi.mock("../composables/useConfirm", () => ({ useConfirm: () => ({ confirm }) }));
 vi.mock("../composables/useToast", () => ({
@@ -39,10 +42,12 @@ vi.mock("../composables/useToast", () => ({
 vi.mock("../services/analyticsService", () => ({ analyticsService: { capture: vi.fn() } }));
 vi.mock("../services/offlineLibraryService", () => ({
   // Un mégaoctet estimé par livre manquant, autant sur l'appareil par livre là.
-  approxBytesOfBooks: (books: unknown[]) => books.length * 1024 * 1024,
+  remainingBytesOfBooks: (books: unknown[]) => books.length * 1024 * 1024,
+  booksWithAdditions: (books: { path: string }[]) => books.filter((b) => incomplete.has(b.path)),
   downloadedBytesOf: (books: { path: string }[]) =>
     books.filter((b) => downloaded.has(b.path)).length * 1024 * 1024,
-  isBookDownloaded: (book: { path: string }) => downloaded.has(book.path),
+  isBookDownloaded: (book: { path: string }) =>
+    downloaded.has(book.path) && !incomplete.has(book.path),
   isBookOnDevice: (book: { path: string }) => downloaded.has(book.path),
   removeBooks,
 }));
@@ -138,6 +143,29 @@ describe("la ligne « Hors ligne »", () => {
     const done = mount(LibraryOfflineRow, { books: BOOKS });
     expect(textOf(done.host)).toContain("Tout est téléchargé");
     expect(textOf(done.host)).toContain("3 Mo sur ce téléphone");
+  });
+
+  // They read online with a translation that never reached the phone.
+  it("puts forward what has joined the downloaded books since", () => {
+    Object.assign(bulk, { active: false });
+    downloaded.clear();
+    downloaded.add(BOOKS[0].path).add(BOOKS[1].path);
+    incomplete.add(BOOKS[0].path);
+    const { host } = mount(LibraryOfflineRow, { books: BOOKS });
+    const [first, second] = [...host.querySelectorAll<HTMLButtonElement>("button.offline-row")];
+    expect(textOf(first)).toContain("Nouvelles traductions");
+    expect(textOf(first)).toContain("1 livre, environ 1 Mo");
+    expect(textOf(second)).toContain("Tout télécharger");
+    first.click();
+    expect(downloadAll).toHaveBeenLastCalledWith([BOOKS[0]], "additions");
+
+    // Nothing else to download: one row, that says what it brings.
+    downloaded.add(BOOKS[2].path);
+    const alone = mount(LibraryOfflineRow, { books: BOOKS }).host;
+    expect(alone.querySelectorAll("button.offline-row")).toHaveLength(1);
+    expect(textOf(alone)).toContain("Nouvelles traductions");
+    expect(textOf(alone)).not.toContain("Tout télécharger");
+    incomplete.clear();
   });
 
   it("libère aussi les textes du Sidour sur le téléphone, qui n'ont plus d'autre corbeille", async () => {

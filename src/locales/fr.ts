@@ -2318,6 +2318,16 @@ const fr = {
     deleteAllExplain:
       "Le livre téléchargé sera retiré de cet appareil. Les textes restent lisibles en ligne, et retéléchargeables à tout moment. | Les {count} livres téléchargés seront retirés de cet appareil. Les textes restent lisibles en ligne, et retéléchargeables à tout moment.",
     deleteAllDone: "Téléchargements supprimés.",
+    // What joined the downloaded books since (AdditionsSheet, LibraryOfflineRow).
+    additions: {
+      sheetTitle: "De nouvelles traductions sont prêtes",
+      sheetText:
+        "Des livres que vous avez téléchargés ont maintenant une traduction ou des commentaires traduits. Téléchargez-les aussi pour les lire sans connexion.",
+      title: "Nouvelles traductions",
+      line: "{count} livre, environ {size} | {count} livres, environ {size}",
+      started: "Téléchargement en cours\u00a0: la bibliothèque dit où il en est.",
+      done: "Nouvelles traductions téléchargées.",
+    },
     deleteError: "Suppression impossible. Réessayez.",
     error: "Téléchargement impossible. Vérifiez votre connexion.",
     permissionDenied:

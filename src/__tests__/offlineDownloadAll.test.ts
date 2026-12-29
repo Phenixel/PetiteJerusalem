@@ -42,8 +42,8 @@ vi.mock("../services/offlineLibraryService", () => ({
   downloadBook,
   removeBook: vi.fn(),
   // Mille octets estimés par livre : le lot en suit l'avancement.
-  approxBytesOfBook: () => 1000,
-  approxBytesOfBooks: (books: unknown[]) => books.length * 1000,
+  // Once here, nothing is left of it to download.
+  remainingBytesOfBook: (book: { path: string }) => (downloaded.has(book.path) ? 0 : 1000),
 }));
 
 import { bulkDownload, useBookDownload } from "../composables/useBookDownload";

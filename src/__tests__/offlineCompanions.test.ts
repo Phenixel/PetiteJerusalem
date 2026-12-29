@@ -64,6 +64,26 @@ describe("commentaries and translations downloaded with a book", () => {
     expect(() => execFileSync(process.execPath, [script, "--check"])).not.toThrow();
   });
 
+  it("tells what has joined a book since it was downloaded, and its weight alone", async () => {
+    const lib = await library();
+    const { book, booksWithAdditions, additionPathsOf, remainingBytesOfBook } = lib;
+    const bereshit = book("/texts/tanakh/264.json");
+    const whole = remainingBytesOfBook(bereshit);
+    expect(booksWithAdditions()).toEqual([]);
+    // As v4.2.0 left it: the Hebrew and Rashi, before Rashi was translated.
+    downloaded.add(bereshit.path).add("/texts/rashi/264.json");
+    expect(booksWithAdditions()).toEqual([bereshit]);
+    expect(additionPathsOf([bereshit])).toContain("/texts/traductions/fr/rashi/264.json");
+    expect(additionPathsOf([bereshit])).not.toContain("/texts/rashi/264.json");
+    expect(remainingBytesOfBook(bereshit)).toBeGreaterThan(0);
+    expect(remainingBytesOfBook(bereshit)).toBeLessThan(whole);
+
+    await lib.downloadBook(bereshit);
+    expect(downloadFile).not.toHaveBeenCalledWith(bereshit.path);
+    expect(booksWithAdditions()).toEqual([]);
+    expect(remainingBytesOfBook(bereshit)).toBe(0);
+  });
+
   it("downloads a parasha with Rashi and both translations in the reading language", async () => {
     const { book, downloadBook, isBookDownloaded } = await library();
     const bereshit = book("/texts/tanakh/264.json");
