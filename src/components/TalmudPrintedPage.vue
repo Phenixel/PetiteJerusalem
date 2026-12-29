@@ -225,8 +225,10 @@ onBeforeUnmount(() => observer?.disconnect());
  * elle ne sort jamais de sa boîte.
  */
 const WIDEN = 1.08;
-/** Le corps d'un renvoi entre crochets, en part de celui de sa ligne. */
-const NOTE = 0.72;
+/** The size of a reference, as a share of its line's: 0.80 to 0.84 in the book. */
+const NOTE = 0.8;
+/** The size of the word that opens a Tosafot, as a share of its line's dibbour: 1.3 to 1.47 in the book. */
+const OPENING = 1.4;
 /** La hauteur d'une lettre carrée, en part de son corps. */
 const LETTER = 0.66;
 
@@ -238,7 +240,10 @@ function natural(line: DafLine): number {
   const space = widthOf(" ", line.zone === "main" ? "main" : "side");
   return (
     line.words.reduce(
-      (total, word) => total + widthOf(word.text, faceOf(line, word)) * (word.note ? NOTE : 1),
+      (total, word) =>
+        total +
+        widthOf(word.text, faceOf(line, word)) *
+          (word.note ? NOTE : word.big && word.lead ? OPENING : 1),
       0,
     ) +
     Math.max(0, line.words.length - 1) * space
@@ -249,7 +254,14 @@ function natural(line: DafLine): number {
 interface Run {
   passage: number;
   comment: number | undefined;
-  parts: { text: string; lead: boolean; marked: boolean; big: boolean; note: boolean }[];
+  parts: {
+    text: string;
+    lead: boolean;
+    marked: boolean;
+    big: boolean;
+    note: boolean;
+    mark?: string;
+  }[];
 }
 interface Row {
   zone: DafLine["zone"];
@@ -288,6 +300,7 @@ const rows = computed<Row[]>(() => {
   // La taille de chaque zone : celle qui fait tenir sa ligne médiane telle
   // quelle. Elle ne dépasse pas l'interligne du livre.
   const sizes = new Map<DafLine["zone"], number>();
+  const pitches = props.page.pitch;
   for (const zone of ["main", "rashi", "tosafot"] as const) {
     const fits = lines
       .map((line, i) =>
@@ -297,14 +310,17 @@ const rows = computed<Row[]>(() => {
       )
       .filter((fit) => fit > 0 && Number.isFinite(fit))
       .sort((a, b) => a - b);
-    const pitch = props.page.pitch[zone === "main" ? 0 : 1];
+    const pitch = pitches[zone === "main" ? 0 : zone === "tosafot" && pitches[2] ? 2 : 1]!;
     const fit = fits.length ? fits[fits.length >> 1] : pitch * 0.8;
     sizes.set(zone, pitch ? Math.min(fit, pitch * 0.98) : fit);
   }
-  // Rachi et Tossafot sont composés dans le même corps.
-  const side = Math.min(sizes.get("rashi")!, sizes.get("tosafot")!);
-  sizes.set("rashi", side);
-  sizes.set("tosafot", side);
+  // Rashi and Tosafot are set in the same type, unless the file says that
+  // this page prints Tosafot smaller, at its foot (Horayot).
+  if (!pitches[2]) {
+    const side = Math.min(sizes.get("rashi")!, sizes.get("tosafot")!);
+    sizes.set("rashi", side);
+    sizes.set("tosafot", side);
+  }
   const marked = markedWords.value;
   // Le mot d'ouverture et la ligne de clôture ont leur taille : celle des
   // lettres du livre (une lettre carrée tient les deux tiers de son corps).
@@ -340,13 +356,23 @@ const rows = computed<Row[]>(() => {
       const isNote = word.note ?? false;
       if (
         last &&
+        !last.mark &&
+        !word.mark &&
         last.lead === word.lead &&
         last.marked === isMarked &&
         last.big === isBig &&
         last.note === isNote
       )
         last.text += text;
-      else run.parts.push({ text, lead: word.lead, marked: isMarked, big: isBig, note: isNote });
+      else
+        run.parts.push({
+          text,
+          lead: word.lead,
+          marked: isMarked,
+          big: isBig,
+          note: isNote,
+          ...(word.mark ? { mark: word.mark } : {}),
+        });
     });
     return {
       zone: line.zone,
@@ -433,7 +459,10 @@ function isLinkable(row: Row, run: Run): boolean {
           :data-passage="run.passage >= 0 ? run.passage : undefined"
           @click="touch(row, run)"
           ><template v-for="(part, p) in run.parts" :key="p"
-            ><b v-if="part.lead" class="daf-lead">{{ part.text }}</b
+            ><sup v-if="part.mark" class="daf-mark">{{ part.mark }}</sup
+            ><b v-if="part.lead" class="daf-lead" :class="{ 'daf-opening': part.big }">{{
+              part.text
+            }}</b
             ><b v-else-if="part.big" class="daf-big" :class="{ 'daf-cited': part.marked }">{{
               part.text
             }}</b
@@ -511,6 +540,13 @@ function isLinkable(row: Row, run: Run): boolean {
   font-size: 0.94em;
 }
 
+/* The word that opens a Tosafot: larger, and a little lower, in the room its
+   second line leaves it (OPENING). */
+.daf-row-side .daf-opening {
+  font-size: 1.32em;
+  line-height: 0;
+}
+
 /* Le mot d'ouverture d'un traité ou d'un chapitre, en très grand dans le
    blanc au-dessus de la guemara ; la ligne qui clôt un chapitre. */
 .daf-row-initial,
@@ -524,9 +560,21 @@ function isLinkable(row: Row, run: Run): boolean {
   text-align-last: center;
 }
 
-/* Un renvoi entre crochets, que le livre compose en plus petit (NOTE). */
+/* A reference, which the book sets in smaller type (NOTE). */
 .daf-note {
-  font-size: 0.72em;
+  font-size: 0.8em;
+}
+
+/* The mark of a misprint, whose right word is under the page: it takes no room,
+   the line keeps its width. */
+.daf-mark {
+  position: absolute;
+  top: 0.1em;
+  color: var(--color-primary);
+  font-family: var(--font-hebrew);
+  font-size: 0.8em;
+  line-height: 1.25;
+  transform: translateX(85%);
 }
 
 /* « גמ׳ », « מתני׳ », le premier mot d'un chapitre commencé en milieu de page. */

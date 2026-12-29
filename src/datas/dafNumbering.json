@@ -1,0 +1,9 @@
+{
+  "shifts": {
+    "nazir": [[63, 1]],
+    "tamid": [[0, 47]]
+  },
+  "withoutGemara": {
+    "nazir": [{ "after": 62, "daf": "33b", "comments": [59, 61] }]
+  }
+}

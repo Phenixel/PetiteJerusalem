@@ -5,6 +5,7 @@ import {
   loadHalakhaMeforshim,
   loadMishnaMeforshim,
   loadTanakhRashi,
+  type CommentaryLangPicker,
   type DafMeforshim,
   type RashiComment,
   type TextSection,
@@ -33,8 +34,9 @@ import { DAF_LAYOUT_REACH } from "../services/dafLayout";
  *
  * When the translation is on, the page gives `pickLang`, which chooses a
  * language among those a commentary file is translated into: Rashi on the
- * Torah then carries its translation under each comment, and `sources` says
- * who made it. Turning the translation on or off, or changing its language,
+ * Tanakh, and the commentaries of the Mishna and of the Shulchan Arukh that
+ * have one, then carry their translation under each comment, and `sources`
+ * says who made it. Turning the translation on or off, or changing its language,
  * reloads what was loaded.
  */
 
@@ -160,9 +162,6 @@ export function talmudGroups(
   return groups.filter((g) => g.comments.length > 0);
 }
 
-/** Chooses the translation language among those a file has, or null (none shown). */
-export type CommentaryLangPicker = (available: readonly string[]) => string | null;
-
 export function usePassageCommentaries(
   textEntry: Ref<TextStudyJsonEntry | null>,
   section: Ref<TextSection | null>,
@@ -227,19 +226,21 @@ export function usePassageCommentaries(
           // Le numéro du siman dans le livre : une entrée d'un seul siman se
           // lit en section 1, son titre garde le vrai.
           const n = open.heading?.kind === "siman" ? open.heading.n : open.index;
-          const loaded = await loadHalakhaMeforshim(entry, n);
+          const loaded = await loadHalakhaMeforshim(entry, n, pickLang.value);
           if (mine !== request) return;
-          lines.value = HALAKHA_SOURCES.filter((source) => loaded[source]).map((source) => ({
-            source,
-            cells: loaded[source],
-          }));
+          lines.value = HALAKHA_SOURCES.filter((source) => loaded.meforshim[source]).map(
+            (source) => ({ source, cells: loaded.meforshim[source] }),
+          );
+          sources.value = loaded.sources;
         } else if (corpus.value === "mishna") {
-          const loaded = await loadMishnaMeforshim(entry);
+          const loaded = await loadMishnaMeforshim(entry, pickLang.value);
           if (mine !== request) return;
+          const { bartenura, tosafotYomTov } = loaded.meforshim;
           lines.value = [
-            { source: "bartenura", cells: sectionCells(loaded.bartenura, open, whole) },
-            { source: "tosafotYomTov", cells: sectionCells(loaded.tosafotYomTov, open, whole) },
+            { source: "bartenura", cells: sectionCells(bartenura, open, whole) },
+            { source: "tosafotYomTov", cells: sectionCells(tosafotYomTov, open, whole) },
           ];
+          sources.value = loaded.sources;
         } else {
           const loaded = await loadTanakhRashi(entry, pickLang.value);
           if (mine !== request) return;

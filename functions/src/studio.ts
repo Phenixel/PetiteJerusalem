@@ -441,6 +441,9 @@ export const studioUpdateChiour = onCall({ timeoutSeconds: 120 }, async (request
  * Reorders the episodes of one of the author's series: takes the whole list
  * of slugs in the order wanted and numbers them from 1. Drafts and published
  * lessons alike, since only the number changes.
+ *
+ * The apps up to 4.2.0 do not see the drafts and leave them out of the list:
+ * these keep their order, after the others.
  */
 export const studioReorderSerie = onCall(async (request) => {
   const data = (request.data ?? {}) as Record<string, unknown>;
@@ -464,9 +467,9 @@ export const studioReorderSerie = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "Liste d'épisodes en double.");
   }
 
-  // The list must cover exactly this author's lessons in the series: none
+  // The list must cover this author's lessons in the series: no published one
   // silently forgotten, none of someone else's.
-  const found = await Promise.all(
+  const [drafts, published] = await Promise.all(
     [DRAFTS, PUBLISHED].map((place) =>
       db
         .collection(place)
@@ -475,16 +478,25 @@ export const studioReorderSerie = onCall(async (request) => {
         .get(),
     ),
   );
-  const existing = new Map(found.flatMap((snap) => snap.docs).map((d) => [d.id, d]));
-  if (existing.size !== slugs.length || slugs.some((s) => !existing.has(s as string))) {
+  const existing = new Map([...drafts.docs, ...published.docs].map((d) => [d.id, d]));
+  const listed = new Set(slugs as string[]);
+  if (
+    published.docs.some((d) => !listed.has(d.id)) ||
+    [...listed].some((slug) => !existing.has(slug))
+  ) {
     throw new HttpsError(
       "failed-precondition",
       "La liste ne correspond plus aux épisodes de la série. Rechargez la page.",
     );
   }
+  const episodeOf = (slug: string) => Number(existing.get(slug)?.data().episode ?? Infinity);
+  const unseen = [...existing.keys()]
+    .filter((slug) => !listed.has(slug))
+    .sort((a, b) => episodeOf(a) - episodeOf(b) || 0);
+  const order = [...listed, ...unseen];
 
   const batch = db.batch();
-  (slugs as string[]).forEach((slug, index) => {
+  order.forEach((slug, index) => {
     const lesson = existing.get(slug)!;
     // Only the numbers that move: the others would be written, and the
     // catalog rebuilt, for nothing.
@@ -493,7 +505,7 @@ export const studioReorderSerie = onCall(async (request) => {
   });
   await batch.commit();
 
-  return { count: slugs.length };
+  return { count: order.length };
 });
 
 export const studioDeleteChiour = onCall(async (request) => {

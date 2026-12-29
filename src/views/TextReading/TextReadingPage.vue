@@ -30,20 +30,18 @@ import {
 import type { TextBlock, TextContent, TextDay, TextSection } from "../../services/textService";
 import TranslationText from "../../components/TranslationText.vue";
 import TranslationAbout from "../../components/TranslationAbout.vue";
-import {
-  activeOccasions,
-  getWeekdayTorahParasha,
-  recentSeasonalChanges,
-} from "../../services/dailyCycles";
+import { getWeekdayTorahParasha, recentSeasonalChanges } from "../../services/dailyCycles";
 import {
   injectWeeklyTorah,
   nextTefilaEntry,
+  occasionsOf,
   tefilaHebrewDay,
   tefilaOf,
 } from "../../services/sidourService";
 import { locationOutcome, useZmanimLocation } from "../../composables/useZmanimLocation";
 import { takeReadingEntry } from "../../services/readingEntry";
 import { useNow } from "../../composables/useNow";
+import { useMealStart } from "../../composables/useMealStart";
 import { useOnline } from "../../composables/useOnline";
 import { useBookDownload } from "../../composables/useBookDownload";
 import { useTextLabels } from "../../composables/useTextLabels";
@@ -59,6 +57,7 @@ import {
 import { encadrementOf } from "../../services/encadrementService";
 import LiturgyText from "./LiturgyText.vue";
 import TefilaDays from "./TefilaDays.vue";
+import MealStartNote from "./MealStartNote.vue";
 import ReadingEncadrement from "../../components/ReadingEncadrement.vue";
 import TefilaZman from "./TefilaZman.vue";
 import ReadingMenu from "../../components/ReadingMenu.vue";
@@ -124,7 +123,7 @@ import { useReadingPinch } from "../../composables/useReadingPinch";
 import { useAutoScroll } from "../../composables/useAutoScroll";
 import { isSansTahanoun } from "../../composables/useSansTahanoun";
 import { nightWithoutTachanun, withoutTachanun } from "../../services/tachanun";
-import { isWalledCityPlace, pastChatzotNight } from "../../services/zmanimService";
+import { pastChatzotNight } from "../../services/zmanimService";
 import { useKeepAwake } from "../../composables/useKeepAwake";
 import { enterPrayer, leavePrayer, PRAYER_QUIET_DELAY_MS } from "../../composables/usePrayerQuiet";
 import { analyticsService } from "../../services/analyticsService";
@@ -282,9 +281,26 @@ const verseBlocks = computed<TextBlock[]>(() => {
 // une clé scalaire (son jour absolu) pour que rien ne se recalcule, et
 // surtout que l'office ne se re-rende pas, tant que le jour n'a pas changé.
 const now = useNow();
+// Birkat Hamazon follows the start of the meal: on an evening when that
+// changes its text, the reader is asked, and a meal begun before sunset keeps
+// the day that has just ended (services/mealStart).
+const birkatHamazonId = entryByCorpusSlug("brahot", "birkat-hamazon")?.id;
+const readingBirkatHamazon = computed(
+  () =>
+    here.value &&
+    content.value !== null &&
+    textEntry.value !== null &&
+    textEntry.value.id === birkatHamazonId,
+);
+const {
+  startedBefore: mealStartedBefore,
+  time: mealSunsetTime,
+  ask: askMealStart,
+} = useMealStart(readingBirkatHamazon, zmanimPlace, now);
 const occasionsDayAbs = computed(() =>
   isLiturgyText.value
-    ? tefilaHebrewDay(zmanimPlace.value, tefilaOf(textEntry.value), now.value).abs()
+    ? tefilaHebrewDay(zmanimPlace.value, tefilaOf(textEntry.value), now.value).abs() -
+      (mealStartedBefore.value ? 1 : 0)
     : new HDate(now.value).abs(),
 );
 const occasionsDay = computed(() => new HDate(occasionsDayAbs.value));
@@ -304,7 +320,7 @@ const pastChatzotNow = computed(
 );
 const calendarOccasions = computed(() => {
   const il = zmanimPlace.value.tzid === "Asia/Jerusalem";
-  const today = activeOccasions(occasionsDay.value, il, isWalledCityPlace(zmanimPlace.value));
+  const today = occasionsOf(zmanimPlace.value, occasionsDay.value);
   const jour = sansTahanounNow.value ? withoutTachanun(today) : today;
   if (!isLiturgyText.value) return jour;
   // Hatsot halayla ne se lit pas sur le calendrier : c'est une heure, elle
@@ -1260,11 +1276,6 @@ watch(textId, () => void loadContent());
                   option.id === "hebrew" ? "א" : "Aa"
                 }}</span>
                 <span :class="on ? '' : 'hidden sm:inline'">{{ option.label }}</span>
-                <span
-                  v-if="option.id === 'page' && pageFormKind && PAGE_FORM_LABELS[pageFormKind].beta"
-                  class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
-                  >{{ t(PAGE_FORM_LABELS[pageFormKind].beta!) }}</span
-                >
               </span>
             </template>
           </SegmentedControl>
@@ -1326,6 +1337,15 @@ watch(textId, () => void loadContent());
           :shown="shownDay.when"
           :today="todayDay?.when ?? null"
           @pick="pickedDay = $event"
+        />
+
+        <!-- Birkat Hamazon, on an evening between two days: which meal the
+             text follows. -->
+        <MealStartNote
+          v-if="mealStartedBefore !== null"
+          :before="mealStartedBefore"
+          :time="mealSunsetTime"
+          @change="askMealStart"
         />
 
         <!-- Talmud: continuous text with a marker at each daf change.

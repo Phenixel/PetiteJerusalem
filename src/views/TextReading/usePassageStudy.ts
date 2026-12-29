@@ -7,10 +7,8 @@ import {
   usePassageLongPress,
   type CommentarySummary,
 } from "../../composables/useReadingSelection";
-import {
-  usePassageCommentaries,
-  type CommentaryLangPicker,
-} from "../../composables/usePassageCommentaries";
+import { usePassageCommentaries } from "../../composables/usePassageCommentaries";
+import type { CommentaryLangPicker } from "../../services/textService";
 import { sideBySide } from "../../composables/useSideBySide";
 import {
   pickTranslationLang,
@@ -64,7 +62,7 @@ export function usePassageStudy(text: OpenText, options: PassageStudyOptions) {
   // Rashi and Tossafot (gemara), Rashi (parasha) of the chapter open: loaded at
   // the first passage touched or when the page of the daf opens, never before;
   // reading alone does not wait for them (usePassageCommentaries).
-  // The translation on: the commentaries that have one (Rashi on the Torah)
+  // The translation on: the commentaries that have one (Rashi, the Bartenura)
   // come translated too, in the language the text would take.
   const commentaryLangPicker = computed<CommentaryLangPicker | null>(() => {
     if (!translationShown.value || isLiturgy.value) return null;

@@ -27,16 +27,35 @@ describe("dafYomi", () => {
     expect(label(2020, 1, 4)).toBe("Niddah 73");
   });
 
-  it("numbers Kinnim, Tamid and Middot as the printed Shas, and reads them from 2a", () => {
-    // Find the first day of Tamid in the fourteenth cycle.
-    let day = at(2020, 1, 5);
-    let found = dafYomiOn(day)!;
-    while (found.entry.link.split("/").pop() !== "Tamid") {
-      day = new Date(day.getTime() + 86400000);
-      found = dafYomiOn(day)!;
-    }
-    expect(found.daf).toBe(26);
-    expect(found.readerDaf).toBe(2);
+  it("numbers Kinnim, Tamid and Middot as the printed Shas", () => {
+    // The end of the fourteenth cycle, as Sefaria's calendar has it.
+    const days: [number, number, string][] = [
+      [3, 13, "Kinnim 23"],
+      [3, 15, "Kinnim 25"],
+      [3, 16, "Tamid 26"],
+      [3, 23, "Tamid 33"],
+      [3, 24, "Middot 34"],
+      [3, 27, "Middot 37"],
+      [3, 28, "Niddah 2"],
+    ];
+    expect(days.map(([m, d]) => label(2027, m, d))).toEqual(days.map(([, , daf]) => daf));
+  });
+
+  it("opens Tamid and the end of Nazir on the page of that number", () => {
+    const tamid = dafYomiRoute(dafYomiOn(at(2027, 3, 16))!);
+    expect(tamid.query?.daf).toBe("26a");
+    expect(dafYomiRoute(dafYomiOn(at(2027, 3, 23))!).path).toBe(tamid.path.replace(/1$/, "6"));
+    const nazir = (daf: number) => {
+      let day = at(2020, 1, 5);
+      while (label(day.getFullYear(), day.getMonth() + 1, day.getDate()) !== `Nazir ${daf}`)
+        day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 12);
+      return dafYomiRoute(dafYomiOn(day)!);
+    };
+    // 33a closes the fifth chapter, 34a opens the sixth.
+    expect(nazir(33).query?.daf).toBe("33a");
+    expect(nazir(34).query?.daf).toBe("34a");
+    expect(nazir(34).path).toBe(nazir(33).path.replace(/5$/, "6"));
+    expect(nazir(66).path).toBe(nazir(33).path.replace(/5$/, "9"));
   });
 
   it("writes the daf in Hebrew letters in Hebrew", () => {
@@ -68,8 +87,8 @@ describe("dafYomi", () => {
     expect(dafYomiRoute(found).query).toBeUndefined();
   });
 
-  it("opens Kinnim, Tamid and Middot at their chapter list: no daf to land on", () => {
-    for (const slug of ["Kinnim", "Tamid", "Middot"]) {
+  it("opens Kinnim and Middot at their chapter list: no daf to land on", () => {
+    for (const slug of ["Kinnim", "Middot"]) {
       let day = at(2020, 1, 5);
       let found = dafYomiOn(day)!;
       while (found.entry.link.split("/").pop() !== slug) {

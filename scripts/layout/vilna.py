@@ -2591,12 +2591,26 @@ def placed_words(tractate: Tractate, pages: list[dict | None]) -> dict[str, tupl
     return out
 
 
-def amud_name(amud: int) -> str:
+def numbering() -> dict:
+    """The numbers of the book where they do not follow the count from 2a, the
+    same file as the app (src/services/text/dafNumbering.ts)."""
+    with open(os.path.join(HERE, "..", "..", "src", "datas", "dafNumbering.json"), encoding="utf8") as f:
+        return json.load(f)
+
+
+def amud_name(slug: str, amud: int) -> str:
+    amud += next((shift for start, shift in reversed(numbering()["shifts"].get(slug, [])) if amud >= start), 0)
     return f"{amud // 2 + 2}{'ab'[amud % 2]}"
 
 
-def parse_amud(name: str) -> int:
-    return (int(name[:-1]) - 2) * 2 + "ab".index(name[-1])
+def parse_amud(slug: str, name: str) -> int:
+    place = (int(name[:-1]) - 2) * 2 + "ab".index(name[-1])
+    return next((place - shift for start, shift in reversed(numbering()["shifts"].get(slug, [])) if place - shift >= start), place)
+
+
+def page_after(slug: str, name: str) -> int | None:
+    """The amud after which the book prints this page, which has no gemara."""
+    return next((page["after"] for page in numbering()["withoutGemara"].get(slug, []) if page["daf"] == name), None)
 
 
 def write(slug: str, pages: list[dict | None]) -> None:
@@ -2652,11 +2666,11 @@ def main() -> None:
             print("  lignes trop chargées :", ", ".join(
                 f"{zone} {sum(r[zone]['tight'] for r in reports)}" for zone in ("main", "rashi", "tosafot")))
             for amud in sorted(WHY):
-                print("   sans lignes", amud_name(amud), ":", WHY[amud])
+                print("   sans lignes", amud_name(slug, amud), ":", WHY[amud])
             WHY.clear()
             worst = sorted(reports, key=lambda r: min(r[z]["matched"] / max(1, r[z]["printed"]) for z in ("main", "rashi", "tosafot")))
             for r in worst[:8]:
-                print("   ", amud_name(r["amud"]), {z: f"{r[z]['matched']}/{r[z]['printed']}" for z in ("main", "rashi", "tosafot")})
+                print("   ", amud_name(slug, r["amud"]), {z: f"{r[z]['matched']}/{r[z]['printed']}" for z in ("main", "rashi", "tosafot")})
         if args.write:
             write(slug, pages)
 

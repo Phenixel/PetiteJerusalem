@@ -196,8 +196,9 @@ word with a hole or printed twice, a footnote marker stuck to the word, a
 cross-reference that the line read does not close, a word one letter away
 from ours. A word that moves from one line to its neighbor only moves if
 it leaves from one side and arrives from the other; otherwise the break
-stays ours. The punctuation that Sefaria adds to the guemara stays where
-the words are the same.
+stays ours. At this step the punctuation that Sefaria adds to the guemara
+stays where the words are the same; `exact.py`, below, puts it back on the
+words the book writes otherwise.
 
 For the guemara, a second witness removes this doubt: the Vilna text from
 Wikisource, which Sefaria publishes under CC-BY-SA (`witness.py`, in the
@@ -211,6 +212,85 @@ Makkot, the Chita Mekoubétset), whose text, when it is in the page's
 columns, is written from the book; Kinnim; Chekalim and Middot, which our
 files do not arrange by amoud. The « תוספות » at the foot of the page
 (Keritot) are also written from the book, in their small type.
+
+### A page rewritten from its letters
+
+```bash
+python3 scripts/layout/exact.py bava-kamma 106a 92b          # what would change
+python3 scripts/layout/exact.py bava-kamma 106a 92b --write  # rewrites these pages
+python3 scripts/layout/exact.py nazir 33b --write            # a page without gemara (dafNumbering.json)
+python3 scripts/layout/exact.py bava-kamma --write           # last: each of our words on one line only
+```
+
+`vilna.py` reads the words that `pdftotext` hands over. On some pages that
+is not enough: a font without a code for its nun, words of two lines mixed
+together, a title or a paragraph our texts do not have. `exact.py` reads
+these pages letter by letter (PyMuPDF, `pip install pymupdf`), and writes
+the book: our texts only say which passage each word opens.
+
+- **Always start from the committed files.** The tool takes the lines and
+  the zones from the page file; run on a file it has already rewritten, it
+  reads its own output. `git checkout -- public/texts/talmud-layout` first.
+- **A letter without a code is told by its width**, as a share of its size:
+  under 0.225 a final nun, up to 0.295 a nun, under 0.34 a final tsadi, under
+  0.393 a final khaf, up to 0.42 a final pe (Menachot), a final mem beyond.
+- **A vowel is not a letter.** A few words of the commentaries are printed with
+  theirs (« חָלָב », Sanhedrin 4b); the file gives a vowel the code of a letter
+  in the other encoding, and only its place, on the letter it belongs to,
+  tells. They are written as the book prints them.
+- **The marks of the notes are not text**: a number in another face, set
+  higher, beside a word, against it or inside a reference (`without_raised`).
+- **A comment closes on its colon**, even where the file leaves no space before
+  the next word (`stopped`).
+- **What the book sets apart** is written as it sets it: the words in square
+  letters (`bold`), those in smaller type (`note`), the larger ones (`big`),
+  the titles (« רש"י כת"י », « רשב"ם »), the Tossafot at the foot of Horayot.
+- **A gloss in small type** beside a commentary (« הגה"ה ») is a column of its
+  own, with its title over it: its lines are not the ends of the lines next
+  to it (`glosses`).
+- **What is left out**: the catchwords and the margins, even where they run on
+  under the page (`of_the_margins`). A block wider than the page is brought to
+  the page's width (the foot of six pages of Nedarim).
+- **What no rule settles** is in `corrections.json`, by tractate and amoud,
+  after the page was looked at: `drop` (a line that is not one), `add` (a line
+  the rules miss), `zone` (whose line it is), `leave` (a block of the editors
+  set among the columns), `read` (what the eye reads), `errata` (a misprint
+  the page keeps, and the right word).
+- **The original has the last word on Rachi and Tossafot.** The PDFs are a new
+  setting of the Vilna page, with misprints and spellings of its own (« תטא »
+  for « חטא », Yoma 86b). Wherever a word of a commentary differs from our
+  text, it was set beside the scan of the Romm edition (archive.org,
+  `Talmud_Bavli_Vilna_images`, Public Domain Mark 1.0): the PDF's word stays
+  when Romm prints it too, ours is written when Romm prints ours. Those are
+  in `original.json`, by tractate and amoud: zone, height on the page in PDF
+  points, the PDF's word, the original's, and where it stands on its line.
+  The PDF's word stays in four cases: where Romm has an evident misprint that
+  the new setting mended (« למה אתה נחלקים » for « אתם »), where Romm prints
+  what a censor wrote (« המלכות » for « השמד »), inside a reference (one word
+  changed would leave it half of each edition), and where the scan could not
+  be read. That is the case of **Kiddushin from 42b to 82b**, whose leaves are
+  missing from the scan of volume 11: about a hundred words there are the
+  PDF's, checked against nothing else. The guemara of the PDFs follows Romm
+  nearly everywhere: the 33 words where it does not are in `original.json`
+  too, zone `main`. In all, about 3,100 words of 1,971 pages.
+- **Two words that touch may be one in the book** (« קאחזינן », Chullin 13b).
+  The rule parts by itself three words or more run together, and two words
+  with a bracket between them; for two words that only touch, the original was
+  looked at, and the ten that it parts are in `original.json`.
+- **The guemara keeps the stops of our text** (the owner's choice): the book
+  prints almost none, and its sentences are hard to part without the 212,000
+  full stops and colons that Sefaria adds. The words are the book's, the stops
+  are added to them (`with_stops`); a stop the book prints stays as it is.
+  Rachi and Tossafot have the book's own.
+- **A misprint of the book stays on the page, with a note under it**
+  (« בפשיט » for « בפטיש », Shabbat 74b): `errata` in `corrections.json`, once
+  the owner has seen it. The text form says the right word.
+- **What was not compared with the original**: the places where the PDF has
+  one word more or one fewer than our text. The PDF is followed there.
+
+Comparing the text is not enough to accept a page: a line given to the wrong
+commentary, or set in the wrong size, reads the same. Each page is also
+looked at whole, the book beside the app.
 
 ## The scan pilot
 
@@ -302,6 +382,7 @@ doubtful.
 | `torah.py`     | the pilot: the columns of a paracha read on the Pisa tikoun         |
 | `scroll.py`    | the 245 columns of the Sefer Torah, for the whole Torah             |
 | `vilna.py`     | the Vilna page line for line, read from typeset pages               |
+| `exact.py`     | a page of the daf rewritten from the letters of the typeset page    |
 | `review.py`    | the review sheets                                                   |
 | `capture.mjs`  | the capture of our rendering (Playwright)                           |
 | `compare.py`   | the images side by side                                             |

@@ -10,6 +10,7 @@ import {
   type ScrollRow,
 } from "../services/scrollLayout";
 import { MEFORSHIM_CHUNK, cleanText, parseRashiComment } from "../services/textService";
+import { pagesWithoutGemara } from "../services/text/dafNumbering";
 
 /**
  * Les coupures de ligne du livre imprimé (public/texts/talmud-layout et
@@ -74,6 +75,22 @@ describe("lignes de la page de Vilna", () => {
     const pages = chunks.flatMap(({ data }) =>
       data.pages.flatMap((page, i) => (page ? [{ amud: data.from + i, page }] : [])),
     );
+    // The pages of the book without gemara, by the amud they follow.
+    const between = chunks.flatMap(({ data }) =>
+      Object.entries(data.between ?? {}).map(([after, page]) => ({ amud: Number(after), page })),
+    );
+
+    it(`${slug}: the pages without gemara are those of the numbering`, () => {
+      expect(between.map(({ amud }) => amud)).toEqual(
+        gemara.flatMap((_, i) => pagesWithoutGemara(slug, i).map(({ after }) => after)),
+      );
+      for (const { page } of between) {
+        expect(page.main).toEqual([]);
+        // Each of its words is of a comment of another amud, and says which.
+        for (const [, , , ...runs] of [...page.rashi, ...page.tosafot])
+          for (const run of runs) expect(run).toHaveLength(4);
+      }
+    });
 
     it(`${slug} : des tranches de vingt amoudim, comme les commentaires`, () => {
       expect(DAF_LAYOUT_CHUNK).toBe(MEFORSHIM_CHUNK);
@@ -87,7 +104,7 @@ describe("lignes de la page de Vilna", () => {
     // Des millions de mots : on compte les fautes, on n'affirme qu'à la fin.
     it(`${slug} : chaque ligne tient dans sa page`, () => {
       const faults: string[] = [];
-      for (const { amud, page } of pages) {
+      for (const { amud, page } of [...pages, ...between]) {
         if (!(page.height > 0)) faults.push(`amoud ${amud} : sans hauteur`);
         for (const zone of ["main", "rashi", "tosafot"] as const) {
           for (const [x, y, width] of page[zone]) {
@@ -109,10 +126,10 @@ describe("lignes de la page de Vilna", () => {
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : mot d'ouverture ${p}, ${w}, ${count} n'existe pas`);
         }
-        // Ce que le livre écrit autrement que notre texte (une abréviation, une
-        // autre leçon) remplace des mots qui existent, par un texte court.
+        // What the book writes otherwise than our text (an abbreviation, another
+        // reading) stands for words that exist, and is no longer than a line.
         for (const [zone, p, w, count, text, other] of page.short ?? []) {
-          if (![0, 1, 2].includes(zone) || !(count >= 1) || !text || text.length > 120)
+          if (![0, 1, 2].includes(zone) || !(count >= 1) || !text || text.length > 160)
             faults.push(`amoud ${amud} : abréviation ${zone}, ${p}, ${w}, ${count}`);
           if (zone === 0 && other === undefined && w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : abréviation ${p}, ${w}, ${count} n'existe pas`);
@@ -130,16 +147,40 @@ describe("lignes de la page de Vilna", () => {
           if (!/[א-ת]{2}/.test(text) || /[^א-ת'"׳״.,:;()[\] -]/.test(text) || lead < 0)
             faults.push(`amoud ${amud} : texte du livre « ${text} »`);
         }
-        // La formule de clôture rangée à la page voisine : nos mots, rien d'autre.
-        for (const [x, y, width, height, text] of page.formula ?? []) {
+        // The closing formula our files keep on the next page: Hebrew words only.
+        // On two lines, the second one goes on (« בשלשה », « וסליקא מסכת … »).
+        for (const [n, [x, y, width, height, text]] of (page.formula ?? []).entries()) {
           if (x < 0 || x + width > DAF_UNITS + 2 || y < 0 || y > page.height || !(height > 0))
             faults.push(`amoud ${amud} : formule hors de la page`);
-          if (!/^הדרן עלך [א-ת'"׳״ ]+$/.test(text))
-            faults.push(`amoud ${amud} : formule « ${text} »`);
+          const said = n || page.closing?.length ? /^[א-ת'"׳״ ]+$/ : /^הדרן עלך [א-ת'"׳״ ]+$/;
+          if (!said.test(text)) faults.push(`amoud ${amud} : formule « ${text} »`);
         }
         for (const [p, w, count] of page.big ?? []) {
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : mot en grand ${p}, ${w}, ${count} n'existe pas`);
+        }
+        // The words told bold, small or large stand on a line of the page.
+        const lines = [page.main, page.rashi, page.tosafot, page.fill ?? []];
+        const told = [page.bold, page.note, page.large].flatMap((list) => list ?? []);
+        for (const [zone, line, word, count] of told)
+          if (!lines[zone]?.[line] || word < 0 || !(count >= 1))
+            faults.push(`amoud ${amud}: bold, note or large ${zone}, ${line}, ${word}, ${count}`);
+        // A misprint kept on the page: what the book prints there is told by
+        // `short`, and our text has the right word.
+        for (const [zone, line, , printed, right] of page.errata ?? []) {
+          const kept = (page.short ?? []).filter(
+            ([z, , , , text]) => z === zone && text.includes(printed),
+          );
+          const ours = kept.map(([z, p, w, count, , other]) =>
+            (z === 0
+              ? words[p]
+              : commentWords(comments(z === 1 ? "rashi" : "tosafot", other ?? amud)[p] ?? [])
+            )
+              .slice(w, w + count)
+              .join(" "),
+          );
+          if (!lines[zone]?.[line] || ours.length !== 1 || !ours[0].includes(right))
+            faults.push(`amoud ${amud}: misprint ${printed}, ${right}, ours ${ours.join(", ")}`);
         }
         for (const [x, y, width, height, p, w, count, zone] of page.closing ?? []) {
           if (x < 0 || x + width > DAF_UNITS + 2 || y < 0 || y > page.height || !(height > 0))
@@ -147,7 +188,8 @@ describe("lignes de la page de Vilna", () => {
           if (zone) continue;
           if (count <= 0 || w + count > (words[p]?.length ?? -1))
             faults.push(`amoud ${amud} : clôture ${p}, ${w}, ${count} n'existe pas`);
-          else if (words[p][w] !== "הדרן")
+          // (On two lines, the second one opens with « וסליקא לה מסכת … ».)
+          else if (!["הדרן", "וסליקא"].includes(words[p][w]))
             faults.push(`amoud ${amud} : clôture « ${words[p][w]} »`);
         }
       }
@@ -198,7 +240,7 @@ describe("lignes de la page de Vilna", () => {
           return cache.get(key)!;
         };
         let total = 0;
-        for (const { amud, page } of pages) {
+        for (const { amud, page } of [...pages, ...between]) {
           for (const [, , , ...runs] of page[zone]) {
             for (const [p, w, count, other] of runs) {
               const at = other ?? amud;
@@ -211,8 +253,9 @@ describe("lignes de la page de Vilna", () => {
               }
             }
           }
-          total += comments(zone, amud).reduce((n, list) => n + commentWords(list).length, 0);
         }
+        for (const { amud } of pages)
+          total += comments(zone, amud).reduce((n, list) => n + commentWords(list).length, 0);
         expect(faults.slice(0, 5)).toEqual([]);
         // Ce qui manque est ce que notre fichier porte et que la page n'imprime
         // pas : un doublon, un ajout entre crochets.

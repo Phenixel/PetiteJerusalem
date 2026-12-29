@@ -31,7 +31,9 @@ Good to know:
   account, Google the people who install the app and did not have it on
   another device. Their sum is an order of magnitude.
 - **A source that fails says so** at the bottom of the page, with its error;
-  its last figures stay. The workflow ends in error too.
+  its last figures stay. The workflow ends in error too. The Android reviews
+  are saved even when the rating reports, which need another right, are
+  refused.
 
 ## Setup
 

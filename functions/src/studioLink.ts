@@ -6,13 +6,9 @@
  * Pure module: tested from the app's suite (src/__tests__/studioLink.test.ts).
  */
 
-export type StudioAuthor = { auteurId: string; auteurName: string };
+import { timeOf } from "./dates";
 
-function millis(value: unknown): number | null {
-  if (value instanceof Date) return value.getTime();
-  const maybe = value as { toMillis?: () => number } | null | undefined;
-  return typeof maybe?.toMillis === "function" ? maybe.toMillis() : null;
-}
+export type StudioAuthor = { auteurId: string; auteurName: string };
 
 /**
  * An address without the key of a studio link. The app removes it itself
@@ -37,7 +33,7 @@ export function authorOfLink(
 ): StudioAuthor | null {
   if (link?.active !== true) return null;
   if (typeof link.auteurId !== "string" || !link.auteurId) return null;
-  const expiresAt = millis(link.expiresAt);
+  const expiresAt = timeOf(link.expiresAt);
   if (expiresAt !== null && expiresAt <= now) return null;
   return {
     auteurId: link.auteurId,

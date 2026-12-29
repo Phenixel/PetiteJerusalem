@@ -26,6 +26,8 @@
     "/texts/traductions/index.json",
     "/texts/rashi/328.json",
     "/texts/traductions/en/tehilim.json",
-    "/texts/traductions/fr/tehilim.json"
+    "/texts/traductions/fr/tehilim.json",
+    "/texts/traductions/en/rashi/328.json",
+    "/texts/traductions/fr/rashi/328.json"
   ]
 }

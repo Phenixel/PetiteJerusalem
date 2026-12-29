@@ -1,8 +1,9 @@
 import { HDate, months } from "@hebcal/core";
-import { activeOccasions, omerDay } from "./dailyCycles";
+import { omerDay } from "./dailyCycles";
 import {
   currentTefilaWindow,
   nextTefilaWindow,
+  occasionsOf,
   tefilaHebrewDay,
   type TefilaKey,
   type TefilaWindow,
@@ -14,7 +15,6 @@ import {
   hebrewDateFor,
   hebrewDayOf,
   isIsraelPlace,
-  isWalledCityPlace,
   moonAge,
   restPeriodAt,
   saysBirkatHalevana,
@@ -257,10 +257,6 @@ export function dayOf(tefila: TefilaKey, occasions: Set<string>): DayKey | null 
 }
 
 // ---- Le moment -------------------------------------------------------------
-
-function occasionsOf(place: ZmanimPlace, hd: HDate): Set<string> {
-  return activeOccasions(hd, isIsraelPlace(place), isWalledCityPlace(place));
-}
 
 /** Un office, avec le jour qu'il porte : celui où sa plage s'ouvre. */
 function officeOf(place: ZmanimPlace, window: TefilaWindow) {

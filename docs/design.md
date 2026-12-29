@@ -654,8 +654,11 @@ one came back to it in the app.
   the texts) is a **part** of its page (`pageParts.ts`), and the route waits
   for the parts this reader will see: `homeParts.ts` for the home page,
   `studyParts.ts` for the library. The page before, or the prerendered one,
-  stays on screen meanwhile, three seconds at most. A new block on these
-  pages goes there, not in a `defineAsyncComponent` of the view.
+  stays on screen meanwhile, three seconds at most; half a second for the
+  home page opened from another page, where nothing shows that the tap was
+  heard. Its parts are brought in ahead of that tap (`warmHomePage`), so that
+  the shorter wait does not bring the jumps back. A new block on these pages
+  goes there, not in a `defineAsyncComponent` of the view.
 - What the device knows is read before the first render, not on mount: the
   last account, the last reading, the last announcements.
 - What only the network knows, and that is not worth making the page wait
@@ -2774,7 +2777,8 @@ Hebrew.
 
 **The daf page** (`TalmudDafPages.vue`, `TalmudPage.vue`): one amoud per
 page, under its « Daf 2a » marker (the reading menu's anchor). The gemara is
-in the center, without vowels or modern punctuation, in square letters
+in the center, without vowels, with full stops and colons but no other
+modern punctuation, in square letters
 (`--font-hebrew`); Rachi is on the binding side (on the right on amoud a,
 the left-hand page of the open book, on the left on amoud b), Tossafot on
 the edge side, in Rachi script. The commentaries share the first four lines,
@@ -2801,10 +2805,18 @@ is read on screen once written, not estimated. **The opening word** of a
 tractate or a chapter is written very large, in bold, in the blank the
 commentaries leave above the gemara, without a frame; « מתני׳ », « גמ׳ » and
 the first word of a chapter beginning mid-page are in bold within their
-line; « הדרן עלך … » is centered, in bold, at the end of the chapter. **A
-line stays readable**: where our text spells out in full what the book
-abbreviates, to the point that the line would be crushed, the page writes
-the book's abbreviation (« המע"ה »); everywhere else our words stay whole.
+line; **the word that opens each Tossafot** is 1.4 times the size of the
+dibbour, as in the book, whose second line steps in to make room for it;
+« הדרן עלך … » is centered, in bold, at the end of the chapter. **The words
+are the book's**, abbreviations included (« המע"ה »); the full stops and
+colons that part the sentences of the gemara are ours, for the book has
+almost none and is hard to read without them. **A misprint of the book stays
+on the page**: a small mark in the primary color stands before the word,
+and one line under the page says the right one, in the size of the
+interface's text. The text form has the right word, without a note. **A page
+without gemara** (Nazir 33b, two columns of Tossafot) has its place among the
+others; the text form keeps its marker and says in one line what the book
+prints there.
 Only the pages near the screen are written: a thirty-page chapter opens as
 fast as a single page. The
 dibbour hamat'hil is
@@ -2812,8 +2824,11 @@ in bold square letters, including when the file does not mark it (it then
 ends at the first period). **Where our text has nothing and the book has lines** (a word, a
 paragraph Sefaria does not provide), the page writes the book's text, in
 its column's script: it has no hole. What the book prints and we do not
-have is not invented: not the catchwords, not the marginal notes, not a
-commentary we do not have (its place stays blank). A page whose lines have
+have is not invented: not the catchwords, not the marginal notes, even
+where they run on under the page, not a commentary we do not have (its place
+stays blank). A block the book sets wider than its page (the Tossafot at the
+foot of six pages of Nedarim) is brought to the page's width, in smaller
+letters. A page whose lines have
 not been recorded is laid out our way, in the same form
 (`TalmudPage.vue`).
 
@@ -4651,6 +4666,37 @@ on the 15th there, and not the 14th. Jerusalem means the catalog city, or a
 position less than 7 km from its center (its neighborhoods, not Maalé
 Adoumim or Mevasseret; `isWalledCityPlace`). Held by
 `src/__tests__/purimJerusalem.test.ts`.
+
+### Birkat Hamazon asks when the meal began
+
+What the day adds to Birkat Hamazon (Retsé, Ya'alé véyavo, 'Al hanissim)
+follows the **start of the meal** (Choul'han 'Aroukh, Ora'h 'Haïm 188, 10),
+while the reader turns to the next day at sunset. Opened after sunset at the
+end of Chabbat, Roch 'Hodech, a festival, 'Hanouka or Pourim, the page showed
+an ordinary text to someone who had eaten by day.
+
+- **The app asks, with the hour.** « Avez-vous commencé à manger avant
+  17:02 ? » ("Did you start eating before 17:02?"), in the app's
+  confirmation window (`useConfirm`), with « Oui, avant » and « Non, après »
+  ("Yes, before", "No, after"). The hour is the sunset of the place of the
+  times: the one at which the text turns. "Before" gives the text of the day
+  that has just ended; "after", or closing the window, leaves the evening's.
+- **It asks only where the answer changes the text**, from sunset to dawn,
+  when the day that ends carried an addition the evening no longer has. Not at
+  the entry of Chabbat or of a festival: the Kiddouch interrupts the meal,
+  which then mentions the new day (271, 4 and 6). Not at the entry of a
+  Roch 'Hodech, 'Hanouka or Pourim that follows an ordinary day: whoever also
+  ate bread at night mentions the new day (Michna Beroura 188, 33), and the
+  evening's text stays. Not at the end of Kippour.
+- **The page says which meal it follows.** Under the commands, « Repas
+  commencé avant 17:02 » and « Modifier » ("Change"), which asks again: a
+  wrong touch must not leave the wrong text without a word.
+- **The answer is worth one opening.** Another meal may follow in the same
+  evening; nothing is stored. Whoever is reading while the sun sets is not
+  interrupted: they began before, and the text stays the one they are reading.
+
+Held by `src/__tests__/mealStart.test.ts` (the evenings, the passages) and
+`src/__tests__/mealStartReader.test.ts` (the question in the reader).
 
 ### The parchment opens from the text
 
