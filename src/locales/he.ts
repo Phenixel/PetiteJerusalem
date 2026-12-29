@@ -2048,6 +2048,18 @@ const he: LocaleMessages = {
       middle: "מעלה ומטה, באמצע הלוח, אינם רוחות השמים.",
       live: "הלוח מסתובב עם המכשיר: פנה אל המספר של הצד שאתה מנענע.",
     },
+    // Birkat Hamazon, on an evening between two days: when the meal began
+    // (see useMealStart).
+    meal: {
+      title: "האם התחלתם לאכול לפני {time}?",
+      message:
+        "זו הייתה שעת השקיעה. ברכת המזון הולכת אחר תחילת הסעודה: אם התחלתם לפני כן, אומרים את הנוסח של היום שזה עתה יצא; אם התחלתם אחר כך, את הנוסח של הערב.",
+      before: "כן, לפני",
+      after: "לא, אחרי",
+      startedBefore: "הסעודה התחילה לפני {time}",
+      startedAfter: "הסעודה התחילה אחרי {time}",
+      change: "שינוי",
+    },
     // סידור: זמנו של רגע בתפילה, תווית לפני מה שנקרא והגיליון שהיא פותחת
     // (ראו TefilaZman.vue).
     zman: {

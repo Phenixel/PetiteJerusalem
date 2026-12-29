@@ -4667,6 +4667,37 @@ position less than 7 km from its center (its neighborhoods, not Maalé
 Adoumim or Mevasseret; `isWalledCityPlace`). Held by
 `src/__tests__/purimJerusalem.test.ts`.
 
+### Birkat Hamazon asks when the meal began
+
+What the day adds to Birkat Hamazon (Retsé, Ya'alé véyavo, 'Al hanissim)
+follows the **start of the meal** (Choul'han 'Aroukh, Ora'h 'Haïm 188, 10),
+while the reader turns to the next day at sunset. Opened after sunset at the
+end of Chabbat, Roch 'Hodech, a festival, 'Hanouka or Pourim, the page showed
+an ordinary text to someone who had eaten by day.
+
+- **The app asks, with the hour.** « Avez-vous commencé à manger avant
+  17:02 ? » ("Did you start eating before 17:02?"), in the app's
+  confirmation window (`useConfirm`), with « Oui, avant » and « Non, après »
+  ("Yes, before", "No, after"). The hour is the sunset of the place of the
+  times: the one at which the text turns. "Before" gives the text of the day
+  that has just ended; "after", or closing the window, leaves the evening's.
+- **It asks only where the answer changes the text**, from sunset to dawn,
+  when the day that ends carried an addition the evening no longer has. Not at
+  the entry of Chabbat or of a festival: the Kiddouch interrupts the meal,
+  which then mentions the new day (271, 4 and 6). Not at the entry of a
+  Roch 'Hodech, 'Hanouka or Pourim that follows an ordinary day: whoever also
+  ate bread at night mentions the new day (Michna Beroura 188, 33), and the
+  evening's text stays. Not at the end of Kippour.
+- **The page says which meal it follows.** Under the commands, « Repas
+  commencé avant 17:02 » and « Modifier » ("Change"), which asks again: a
+  wrong touch must not leave the wrong text without a word.
+- **The answer is worth one opening.** Another meal may follow in the same
+  evening; nothing is stored. Whoever is reading while the sun sets is not
+  interrupted: they began before, and the text stays the one they are reading.
+
+Held by `src/__tests__/mealStart.test.ts` (the evenings, the passages) and
+`src/__tests__/mealStartReader.test.ts` (the question in the reader).
+
 ### The parchment opens from the text
 
 Two passages of the sidour have their own form on a parchment: the pitoum

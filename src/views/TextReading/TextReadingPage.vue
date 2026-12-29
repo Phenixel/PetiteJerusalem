@@ -44,6 +44,7 @@ import {
 import { locationOutcome, useZmanimLocation } from "../../composables/useZmanimLocation";
 import { takeReadingEntry } from "../../services/readingEntry";
 import { useNow } from "../../composables/useNow";
+import { useMealStart } from "../../composables/useMealStart";
 import { useOnline } from "../../composables/useOnline";
 import { useBookDownload } from "../../composables/useBookDownload";
 import { useTextLabels } from "../../composables/useTextLabels";
@@ -59,6 +60,7 @@ import {
 import { encadrementOf } from "../../services/encadrementService";
 import LiturgyText from "./LiturgyText.vue";
 import TefilaDays from "./TefilaDays.vue";
+import MealStartNote from "./MealStartNote.vue";
 import ReadingEncadrement from "../../components/ReadingEncadrement.vue";
 import TefilaZman from "./TefilaZman.vue";
 import ReadingMenu from "../../components/ReadingMenu.vue";
@@ -282,9 +284,26 @@ const verseBlocks = computed<TextBlock[]>(() => {
 // une clé scalaire (son jour absolu) pour que rien ne se recalcule, et
 // surtout que l'office ne se re-rende pas, tant que le jour n'a pas changé.
 const now = useNow();
+// Birkat Hamazon follows the start of the meal: on an evening when that
+// changes its text, the reader is asked, and a meal begun before sunset keeps
+// the day that has just ended (services/mealStart).
+const birkatHamazonId = entryByCorpusSlug("brahot", "birkat-hamazon")?.id;
+const readingBirkatHamazon = computed(
+  () =>
+    here.value &&
+    content.value !== null &&
+    textEntry.value !== null &&
+    textEntry.value.id === birkatHamazonId,
+);
+const {
+  startedBefore: mealStartedBefore,
+  time: mealSunsetTime,
+  ask: askMealStart,
+} = useMealStart(readingBirkatHamazon, zmanimPlace, now);
 const occasionsDayAbs = computed(() =>
   isLiturgyText.value
-    ? tefilaHebrewDay(zmanimPlace.value, tefilaOf(textEntry.value), now.value).abs()
+    ? tefilaHebrewDay(zmanimPlace.value, tefilaOf(textEntry.value), now.value).abs() -
+      (mealStartedBefore.value ? 1 : 0)
     : new HDate(now.value).abs(),
 );
 const occasionsDay = computed(() => new HDate(occasionsDayAbs.value));
@@ -1321,6 +1340,15 @@ watch(textId, () => void loadContent());
           :shown="shownDay.when"
           :today="todayDay?.when ?? null"
           @pick="pickedDay = $event"
+        />
+
+        <!-- Birkat Hamazon, on an evening between two days: which meal the
+             text follows. -->
+        <MealStartNote
+          v-if="mealStartedBefore !== null"
+          :before="mealStartedBefore"
+          :time="mealSunsetTime"
+          @change="askMealStart"
         />
 
         <!-- Talmud: continuous text with a marker at each daf change.

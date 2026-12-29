@@ -112,6 +112,26 @@ test.describe("sidour", () => {
 });
 
 test.describe("lecteur", () => {
+  test("asks when the meal began, once Chabbat is over", async ({ page }) => {
+    // Saturday, November 7, 2026, in Paris: the sun has set at 17:21.
+    await page.clock.setFixedTime(new Date("2026-11-07T18:00:00+01:00"));
+    await gotoApp(page, "/bibliotheque/brahot/birkat-hamazon");
+    const question = page.getByRole("alertdialog");
+    await expect(question).toContainText("avant 17:21");
+    const retse = page.getByText("Retsé véhahalitsénou", { exact: true });
+    await expect(retse).toHaveCount(0);
+
+    await question.getByRole("button", { name: "Oui, avant", exact: true }).click();
+    await expect(question).toHaveCount(0);
+    await expect(retse.first()).toBeVisible();
+    await expect(page.getByText("Repas commencé avant 17:21")).toBeVisible();
+
+    await page.getByRole("button", { name: "Modifier", exact: true }).click();
+    await question.getByRole("button", { name: "Non, après", exact: true }).click();
+    await expect(page.getByText("Repas commencé après 17:21")).toBeVisible();
+    await expect(retse).toHaveCount(0);
+  });
+
   test("ouvre un psaume, en hébreu puis en phonétique", async ({ page }) => {
     await gotoApp(page, "/bibliotheque/tehilim");
     await page.locator('a[href="/bibliotheque/tehilim/1"]').first().click();
