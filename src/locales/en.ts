@@ -1799,13 +1799,14 @@ const en: LocaleMessages = {
     phonetic: "Phonetic",
     pageForm: {
       daf: "Page",
-      beta: "Beta",
       scroll: "Tikkun",
       pointed: "Vowels",
       dafHint: "The Vilna page: the Gemara in the center, Rashi and Tosafot around it",
       scrollHint: "As in a Torah scroll: no vowels, with the open and closed sections",
       meforshimUnavailable:
         "Rashi and Tosafot could not be loaded: the page shows the Gemara alone.",
+      tosafotOnly: "The book prints only Tosafot here, on dapim {from} to {to}.",
+      erratum: "A misprint of the book: it prints “{printed}”, the right word is “{right}”.",
     },
     commentaries: {
       open: "Commentaries",
@@ -2097,6 +2098,18 @@ const en: LocaleMessages = {
       order: "South (1), north (2), east (3), up (4), down (5), west (6).",
       middle: "Up and down, in the middle of the dial, are not compass points.",
       live: "The dial follows your device: turn towards the number of the side you are waving.",
+    },
+    // Birkat Hamazon, on an evening between two days: when the meal began
+    // (see useMealStart).
+    meal: {
+      title: "Did you start eating before {time}?",
+      message:
+        "That was sunset. Birkat Hamazon follows the start of the meal: started before, it keeps the text of the day that has just ended; started after, it takes this evening's.",
+      before: "Yes, before",
+      after: "No, after",
+      startedBefore: "Meal started before {time}",
+      startedAfter: "Meal started after {time}",
+      change: "Change",
     },
     // Siddur: the time of a moment of prayer, a pill set before what is
     // read, and the sheet it opens (see TefilaZman.vue; keys d1..dN are the
@@ -3250,6 +3263,8 @@ const en: LocaleMessages = {
       "For safety, the studio's address does not keep your link. Open again the link you received.",
     unreachable: "The studio could not load",
     unreachableHint: "Check your internet connection, then try again.",
+    draftsMissing:
+      "Your chiourim awaiting publication could not be read. They are still saved: try again in a few minutes.",
     linkExpiresSoon: "Your link works until {date}. Ask the administrator to extend it.",
     yourChiourim: "Your chiourim",
     yourSeries: "Your series",

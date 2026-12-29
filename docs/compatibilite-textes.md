@@ -215,7 +215,17 @@ change without changing the folder).
 - `pages[a]`: the page of amoud `from + a` (`null` if it has no lines).
   Everything there is counted in **ten-thousandths of the page width**,
   guemara and commentaries included, margins excluded. `height`: its height;
-  `pitch`: the line spacing of the guemara, then that of the commentaries.
+  `pitch`: the line spacing of the guemara, then that of the commentaries. A
+  third number is that of Tossafot, on the pages that print it smaller at
+  their foot (Horayot).
+- `between` (optional): the pages of the book without gemara, which our files
+  do not count, by the index of the amoud they follow (`"62"` for Nazir 33b,
+  two columns of Tossafot). Same shape; every piece names its amoud. An app
+  that does not know this field goes from 33a to the next page.
+- The number of an amoud is not always its index: Tamid starts at 25b, and
+  Nazir is one amoud further from 34a on (`src/datas/dafNumbering.json`, read
+  by the app and by the scripts). **An index never changes**: reading places,
+  bookmarks and programs are kept by it.
 - A line is `[x, y, width, piece, piece…]`: its left edge, the middle of its
   height, its width, then the pieces of our text that it carries.
 - A piece is `[passage, word, count]`. The passage is that of the guemara
@@ -248,7 +258,24 @@ text]` (zone 0 for the guemara, 1 for Rachi, 2 for Tossafot; a sixth number
   `[zone, x, y, width, text, dibbour]`, zone 1 for Rachi, 2 for Tossafot;
   `dibbour` says how many of the first words are the dibbour hamat'hil.
   These words come from the book, not from our files: they are not linked to
-  any passage.
+  any passage. A seventh number is the line spacing of a block set in a type
+  of its own (a title, a commentary at the foot of the page).
+- `bold` and `note` (optional, pages written by `scripts/layout/exact.py`):
+  the words the book sets in the square letters of a dibbour hamat'hil, and
+  those it sets in smaller type (a reference, an insertion of the printers).
+  `[zone, line, word, count]`: zone 0 for `main`, 1 for `rashi`, 2 for
+  `tosafot`, 3 for `fill`; the word is counted along the line as it is
+  written. Without `bold`, the dibbour is the one our texts mark, and the
+  words that `short` or `fill` put between square brackets are small.
+- `large` (optional, same pages, same form): the words of a commentary the
+  book sets larger than their line, that is the word that opens each
+  Tossafot. An app that does not know this list writes them at the size of
+  the line.
+- `errata` (optional): the misprints of the book that the page keeps,
+  `[zone, line, word, printed, right word]`, the word counted like `bold`.
+  The app marks the word and says the right one under the page. Our own text
+  has the right word (`scripts/lib/text-errata.mjs` corrects it where our
+  source has the misprint too): the text form reads right.
 - `formula` (optional): « הדרן עלך … » when our texts store the formula on
   the neighboring page, `[x, y, width, height, text]`, with our words.
 - What the page prints and we don't have has no line: the catchwords,
@@ -259,8 +286,11 @@ text]` (zone 0 for the guemara, 1 for Rachi, 2 for Tossafot; a sixth number
 Where these lines come from (`scripts/layout/vilna.py`): pages recomposed
 line for line after Vilna, as PDFs, where the text is real text. The font
 gives the zone, the position gives the line; the page's text is used to find
-the words of ours, and doesn't go into the repository. These files are heavy
-(about 5 KB per amoud): the app doesn't bundle them (`PRUNED_DIRS`), it gets
+the words of ours, and doesn't go into the repository. This new setting has
+misprints of its own in Rachi and Tossafot: there, a word that differs from
+ours was set beside the scan of the original (Romm, Vilna, 1882 to 1887,
+public domain), which decides (`scripts/layout/original.json`). These files are heavy
+(about 6 KB per amoud): the app doesn't bundle them (`PRUNED_DIRS`), it gets
 them from the website like the guemara.
 
 **The Sefer Torah columns**: `texts/torah-layout/<id>.json`, one file per

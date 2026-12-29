@@ -9,6 +9,7 @@
  */
 
 import { writeFileSync, readFileSync, mkdirSync, rmSync } from 'fs';
+import { applyTextErrata } from './lib/text-errata.mjs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -1531,5 +1532,8 @@ if (ONLY === 'tefila') {
     console.error(`  ✗ Cheva Brahot: ${e.message}`);
   }
 }
+
+// The misprints of the sources that a download brings back.
+for (const lost of applyTextErrata(OUT)) console.error(`  ✗ erratum not found, see scripts/lib/text-errata.mjs: ${lost}`);
 
 console.log('\n✅ Done!');

@@ -428,6 +428,43 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("on the Firestore emulator
       expect((await db.doc("support/t3").get()).exists).toBe(true);
     });
 
+    it("frees a Nichmat place with its days, and keeps the day the chain began", async () => {
+      const place = (section: number) => ({
+        id: `p${section}`,
+        textStudyId: "686",
+        section,
+        isCompleted: false,
+        chosenById: section === 7 ? "gone" : `reader-${section}`,
+        createdAt: "2026-12-01T10:00:00.000Z",
+      });
+      const day = (section: number) => ({
+        ...read,
+        id: `d${section}`,
+        textStudyId: "686/1",
+        section,
+      });
+      const chain = db.doc("sessions/nichmat");
+      await chain.set({
+        type: "Nichmat",
+        personId: "other",
+        startsWhenFull: true,
+        reservations: [...Array.from({ length: 40 }, (_, i) => place(i + 1)), day(7), day(8)],
+      });
+      for (const id of ["p7", "d7", "d8"]) {
+        await chain.collection("reservations").doc(id).set({ id, textStudyId: "x" });
+      }
+      await cleanUpAccount(db, gone);
+      const left = (await chain.get()).data()!;
+      const ids = left.reservations.map((r: { id: string }) => r.id);
+      expect(ids).toHaveLength(40);
+      expect(ids).not.toContain("p7");
+      expect(ids).not.toContain("d7");
+      expect(ids).toContain("d8");
+      expect(left).toMatchObject({ startDay: "2026-12-02", dateLimitDay: "2027-01-10" });
+      const documents = await chain.collection("reservations").get();
+      expect(documents.docs.map((d) => d.id)).toEqual(["d8"]);
+    });
+
     // Newer sessions: one document per booking beside the list, and random
     // guest identifiers, tied to an address by `guestContacts` alone.
     describe("in a session with one document per booking", () => {

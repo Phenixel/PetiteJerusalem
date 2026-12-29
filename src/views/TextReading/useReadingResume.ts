@@ -223,10 +223,13 @@ export function useReadingResume(text: OpenText, options: ReadingResumeOptions) 
    * the first page of the chapter: its top will do). The printed lines of the
    * pages above and the commentaries arrive after the page is shown, and push
    * it down: it is put back in place each time, until the reader takes over.
+   *
+   * The text form has its lines to go to, except for a page without gemara
+   * (Nazir 33b), which only has its title.
    */
   function scrollToDafPage(line: number): boolean {
     releaseDafPage?.();
-    if (!showDafPage.value) return false;
+    if (!showDafPage.value && !dafOffsets.value.some(({ offset }) => offset === line)) return false;
     const page = dafOffsets.value.filter(({ offset }) => offset <= line).pop();
     if (!page || page.offset === 0) return false;
     const place = () => {

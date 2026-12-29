@@ -6,9 +6,10 @@ import type { TextStudiesJson } from "../models/models";
 
 /**
  * The translation in the library reaches the commentaries: with the setting
- * on, Rashi on the Torah comes translated in the study panel as in the chnei
- * mikra, in the language the reader would take; Rashi on the Nach, which has
- * no translation, stays in Hebrew without failing. And every page that reads
+ * on, the commentaries that have a translation (Rashi on the Tanakh, the
+ * Bartenura, some of those of the Shulchan Arukh) carry it in the study
+ * panel, in the language the reader would take; the others stay in Hebrew
+ * without failing. And every page that reads
  * texts one after the other (DailyReadingItem, which follows the setting)
  * offers the « Translation » command in its reading menu: otherwise a
  * translation turned on elsewhere shows there without a way to turn it off.
@@ -64,12 +65,44 @@ describe("Rashi in the study panel, translation on", () => {
     expect(sources).toEqual([]);
   });
 
-  it("reads Rashi on the Nach in Hebrew, without translation and without failing", async () => {
+  it("translates Rashi on the Nach, a psalm read alone included", async () => {
     const { loadTanakhRashi } = await import("../services/textService");
-    const { groups, sources } = await loadTanakhRashi(josue, prefer("fr"));
-    expect(groups.flat(2).length).toBeGreaterThan(0);
-    expect(groups.flat(2).some((comment) => comment.tr)).toBe(false);
-    expect(sources).toEqual([]);
+    for (const lang of ["en", "fr"]) {
+      const { groups, sources } = await loadTanakhRashi(josue, prefer(lang));
+      expect(groups.flat(2)[0].tr, `${lang}`).toBeTruthy();
+      expect(
+        sources.some((source) => source.ai),
+        `${lang}`,
+      ).toBe(lang === "fr");
+    }
+    const psalm = entries.find((e) => e.type === "Tehilim" && e.link.endsWith("Psalms.23"))!;
+    const { groups } = await loadTanakhRashi(psalm, prefer("en"));
+    expect(groups.flat(2).map((c) => c.tr ?? "")).toEqual(
+      expect.arrayContaining([expect.stringMatching(/A song of David/i)]),
+    );
+  });
+
+  it("translates the Bartenura, and leaves the Tosafot Yom Tov in Hebrew", async () => {
+    const { loadMishnaMeforshim } = await import("../services/textService");
+    const berakhot = entries.find((e) => e.link.endsWith("Mishnah_Berakhot"))!;
+    const { meforshim, sources } = await loadMishnaMeforshim(berakhot, prefer("en"));
+    expect(meforshim.bartenura[0][0][0].tr).toBeTruthy();
+    expect(meforshim.tosafotYomTov.flat(2).some((comment) => comment.tr)).toBe(false);
+    expect(sources.map((source) => source.by)).toEqual(["Robert Alpert"]);
+    // Off, nothing is asked for.
+    const off = await loadMishnaMeforshim(berakhot, null);
+    expect(off.meforshim.bartenura.flat(2).some((comment) => comment.tr)).toBe(false);
+    expect(off.sources).toEqual([]);
+  });
+
+  it("puts each translated comment of the Shulchan Arukh under its own siman", async () => {
+    const { loadHalakhaMeforshim } = await import("../services/textService");
+    const hanhaga = entries.find((e) => e.type === "Halakha" && e.id === 500)!;
+    const { meforshim, sources } = await loadHalakhaMeforshim(hanhaga, 1, prefer("en"));
+    const [first] = meforshim.mishnaBerura[0];
+    expect(first.n).toBe(1);
+    expect(first.tr).toMatch(/^In order to serve his Creator/);
+    expect(sources.map((source) => source.by)).toEqual(["Sefaria Community"]);
   });
 });
 

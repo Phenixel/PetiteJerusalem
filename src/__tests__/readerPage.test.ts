@@ -123,7 +123,7 @@ describe("a chapter of Talmud", () => {
   it("takes the form of the printed page, and asks for its commentaries then only", async () => {
     const reader = await mountReader("/bibliotheque/talmud/berakhot/1");
     expect(requested.some((path) => path.includes("talmud-meforshim"))).toBe(false);
-    await reader.click(reader.button("PageBêta"));
+    await reader.click(reader.button("Page"));
     expect(requested.some((path) => path.includes("talmud-meforshim"))).toBe(true);
     expect(capture).toHaveBeenCalledWith("page_form_toggled", {
       enabled: true,

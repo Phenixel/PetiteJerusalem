@@ -4,6 +4,8 @@
  * (docs/chaines-reservations.md). Pure: `bookingGuard.ts` reads and writes.
  */
 
+import { DAY_READ } from "./nichmatPlaces";
+
 /** Who made a write, as far as Firestore says. */
 export interface Writer {
   /** The functions, the admin commands, the owner editing the session. */
@@ -43,8 +45,6 @@ const FIELDS = [
 
 /** A guest identifier that only its secret writes (guestProofs, firestore.rules). */
 const PROVEN_GUEST = /^guest-[0-9a-f]{64}$/;
-/** The day reads of Nichmat 40 carry nobody: they go with their place. */
-const DAY_READ = /^686\/\d{1,2}$/;
 
 /** The fields of a document for this entry (bookingDocument, in the app). */
 export function documentOf(entry: Fields): Fields {

@@ -703,14 +703,7 @@ onUnmounted(() => {
                   >
                     <template #option="{ option }">
                       <template v-if="option.id === 'page' && pageForm">
-                        <span class="inline-flex items-center gap-1">
-                          <AppIcon :name="PAGE_FORM_LABELS[pageForm].icon" :size="14" />
-                          <span
-                            v-if="PAGE_FORM_LABELS[pageForm].beta"
-                            class="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary"
-                            >{{ t(PAGE_FORM_LABELS[pageForm].beta!) }}</span
-                          >
-                        </span>
+                        <AppIcon :name="PAGE_FORM_LABELS[pageForm].icon" :size="14" />
                       </template>
                       <template v-else>{{ option.label }}</template>
                     </template>

@@ -3,6 +3,7 @@
  */
 import type { TextStudyJsonEntry } from "../../models/models";
 import { fetchTextResponse } from "../offlineTextStore";
+import { dafLabel, pagesWithoutGemara } from "./dafNumbering";
 import { alignTranslation, normalizeLines } from "./lines";
 import type { DafBlock, SectionHeading, TextContent, TextSection } from "./model";
 import { tractateFromLink, tractateSlug } from "./paths";
@@ -93,18 +94,29 @@ export function parseTalmud(
       const lines: string[] = [];
       const trLines: string[] = [];
       const dafBlocks: DafBlock[] = [];
-      // Each index in `he` is one daf side: index 0 = 2a, 1 = 2b, 2 = 3a…
+      // Each index in `he` is one daf side (its number: dafNumbering.ts).
       for (let i = range.startIdx; i <= range.endIdx && i < heDaf.length; i++) {
         const { lines: dafLines, passages } = amudLines(heDaf[i]);
         if (dafLines.length === 0) continue;
         lines.push(...dafLines);
         if (tr) trLines.push(...alignTranslation(heDaf[i], tr[i]));
         dafBlocks.push({
-          daf: `${Math.floor(i / 2) + 2}${i % 2 === 0 ? "a" : "b"}`,
+          daf: dafLabel(slug, i),
           lines: dafLines,
           amud: i,
           passages,
         });
+        // A page of the book that has only commentaries: no line, so that the
+        // lines after it keep their index.
+        for (const page of pagesWithoutGemara(slug, i)) {
+          const [from, to] = page.comments;
+          dafBlocks.push({
+            daf: page.daf,
+            lines: [],
+            follows: i,
+            comments: { from: dafLabel(slug, from), to: dafLabel(slug, to) },
+          });
+        }
       }
       const dafRange =
         range.startDaf === range.endDaf
@@ -134,7 +146,7 @@ export function parseTalmud(
   for (let i = 0; i < heDaf.length; i++) {
     const he = normalizeLines(heDaf[i]);
     if (he.length === 0) continue;
-    const daf = `${Math.floor(i / 2) + 2}${i % 2 === 0 ? "a" : "b"}`;
+    const daf = dafLabel(slug, i);
     sections.push({
       ...buildSection(sections.length + 1, `Daf ${daf}`, he),
       heading: { kind: "daf", daf },

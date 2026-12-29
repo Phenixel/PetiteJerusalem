@@ -1851,13 +1851,14 @@ const fr = {
     phonetic: "Phonétique",
     pageForm: {
       daf: "Page",
-      beta: "Bêta",
       scroll: "Tikoun",
       pointed: "Voyelles",
       dafHint: "La page de Vilna : la guemara au centre, Rachi et Tossafot autour",
       scrollHint: "Comme dans le Sefer Torah : sans voyelles, avec les petou'hot et les setoumot",
       meforshimUnavailable:
         "Rachi et Tossafot n'ont pas pu être chargés : la page montre la guemara seule.",
+      tosafotOnly: "Le livre n'imprime ici que des Tossafot, sur les dafim {from} à {to}.",
+      erratum: "Coquille du livre : il imprime « {printed} », le mot juste est « {right} ».",
     },
     commentaries: {
       open: "Commentaires",
@@ -2176,6 +2177,18 @@ const fr = {
       order: "Sud (1), nord (2), est (3), haut (4), bas (5), ouest (6).",
       middle: "Le haut et le bas, au centre du cadran, ne sont pas des points cardinaux.",
       live: "Le cadran suit votre appareil : tournez-vous vers le nombre du côté que vous agitez.",
+    },
+    // Birkat Hamazon, on an evening between two days: when the meal began
+    // (see useMealStart).
+    meal: {
+      title: "Avez-vous commencé à manger avant {time}\u202f?",
+      message:
+        "C'était l'heure du coucher du soleil. Le Birkat Hamazon suit le début du repas\u00a0: commencé avant, il garde le texte du jour qui vient de finir\u202f; commencé après, il prend celui de ce soir.",
+      before: "Oui, avant",
+      after: "Non, après",
+      startedBefore: "Repas commencé avant {time}",
+      startedAfter: "Repas commencé après {time}",
+      change: "Modifier",
     },
     // Sidour : l'horaire d'un moment de prière, une pastille posée avant ce
     // qui se lit, et la feuille qu'elle ouvre (voir TefilaZman.vue ; les clés
@@ -3361,6 +3374,8 @@ const fr = {
       "Par sécurité, l'adresse du studio ne garde pas votre lien. Rouvrez le lien que vous avez reçu.",
     unreachable: "Le studio n'a pas pu se charger",
     unreachableHint: "Vérifiez votre connexion internet, puis réessayez.",
+    draftsMissing:
+      "Vos chiourim en attente de publication n'ont pas pu être lus. Ils sont toujours enregistrés : réessayez dans quelques minutes.",
     linkExpiresSoon:
       "Votre lien fonctionne jusqu'au {date}. Demandez à l'administrateur de le prolonger.",
     yourChiourim: "Vos chiourim",

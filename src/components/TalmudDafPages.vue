@@ -3,7 +3,12 @@ import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useReadingColumn } from "../composables/useReadingColumn";
 import { usePageFormShown } from "../composables/useReadingSize";
-import { loadDafLayout, type DafLayoutPage } from "../services/dafLayout";
+import {
+  erratumMark,
+  loadDafLayout,
+  loadDafLayoutAfter,
+  type DafLayoutPage,
+} from "../services/dafLayout";
 import { linkedMeforshim, nextLink, type DafLink } from "../services/dafLinks";
 import { MIN_DAF_PAGE, pageZoomFrame } from "../services/pageZoom";
 import type { DafBlock, DafMeforshim } from "../services/textService";
@@ -82,16 +87,20 @@ watch(
  * collent pas au texte), la page se compose à notre façon.
  */
 const printed = reactive(new Map<number, DafLayoutPage | null>());
+const placeOf = (block: DafBlock): number | undefined => block.amud ?? block.follows;
 watch(
   () => [props.tractate, props.blocks] as const,
   ([tractate, blocks]) => {
     printed.clear();
     blocks.forEach((block, index) => {
-      if (!tractate || block.amud === undefined) {
+      const amud = placeOf(block);
+      if (!tractate || amud === undefined) {
         printed.set(index, null);
         return;
       }
-      void loadDafLayout(tractate, block.amud).then((page) => {
+      // A page without gemara has its lines beside those of the amud it follows.
+      const load = block.amud === undefined ? loadDafLayoutAfter : loadDafLayout;
+      void load(tractate, amud).then((page) => {
         if (props.tractate === tractate && props.blocks === blocks) printed.set(index, page);
       });
     });
@@ -198,9 +207,9 @@ function offsetOf(index: number): number {
     <div :ref="(el) => setFrame(index, el)" class="daf-zoom" dir="ltr" :style="frameStyle">
       <div class="daf-zoom-page" :style="pageStyle">
         <TalmudPrintedPage
-          v-if="printed.get(index) && block.amud !== undefined"
+          v-if="printed.get(index) && placeOf(block) !== undefined"
           :daf="block.daf"
-          :amud="block.amud"
+          :amud="placeOf(block)!"
           :page="printed.get(index)!"
           :lines="block.lines"
           :passages="block.passages"
@@ -209,6 +218,10 @@ function offsetOf(index: number): number {
           @link="onLink(index, $event)"
           @mismatch="printed.set(index, null)"
         />
+        <!-- A page without gemara, its lines not at hand: what it holds is said. -->
+        <p v-else-if="block.comments" dir="auto" class="text-sm text-text-secondary">
+          {{ t("textReading.pageForm.tosafotOnly", block.comments) }}
+        </p>
         <TalmudPage
           v-else-if="printed.get(index) === null"
           :daf="block.daf"
@@ -222,6 +235,15 @@ function offsetOf(index: number): number {
         />
       </div>
     </div>
+    <!-- A misprint the page keeps as the book has it: the right word, below. -->
+    <p
+      v-for="([, , , said, right], n) in printed.get(index)?.errata ?? []"
+      :key="`erratum-${n}`"
+      class="daf-erratum mt-3 text-sm text-text-secondary"
+    >
+      <span class="text-primary" aria-hidden="true">{{ erratumMark(n) }}</span>
+      {{ t("textReading.pageForm.erratum", { printed: said, right }) }}
+    </p>
   </template>
 </template>
 

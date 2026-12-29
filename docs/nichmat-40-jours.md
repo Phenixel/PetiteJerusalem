@@ -65,7 +65,8 @@ Everything readers write lives in `reservations`, in two kinds of entries:
 Ticking a day adds its entry, unticking removes it: the rules accept one
 entry more or one less, as for any reservation. Freeing a place from the
 management page also removes its day reads (`deleteReservations`), so that
-whoever takes it next starts afresh.
+whoever takes it next starts afresh. The server does the same when the reader
+deletes their account (`functions/src/accountRemains.ts`).
 
 ### The start of a chain that waits for its readers
 
@@ -76,7 +77,8 @@ reservations, so nobody records it at that moment: everyone computes it from
 the places (`startDayOf`). The creator's app records it (`startDay`, and the
 deadline that follows) the next time the creator opens the chain or its
 management page (`recordNichmatStart`): from then on, a place freed and taken
-again no longer moves the forty days.
+again no longer moves the forty days. The server records it too, before it
+frees the place of a deleted account (`functions/src/nichmatPlaces.ts`).
 
 Days are calendar days (YYYY-MM-DD): day 1 is `startDay` on every device,
 and today is the reader's own day.
@@ -101,6 +103,8 @@ nothing (a place's `isCompleted` is not read).
   (chosen, once full, in Jerusalem, kept once recorded), the forty days and
   what can be ticked, progress, and the writes (tick, untick, a place freed
   with its days).
+- `src/__tests__/nichmatPlaces.test.ts`: the server's copy of these rules
+  answers as the app's.
 - `firestore.rules` bounds `startDay` (a YYYY-MM-DD day) and
   `startsWhenFull` (a boolean) in `validSessionFields`.
 

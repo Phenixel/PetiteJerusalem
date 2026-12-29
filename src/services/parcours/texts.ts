@@ -3,6 +3,8 @@ import unitsJson from "../../datas/parcoursUnits.json";
 import type { TextStudyJsonEntry } from "../../models/models";
 import { corpusOf } from "../../content/etudeTexts";
 import { hebrewName, latinTexteName, texteOf, texteRoute } from "../chiourTexte";
+import { dafLabel } from "../text/dafNumbering";
+import { tractateFromLink, tractateSlug } from "../text/paths";
 import type { ProgramCorpus, ProgramObjective, ProgramPart, UnitKind } from "./model";
 
 /**
@@ -175,7 +177,9 @@ export function unitLabel(place: UnitPlace, locale: string, withText = true): st
   if (units.unit === "chapter") return `${name}${place.chapter}`;
   const before = units.sizes.slice(0, place.chapter - 1).reduce((sum, n) => sum + n, 0);
   const index = units.first + before + place.offset;
-  return `${name}${Math.floor(index / 2) + 2}${index % 2 === 0 ? "a" : "b"}`;
+  const entry = texteOf(place.textId);
+  const slug = entry ? tractateSlug(tractateFromLink(entry.link)) : "";
+  return `${name}${dafLabel(slug, index)}`;
 }
 
 /**
