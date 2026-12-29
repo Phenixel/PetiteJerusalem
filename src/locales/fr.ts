@@ -2178,6 +2178,18 @@ const fr = {
       middle: "Le haut et le bas, au centre du cadran, ne sont pas des points cardinaux.",
       live: "Le cadran suit votre appareil : tournez-vous vers le nombre du côté que vous agitez.",
     },
+    // Birkat Hamazon, on an evening between two days: when the meal began
+    // (see useMealStart).
+    meal: {
+      title: "Avez-vous commencé à manger avant {time}\u202f?",
+      message:
+        "C'était l'heure du coucher du soleil. Le Birkat Hamazon suit le début du repas\u00a0: commencé avant, il garde le texte du jour qui vient de finir\u202f; commencé après, il prend celui de ce soir.",
+      before: "Oui, avant",
+      after: "Non, après",
+      startedBefore: "Repas commencé avant {time}",
+      startedAfter: "Repas commencé après {time}",
+      change: "Modifier",
+    },
     // Sidour : l'horaire d'un moment de prière, une pastille posée avant ce
     // qui se lit, et la feuille qu'elle ouvre (voir TefilaZman.vue ; les clés
     // d1..dN sont les lignes de la règle).

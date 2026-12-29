@@ -2099,6 +2099,18 @@ const en: LocaleMessages = {
       middle: "Up and down, in the middle of the dial, are not compass points.",
       live: "The dial follows your device: turn towards the number of the side you are waving.",
     },
+    // Birkat Hamazon, on an evening between two days: when the meal began
+    // (see useMealStart).
+    meal: {
+      title: "Did you start eating before {time}?",
+      message:
+        "That was sunset. Birkat Hamazon follows the start of the meal: started before, it keeps the text of the day that has just ended; started after, it takes this evening's.",
+      before: "Yes, before",
+      after: "No, after",
+      startedBefore: "Meal started before {time}",
+      startedAfter: "Meal started after {time}",
+      change: "Change",
+    },
     // Siddur: the time of a moment of prayer, a pill set before what is
     // read, and the sheet it opens (see TefilaZman.vue; keys d1..dN are the
     // lines of the rule).
