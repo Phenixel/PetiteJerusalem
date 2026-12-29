@@ -496,6 +496,11 @@ that very phone.
   (`changeExactNotificationSetting`). The reminders have their own channel
   (`pj-zmanim`), so they can be turned off separately from the reading
   reminders.
+  Since 8.3, the plugin opens that system setting by itself whenever an exact
+  alarm it may not set is scheduled: `localReminders.ts` only asks for an exact
+  one (`isExactNotification`) where Android allows it, or every return to the
+  app would leave for the settings. It also keeps listing, among the pending
+  ones, the reminders that have rung and are still in the notification shade.
 - **iOS**: nothing more to declare, it is the notification permission
   already requested for push.
 

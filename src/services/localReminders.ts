@@ -67,18 +67,14 @@ export class ReminderSet {
     if (reminders.length === 0) return this.cancel();
     const { LocalNotifications } = await import("@capacitor/local-notifications");
     const { notifications } = await LocalNotifications.getPending();
+    // Android also lists the ones that have already rung, as long as they stay
+    // in the notification shade: what counts is that none of ours is missing.
     const pending = new Set(notifications.map(({ id }) => id).filter(this.owns));
     const wanted = new Set(reminders.map(({ id }) => id));
 
     const exact = await exactAlarmsAllowed(LocalNotifications);
     const signature = signatureOf(channel, reminders, exact);
-    if (
-      signature === this.scheduled &&
-      pending.size === wanted.size &&
-      [...wanted].every((id) => pending.has(id))
-    ) {
-      return;
-    }
+    if (signature === this.scheduled && [...wanted].every((id) => pending.has(id))) return;
     this.scheduled = null;
 
     await this.cancel((id) => !wanted.has(id));
@@ -92,6 +88,10 @@ export class ReminderSet {
         // next idle window, and « ten minutes before » would come after.
         schedule: { at, allowWhileIdle: true },
         channelId: channel.id,
+        // Asking for an exact alarm Android does not allow opens « Alarms &
+        // reminders » in the settings, on every return to the app. The reminders
+        // page is where that is asked for.
+        isExactNotification: exact,
         extra,
       })),
     });
