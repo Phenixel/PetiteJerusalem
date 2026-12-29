@@ -1,4 +1,4 @@
-import { computed, readonly, ref, watch, type Ref } from "vue";
+import { computed, ref, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { mealNight } from "../services/mealStart";
 import { formatZmanTime, type ZmanimPlace } from "../services/zmanimService";
@@ -74,5 +74,5 @@ export function useMealStart(
     { immediate: true },
   );
 
-  return { startedBefore: readonly(startedBefore), time, ask };
+  return { startedBefore, time, ask };
 }

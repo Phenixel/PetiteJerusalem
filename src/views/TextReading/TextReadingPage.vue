@@ -30,14 +30,11 @@ import {
 import type { TextBlock, TextContent, TextDay, TextSection } from "../../services/textService";
 import TranslationText from "../../components/TranslationText.vue";
 import TranslationAbout from "../../components/TranslationAbout.vue";
-import {
-  activeOccasions,
-  getWeekdayTorahParasha,
-  recentSeasonalChanges,
-} from "../../services/dailyCycles";
+import { getWeekdayTorahParasha, recentSeasonalChanges } from "../../services/dailyCycles";
 import {
   injectWeeklyTorah,
   nextTefilaEntry,
+  occasionsOf,
   tefilaHebrewDay,
   tefilaOf,
 } from "../../services/sidourService";
@@ -126,7 +123,7 @@ import { useReadingPinch } from "../../composables/useReadingPinch";
 import { useAutoScroll } from "../../composables/useAutoScroll";
 import { isSansTahanoun } from "../../composables/useSansTahanoun";
 import { nightWithoutTachanun, withoutTachanun } from "../../services/tachanun";
-import { isWalledCityPlace, pastChatzotNight } from "../../services/zmanimService";
+import { pastChatzotNight } from "../../services/zmanimService";
 import { useKeepAwake } from "../../composables/useKeepAwake";
 import { enterPrayer, leavePrayer, PRAYER_QUIET_DELAY_MS } from "../../composables/usePrayerQuiet";
 import { analyticsService } from "../../services/analyticsService";
@@ -323,7 +320,7 @@ const pastChatzotNow = computed(
 );
 const calendarOccasions = computed(() => {
   const il = zmanimPlace.value.tzid === "Asia/Jerusalem";
-  const today = activeOccasions(occasionsDay.value, il, isWalledCityPlace(zmanimPlace.value));
+  const today = occasionsOf(zmanimPlace.value, occasionsDay.value);
   const jour = sansTahanounNow.value ? withoutTachanun(today) : today;
   if (!isLiturgyText.value) return jour;
   // Hatsot halayla ne se lit pas sur le calendrier : c'est une heure, elle

@@ -2,7 +2,7 @@ import type { HDate } from "@hebcal/core";
 import { catalogTexts } from "./catalog";
 import type { TextStudyJsonEntry } from "../models/models";
 import { corpusOf, slugOf, latinName, hubPath } from "../content/etudeTexts";
-import type { WeeklyParasha } from "./dailyCycles";
+import { activeOccasions, type WeeklyParasha } from "./dailyCycles";
 import type { Rubric, TextBlock, TextContent, TextParagraph } from "./textService";
 import torahWeekdayJson from "../datas/torahWeekday.json";
 import { dawnOf, nightEndOf } from "./nightBounds";
@@ -10,6 +10,8 @@ import {
   computeZmanim,
   hebrewDateFor,
   hebrewDayOf,
+  isIsraelPlace,
+  isWalledCityPlace,
   placeDayAfter,
   type ZmanKey,
   type ZmanimPlace,
@@ -85,6 +87,11 @@ export function tefilaHebrewDay(
   if (!dawn) return hebrewDateFor(place, now, now);
   const today = hebrewDayOf(place, now);
   return now.getTime() >= dawn.getTime() ? today.next() : today;
+}
+
+/** The occasions of a Hebrew day where one is: Israel or not, a walled city or not. */
+export function occasionsOf(place: ZmanimPlace, hd: HDate): Set<string> {
+  return activeOccasions(hd, isIsraelPlace(place), isWalledCityPlace(place));
 }
 
 // ---- Lecture de la Torah de la semaine (lundi et jeudi) -------------------

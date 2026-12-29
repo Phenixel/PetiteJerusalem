@@ -1,13 +1,7 @@
 import { months, type HDate } from "@hebcal/core";
-import { activeOccasions } from "./dailyCycles";
 import { liturgicalDay } from "./nightBounds";
-import {
-  getSunset,
-  hebrewDayOf,
-  isIsraelPlace,
-  isWalledCityPlace,
-  type ZmanimPlace,
-} from "./zmanimService";
+import { occasionsOf } from "./sidourService";
+import { getSunset, hebrewDayOf, type ZmanimPlace } from "./zmanimService";
 
 /**
  * The evenings on which Birkat Hamazon depends on when the meal began.
@@ -54,7 +48,7 @@ export const MEAL_ADDITIONS = [
   "nissim",
 ] as const;
 
-export interface MealNight {
+interface MealNight {
   /** The sunset that separates the two days: the hour asked about. */
   sunset: Date;
   /** The Hebrew day the evening opened, as an absolute day: names the night. */
@@ -76,9 +70,8 @@ export function mealNight(place: ZmanimPlace, now: Date): MealNight | null {
   const ending = hebrewDayOf(place, day);
   if (isKippour(ending)) return null;
   const tonight = ending.next();
-  const said = (hd: HDate) => activeOccasions(hd, isIsraelPlace(place), isWalledCityPlace(place));
-  const before = said(ending);
-  const after = said(tonight);
+  const before = occasionsOf(place, ending);
+  const after = occasionsOf(place, tonight);
   if ((after.has("shabbat") || after.has("yom-tov")) && !before.has("shabbat")) return null;
   if (!MEAL_ADDITIONS.some((key) => before.has(key) && !after.has(key))) return null;
   return { sunset, tonight: tonight.abs() };
