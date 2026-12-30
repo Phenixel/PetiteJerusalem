@@ -232,11 +232,26 @@ export function zmanTarget(plan: ZmanPlan, phase: ZmanPhase): Date {
  * Each part is measured against its own length: a night of 15 hours and a
  * day of 9 take the same half of the drawing.
  */
-export function arcPosition(plan: ZmanPlan, date: Date): number {
+export function arcPosition(plan: Pick<ZmanPlan, "cycle">, date: Date): number {
   const { prevSunset, sunrise, sunset, nextSunrise } = plan.cycle;
   const t = date.getTime();
   const share = (from: Date, to: Date) => (t - from.getTime()) / (to.getTime() - from.getTime());
   if (t < sunrise.getTime()) return Math.max(-1, share(prevSunset, sunrise) - 1);
   if (t <= sunset.getTime()) return share(sunrise, sunset);
   return Math.min(2, 1 + share(sunset, nextSunrise));
+}
+
+/**
+ * Where an instant falls on the round of its own day, from 0 (sunrise)
+ * through 1 (sunset) to 2 (the next sunrise, which is 0 again): the dial of
+ * the whole day on the times page (ZmanDayRing.vue). The same measure as
+ * arcPosition, each part against its own length, but read on the day of the
+ * instant itself, so that yesterday's night and tomorrow's morning fall in
+ * their place on one circle. Null where the sun gives no cycle.
+ */
+export function dayPosition(place: ZmanimPlace, date: Date): number | null {
+  const cycle = cycleOf(place, date);
+  if (!cycle) return null;
+  const s = arcPosition({ cycle }, date);
+  return s < 0 ? s + 2 : s;
 }

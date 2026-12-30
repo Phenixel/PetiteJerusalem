@@ -58,7 +58,7 @@ import RestTimes from "./RestTimes.vue";
 import FastTimes from "./FastTimes.vue";
 import ChametzTimes from "./ChametzTimes.vue";
 import ZmanRow from "./ZmanRow.vue";
-import TefilaNowCard from "./TefilaNowCard.vue";
+import TefilaDay from "./TefilaDay.vue";
 import ZmanReminderModal from "./ZmanReminderModal.vue";
 import FeatureTour, { type TourStep } from "../../components/FeatureTour.vue";
 import { tipsOffered, useFeatureTips } from "../../composables/useFeatureTips";
@@ -799,6 +799,11 @@ onMounted(() => {
       </p>
     </div>
 
+    <!-- The prayer of the moment, the same pill as in the reader: touched,
+         it opens the dial of the whole day (see TefilaDay). Today only, a
+         browsed day has no "now". -->
+    <TefilaDay v-if="isToday" :place="place" :now="now" class="mt-3" />
+
     <div v-if="!isToday" class="mt-3 text-center">
       <button type="button" class="btn btn-soft" @click="backToToday">
         {{ t("zmanim.backToToday") }}
@@ -822,10 +827,6 @@ onMounted(() => {
         {{ clock(upcoming.date) }}
       </span>
     </div>
-
-    <!-- What of the tefila can be said now, part by part (see TefilaNowCard):
-         today only, a browsed day has no "now". -->
-    <TefilaNowCard v-if="isToday" :place="place" :now="now" class="mt-4" />
 
     <p v-if="times.length === 0" class="mt-6 text-text-secondary">{{ t("zmanim.unavailable") }}</p>
 

@@ -6,13 +6,13 @@ import {
   type ZmanKey,
   type ZmanimPlace,
 } from "../services/zmanimService";
-import { timesOf } from "../services/tefilaZman";
-import { tefilaPartState, tefilaPartsNow, type TefilaPart } from "../services/tefilaNow";
+import { dayPosition, timesOf } from "../services/tefilaZman";
+import { tefilaDayParts, tefilaPartState, type TefilaPart } from "../services/tefilaNow";
 
 /**
- * The card « La tefila maintenant » of the times page (TefilaNowCard.vue):
- * which parts of the prayer it shows at each hour, and where each one
- * stands. The instants are taken between the landmarks of the day in Paris
+ * The day's prayers on the times page (TefilaDay.vue, ZmanDayRing.vue):
+ * which parts of the prayer the dial carries around now, in which order,
+ * and where each one stands. The instants are taken between the landmarks of the day in Paris
  * (the default place) rather than written in minutes, so the test follows
  * the times when the opinion or the engine moves them.
  */
@@ -30,10 +30,10 @@ const between = (a: ZmanKey, b: ZmanKey): Date =>
   new Date((zman(a).getTime() + zman(b).getTime()) / 2);
 
 const parts = (now: Date, place: ZmanimPlace = DEFAULT_PLACE) =>
-  tefilaPartsNow(place, now).map((w) => w.part);
+  tefilaDayParts(place, now).map((w) => w.part);
 
 const stateOf = (part: TefilaPart, now: Date) => {
-  const window = tefilaPartsNow(DEFAULT_PLACE, now).find((w) => w.part === part);
+  const window = tefilaDayParts(DEFAULT_PLACE, now).find((w) => w.part === part);
   if (!window) throw new Error(`${part} not shown`);
   return tefilaPartState(window, now);
 };
@@ -43,7 +43,7 @@ const CHAHARIT: TefilaPart[] = ["birkotHachahar", "psoukeDezimra", "shema", "ami
 describe("la tefila maintenant", () => {
   it("before dawn: Arvit of the night, then the coming Cha'harit, part by part", () => {
     const now = between("chatzotNightDawn", "alotHaShachar");
-    expect(parts(now)).toEqual(["arvit", ...CHAHARIT]);
+    expect(parts(now)).toEqual(["arvit", ...CHAHARIT, "minha"]);
     // Arvit is still said until dawn, past 'hatsot of the night.
     expect(stateOf("arvit", now)).toEqual({
       kind: "open",
@@ -70,7 +70,6 @@ describe("la tefila maintenant", () => {
 
   it("between misheyakir and sunrise: the Chema, and the 'Amida only by default", () => {
     const now = between("misheyakir", "sunrise");
-    expect(parts(now)).toEqual(CHAHARIT);
     expect(stateOf("shema", now)).toEqual({
       kind: "open",
       level: "ideal",
@@ -128,9 +127,8 @@ describe("la tefila maintenant", () => {
     expect(stateOf("shema", now)).toEqual({ kind: "after", since: zman("sofZmanTfilla") });
   });
 
-  it("from 'hatsot: Min'ha alone, open from min'ha guedola until the chkia", () => {
+  it("Min'ha: open from min'ha guedola until the chkia", () => {
     const early = between("chatzot", "minchaGedola");
-    expect(parts(early)).toEqual(["minha"]);
     expect(stateOf("minha", early)).toEqual({ kind: "before", at: zman("minchaGedola") });
 
     const afternoon = between("minchaKetana", "plagHaMincha");
@@ -143,14 +141,14 @@ describe("la tefila maintenant", () => {
 
   it("between the chkia and the stars: Min'ha past, Arvit to come", () => {
     const now = between("sunset", "tzeit");
-    expect(parts(now)).toEqual(["minha", "arvit"]);
     expect(stateOf("minha", now)).toEqual({ kind: "after", since: zman("sunset") });
     expect(stateOf("arvit", now)).toEqual({ kind: "before", at: zman("tzeit") });
   });
 
-  it("in the evening: Arvit alone, by preference before 'hatsot of the night", () => {
+  it("in the evening: Arvit by preference before 'hatsot of the night, then the coming morning", () => {
     const now = between("tzeit", "chatzotNight");
-    expect(parts(now)).toEqual(["arvit"]);
+    // Min'ha has passed, Arvit is open, tomorrow's Cha'harit comes after it.
+    expect(parts(now)).toEqual(["minha", "arvit", ...CHAHARIT]);
     expect(stateOf("arvit", now)).toEqual({
       kind: "open",
       level: "ideal",
@@ -158,7 +156,7 @@ describe("la tefila maintenant", () => {
     });
   });
 
-  it("after 'hatsot of the night, before civil midnight, the coming morning opens", () => {
+  it("after 'hatsot of the night, before civil midnight, the coming morning is open", () => {
     // In Jerusalem in winter, 'hatsot of the night falls before midnight:
     // Birkot haCha'har of the next morning are already said.
     const jerusalem: ZmanimPlace = {
@@ -175,8 +173,8 @@ describe("la tefila maintenant", () => {
     expect(
       new Intl.DateTimeFormat("en", { timeZone: jerusalem.tzid, day: "numeric" }).format(now),
     ).toBe("30");
-    const shown = tefilaPartsNow(jerusalem, now);
-    expect(shown.map((w) => w.part)).toEqual(["arvit", ...CHAHARIT]);
+    const shown = tefilaDayParts(jerusalem, now);
+    expect(shown.map((w) => w.part)).toEqual(["minha", "arvit", ...CHAHARIT]);
     const birkot = shown.find((w) => w.part === "birkotHachahar")!;
     expect(tefilaPartState(birkot, now)).toEqual({
       kind: "open",
@@ -193,6 +191,19 @@ describe("la tefila maintenant", () => {
       tzid: "Europe/Oslo",
       city: "Tromsø",
     };
-    expect(() => tefilaPartsNow(tromso, DAY)).not.toThrow();
+    expect(() => tefilaDayParts(tromso, DAY)).not.toThrow();
+    expect(dayPosition(tromso, DAY)).toBeNull();
+  });
+
+  it("sets every instant of the day on one round: sunrise 0, 'hatsot 0.5, chkia 1, night in between", () => {
+    expect(dayPosition(DEFAULT_PLACE, zman("sunrise"))).toBeCloseTo(0);
+    expect(dayPosition(DEFAULT_PLACE, zman("chatzot"))).toBeCloseTo(0.5, 2);
+    expect(dayPosition(DEFAULT_PLACE, zman("sunset"))).toBeCloseTo(1);
+    // The night before and the night after fall on the same lower half.
+    const before = dayPosition(DEFAULT_PLACE, zman("chatzotNightDawn"))!;
+    const after = dayPosition(DEFAULT_PLACE, zman("chatzotNight"))!;
+    expect(before).toBeGreaterThan(1);
+    expect(before).toBeLessThan(2);
+    expect(Math.abs(before - after)).toBeLessThan(0.02);
   });
 });

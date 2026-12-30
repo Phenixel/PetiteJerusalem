@@ -3,8 +3,8 @@ import type { TefilaKey } from "./sidourService";
 import { timesOf, zmanPlan } from "./tefilaZman";
 
 /**
- * What of the tefila can be said now, part by part: the card of the times
- * page (TefilaNowCard.vue), asked for by a user in December 2026 (« savoir
+ * What of the tefila can be said at each hour, part by part: the dial of the
+ * whole day on the times page (TefilaDay.vue, ZmanDayRing.vue), asked for by a user in December 2026 (« savoir
  * d'un seul coup d'oeil quelle prière réciter selon le moment de la
  * journée »).
  *
@@ -30,10 +30,9 @@ import { timesOf, zmanPlan } from "./tefilaZman";
  *  - Arvit: from the stars, by preference before 'hatsot of the night, then
  *    until dawn, late (the reader's plan, tefilaZman.arvitPlan).
  *
- * Which parts are shown follows the hour: Cha'harit's from 'hatsot of the
- * night until 'hatsot of the day, Min'ha from 'hatsot until the stars, Arvit
- * from the chkia until dawn. Two services can be shown at once (after
- * midnight, Arvit of the night and the coming Cha'harit).
+ * On the times page, a pill names the service of the moment (like the
+ * reader's, see TefilaDay.vue); it opens the dial of the whole day with
+ * these parts on it, and their list.
  */
 
 export type TefilaPart = "birkotHachahar" | "psoukeDezimra" | "shema" | "amida" | "minha" | "arvit";
@@ -86,18 +85,11 @@ const part = (
   segments: TefilaPartSegment[],
 ): TefilaPartWindow[] => (segments.length > 0 ? [{ part: name, tefila, segments }] : []);
 
-/** A service on show: when it shows, and its parts. */
-interface Shown {
-  from: Date;
-  until: Date;
-  parts: TefilaPartWindow[];
-}
-
 /**
  * Cha'harit's parts for the morning that comes: today's before the chkia,
  * tomorrow's after it.
  */
-function chaharit(place: ZmanimPlace, now: Date): Shown | null {
+function chaharit(place: ZmanimPlace, now: Date): TefilaPartWindow[] {
   const sunsetToday = timesOf(place, now).get("sunset");
   const morning =
     sunsetToday && now.getTime() >= sunsetToday.getTime() ? placeDayAfter(place, now, 1) : now;
@@ -106,14 +98,12 @@ function chaharit(place: ZmanimPlace, now: Date): Shown | null {
   // 'Hatsot of the night before this morning: the evening's list carries it.
   const hatsotLayla = timesOf(place, placeDayAfter(place, morning, -1)).get("chatzotNight");
   const from = hatsotLayla ?? at("alotHaShachar") ?? at("misheyakir") ?? at("sunrise");
-  const until = at("chatzot");
-  if (!from || !until) return null;
 
   const afterTefila = segment(at("sofZmanTfilla"), at("chatzot"), "late", {
     note: "afterTefila",
     noteAt: at("sofZmanTfilla"),
   });
-  const parts = [
+  return [
     ...part("birkotHachahar", "chaharit", segment(from, at("sunset"), "ideal")),
     ...part("psoukeDezimra", "chaharit", [
       ...segment(at("alotHaShachar"), at("sofZmanTfilla"), "ideal"),
@@ -139,23 +129,18 @@ function chaharit(place: ZmanimPlace, now: Date): Shown | null {
       ...afterTefila,
     ]),
   ];
-  return { from, until, parts };
 }
 
-/** Min'ha of today, shown from 'hatsot until the stars. */
-function minha(place: ZmanimPlace, now: Date): Shown | null {
+/** Min'ha of today. */
+function minha(place: ZmanimPlace, now: Date): TefilaPartWindow[] {
   const t = timesOf(place, now);
-  const from = t.get("chatzot");
-  const until = t.get("tzeit") ?? t.get("sunset");
-  if (!from || !until) return null;
-  const parts = part("minha", "minha", segment(t.get("minchaGedola"), t.get("sunset"), "ideal"));
-  return { from, until, parts };
+  return part("minha", "minha", segment(t.get("minchaGedola"), t.get("sunset"), "ideal"));
 }
 
-/** Arvit of the night in progress or coming, shown from the chkia until dawn. */
-function arvit(place: ZmanimPlace, now: Date): Shown | null {
+/** Arvit of the night in progress or coming. */
+function arvit(place: ZmanimPlace, now: Date): TefilaPartWindow[] {
   const plan = zmanPlan("arvit", place, now);
-  if (!plan) return null;
+  if (!plan) return [];
   const segments = plan.preferred
     ? [
         ...segment(plan.start, plan.preferred, "ideal"),
@@ -165,20 +150,19 @@ function arvit(place: ZmanimPlace, now: Date): Shown | null {
         }),
       ]
     : segment(plan.start, plan.end, "ideal");
-  return { from: plan.cycle.sunset, until: plan.end, parts: part("arvit", "arvit", segments) };
+  return part("arvit", "arvit", segments);
 }
 
 /**
- * The parts to show at `now`, at `place`, in the order of the day; empty
- * where no service is on show (or the sun gives no time).
+ * Every part of the day around `now`, shown or not, in the order of their
+ * opening: the dial of the whole day (ZmanDayRing.vue) and the list under
+ * it. The morning is the coming one after the chkia, Arvit the night in
+ * progress or the coming one, Min'ha today's.
  */
-export function tefilaPartsNow(place: ZmanimPlace, now: Date = new Date()): TefilaPartWindow[] {
-  const t = now.getTime();
-  return [arvit(place, now), chaharit(place, now), minha(place, now)]
-    .filter((shown): shown is Shown => shown !== null)
-    .filter((shown) => shown.from.getTime() <= t && t < shown.until.getTime())
-    .sort((a, b) => a.from.getTime() - b.from.getTime())
-    .flatMap((shown) => shown.parts);
+export function tefilaDayParts(place: ZmanimPlace, now: Date = new Date()): TefilaPartWindow[] {
+  return [...arvit(place, now), ...chaharit(place, now), ...minha(place, now)].sort(
+    (a, b) => a.segments[0].start.getTime() - b.segments[0].start.getTime(),
+  );
 }
 
 /** Where a part stands at `now`: not open yet, open (and how), or past. */
