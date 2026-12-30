@@ -58,6 +58,7 @@ import RestTimes from "./RestTimes.vue";
 import FastTimes from "./FastTimes.vue";
 import ChametzTimes from "./ChametzTimes.vue";
 import ZmanRow from "./ZmanRow.vue";
+import TefilaDay from "./TefilaDay.vue";
 import ZmanReminderModal from "./ZmanReminderModal.vue";
 import FeatureTour, { type TourStep } from "../../components/FeatureTour.vue";
 import { tipsOffered, useFeatureTips } from "../../composables/useFeatureTips";
@@ -797,6 +798,11 @@ onMounted(() => {
         {{ nightNote }}
       </p>
     </div>
+
+    <!-- The prayer of the moment, the same pill as in the reader: touched,
+         it opens the dial of the whole day (see TefilaDay). Today only, a
+         browsed day has no "now". -->
+    <TefilaDay v-if="isToday" :place="place" :now="now" class="mt-3" />
 
     <div v-if="!isToday" class="mt-3 text-center">
       <button type="button" class="btn btn-soft" @click="backToToday">

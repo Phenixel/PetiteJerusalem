@@ -892,6 +892,34 @@ disc, the sky of the moment, then what matters now.
 Held by `src/__tests__/tefilaZman.test.ts` (the windows, the phases, the
 night Arvit belongs to after midnight, the arc's ends).
 
+### The prayer of the moment on the times page is the same pill, and opens the whole day
+
+The times page names the prayer of the moment with the reader's pill
+(`ZmanPill.vue`, shared, its words from `useZmanPillText`): the service
+whose time it is, or the next one, « Cha'harit jusqu'à 12:53 · encore
+3 h 52 ». Today only, under the date; no card, no frame. Touched, it opens
+a sheet (`Zmanim/TefilaDay.vue`) with the dial of the whole day
+(`ZmanDayRing.vue`):
+
+- **The round of ZmanArc, closed into a circle**: sunrise on the left,
+  'hatsot at the top, the chkia on the right, 'hatsot of the night at the
+  bottom, the day faintly in sand above the horizon and the night in deep
+  blue under it (`tefilaZman.dayPosition`). The four landmarks carry their
+  time outside the circle.
+- **One ring per part, from the outside in**: the three services (the
+  'Amida of Cha'harit, Min'ha, Arvit, which never overlap), the Chema and its
+  blessings, Pessouké dezimra, Birkot haCha'har. One color each
+  (`zmanDayRing.ts`), the part's ideal time in full, the time it is still
+  allowed paler.
+- **The sun or the moon goes round a point** on its hand: what the hand
+  crosses is what can be said now.
+- Under the dial, each part with its color dot and where it stands, in the
+  three inks: « Maintenant, jusqu'à » in success, « Encore possible,
+  jusqu'à » in warning with why, « À partir de » and « Heure passée » in the
+  secondary text. The rules are in `services/tefilaNow.ts`.
+
+Held by `src/__tests__/tefilaNow.test.ts`.
+
 ### An icon before a title must say something
 
 An icon to the left of a card title is placed only if nothing else says
@@ -5660,13 +5688,13 @@ A tab lights as soon as it is touched, before its page has loaded.
 An icon of the bar is not a block that tilts or swells: each of its pieces
 moves on its own (`icons/tab/TabIcon.vue`).
 
-| Tab | Touched | Open |
-| --- | --- | --- |
-| Accueil | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again | the house, filled |
-| Sidour | the cover turns to the right, two leaves follow it, the ribbon swings, the lines are written from the right | the book, open and bent at the spine |
-| Étude | nearly rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; once it is straight, two lines are written | the scroll, unrolled |
-| Profil | the figure gives way to two gears in mesh, which turn for about two seconds, then the figure comes back and nods | the figure, filled |
-| Réglages (no account) | the two knobs change sides | the knobs, changed over |
+| Tab                   | Touched                                                                                                                                                    | Open                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Accueil               | the roof lifts, nine stones land one by one, the roof falls back on them, and the wall is a house again                                                    | the house, filled                    |
+| Sidour                | the cover turns to the right, two leaves follow it, the ribbon swings, the lines are written from the right                                                | the book, open and bent at the spine |
+| Étude                 | nearly rolled up at first, the scroll opens wider than it rests while it rises and bends, then comes down flat; once it is straight, two lines are written | the scroll, unrolled                 |
+| Profil                | the figure gives way to two gears in mesh, which turn for about two seconds, then the figure comes back and nods                                           | the figure, filled                   |
+| Réglages (no account) | the two knobs change sides                                                                                                                                 | the knobs, changed over              |
 
 - **The open state stays, the flourish passes.** The first is a set of
   transitions, which a second touch turns around halfway; the second plays at

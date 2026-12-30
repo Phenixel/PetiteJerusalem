@@ -2,19 +2,15 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { formatZmanTime, getSunset } from "../../services/zmanimService";
-import {
-  isZmanMoment,
-  zmanPhase,
-  zmanPlan,
-  zmanTarget,
-  type ZmanMarkKey,
-} from "../../services/tefilaZman";
+import { isZmanMoment, zmanPlan, type ZmanMarkKey } from "../../services/tefilaZman";
 import { useZmanimLocation } from "../../composables/useZmanimLocation";
 import { useNow } from "../../composables/useNow";
-import { useZmanCountdown, useZmanDuration } from "../../composables/useZmanCountdown";
+import { useZmanCountdown } from "../../composables/useZmanCountdown";
+import { useZmanPillText } from "../../composables/useZmanPillText";
 import ArtSky from "../../components/art/ArtSky.vue";
 import BottomSheet from "../../components/parcours/BottomSheet.vue";
 import ZmanArc from "../../components/ZmanArc.vue";
+import ZmanPill from "../../components/ZmanPill.vue";
 
 /**
  * The time of a moment of prayer, set right before what is read: the start
@@ -40,7 +36,6 @@ const { place } = useZmanimLocation();
 // heures sont une donnée du calcul, pas une valeur figée à l'ouverture.
 const now = useNow();
 const countdown = useZmanCountdown();
-const duration = useZmanDuration();
 
 const clock = (date: Date) => formatZmanTime(date, place.value.tzid, locale.value);
 
@@ -48,23 +43,14 @@ const moment = computed(() => (isZmanMoment(props.zman) ? props.zman : null));
 // Nuit ou jour polaire : sans les heures du moment, rien ne s'affiche plutôt
 // qu'une heure vide.
 const plan = computed(() => (moment.value ? zmanPlan(moment.value, place.value, now.value) : null));
-const phase = computed(() => (plan.value ? zmanPhase(plan.value, now.value) : "after"));
 
-const name = computed(() => (moment.value ? t(`textReading.zman.${moment.value}.name`) : ""));
 const title = computed(() => (moment.value ? t(`textReading.zman.${moment.value}.title`) : ""));
 
 /** « Min'ha jusqu'à 18:51 », and how long until that time. */
-const pill = computed(() => {
-  if (!plan.value) return { text: "", left: "" };
-  const target = zmanTarget(plan.value, phase.value);
-  const text = t(`textReading.zman.pill.${phase.value}`, { name: name.value, time: clock(target) });
-  if (phase.value === "after") return { text, left: "" };
-  const left =
-    phase.value === "before"
-      ? countdown(target, now.value)
-      : t("textReading.zman.left", { duration: duration(target, now.value) });
-  return { text, left };
-});
+const pillText = useZmanPillText();
+const pill = computed(() =>
+  plan.value ? pillText(plan.value, now.value, clock) : { text: "", left: "" },
+);
 
 /**
  * The sheet's list: each landmark with its time, passed or to come, and
@@ -161,15 +147,7 @@ const open = ref(false);
 
 <template>
   <div v-if="plan && moment" class="zman-line">
-    <button type="button" class="tap-area zman-pill" aria-haspopup="dialog" @click="open = true">
-      <span class="zman-disc" aria-hidden="true"><ArtSky :moment="moment" /></span>
-      <span class="min-w-0">
-        {{ pill.text
-        }}<template v-if="pill.left"
-          >{{ " · " }}<span class="whitespace-nowrap">{{ pill.left }}</span></template
-        >
-      </span>
-    </button>
+    <ZmanPill :moment="moment" :text="pill.text" :left="pill.left" @click="open = true" />
 
     <BottomSheet :open="open" :label="title" @close="open = false">
       <div class="flex items-center gap-3">
@@ -202,37 +180,6 @@ const open = ref(false);
   margin-block: 1.25rem;
 }
 
-/* A pill in the theme color, like the other commands placed in a text (the
-   parchment, the Kotel): the sky of the moment in its disc, and its time. */
-.zman-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 100%;
-  padding: 0.25rem 0.85rem 0.25rem 0.25rem;
-  border-radius: var(--radius-pill);
-  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  color: var(--color-primary);
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: start;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 0.15s ease;
-}
-.zman-pill:hover {
-  background-color: color-mix(in srgb, var(--color-primary) 16%, transparent);
-}
-
-.zman-disc {
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-}
-.zman-disc :deep(svg),
 .zman-sheet-sky :deep(svg) {
   display: block;
   width: 100%;
