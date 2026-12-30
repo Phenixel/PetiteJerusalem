@@ -81,7 +81,7 @@ export interface ZmanPlan {
 export type ZmanPhase = "before" | "preferred" | "during" | "after";
 
 /** The day's times, by key; a time the place does not have is missing. */
-function timesOf(place: ZmanimPlace, day: Date): Map<ZmanKey, Date> {
+export function timesOf(place: ZmanimPlace, day: Date): Map<ZmanKey, Date> {
   return new Map(computeZmanim(place, day).map((zman) => [zman.key, zman.date]));
 }
 
