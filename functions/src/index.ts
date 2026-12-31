@@ -425,10 +425,18 @@ export const socialPreview = onRequest({ maxInstances: 10 }, async (req, res) =>
   // le laisser vieillir en cache navigateur recréerait des pages cassées
   // après chaque déploiement (même politique que le no-cache du hosting).
   // A session can be hidden by the moderation, a lesson taken offline: they
-  // leave the shared links within the hour (firebase.json says the same to
-  // the CDN).
-  const stale = /^\/(share-reading|chiourim)\//.test(req.path) ? 3000 : 86400;
-  res.set("Cache-Control", `public, max-age=0, s-maxage=600, stale-while-revalidate=${stale}`);
+  // leave the shared links within the ten minutes (firebase.json says the same
+  // to the CDN).
+  //
+  // No `stale-while-revalidate`: it is the CDN's turn to be told that this
+  // HTML does not keep. It names hashed chunks, and a release deletes those of
+  // the release before; served stale, it hands a visitor a page whose files
+  // are gone. `s-maxage` alone bounds that to ten minutes, where the 3000 s
+  // of the sharing pages, and the 86400 s of the others, bounded it to just
+  // under an hour and to a day. The cost is one call to this function per URL
+  // and per ten minutes, which the shell cache above already answers without
+  // going to the origin.
+  res.set("Cache-Control", "public, max-age=0, s-maxage=600");
   res.set("Content-Type", "text/html; charset=utf-8");
   await sendCompressed(req, res, html);
 });

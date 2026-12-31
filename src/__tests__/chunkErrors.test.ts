@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chunkNameFrom, isChunkLoadError } from "../config/chunkErrors";
+import {
+  CHUNK_RELOAD_PARAM,
+  chunkNameFrom,
+  hrefWithoutReloadParam,
+  isChunkLoadError,
+  reloadUrlFor,
+} from "../config/chunkErrors";
 
 /**
  * Détection d'un chunk hashé disparu après un déploiement. Les messages testés
@@ -71,5 +77,83 @@ describe("chunkNameFrom", () => {
   it("renvoie null quand le message n'en cite aucun", () => {
     expect(chunkNameFrom(new TypeError(SAFARI_MIME))).toBe(null);
     expect(chunkNameFrom(new Error(SAFARI_IMPORT))).toBe(null);
+  });
+});
+
+/**
+ * The reload that repairs the page has to get past the caches that keep whole
+ * documents. The pages built by the `socialPreview` function are kept by the
+ * CDN (`s-maxage`, firebase.json): on 27/12/2026 one of them failed again 20 s
+ * after its reload, because the reload was answered from the copy that named
+ * the chunks a release had just deleted.
+ */
+const SHARED_PAGE =
+  "https://petite-jerusalem.fr/share-reading/session/refouah-chelema-rina-haya-bat-clemence-rosette-ruth";
+
+describe("reloadUrlFor", () => {
+  it("adds a parameter no stored copy answers", () => {
+    expect(reloadUrlFor(SHARED_PAGE, 1767139100000)).toBe(
+      `${SHARED_PAGE}?${CHUNK_RELOAD_PARAM}=1767139100000`,
+    );
+  });
+
+  it("keeps the parameters and the hash the page was opened with", () => {
+    const url = reloadUrlFor("https://petite-jerusalem.fr/lire/41/2?verset=3#ligne-12", 7);
+    expect(url).toBe(
+      `https://petite-jerusalem.fr/lire/41/2?verset=3&${CHUNK_RELOAD_PARAM}=7#ligne-12`,
+    );
+  });
+
+  it("does not pile the parameter up when the reloaded page fails again", () => {
+    const once = reloadUrlFor(SHARED_PAGE, 1)!;
+    expect(reloadUrlFor(once, 2)).toBe(`${SHARED_PAGE}?${CHUNK_RELOAD_PARAM}=2`);
+  });
+
+  it("carries the other parameters over exactly as they were written", () => {
+    // URLSearchParams would give a space back as `+`, which the router then
+    // reads as a plus: the query is carried over, not read and written again.
+    expect(reloadUrlFor("https://petite-jerusalem.fr/lire/41/2?nom=Rina%20Haya&v=3", 1)).toBe(
+      `https://petite-jerusalem.fr/lire/41/2?nom=Rina%20Haya&v=3&${CHUNK_RELOAD_PARAM}=1`,
+    );
+  });
+
+  it("serves the addresses of the native apps as well", () => {
+    expect(reloadUrlFor("app://android/bibliotheque/halakha?livre=choulhan-aroukh", 5)).toContain(
+      `${CHUNK_RELOAD_PARAM}=5`,
+    );
+  });
+
+  it("gives null on an address it cannot read, so the caller reloads plainly", () => {
+    expect(reloadUrlFor("/share-reading/session/abc", 1)).toBe(null);
+  });
+});
+
+describe("hrefWithoutReloadParam", () => {
+  it("takes the parameter back off, and nothing else", () => {
+    expect(
+      hrefWithoutReloadParam(
+        `https://petite-jerusalem.fr/lire/41/2?verset=3&${CHUNK_RELOAD_PARAM}=7#l12`,
+      ),
+    ).toBe("https://petite-jerusalem.fr/lire/41/2?verset=3#l12");
+  });
+
+  it("leaves the question mark behind when it was the only parameter", () => {
+    expect(hrefWithoutReloadParam(`${SHARED_PAGE}?${CHUNK_RELOAD_PARAM}=1767139100000`)).toBe(
+      SHARED_PAGE,
+    );
+  });
+
+  it("gives the other parameters back exactly as they were written", () => {
+    expect(
+      hrefWithoutReloadParam(
+        `https://petite-jerusalem.fr/lire/41/2?nom=Rina%20Haya&${CHUNK_RELOAD_PARAM}=1&v=3`,
+      ),
+    ).toBe("https://petite-jerusalem.fr/lire/41/2?nom=Rina%20Haya&v=3");
+  });
+
+  it("says null when the address carries none: the ordinary visit rewrites nothing", () => {
+    expect(hrefWithoutReloadParam(SHARED_PAGE)).toBe(null);
+    expect(hrefWithoutReloadParam(`${SHARED_PAGE}?utm_source=whatsapp`)).toBe(null);
+    expect(hrefWithoutReloadParam("pas une adresse")).toBe(null);
   });
 });

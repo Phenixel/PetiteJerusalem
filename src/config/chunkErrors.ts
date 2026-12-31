@@ -66,3 +66,74 @@ const CHUNK_FILE_PATTERN = /(?:https?:\/\/\S+?|\/(?:\S*\/)?)([\w.-]+\.(?:js|mjs|
 export function chunkNameFrom(error: unknown): string | null {
   return messageOf(error).match(CHUNK_FILE_PATTERN)?.[1] ?? null;
 }
+
+/**
+ * The parameter that carries the reload meant to repair a missing chunk past
+ * any cache that stores whole documents.
+ *
+ * Every page of the site is served `no-cache` (firebase.json), so a plain
+ * `location.reload()` revalidates it and comes back naming the chunks of the
+ * release online. Two families of pages are not: those built by the
+ * `socialPreview` function (`/share-reading/session/**`, `/chiourim/**`),
+ * which the CDN is told to keep (`s-maxage`, and `stale-while-revalidate`
+ * until this change). Their HTML names hashed chunks all the same: once a
+ * release has deleted those files, the reload is answered from the very copy
+ * that named them, the page breaks again, and the guard of `claimReload()`
+ * refuses a second reload within the minute. The visitor stays in front of a
+ * broken page, which is what was observed on `/share-reading/session/` on
+ * 27/12/2026 (a page that failed again 20 s after its reload) and on
+ * 30/12/2026.
+ *
+ * A parameter the cache holds no entry for forces it to ask the origin again.
+ * The same trick is used in refresh-seo.yml, which reads `/sitemap.xml?cb=...`
+ * to get past this very CDN. It leaves the address as soon as the page is
+ * served (`hrefWithoutReloadParam`), so it reaches neither a shared link nor
+ * the tracking.
+ */
+export const CHUNK_RELOAD_PARAM = "pj-reload";
+
+/** The query of an address, its own parameter taken out, the rest untouched. */
+function queryWithout(search: string): string {
+  return search
+    .replace(/^\?/, "")
+    .split("&")
+    .filter((pair) => pair !== "" && pair.split("=")[0] !== CHUNK_RELOAD_PARAM)
+    .join("&");
+}
+
+/**
+ * The address to reload to repair `href`, which no stored copy can answer.
+ * Returns null when the address cannot be read: the caller then reloads
+ * plainly rather than going nowhere.
+ *
+ * The other parameters are carried over as they were written, not read and
+ * written again: `URLSearchParams` would give back a space as `+` where the
+ * address had `%20`, and the router reads that `+` as a plus.
+ */
+export function reloadUrlFor(href: string, now: number): string | null {
+  try {
+    const url = new URL(href);
+    const kept = queryWithout(url.search);
+    url.search = `${kept ? `${kept}&` : ""}${CHUNK_RELOAD_PARAM}=${now}`;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The same address without that parameter, or null when it carries none (the
+ * ordinary case: nothing to rewrite). The hash is kept, since the reader's
+ * place travels in it, and so is the writing of the other parameters.
+ */
+export function hrefWithoutReloadParam(href: string): string | null {
+  try {
+    const url = new URL(href);
+    const kept = queryWithout(url.search);
+    if (kept === url.search.replace(/^\?/, "")) return null;
+    url.search = kept;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}

@@ -107,6 +107,23 @@ describe("the hosting configuration", () => {
     },
   );
 
+  // The pages this function builds are the only HTML of the site a shared
+  // cache may keep: everything else is no-cache. That HTML names hashed
+  // chunks, which a release deletes, so it must not be handed out stale: a
+  // visitor served a stored copy gets a page whose files are gone, and the
+  // reload that repairs it is answered from the same copy (main.ts,
+  // config/chunkErrors). Observed on /share-reading/session/ on 27/12/2026,
+  // where the page failed again 20 s after its reload, and on 30/12/2026,
+  // 12 min after the SEO refresh had released the site again.
+  it.each(["/share-reading/session/un-nom", "/chiourim", "/chiourim/un-chiour"])(
+    "never hands out a stale %s, whose HTML names hashed chunks",
+    (path) => {
+      const cache = cacheOf(path);
+      expect(cache).toContain("s-maxage=");
+      expect(cache).not.toContain("stale-while-revalidate");
+    },
+  );
+
   it("serves the light catalog fresh, and to the store apps too", () => {
     expect(seconds(cacheOf("/chiourim/index.json"), "s-maxage")).toBe(300);
     const block = hosting.headers.find((h) => h.source === "/chiourim/*.json");
