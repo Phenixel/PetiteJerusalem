@@ -9,7 +9,12 @@ import { readPendingVerification } from "./services/emailVerificationMark";
 import i18n, { localeReady, waitsForLocale } from "./i18n";
 import { appPlatform, isNativeApp } from "./composables/useNativeApp";
 import { closeTopOverlay } from "./composables/useOverlayStack";
-import { chunkNameFrom, isChunkLoadError } from "./config/chunkErrors";
+import {
+  chunkNameFrom,
+  hrefWithoutReloadParam,
+  isChunkLoadError,
+  reloadUrlFor,
+} from "./config/chunkErrors";
 import { keepReadingPlaceAcrossWidths } from "./composables/readingPlace";
 
 // App native : à faire de façon SYNCHRONE avant le premier rendu.
@@ -66,6 +71,26 @@ keepReadingPlaceAcrossWidths();
 // Les messages reconnus vivent dans config/chunkErrors.
 const CHUNK_RELOAD_KEY = "pj_chunk_reload_at";
 
+// The parameter that took the previous reload past the caches leaves the
+// address before anything reads it: the router resolves the route, and the
+// tracking its first $pageview, from the address cleaned here. Done with
+// replaceState, so no entry is added to the history.
+const cleanedHref =
+  typeof window === "undefined" ? null : hrefWithoutReloadParam(window.location.href);
+if (cleanedHref) window.history.replaceState(window.history.state, "", cleanedHref);
+
+/**
+ * Reloads the page so that no shared cache can answer in its place
+ * (config/chunkErrors, CHUNK_RELOAD_PARAM). `replace` and not `reload`: the
+ * broken page does not stay in the history, and going back does not return to
+ * it.
+ */
+function reloadPastTheCaches(): void {
+  const target = reloadUrlFor(window.location.href, Date.now());
+  if (target) window.location.replace(target);
+  else window.location.reload();
+}
+
 /** Un seul rechargement par minute et par onglet : sinon un vrai incident réseau boucle. */
 function claimReload(): boolean {
   try {
@@ -95,7 +120,7 @@ function handleChunkLoadError(error: unknown, source: string): boolean {
       }),
     )
     .finally(() => {
-      if (reloading) window.location.reload();
+      if (reloading) reloadPastTheCaches();
     });
   return reloading;
 }
